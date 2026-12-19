@@ -1,13 +1,21 @@
 import { join } from 'node:path';
 
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+
 const ESC = String.fromCharCode(27);
+
 const ANSI = new RegExp(`${ESC}\\[[0-9;?]*[A-Za-z]`, 'g');
+
 const COLOUR = new RegExp(`${ESC}\\[(?:3[0-7]|9[0-7])m`);
+
 const POLL_MS = 25;
+
 const SETTLE_MS = 60;
+
 const STEP_TIMEOUT_MS = 20_000;
+
 const COLUMNS = 120;
+
 const ROWS = 40;
 
 export const KEYS = {

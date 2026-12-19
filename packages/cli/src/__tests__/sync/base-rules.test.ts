@@ -14,6 +14,7 @@ const PROJECT = {
     "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
+
 const DIFF_LINE = /^ {2}(?:added|changed|removed) +V-/m;
 
 const runSync = (opts: { root: string; args?: string[] }) => {

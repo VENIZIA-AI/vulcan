@@ -18,9 +18,11 @@ beforeEach(() => {
 });
 
 afterAll(removeProjects);
+
 isolateOwnerReplySwitch();
 
 const MAKE_INCLUDE = 'include node_modules/@venizia/vulcan/base/make/vulcan.mk\n';
+
 /** What `init` writes: `bun lint` and `bun fmt` read these two files. */
 const LINT_CONFIGS = {
   '.configs/linters/lint.toml': ProjectScaffold.renderTemplate({
@@ -28,7 +30,9 @@ const LINT_CONFIGS = {
     name: 'demo',
   }),
 };
+
 const FMT_CONFIG = ProjectScaffold.renderTemplate({ template: 'fmt.toml', name: 'demo' });
+
 /** The layout before `bun lint`: oxlint and ESLint configs, and `[fmt]` in bunfig.toml. */
 const OLD_BUNFIG = [
   'telemetry = false',
@@ -40,8 +44,11 @@ const OLD_BUNFIG = [
   'flavor = "oxfmt"',
   '',
 ].join('\n');
+
 const FMT_SCRIPT = 'bun --config=.configs/formatters/fmt.toml fmt --no-script';
+
 const LINT_SCRIPT = 'bun --config=.configs/linters/lint.toml lint --no-script';
+
 /** A root manifest whose scripts hand both configs to Bun. */
 const SCRIPTED_PACKAGE = JSON.stringify({
   name: 'demo',
@@ -49,12 +56,14 @@ const SCRIPTED_PACKAGE = JSON.stringify({
   scripts: { fmt: FMT_SCRIPT, lint: LINT_SCRIPT },
   devDependencies: { '@venizia/dev-configs': '0.3.1-0' },
 });
+
 const OLD_LINT_CONFIGS = {
   '.configs/lints/oxlint.config.mts':
     "import { defineConfig } from 'oxlint';\nimport { oxlintConfigs } from '@venizia/dev-configs/linters';\n\nexport default defineConfig(oxlintConfigs);\n",
   '.configs/lints/eslint.config.mjs':
     "import { namingConventionConfigs } from '@venizia/dev-configs/linters';\n\nexport default namingConventionConfigs;\n",
 };
+
 const CONFORMANT: Record<string, string> = {
   '.configs/vulcan.config.mts':
     "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
@@ -80,6 +89,7 @@ const createSyncedProject = (opts: { files: Record<string, string> }): string =>
 
 /** The project keeps its own rules in the old file of tables: the files of these tests, whose own finding is the old layout. */
 const { '.agents/rules/README.md': _readme, ...WITHOUT_TREE } = CONFORMANT;
+
 const OLD_LAYOUT = WITHOUT_TREE;
 
 /** The checks, apart from the old layout every project of OLD_LAYOUT has. */

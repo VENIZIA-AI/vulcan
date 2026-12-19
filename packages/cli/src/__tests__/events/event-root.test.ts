@@ -11,6 +11,7 @@ import { WireRecord } from '../../events/event-input.ts';
 afterAll(removeProjects);
 
 const HOOK = join(import.meta.dir, '../../../base/hooks/event.ts');
+
 const MANIFEST = JSON.stringify({ project: { key: 'ACME' }, events: { log: true } });
 
 const project = (files: Record<string, string> = {}): string => {

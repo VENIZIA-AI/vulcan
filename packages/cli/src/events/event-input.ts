@@ -49,6 +49,7 @@ export class WireRecord {
 }
 
 const ACTOR_SHORT = 8;
+
 const SUBAGENT_ID = /"conversationId":\s*"([0-9a-f-]{36})"/;
 
 const text = (opts: { value: unknown }): string => {

@@ -3,9 +3,12 @@ import { Fallback } from '../common/fallback.ts';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 const CODE_FILE = /\.[cm]?[jt]sx?$/;
+
 const DECLARATION_FILE = /\.d\.[cm]?ts$/;
+
 /** Folders whose files are not the project's own source. */
 const FOREIGN_FOLDER = /(?:^|\/)(?:node_modules|dist|build|coverage)\//;
+
 const REACT_PACKAGES = ['react', 'react-dom'];
 
 /** What a file edit is, by its path alone: the lookup of the rules it asks for. */

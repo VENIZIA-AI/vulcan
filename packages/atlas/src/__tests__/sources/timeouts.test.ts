@@ -36,8 +36,10 @@ afterEach(() => {
 });
 
 const SHIPPED_REF_LOOKUP_MS = AtlasTimeouts.REF_LOOKUP_MS;
+
 /** The bound the test runs with, so it does not wait out the shipped one. */
 const REF_LOOKUP_MS = 1_000;
+
 /** That bound, and room for the cached start after it. */
 const REF_LOOKUP_BOUND_MS = 6_000;
 

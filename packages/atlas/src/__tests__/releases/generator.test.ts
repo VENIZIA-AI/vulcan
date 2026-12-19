@@ -44,7 +44,9 @@ describe('ReleaseCompute.titleOfChangelog', () => {
 
 // The table IGNIS committed until it adopted 0.2.0 - read from history once it is gone.
 const IGNIS_RELEASES = ignisCommittedFileOf({ path: '.agents/knowledge/reference/releases.json' });
+
 const hasGeneratedTable = IGNIS_RELEASES !== undefined;
+
 const IGNIS_PROJECT = ProjectConfig.toAtlasProject({
   root: IGNIS_ROOT,
   manifest: {

@@ -16,7 +16,9 @@ const folder = (): string => {
 afterAll(removeProjects);
 
 const KEY = 'ACME';
+
 const A = 'aaaaaaaaaaaaaaaa';
+
 const B = 'bbbbbbbbbbbbbbbb';
 
 const id = (number: number): string => {

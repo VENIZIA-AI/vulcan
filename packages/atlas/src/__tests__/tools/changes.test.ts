@@ -551,6 +551,7 @@ describe('changes tool', () => {
 // IGNIS's last committed release table - real data for the changes tool. IGNIS removed it when it
 // adopted 0.2.0, so it is read from the commit before; this gate is about the tool, not the table.
 const IGNIS_RELEASES = ignisCommittedFileOf({ path: '.agents/knowledge/reference/releases.json' });
+
 const hasRepositoryRoots =
   existsSync(join(REPOSITORY_ROOT, 'docs/wiki/content')) &&
   existsSync(join(REPOSITORY_ROOT, '.agents/knowledge')) &&

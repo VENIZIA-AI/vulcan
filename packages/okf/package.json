@@ -37,15 +37,14 @@
     "access": "public"
   },
   "scripts": {
+    "lint": "bun --config=.configs/linters/lint.toml lint --no-script --max-warnings=0",
+    "lint:fix": "bun --config=.configs/linters/lint.toml lint --no-script --fix",
     "force-update": "sh ../../scripts/build/force-update.sh",
     "test": "bun test"
   },
   "devDependencies": {
     "@types/bun": "catalog:",
-    "@venizia/dev-configs": "catalog:",
-    "eslint": "catalog:",
-    "oxlint": "catalog:",
-    "oxlint-tsgolint": "catalog:"
+    "@venizia/dev-configs": "catalog:"
   },
   "engines": {
     "bun": ">=1.5"

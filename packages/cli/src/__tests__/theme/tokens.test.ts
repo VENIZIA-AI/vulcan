@@ -8,7 +8,9 @@ import { ProjectTheme } from '../../visualize/theme.ts';
 import { WikiTheme } from '../../../../../docs/wiki/site/.vitepress/theme/shared/wiki-theme.ts';
 
 const ROOT = join(import.meta.dir, '../../../../..');
+
 const WIKI = join(ROOT, 'docs/wiki/site/.vitepress/theme');
+
 const TOKENS_CSS = readFileSync(join(WIKI, 'shared/tokens.css'), 'utf8');
 
 /** The `--name: value` declarations of the block that opens at `marker` (up to its closing brace). */

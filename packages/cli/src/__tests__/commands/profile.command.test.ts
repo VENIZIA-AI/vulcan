@@ -2,12 +2,14 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
 
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+
 const FILE = '.agents/local/profile.json';
+
 const CONFIG =
   "export default { project: { name: 'acme' }, agent: { rules: { 'V-W02-001': 'on-user-word' } } };\n";
 
@@ -18,7 +20,7 @@ const profile = (opts: {
   lines?: string[];
   env?: Record<string, string>;
 }) => {
-  const child = SpawnUtility.spawnSyncBounded({
+  const child = Spawn.syncBounded({
     cmd: [process.execPath, CLI, 'profile', ...(opts.args ?? [])],
     cwd: opts.root,
     env: { ...process.env, TERM: 'dumb', LANG: 'en_US.UTF-8', ...opts.env },

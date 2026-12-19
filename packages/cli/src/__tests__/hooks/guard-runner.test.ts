@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { RunnerGuard } from '../../hooks/guard-runner.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
@@ -199,7 +199,7 @@ describe('RunnerGuard: an agent that runs a package by name', () => {
 
 describe('the guard-git hook runs it, for every agent that runs that script', () => {
   const run = (opts: { root: string; command: string; env?: Record<string, string> }) => {
-    const child = SpawnUtility.spawnSyncBounded({
+    const child = Spawn.syncBounded({
       cmd: CLAUDE_GUARD_COMMAND,
       env: { ...process.env, CLAUDE_PROJECT_DIR: opts.root, VULCAN_GUARDS: '', ...opts.env },
       stdin: Buffer.from(

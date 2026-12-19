@@ -21,6 +21,7 @@ const FIXTURES_ROOT = join(__dirname, '../fixtures/corpus');
 // The longest fixture chunk (guide.md's "Registering artifacts" section, well over 500 chars) -
 // long enough to exercise a maxChars page boundary and a continuing cursor.
 const KNOWN_ID = 'changelog:2026-01-01-thing#a-sample-change';
+
 const LONG_ID = 'wiki:guide.md#registering-artifacts';
 
 /** The fixture corpus holds one broken page: every build skips it, and says why. */

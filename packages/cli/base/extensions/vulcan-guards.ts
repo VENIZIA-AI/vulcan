@@ -83,8 +83,11 @@ interface IAnswer {
 
 // One literal, so `agent.hooksFolder` can switch it when sync copies this file (`HooksFolder.rewrite`).
 const PACKAGE_DIRECTORY = 'node_modules/@venizia/vulcan';
+
 const HOOKS_DIRECTORY = join(PACKAGE_DIRECTORY, 'base', 'hooks');
+
 const CAP_MS = 30_000;
+
 /** The deadline of the guard process; `VULCAN_GUARD_DEADLINE_MS`, a positive integer, may only shorten it (a timeout denies the call). */
 const TIMEOUT_MS = /^[1-9][0-9]*$/.test(process.env.VULCAN_GUARD_DEADLINE_MS ?? '')
   ? Math.min(Number(process.env.VULCAN_GUARD_DEADLINE_MS), CAP_MS)
@@ -114,7 +117,9 @@ const withoutLoaderNames = (opts: {
 /** The commands that pass while the install is missing or out of step: they are how it is repaired (`bun install`, `vulcan project sync`). */
 const REPAIR =
   /^\s*(bun (install|i)( (--frozen-lockfile|--production|-p|--no-save|--ignore-scripts|--force|--verbose|--silent))*|bun node_modules\/\.bin\/vulcan project sync( --?[a-z][a-z-]*( [\w./@-]+)?)*)\s*$/;
+
 const MANIFEST_FILE = join('.agents', 'local', 'vulcan.manifest.json');
+
 const HELD_ASK =
   'Every call that would need a human to confirm it is denied here (guard.asks: deny, VULCAN_GUARD_ASKS=deny, or a manifest that cannot be read). Nothing was run: hand this to the owner.';
 

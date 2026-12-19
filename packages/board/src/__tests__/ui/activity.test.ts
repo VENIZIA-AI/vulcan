@@ -11,6 +11,7 @@ const commit = line({
   summary: 'the bucket',
   ref: 'abc1234',
 });
+
 const usage = EventLog.build({
   type: 'usage',
   summary: 'tokens',

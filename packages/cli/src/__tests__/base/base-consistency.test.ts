@@ -6,6 +6,7 @@ import { RuleStore } from '../../rules/index.ts';
 import { SkillFrontmatter } from '../../skills/index.ts';
 
 const RULE_ID = /\bV-[A-Z]\d{2}-\d{3}\b/g;
+
 const TEXT_FILE = /\.(md|json|ts|mk)$/;
 
 const filesUnder = (opts: { directory: string }): string[] => {
@@ -19,6 +20,7 @@ const filesUnder = (opts: { directory: string }): string[] => {
 };
 
 const rulesText = Object.values(RuleStore.read()).join('\n');
+
 const definedRules = new Set(
   RuleStore.files().map((rule) => {
     return rule.id;

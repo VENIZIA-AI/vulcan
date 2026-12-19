@@ -8,7 +8,7 @@ tags: [architecture, project, contract]
 # The project contract
 
 **Committed by the project:** `AGENTS.md`, `.configs/vulcan.config.mts`,
-`.configs/lints/{oxlint,eslint}.config.*`, `.agents/{rules.md,knowledge,skills,hooks}`, and a
+`.configs/linters/lint.toml` and `.configs/formatters/fmt.toml`, `.agents/{rules.md,knowledge,skills,hooks}`, and a
 Makefile that `-include`s `vulcan.mk`.
 
 **Written by `vulcan project sync`, gitignored:** `CLAUDE.md` (`@AGENTS.md`), `.claude/settings.json`

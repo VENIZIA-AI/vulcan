@@ -49,13 +49,17 @@ export interface IResolvedTheme {
 export type TThemeResult = { ok: true; theme: IResolvedTheme } | { ok: false; problems: string[] };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
+
 const MAX_MIX = 0.6;
+
 const MIX_STEP = 0.05;
+
 /** A state hue the accent must keep away from: the blocked red and the done green of the page. */
 const STATE_HUES: { name: string; hue: number }[] = [
   { name: 'blocked', hue: 3 },
   { name: 'done', hue: 141 },
 ];
+
 const HUE_NEAR = 20;
 
 interface IRgb {

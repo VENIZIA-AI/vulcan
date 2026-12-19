@@ -4,17 +4,20 @@ import { join } from 'node:path';
 import { NO_TTY_HINT } from '../../agents/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
 
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+
 const PROJECT = {
   '.configs/vulcan.config.mts':
     "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
+
 const LOCAL = '.agents/local/profile.json';
+
 const hasScript = Bun.which('script') !== null;
 
 /** A PATH holding bun and the system tools only, so the agents of the machine running the tests are not detected. */
@@ -175,7 +178,7 @@ describe.skipIf(!hasScript)('vulcan project sync in a terminal', () => {
         return `'${part.replaceAll("'", "'\\''")}'`;
       })
       .join(' ');
-    const child = SpawnUtility.spawnSyncBounded({
+    const child = Spawn.syncBounded({
       cmd: ['script', '-qec', command, '/dev/null'],
       cwd: opts.root,
       env: { ...process.env, TERM: 'dumb', ...opts.env },

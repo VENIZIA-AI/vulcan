@@ -15,9 +15,11 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
+
 setDefaultTimeout(30_000);
 
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
+
 const ACTOR = 'pnt-vulcan-1';
 
 const project = (): string => {

@@ -35,6 +35,7 @@ export class SourceProblemTypes {
 }
 
 export type TSourceRecordState = TConstValue<typeof SourceRecordStates>;
+
 export type TSourceProblemType = TConstValue<typeof SourceProblemTypes>;
 
 /** What the last server run recorded about one source. */
@@ -67,7 +68,9 @@ interface IStatusFile {
 }
 
 const VERSION = 1;
+
 const FILE_NAME = 'status.json';
+
 /** A source still building after this long by a server that is alive has most likely hung. */
 export const STUCK_MS = 10 * 60 * 1000;
 

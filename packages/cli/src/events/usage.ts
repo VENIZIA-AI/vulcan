@@ -23,10 +23,14 @@ import type { IMessage, ITokens } from './usage-tokens.ts';
 
 /** The transcripts of a session's subagents, beside its own: `<session>/subagents/agent-<id>.jsonl`. */
 const SUBAGENT_FILE = /^agent-([A-Za-z0-9_-]+)\.jsonl$/;
+
 /** A subagent's transcript written this recently is left to a later read: its own stop may be reading it now. */
 const SUBAGENT_QUIET_MS = 10_000;
+
 const NEWLINE = 0x0a;
+
 const CHUNK = 1024 * 1024;
+
 /** How much of the start of a transcript is read to find its first timestamp. */
 const HEAD = 64 * 1024;
 

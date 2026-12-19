@@ -7,6 +7,7 @@ import { CommandTable } from '../../commands/table.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
 const FLAG_IN_TEXT = /--[a-z][a-z-]*/g;
+
 /** Words of a help block that look like flags and are not this command's: the help flag itself. */
 const NOT_A_FLAG = new Set(['--help']);
 

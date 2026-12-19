@@ -33,7 +33,9 @@ import {
 import { CommitHookPlan, GitHooks } from '../commit/index.ts';
 
 const DRY_RUN_FLAG = '--dry-run';
+
 const QUIET_FLAG = '--quiet';
+
 const LABEL_WIDTH = 9;
 
 /** Under --dry-run nothing is written, so a write is labelled as what it would do. */
@@ -42,6 +44,7 @@ const DRY_RUN_LABELS: Record<string, string> = {
   [SyncStatuses.REPLACED]: 'would replace',
   [SyncStatuses.REMOVED]: 'would remove',
 };
+
 const DRY_RUN_LABEL_WIDTH = Math.max(
   ...Object.values(DRY_RUN_LABELS).map((label) => {
     return label.length;

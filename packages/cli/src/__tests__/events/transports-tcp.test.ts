@@ -28,6 +28,7 @@ afterAll(async () => {
 
   await removeProjects();
 });
+
 setDefaultTimeout(30_000);
 
 const pair = await certificate();

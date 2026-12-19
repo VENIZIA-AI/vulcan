@@ -14,35 +14,50 @@ const CODE_LANGUAGES = new Set([
   'cts',
   'mjs',
 ]);
+
 const FENCE = /^\s*(`{3,}|~{3,})(\S*)\s*$/;
+
 const FENCE_OPEN = /^\s*(`{3,}|~{3,})(\S*)/;
+
 /** The note a generator writes on a page it owns, such as `atlas api gen`: its content is the project's own source, not an example. */
 const GENERATED_NOTE = /^>\s*Generated\b.*\bdo not edit\.?\s*$/m;
+
 /** What okf generated, and what a page marks `docs-code: off` (a signature quoted from the source) until `docs-code: on`. */
 const REGION_START = /<!--\s*(?:okf:generated:\S+\s+start|docs-code:\s*off)\s*-->/;
+
 const REGION_END = /<!--\s*(?:okf:generated:\S+\s+end|docs-code:\s*on)\s*-->/;
+
 /** A list of names that can rename: `import {`, `import type {`, `import A, {`, `export {`, `export type {`. `export class A {` is code, not a list. */
 const NAME_LIST = /^\s*(?:import|export)\s+(?:type\s+)?(?:[\w$]+\s*,\s*)?\{/;
+
 /** An import, or `export * as ns from`: it names modules and renames, it holds no cast. */
 const MODULE_STATEMENT = /^\s*(?:import\b|export\s+(?:type\s+)?\*)/;
+
 /** `AnyType` named in an import or export list, with or without `type`. */
 const ANY_TYPE_NAME = /\bAnyType\b/;
 
 /** `value as User`, `as unknown as`, `as any`, `as never`: every `as` that is not `as const`. */
 const CAST = /\bas\s+(?!const\b)(?:unknown|any|never|[A-Za-z_$][\w$.]*|[{([])/;
+
 /** `: any`, `<any>`, `, any>`, `| any`, `= any>`, `extends any`, `any[]`, and the same for `AnyType`, the Venizia alias of `any`. */
 const ANY_TYPE =
   /(?::\s*|<\s*|,\s*|\|\s*|&\s*|=\s*|\b(?:keyof|extends|satisfies|is|asserts)\s+)(?:any|AnyType)\b(?!\s*:)|\b(?:any|AnyType)\[\]/;
+
 const CONDITIONAL_SPREAD = /\.\.\.\(.*(?:\?.*:\s*(?:\{\}|\[\])|&&\s*[{[])/;
+
 /** `type Mode = 'on' | 'off'`: strings are masked to `''` before this runs. */
 const LITERAL_UNION = /\btype\s+\w+(?:<[^>]*>)?\s*=\s*(?:\|\s*)?''\s*\|/;
 
 const TABLE_CELL_MAX = 120;
+
 const OFF_MARKER = /<!--\s*docs-code:\s*off\s*-->/;
+
 const ON_MARKER = /<!--\s*docs-code:\s*on\s*-->/;
+
 /** What a quoted signature never holds: a statement, a call assigned or awaited, a function or arrow body. */
 const OFF_STATEMENT =
   /^\s*(?:const|let|var|return|await|if|for|while|throw)\b|=\s*(?:await\s+|new\s+)?[\w$.]+\(/;
+
 const OFF_BODY = /=>\s*\{|\)\s*(?::\s*[\w$.<>[\] |]+)?\s*\{/;
 
 interface IFence {

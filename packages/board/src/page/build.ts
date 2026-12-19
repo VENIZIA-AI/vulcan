@@ -7,8 +7,11 @@ import { build } from 'vite';
 import { getError } from '@venizia/ignis-helpers/core';
 
 const PACKAGE = join(import.meta.dir, '..', '..');
+
 const ROOT = join(PACKAGE, '..', '..');
+
 const UI = join(PACKAGE, 'src', 'ui');
+
 const OWN_FILES = ['packages/board/src/page/build.ts', 'packages/board/tsconfig.json'];
 
 /** Builds the board page with Vite into one self-contained HTML file, the data marker left for `BoardPage.render`. */

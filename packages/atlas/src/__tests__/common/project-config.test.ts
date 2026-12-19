@@ -9,6 +9,7 @@ import { clearAtlasProject, useAtlasProject } from '../helpers/project.helper.ts
 const roots: string[] = [];
 
 afterEach(clearAtlasProject);
+
 afterAll(() => {
   for (const root of roots) {
     rmSync(root, { recursive: true, force: true });

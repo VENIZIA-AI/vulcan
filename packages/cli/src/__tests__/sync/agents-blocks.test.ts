@@ -14,6 +14,7 @@ const MCP = JSON.stringify({
     atlas: { command: 'bun', args: ['x', '--no-install', 'vulcan', 'x', 'atlas', 'mcp'] }, // retired-form: the entry an earlier release wrote, which a sync still recognises
   },
 });
+
 const CONFIG = [
   'export default {',
   "  project: { name: 'acme' },",
@@ -22,6 +23,7 @@ const CONFIG = [
   '};',
   '',
 ].join('\n');
+
 const AGENTS_MD = '# AGENTS.md\n\n## Must read first\n\n| a | b |\n\n## Commands\n\n| c | d |\n';
 
 const project = (opts: { mcp?: boolean; agents?: string } = {}) => {

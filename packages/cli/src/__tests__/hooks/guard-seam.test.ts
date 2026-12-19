@@ -12,6 +12,7 @@ const GUARDS = ['guard-writes', 'guard-git', 'guard-outside'] as const;
 const VARIABLE_GUARDS = ['guard-git', 'guard-outside'] as const;
 
 type TGuard = (typeof GUARDS)[number];
+
 type TVariableGuard = (typeof VARIABLE_GUARDS)[number];
 
 const root = createProject({ files: {} });

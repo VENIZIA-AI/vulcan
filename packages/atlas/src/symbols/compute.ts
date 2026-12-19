@@ -21,7 +21,9 @@ import { AtlasSymbols } from './generator.ts';
 
 /** The cache layout this atlas reads and writes (V4); a cache from another layout is never read. */
 const SYMBOLS_SCHEMA_VERSION = 5;
+
 const DEFAULT_REGISTRY = 'https://registry.npmjs.org';
+
 /** The characters a semver version is spelled with - never a `/`. */
 const CACHEABLE_VERSION = /^[0-9A-Za-z.+-]+$/;
 
@@ -70,7 +72,9 @@ const writeCache = (opts: {
 };
 
 const DECLARATIONS = new Bun.Glob('**/*.d.{ts,mts,cts}');
+
 const TYPESCRIPT = new Bun.Glob('**/*.{ts,mts,cts}');
+
 const DECLARATION_FILE = /\.d\.[cm]?ts$/;
 
 export class SymbolCompute {

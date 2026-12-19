@@ -1,6 +1,6 @@
 import type { Database } from 'bun:sqlite';
 import type { Socket } from 'node:net';
-import { NetworkTlsTcpServer } from '@venizia/ignis-helpers';
+import { NetworkTLSTCPServer } from '@venizia/ignis-helpers';
 import { TransportLimits } from '@venizia/vulcan/ingest';
 import { IngestAddress } from './address.ts';
 import type { IngestBatches } from './batches.ts';
@@ -26,7 +26,7 @@ export interface ITcpLimits {
  * handshake; no connection outlives `lifeMs`, and one with no token by `authMs` is told to try again.
  */
 export class IngestTcp {
-  private server: NetworkTlsTcpServer | undefined;
+  private server: NetworkTLSTCPServer | undefined;
   private isClosed = false;
   private readonly shared: ITcpShared;
   private readonly peers = new Map<string, IngestTcpPeer>();
@@ -66,7 +66,7 @@ export class IngestTcp {
       config.clientCa === undefined
         ? undefined
         : IngestTlsFile.certificate({ file: config.clientCa });
-    const server = new NetworkTlsTcpServer({
+    const server = new NetworkTLSTCPServer({
       identifier: 'ingest-tcp',
       serverOptions: {
         cert: IngestTlsFile.certificate({ file: config.certificate }),

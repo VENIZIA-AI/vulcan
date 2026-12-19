@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
-  StorageCodecs,
+  StorageCodec,
   useCopyToClipboard,
   useDocumentTitle,
   useDocumentVisibility,
@@ -26,8 +26,10 @@ import { useAttention } from './attention.ts';
 import { useLive, useNow } from './hooks.ts';
 import { BoardSnapshot } from './snapshot.ts';
 
-const SWITCH_CODEC = StorageCodecs.text({ allowed: ['on', 'off'] });
-const TAB_CODEC = StorageCodecs.text({ allowed: BoardTabs.values() });
+const SWITCH_CODEC = StorageCodec.text({ allowed: ['on', 'off'] });
+
+const TAB_CODEC = StorageCodec.text({ allowed: BoardTabs.values() });
+
 const TYPING = 'input,textarea,select,[contenteditable="true"]';
 
 /** The whole board: the header, the agents, what waits on the owner, the work, the latest lines and the open flow. */

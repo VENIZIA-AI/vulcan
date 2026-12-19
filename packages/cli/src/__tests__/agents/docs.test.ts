@@ -12,6 +12,7 @@ const PAGE = join(
   '..',
   'docs/wiki/content/references/agents.md',
 );
+
 const page = readFileSync(PAGE, 'utf8');
 
 const rowOf = (opts: { id: string }): string => {

@@ -16,8 +16,10 @@ export {};
 
 /** The agents of `GuardAgents`, spelt out: this file must name them before it loads anything (a test holds the two equal). */
 const AGENTS = ['claude', 'antigravity', 'codex', 'omp'];
+
 /** What an allow prints for every agent: the agent's supervisor or wrapper turns it into the agent's own allow, and reads an empty stdout as a failure. */
 const ALLOW = '{"decision":"allow"}';
+
 const agent = process.argv[2];
 
 if (agent === undefined || !AGENTS.includes(agent)) {

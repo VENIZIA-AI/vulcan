@@ -22,6 +22,7 @@ const SIZE_UNITS: Record<string, string> = {
   MB: SizeUnits.MEGABYTE,
   GB: SizeUnits.GIGABYTE,
 };
+
 const SIZE_TEXT = /^(\d+(?:\.\d+)?)\s?(KB|MB|GB)$/i;
 
 /**

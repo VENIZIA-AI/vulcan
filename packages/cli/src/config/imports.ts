@@ -11,12 +11,14 @@ import { TextValue } from '../common/text.ts';
 
 /** What an import may name without its extension, in the order a runtime tries them. */
 const EXTENSIONS = ['.mts', '.ts', '.mjs', '.js', '.cts', '.cjs', '.json'];
+
 /** A specifier written with the extension the compiled file has (`./claude.js`) names the TypeScript source beside it. */
 const SOURCE_OF: Readonly<Record<string, string[]>> = {
   '.js': ['.ts'],
   '.mjs': ['.mts'],
   '.cjs': ['.cts'],
 };
+
 /** A package name as npm allows it, with an optional path after it: what a bare specifier must be to name a package. */
 const PACKAGE_SPECIFIER = /^(@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*(\/.*)?$/;
 

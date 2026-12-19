@@ -5,6 +5,7 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
+
 setDefaultTimeout(30_000);
 
 const project = (): string => {

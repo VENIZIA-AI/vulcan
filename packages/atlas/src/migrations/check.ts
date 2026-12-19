@@ -11,7 +11,9 @@ import { MigrationSchema } from './schema.ts';
 import { VersionCheck } from './version-check.ts';
 
 const BREAKING = BreakingBadge.CANONICAL;
+
 const BREAKING_SHORT = BreakingBadge.SHORT;
+
 const DEVZ_TIMEOUT_MS = 30_000;
 
 /** One reason an entry fails the check; `file` is the entry's name in the changelog folder. */

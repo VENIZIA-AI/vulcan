@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { EnvVariables } from '../../common/env-variables.ts';
 
 const PACKAGE = join(import.meta.dir, '../../..');
+
 /** A variable read from the environment: `env.NAME`, `env['NAME']`, or a whole string `'NAME'`. */
 const READ =
   /\benv(?:\.|\[')((?:VULCAN|CLAUDE)_[A-Z_]+|CLAUDECODE)\b|['"`]((?:VULCAN|CLAUDE)_[A-Z_]+|CLAUDECODE)['"`]/g;

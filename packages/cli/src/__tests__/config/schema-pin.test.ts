@@ -13,9 +13,11 @@ type TIsEqual<Left, Right> =
     : false;
 
 const INPUT_UNCHANGED: TIsEqual<TVulcanConfigInput, z.input<typeof FROZEN_CONFIG_SCHEMA>> = true;
+
 const OUTPUT_UNCHANGED: TIsEqual<TVulcanConfigOutput, z.output<typeof FROZEN_CONFIG_SCHEMA>> = true;
 
 const REPO_ROOT = join(import.meta.dir, '..', '..', '..', '..', '..');
+
 const BASE = join(import.meta.dir, '..', '..', '..', 'base');
 
 const readJSON = (opts: { path: string }): unknown => {

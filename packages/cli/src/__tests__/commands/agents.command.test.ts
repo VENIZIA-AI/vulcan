@@ -4,17 +4,20 @@ import { join } from 'node:path';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
 
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+
 const PROJECT = {
   '.configs/vulcan.config.mts':
     "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
+
 const LOCAL = '.agents/local/profile.json';
+
 const hasScript = Bun.which('script') !== null;
 
 const ENV = hermeticEnv();
@@ -303,7 +306,7 @@ describe('vulcan agent setup', () => {
     test('Enter keeps the stored list and the question says so', () => {
       const root = synced({ agents: 'omp' });
       const command = `'${process.execPath}' '${CLI}' agent setup`;
-      const child = SpawnUtility.spawnSyncBounded({
+      const child = Spawn.syncBounded({
         cmd: ['script', '-qec', command, '/dev/null'],
         cwd: root,
         env: { ...process.env, TERM: 'dumb', ...ENV },
@@ -320,7 +323,7 @@ describe('vulcan agent setup', () => {
     test('asks again with the stored list shown, and applies the answer', () => {
       const root = synced({ agents: 'omp' });
       const command = `'${process.execPath}' '${CLI}' agent setup`;
-      const child = SpawnUtility.spawnSyncBounded({
+      const child = Spawn.syncBounded({
         cmd: ['script', '-qec', command, '/dev/null'],
         cwd: root,
         env: { ...process.env, TERM: 'dumb', ...ENV },

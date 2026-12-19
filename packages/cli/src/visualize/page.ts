@@ -20,13 +20,16 @@ import type { ISectionContext } from './common/index.ts';
 
 /** A figure is drawn at most this much larger than its natural width, so a short flow does not turn into a poster. */
 const FIGURE_MAX = 1.25;
+
 /** The page becomes one column at and below this viewport width. */
 const STACKED_AT = 860;
+
 /**
  * The widest a figure can be drawn: a part with a figure is 1120 px wide, 1088 inside its padding; the explainer's step
  * diagrams (the only figures with an inset beside them) sit in the 960 px text column, 928 inside its padding.
  */
 const WIDE_COLUMN = 1088;
+
 const TEXT_COLUMN = 928;
 
 const sha256 = (opts: { text: string }): string => {

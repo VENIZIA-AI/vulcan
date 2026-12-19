@@ -6,6 +6,7 @@ import { ConfigFormat } from '../../config/format.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 const CONFIG = '.configs/vulcan.config.mts';
+
 /** A made-up value: no refusal may repeat it, or any part of a statement or a key that holds it. */
 const FAKE = 'fake9137';
 
@@ -40,10 +41,15 @@ const FOLDING = lines(
   `  agents: ${FAKE}List,`,
   '};',
 );
+
 const INDEX = '.configs/vulcan/index.mts';
+
 const MODULE = '.configs/vulcan/list.mts';
+
 const LIST = `export const ${FAKE}List = ['claude'];\n`;
+
 const APPS_START = '// vulcan:apps:start';
+
 const APPS_END = '// vulcan:apps:end';
 
 interface ICase {

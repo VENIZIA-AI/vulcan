@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { ConflictMarkers } from '../../conflict-markers/index.ts';
 import { git, initRepo } from '../helpers/git-repo.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -10,8 +10,11 @@ afterAll(removeProjects);
 
 // Built from parts, so this file holds no marker of its own.
 const OURS = `${'<'.repeat(7)} HEAD`;
+
 const BASE = `${'|'.repeat(7)} 29fd7036`;
+
 const MIDDLE = '='.repeat(7);
+
 const THEIRS = `${'>'.repeat(7)} origin/develop`;
 
 const repository = (files: Record<string, string>): string => {
@@ -94,7 +97,7 @@ describe('the conflict marker gate', () => {
   test('the shipped script runs it in the folder it is started in', () => {
     const root = repository({ 'a.md': `${THEIRS}\n` });
     const script = join(import.meta.dir, '..', '..', '..', 'base', 'checks', 'conflict-markers.ts');
-    const child = SpawnUtility.spawnSyncBounded({
+    const child = Spawn.syncBounded({
       cmd: [process.execPath, script],
       cwd: root,
       stdout: 'pipe',

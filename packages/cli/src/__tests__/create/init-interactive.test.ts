@@ -4,12 +4,14 @@ import { join } from 'node:path';
 import { createFakeCommand } from '../helpers/fake-command.helper.ts';
 import { createProject, packFolder, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
 
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+
 const BACKEND = join(import.meta.dir, '..', 'fixtures', 'preset-backend');
+
 const ANSWERS = ['my-product', 'services', 'core-api', 'libs'];
 
 const quote = (value: string): string => {
@@ -26,7 +28,7 @@ const runInTerminal = (opts: {
   env: Record<string, string>;
 }) => {
   const command = [process.execPath, CLI, ...opts.args].map(quote).join(' ');
-  const child = SpawnUtility.spawnSyncBounded({
+  const child = Spawn.syncBounded({
     cmd: ['script', '-qec', command, '/dev/null'],
     cwd: opts.cwd,
     env: { ...process.env, TERM: 'dumb', ...opts.env },

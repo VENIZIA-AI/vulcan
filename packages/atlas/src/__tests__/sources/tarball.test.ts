@@ -30,7 +30,9 @@ afterAll(() => {
 });
 
 const previous = { ...process.env };
+
 let cacheDir: string;
+
 // The fake GitHub below runs git itself - by its full path, since a test takes git off PATH.
 const GIT = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
 

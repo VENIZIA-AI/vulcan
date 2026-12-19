@@ -5,7 +5,9 @@ import type { TRulesLookup } from './common/index.ts';
 
 /** The programs that run a script by its path: `bun node_modules/.bin/vulcan rules get`. */
 const RUNNERS = new Set(['bun', 'node', 'npx', 'bunx', 'tsx']);
+
 const VULCAN_NAMES = new Set(['vulcan', 'vulcan.ts', 'vulcan.js', 'vulcan.mjs']);
+
 const GET_OPTION = /^--get(?:=|$)/;
 
 /** Whether a shell command reads the rules, told from the command line alone: it is read to classify and never logged. */

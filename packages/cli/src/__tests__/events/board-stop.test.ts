@@ -2,7 +2,7 @@ import { Database } from 'bun:sqlite';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { GitActivity } from '../../hooks/git-activity.ts';
 import type { TGitActivity } from '../../events/index.ts';
 import {
@@ -23,10 +23,15 @@ import { wire } from './wire.helper.ts';
 afterAll(removeProjects);
 
 const T0 = Date.parse('2026-11-23T09:00:00Z');
+
 const MINUTE = 60 * 1000;
+
 const FLOW = 'VULZ-ACME-1';
+
 const ACTOR = 'pnt-vulcan-1';
+
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
+
 const HOOKS = join(import.meta.dir, '..', '..', '..', 'base', 'hooks');
 
 const project = (opts: { log?: boolean } = {}): string => {
@@ -523,7 +528,7 @@ describe('the Bash line of the event hook', () => {
 
 describe('the scripts', () => {
   const run = (opts: { script: string; root: string; input: unknown }) => {
-    return SpawnUtility.spawnSyncBounded({
+    return Spawn.syncBounded({
       cmd: [process.execPath, join(HOOKS, opts.script)],
       cwd: opts.root,
       env: { ...process.env, CLAUDE_PROJECT_DIR: opts.root, VULCAN_ACTOR: ACTOR },

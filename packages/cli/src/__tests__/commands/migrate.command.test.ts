@@ -18,6 +18,7 @@ import type { ICliResult } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const atlasBin = ToolRunner.resolveBin({ name: VulcanTools.ATLAS });
+
 const built = atlasBin !== undefined && existsSync(atlasBin);
 
 const ENTRY = `---

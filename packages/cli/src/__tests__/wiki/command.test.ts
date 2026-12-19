@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runAnchorsCommand, runSourceLinksCommand } from '../../wiki/index.ts';
 import { git } from '../helpers/git-repo.helper.ts';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 
 const roots: string[] = [];
 
@@ -162,7 +162,7 @@ describe('the shipped entry scripts', () => {
 
   test('wiki-source-links exits 1 and names the missing flag when --repo is absent', () => {
     const root = repository({ link: 'packages/x/y.ts' });
-    const result = SpawnUtility.spawnSyncBounded({
+    const result = Spawn.syncBounded({
       cmd: ['bun', entry('wiki-source-links')],
       cwd: root,
     });
@@ -175,7 +175,7 @@ describe('the shipped entry scripts', () => {
     const root = repository({ link: 'packages/x/y.ts' });
 
     const run = (args: string[]) => {
-      return SpawnUtility.spawnSyncBounded({
+      return Spawn.syncBounded({
         cmd: ['bun', entry('wiki-anchors'), ...args],
         cwd: root,
       });
@@ -197,11 +197,11 @@ describe('the shipped entry scripts', () => {
   });
 
   test('wiki-source-links exits 0 on a tracked path and 1 on a missing one', () => {
-    const ok = SpawnUtility.spawnSyncBounded({
+    const ok = Spawn.syncBounded({
       cmd: ['bun', entry('wiki-source-links'), '--repo', 'VENIZIA-AI/acme'],
       cwd: repository({ link: 'packages/x/y.ts' }),
     });
-    const bad = SpawnUtility.spawnSyncBounded({
+    const bad = Spawn.syncBounded({
       cmd: ['bun', entry('wiki-source-links'), '--repo', 'VENIZIA-AI/acme'],
       cwd: repository({ link: 'packages/x/gone.ts' }),
     });
@@ -216,7 +216,7 @@ describe('the shipped entry scripts', () => {
     const root = repository({ link: 'packages/x/y.ts' });
 
     const run = () => {
-      return SpawnUtility.spawnSyncBounded({
+      return Spawn.syncBounded({
         cmd: ['bun', entry('wiki-source-links'), '--repo', 'VENIZIA-AI/acme'],
         cwd: root,
       });
@@ -253,7 +253,7 @@ describe('the shipped entry scripts', () => {
       'export default { project: { layout: 3 } };\n',
     );
 
-    const result = SpawnUtility.spawnSyncBounded({
+    const result = Spawn.syncBounded({
       cmd: ['bun', entry('wiki-source-links'), '--repo', 'VENIZIA-AI/acme'],
       cwd: root,
     });
@@ -264,7 +264,7 @@ describe('the shipped entry scripts', () => {
   });
 
   test('wiki-anchors exits 1 and says to build first when there is no dist', () => {
-    const result = SpawnUtility.spawnSyncBounded({
+    const result = Spawn.syncBounded({
       cmd: ['bun', entry('wiki-anchors')],
       cwd: repository({ link: 'packages/x/y.ts' }),
     });

@@ -24,6 +24,7 @@ const table = () => {
 };
 
 const HERE = { address: Buffer.alloc(16, 9), port: 4000 };
+
 const THERE = { address: Buffer.alloc(16, 8), port: 4000 };
 
 const keysOf = (mark: number) => {

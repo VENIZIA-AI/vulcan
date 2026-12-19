@@ -5,16 +5,18 @@ import { GUARD_HOOK_NAME, GuardHook } from '../../agents/index.ts';
 import payloads from '../fixtures/antigravity-pretooluse.json';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { NOT_REPAIRS, REPAIRS } from '../helpers/repair-lines.helper.ts';
 
 afterAll(removeProjects);
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
+
 const SCRIPT = join(PACKAGE_ROOT, 'base', 'hooks', 'antigravity-guards.ts');
 
 const DENY_OUTSIDE_CONFIG =
   "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } }, guard: { outside: 'deny' } };\n";
+
 /** What `vulcan project sync` renders from it: the hooks read this, not the config. */
 const DENY_OUTSIDE_MANIFEST = guardManifest({ guard: { outside: 'deny' } });
 
@@ -43,7 +45,7 @@ const eventOf = (opts: { root: string; name: string; args: Record<string, unknow
 };
 
 const run = (opts: { stdin: string; root: string; env?: Record<string, string> }) => {
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: [process.execPath, SCRIPT],
     cwd: opts.root,
     env: { ...process.env, ...opts.env },
@@ -190,7 +192,7 @@ describe('the Antigravity hook command runs the real guards', () => {
   test('the project comes from workspacePaths, not from where the hook runs', () => {
     const root = installedProject();
     const elsewhere = installedProject();
-    const result = SpawnUtility.spawnSyncBounded({
+    const result = Spawn.syncBounded({
       cmd: [process.execPath, SCRIPT],
       cwd: elsewhere,
       stdin: new Blob([
@@ -297,7 +299,7 @@ describe('the hook command wrapper in .agents/hooks.json', () => {
       delete environment.VULCAN_GUARD_ASKS;
     }
 
-    const result = SpawnUtility.spawnSyncBounded({
+    const result = Spawn.syncBounded({
       cmd: ['/bin/sh', '-c', commandOf({ hooksFolder: opts.hooksFolder })],
       cwd: join(opts.root, '.agents'),
       env: environment,

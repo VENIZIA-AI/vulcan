@@ -2,9 +2,10 @@ import { afterAll, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+
 const OKF_INDEX = join(import.meta.dir, '..', '..', 'index.ts');
 
 const roots: string[] = [];
@@ -89,7 +90,7 @@ const makeProject = (opts: {
   };
 
   const run = (args: string[]) => {
-    const child = SpawnUtility.spawnSyncBounded({
+    const child = Spawn.syncBounded({
       cmd: [process.execPath, CLI, ...args],
       env: { ...process.env, VULCAN_CONFIG: JSON.stringify(config), VULCAN_PROJECT_ROOT: root },
       stdout: 'pipe',
@@ -167,7 +168,9 @@ test('a renderer that throws is named, and nothing is written', () => {
 });
 
 const HOST = '.agents/knowledge/overview/host.md';
+
 const START = '<!-- okf:generated:table start -->';
+
 const END = '<!-- okf:generated:table end -->';
 
 /** A project whose `table` region lives in `host`, beside a renderer page gen would write. */

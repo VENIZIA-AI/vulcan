@@ -9,8 +9,11 @@ import type { IRemoteRef } from './common/index.ts';
 import { GitRepository } from './git.ts';
 
 const GITHUB = 'https://github.com';
+
 const CODELOAD = 'https://codeload.github.com';
+
 const ADVERTISED_REF = /([0-9a-f]{40}) (refs\/[^\0\n]+)/g;
+
 const LISTING_BUFFER = 256 * 1024 * 1024;
 
 /** A response's body, or `undefined` when the request failed, outlived `timeout` or was over `cap` bytes (`isOver`). */

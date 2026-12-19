@@ -20,6 +20,7 @@ const DESCRIPTION =
 const INPUT_JSON_SCHEMA = z.toJSONSchema(SymbolInputSchema);
 
 const DOCS_MAX = 5;
+
 const SUGGESTIONS_MAX = 5;
 
 /** One record plus the chunk ids that document it; `docs` is the same list for every match of one name. */

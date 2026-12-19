@@ -35,6 +35,7 @@ export interface IFakeGithub {
 }
 
 const RELEASE_ID = 7;
+
 const EPOCH = '2026-01-01T00:00:00Z';
 
 /**

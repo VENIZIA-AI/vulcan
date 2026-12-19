@@ -7,7 +7,9 @@ import { TextValue } from '../common/text.ts';
 import { OkfFrontmatter } from '../spec/frontmatter.ts';
 
 const DATED_ENTRY = /^\d{4}-\d{2}-\d{2}-.*\.md$/;
+
 const VERSION_FOLDER = /^\d+\.\d+\.\d+$/;
+
 /** `'<npm name>@<version>'` - the name may be scoped, so the version is after the LAST `@`. */
 const RELEASE_OVERRIDE = /^(.+)@([^@]+)$/;
 

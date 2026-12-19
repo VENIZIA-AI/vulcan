@@ -6,7 +6,9 @@ import { BoardAgentInfo } from './agent-info.ts';
 import { BoardTime } from './time.ts';
 
 const SENTENCE_END = /[.!?](\s|$)/;
+
 const NOW_MAX = 140;
+
 const RECENT_DEPLOYS = 3;
 
 /** What a work item card says beyond the flow itself. */

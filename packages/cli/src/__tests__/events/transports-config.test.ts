@@ -3,6 +3,7 @@ import { VulcanConfigSchema } from '../../config/index.ts';
 import { TransportCursor, TransportDestination } from '../../config/sections/events/transports.ts';
 
 const KEY = Buffer.alloc(32, 7).toString('base64');
+
 const PIN = 'a'.repeat(64);
 
 const EXAMPLE = [

@@ -14,6 +14,7 @@ import {
 export const TextSchema = z.string().trim().regex(OwnerConstants.LABEL_PATTERN, {
   message: 'one line of at most 80 characters, with no backtick, pipe or quote',
 });
+
 /** A language code such as `en` or `pt-BR`. */
 export const LanguageSchema = z.string().regex(OwnerConstants.LANGUAGE_PATTERN, {
   message: 'a language code such as en or pt-BR',
@@ -37,6 +38,7 @@ export const SectionSchema = choice({
   },
   set: OwnerSections.values(),
 });
+
 /** An enforcement level, one of `OwnerEnforcement`. */
 export const EnforceSchema = choice({
   isValid: (value) => {
@@ -44,18 +46,21 @@ export const EnforceSchema = choice({
   },
   set: OwnerEnforcement.values(),
 });
+
 const ToneSchema = choice({
   isValid: (value) => {
     return OwnerTones.isValid(value);
   },
   set: OwnerTones.values(),
 });
+
 const FormalitySchema = choice({
   isValid: (value) => {
     return OwnerFormalities.isValid(value);
   },
   set: OwnerFormalities.values(),
 });
+
 const DetailSchema = choice({
   isValid: (value) => {
     return OwnerDetails.isValid(value);
@@ -152,4 +157,5 @@ export const ProfileSchema = z.strictObject({
 });
 
 export type TOwnerLabelSet = z.output<typeof OwnerLabelSetSchema>;
+
 export type TProfile = z.output<typeof ProfileSchema>;

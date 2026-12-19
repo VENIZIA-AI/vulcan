@@ -6,6 +6,7 @@ import { OwnerProfile } from '../owner/profile.ts';
 import { ProjectTheme, SpecPage } from '../visualize/index.ts';
 
 const SCHEMA_FLAG = '--schema';
+
 const OUT_FLAG = '--out';
 
 /**

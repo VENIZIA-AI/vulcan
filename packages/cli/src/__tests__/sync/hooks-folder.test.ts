@@ -10,6 +10,7 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const FOLDER = '.agents/guard';
+
 const INSTALLED = 'node_modules/@venizia/vulcan';
 
 interface ISettings {

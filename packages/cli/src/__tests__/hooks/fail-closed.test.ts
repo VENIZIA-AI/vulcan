@@ -12,13 +12,14 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { GuardWrapper } from '../../agents/guard-wrapper.ts';
 import oldGuards from '../fixtures/claude-guards-0.5.0-18.json';
 import { fileToolEvent, toolEvent } from '../helpers/hook-event.helper.ts';
 import { REPAIRS } from '../helpers/repair-lines.helper.ts';
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
+
 const SHIPPED_SETTINGS = join(PACKAGE_ROOT, 'base', 'claude', 'settings.json');
 
 // Every test here starts bun processes (a hook, twice in some): its time is the machine's load, not a property
@@ -107,7 +108,7 @@ const runHook = (opts: {
     delete environment.CLAUDE_PROJECT_DIR;
   }
 
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: ['/bin/sh', '-c', opts.command],
     cwd: opts.root,
     env: environment,
@@ -133,6 +134,7 @@ const WRITE_INPUT = (path: string): string => {
 };
 
 const DENY = '"permissionDecision":"deny"';
+
 const ASK = '"permissionDecision":"ask"';
 
 /** A project with the real package installed. */

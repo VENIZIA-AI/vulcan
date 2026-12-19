@@ -19,12 +19,16 @@ import { IngestTokens } from '../ingest/tokens.ts';
 import { IngestUdpKey } from '../ingest/udp-key.ts';
 
 const CLI = join(import.meta.dir, '../../../cli/src/entry/cli.ts');
+
 /** More than one batch of a stream, and one event too long for a datagram, in characters of more than one byte. */
 const SHORT = 250;
+
 const LONG = 'é€𝄞'.repeat(900);
 
 const fronts: { stop: (force: boolean) => Promise<void> }[] = [];
+
 const databases: { close: () => void }[] = [];
+
 const shippers: { kill: () => void; exited: Promise<number> }[] = [];
 
 afterAll(async () => {
@@ -50,6 +54,7 @@ afterAll(async () => {
   await IngestServer.stop();
   await removeProjects();
 });
+
 setDefaultTimeout(60_000);
 
 const pair = await certificate();

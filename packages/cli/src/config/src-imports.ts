@@ -4,18 +4,29 @@ import { ConfigConstants } from './common/index.ts';
 import type { TCodemodResult } from './common/index.ts';
 
 const SOURCE_FILE = /\.(?:ts|tsx)$/;
+
 const DECLARATION_FILE = /\.d\.ts$/;
+
 const TSCONFIG_FILE = /^tsconfig[^/]*\.json$/;
+
 const ALIAS_IMPORT =
   /(?<![\w$.])(from\s+|import\(\s*|mock\.module\(\s*|import\s+)(['"])@\/([^'"]+)\2/g;
+
 const RELATIVE_IMPORT =
   /(?<![\w$.])(from\s+|import\(\s*|mock\.module\(\s*|import\s+)(['"])(\.{1,2}(?:\/[^'"]*)?)\2/g;
+
 const ALIAS_PATHS_ENTRY = /\s*"@\/\*"\s*:\s*\[[^\]]*\]\s*,?/;
+
 const EMPTY_PATHS = /\n[ \t]*"paths"\s*:\s*\{\s*\},?/;
+
 const ANY_PATHS = /"paths"\s*:/;
+
 const WITH_EXTENSION = /\.(?:ts|tsx|js|jsx|mjs|cjs|json)$/;
+
 const REGEX_PRECEDERS = '(,=:[!&|?{};';
+
 const COMPILER_OPTIONS = /("compilerOptions"\s*:\s*\{)/;
+
 const REWRITE_OPTION = 'rewriteRelativeImportExtensions';
 
 /**

@@ -1,4 +1,4 @@
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { OkfFrontmatter } from '../../spec/frontmatter.ts';
@@ -61,7 +61,7 @@ describe('OkfFrontmatter.split: time on a large file', () => {
 
   // A running regular expression cannot be stopped in its own process: the child's timeout is the time bound.
   const answerOf = (opts: { name: string }): string => {
-    return SpawnUtility.spawnSyncBounded({
+    return Spawn.syncBounded({
       cmd: [process.execPath, HELPER, opts.name],
       timeout: 5_000,
     }).stdout.toString();

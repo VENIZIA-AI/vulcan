@@ -15,6 +15,7 @@ interface IPatchedFile {
 }
 
 const HEADER = /^\*\*\* (Add|Update|Delete) File: (.+)$/;
+
 const MOVE = /^\*\*\* Move to: (.+)$/;
 
 export class CodexPatch {

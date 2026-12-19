@@ -13,8 +13,11 @@ import { FigureSvg } from './figure-svg.ts';
 type TState = TLifecycle['states'][number];
 
 const BOX_WIDTH = 148;
+
 const GAP = 104;
+
 const LEFT = 48;
+
 const LEVEL = 28;
 
 type TSide = 'top' | 'bottom';

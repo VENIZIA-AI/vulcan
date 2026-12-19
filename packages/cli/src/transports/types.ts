@@ -12,8 +12,11 @@ import type {
 } from './constants.ts';
 
 export type TTransportType = TConstValue<typeof TransportTypes>;
+
 export type TUdpFamily = TConstValue<typeof UdpFamilies>;
+
 export type TUdpCurve = TConstValue<typeof UdpCurves>;
+
 export type TUdpSealRefusal = TConstValue<typeof UdpSealRefusals>;
 
 /** How loud a finding about the transports is: it fails the doctor, warns, or is a note. */

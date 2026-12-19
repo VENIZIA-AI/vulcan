@@ -9,6 +9,7 @@ import { describe, expect, test } from 'bun:test';
 import { IGNIS_ROOT } from '../helpers/ignis-root.helper.ts';
 
 const REPOSITORY_ROOT = IGNIS_ROOT;
+
 // Atlas's page moved with atlas: IGNIS's extension page is a pointer now, VULCAN's atlas tools reference quotes the ids.
 const EXTENSION_PAGE = join(
   __dirname,

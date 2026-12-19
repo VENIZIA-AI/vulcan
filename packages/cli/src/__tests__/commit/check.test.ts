@@ -8,6 +8,7 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const SIGNED = 'fix(sync): a thing\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n';
+
 const CLEAN = 'fix(sync): a thing\n\nCo-authored-by: Jane Doe <jane@example.dev>\n';
 
 /** A project whose manifest has the `commit.message` block `vulcan project sync` writes. */

@@ -6,9 +6,13 @@ import { StderrLogger } from '@venizia/vulcan-okf';
 import type { TSkillSource } from '#src/common/types';
 
 const SKILL_FILE = 'SKILL.md';
+
 const SHIPPED_DIRECTORY = join('node_modules', '@venizia', 'vulcan', 'base', 'skills');
+
 const PROJECT_DIRECTORY = join('.agents', 'skills');
+
 const USE_WHEN = /\bUse when\s+/i;
+
 const FALLBACK_MAX = 160;
 
 /** The skill folders of `directory`; none when it is missing, a file or not readable (doctor reports the folder). */

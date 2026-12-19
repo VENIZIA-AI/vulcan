@@ -10,8 +10,11 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const FIXTURES = join(import.meta.dir, '..', 'fixtures');
+
 const BACKEND = `file:${join(FIXTURES, 'preset-backend')}`;
+
 const FRONTEND = `file:${join(FIXTURES, 'preset-frontend')}`;
+
 const ENV = { VULCAN_NO_INSTALL: '1' };
 
 describe('LayoutFolder.layoutFolderProblem', () => {

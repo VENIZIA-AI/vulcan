@@ -1,6 +1,6 @@
 import {
   BaseService,
-  BindingKeys,
+  BindingKey,
   BindingNamespaces,
   BindingScopes,
   CoreBindings,
@@ -22,7 +22,7 @@ const logger = LoggerFactory.getLogger(['board']);
  */
 @service({ scope: BindingScopes.SINGLETON })
 export class BoardOpenFileService extends BaseService {
-  static readonly KEY = BindingKeys.build<BoardOpenFileService>({
+  static readonly KEY = BindingKey.build<BoardOpenFileService>({
     namespace: BindingNamespaces.SERVICE,
     key: BoardOpenFileService.name,
   });

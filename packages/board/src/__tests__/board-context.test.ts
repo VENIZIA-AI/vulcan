@@ -6,6 +6,7 @@ import { line } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
 import { BoardTestPage } from './board-page.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
+
 /** A browser test loads the page, waits for it to start and for each click to land: more than the default five seconds. */
 const BROWSER_MS = 30_000;
 
@@ -14,7 +15,9 @@ afterAll(() => {
 });
 
 const BASE = Date.now() - 120 * 60_000;
+
 const ME = 'agent-a-1';
+
 const CONTEXT =
   'The board shows a flow as a title and little else. This adds what the flow is and what is left, so a reader needs no other page. The fold is done; the page and the docs are left.';
 

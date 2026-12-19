@@ -17,8 +17,11 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const KEY = 'ACME';
+
 const NOW = Date.parse('2026-12-01T00:00:00.000Z');
+
 const DAY = 86_400_000;
+
 const LIMITS = { maxBytes: 20_000, maxAgeDays: 30 };
 
 const put = (root: string, file: string, value: unknown): void => {

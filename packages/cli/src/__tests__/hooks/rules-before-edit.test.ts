@@ -9,6 +9,7 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const MANIFEST = '.agents/local/vulcan.manifest.json';
+
 const STORE = '.agents/local/vulz.db';
 
 /** A project whose manifest says what `vulcan project sync` writes for the events log. */
@@ -36,6 +37,7 @@ const edit = (opts: {
 };
 
 const serverLine = expect.stringMatching(/rules search "service class code" --get 3/);
+
 const reactLine = expect.stringMatching(/rules search "react component hook" --get 3/);
 
 describe('RulesBeforeEdit.decide: the first edit of a kind in a session gets one line', () => {

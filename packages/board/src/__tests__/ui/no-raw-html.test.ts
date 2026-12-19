@@ -3,9 +3,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const UI = join(import.meta.dir, '..', '..', 'ui');
+
 /** What puts text into the page as markup or as code: any of these on event text would run it. */
 const RAW_HTML =
   /dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|setHTMLUnsafe|srcDoc|createContextualFragment|parseFromString|document\.write|\beval\s*\(|\bFunction\s*\(/;
+
 /**
  * A link or a source built from data: React blocks only a `javascript:` address, not every other one data can hold. The
  * value of these attributes is a text or goes through `BoardURL.safe`, which lets only an `https://` address pass.

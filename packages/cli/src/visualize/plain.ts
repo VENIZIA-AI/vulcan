@@ -1,5 +1,6 @@
 /** The most words a sentence has before the page warns: a long sentence holds more than one idea. */
 const MAX_WORDS = 30;
+
 /** Fields that are not prose: code, links, colours and the owner's own labels. */
 const NOT_PROSE = new Set([
   'lines',

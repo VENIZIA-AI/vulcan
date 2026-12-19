@@ -6,7 +6,9 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const BROKEN = { checks: ['nope'], imports: { 'src/*': './src/*.js' } };
+
 const CHECK_ISSUE = 'checks.0 "nope" is not a key of scripts';
+
 const IMPORT_ISSUE = 'imports.src/* "src/*" is not a subpath import: a key starts with #';
 
 const locate = (opts: { app: object; lib: object }) => {

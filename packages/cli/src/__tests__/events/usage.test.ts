@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { FlowFold } from '../../events/fold/fold.ts';
 import { FlowTokens } from '../../events/fold/tokens.ts';
 import { RecordValue } from '../../common/record.ts';
@@ -20,9 +20,13 @@ import { wire } from './wire.helper.ts';
 afterAll(removeProjects);
 
 const FLOW = 'VULZ-ACME-1';
+
 const ACTOR = 'pnt-vulcan-1';
+
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
+
 const BRANCH = `feat/${FLOW}-sign-in`;
+
 const HOOKS = join(import.meta.dir, '..', '..', '..', 'base', 'hooks');
 
 interface ICounts {
@@ -541,7 +545,7 @@ describe('the hooks that record', () => {
   };
 
   const run = (opts: { script: string; root: string; input: unknown }) => {
-    return SpawnUtility.spawnSyncBounded({
+    return Spawn.syncBounded({
       cmd: [process.execPath, join(HOOKS, opts.script)],
       cwd: opts.root,
       env: { ...process.env, CLAUDE_PROJECT_DIR: opts.root, VULCAN_ACTOR: ACTOR },

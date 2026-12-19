@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { AntigravityTools } from '../../hooks/guard-tools.ts';
 import { GuardInput, GuardTools, ToolVerdict } from '../../hooks/guard-pipeline/index.ts';
 import type { IGuardPolicy } from '../../hooks/index.ts';
@@ -12,7 +12,9 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
+
 const SUPERVISOR = join(PACKAGE_ROOT, 'base', 'hooks', 'antigravity-guards.ts');
+
 const GUARD = join(PACKAGE_ROOT, 'base', 'hooks', 'guard.ts');
 
 const POLICY: IGuardPolicy = {
@@ -57,7 +59,7 @@ const answerOf = (opts: {
   root: string;
   env?: Record<string, string>;
 }): { decision?: string; reason?: string; code: number | null } => {
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: [process.execPath, opts.script ?? SUPERVISOR, ...(opts.args ?? [])],
     cwd: opts.root,
     env: { ...process.env, ...opts.env },

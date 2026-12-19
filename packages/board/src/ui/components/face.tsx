@@ -75,7 +75,9 @@ const SHAPES: Record<string, IShape> = {
 
 /** One solid colour per agent, from a fixed palette: yellow, red, green, blue, purple, pink. */
 const COLORS = ['#F5B83D', '#EF5B3A', '#8FD16F', '#5BB6E8', '#B28DE0', '#F28DB2'];
+
 const SLEEP_COLOR = '#8E8FA3';
+
 const CHEEK = '#FF8A80';
 
 const Eyes = (props: { shape: IShape; state: TAgentStatus }) => {

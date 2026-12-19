@@ -6,10 +6,13 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
+
 setDefaultTimeout(30_000);
 
 const A = 'VULZ-ACME-1';
+
 const BEFORE_RANGE = '1969-12-31T23:59:59.999Z';
+
 const NOW = Date.now();
 
 const ago = (minutes: number): string => {
@@ -175,6 +178,7 @@ describe('a statement with a time out of range may refuse a commit, never open o
 });
 
 const BAD = '+010000-01-01T00:00:00.000Z';
+
 const LATE = '9999-06-01T00:00:00.000Z';
 
 const flowText = (opts: {

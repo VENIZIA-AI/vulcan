@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
 const SCRIPT = join(ROOT, 'scripts', 'checks', 'check-project-names.ts');
@@ -15,7 +15,7 @@ afterAll(() => {
 });
 
 const run = (opts: { root: string }) => {
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: [process.execPath, SCRIPT, '--root', opts.root],
     stdout: 'pipe',
     stderr: 'pipe',

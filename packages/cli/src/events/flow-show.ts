@@ -13,7 +13,9 @@ import { EventStoreError } from './store-error.ts';
 import { EventStore } from './store.ts';
 
 const DEFAULT_EVENTS = 10;
+
 const NEAREST = 5;
+
 /** A flow id of any project, numbered or temporary: its key. */
 const FOREIGN_ID = /^VULZ-([A-Z0-9]{2,8})-/;
 

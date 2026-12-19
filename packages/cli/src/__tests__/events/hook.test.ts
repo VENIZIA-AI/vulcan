@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { EventHook, EventLog, EventStore, VulzLogger } from '../../events/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { RulesLookups } from '../../rules/common/index.ts';
@@ -11,6 +11,7 @@ import { wire } from './wire.helper.ts';
 afterAll(removeProjects);
 
 const SCRIPT = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'event.ts');
+
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
 
 const project = (opts: { events?: object; files?: Record<string, string> }): string => {
@@ -386,7 +387,7 @@ describe('EventHook.run', () => {
 
 describe('the hook script', () => {
   const run = (opts: { root: string; input: string; env?: Record<string, string> }) => {
-    return SpawnUtility.spawnSyncBounded({
+    return Spawn.syncBounded({
       cmd: [process.execPath, SCRIPT],
       cwd: opts.root,
       env: { ...process.env, CLAUDE_PROJECT_DIR: opts.root, VULCAN_ACTOR: 'a-1', ...opts.env },

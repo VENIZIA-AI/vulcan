@@ -35,6 +35,7 @@ const CHANGES_FOLDER = new Set(['cd', 'pushd']);
 
 /** Variables and options that name a repository or work tree other than the folder: the commit's place cannot be told from the line. */
 const PLACE_VARIABLE = /^(?:GIT_DIR|GIT_WORK_TREE)=/;
+
 const PLACE_OPTION = /^--(?:git-dir|work-tree)(?:=|$)/;
 
 /** `gh pr merge --auto` and `glab mr merge --when-pipeline-succeeds` only ask for a merge later: nothing is merged yet. */

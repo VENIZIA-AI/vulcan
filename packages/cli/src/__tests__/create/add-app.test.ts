@@ -20,10 +20,15 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const FIXTURES = join(import.meta.dir, '..', 'fixtures');
+
 const BACKEND_PATH = join(FIXTURES, 'preset-backend');
+
 const FRONTEND_PATH = join(FIXTURES, 'preset-frontend');
+
 const BACKEND = `file:${BACKEND_PATH}`;
+
 const FRONTEND = `file:${FRONTEND_PATH}`;
+
 const ENV = { VULCAN_NO_INSTALL: '1' };
 
 const monorepo = (opts: { backend?: string } = {}): string => {

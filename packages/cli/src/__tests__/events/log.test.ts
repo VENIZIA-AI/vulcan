@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import {
   EventActor,
   EventActorNames,
@@ -1071,5 +1071,5 @@ describe('EventActor', () => {
 });
 
 test('git is available to the tests that need it', () => {
-  expect(SpawnUtility.spawnSyncBounded({ cmd: ['git', '--version'], cwd: '.' }).exitCode).toBe(0);
+  expect(Spawn.syncBounded({ cmd: ['git', '--version'], cwd: '.' }).exitCode).toBe(0);
 });

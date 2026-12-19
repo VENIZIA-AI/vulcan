@@ -11,9 +11,13 @@ import type { IMigrationPlan, IMigrationResult, IMigrationStep } from './plan.ts
 import { MigrateReport } from './report.ts';
 
 const DEVZ_TIMEOUT_MS = 10 * 60 * 1000;
+
 const LIST_TIMEOUT_MS = 30_000;
+
 const NOT_REVERSIBLE_EXIT = 2;
+
 const NOT_REVERSIBLE_TEXT = 'not reversible';
+
 const OUTPUT_LINES_MAX = 30;
 
 class CodemodStatuses {

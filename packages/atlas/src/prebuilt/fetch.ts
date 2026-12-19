@@ -38,8 +38,11 @@ export interface IPrebuiltMiss {
 }
 
 const GITHUB_API = 'https://api.github.com';
+
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+
 const JSON_ACCEPT = 'application/vnd.github+json';
+
 const BINARY_ACCEPT = 'application/octet-stream';
 
 /** The API host. A test points `VULCAN_GITHUB_API_URL` at a local fake; no source or manifest can. */

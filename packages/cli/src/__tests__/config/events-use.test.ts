@@ -5,6 +5,7 @@ import { ConfigEventsUse } from '../../config/events-use.ts';
 import { WorkspaceDocs } from '../../create/workspace-docs.ts';
 
 const CONFIG = '.configs/vulcan.config.mts';
+
 const BOARD = '.configs/vulcan/board.mts';
 
 const run = (opts: { files: Record<string, string>; isReverse?: boolean }) => {

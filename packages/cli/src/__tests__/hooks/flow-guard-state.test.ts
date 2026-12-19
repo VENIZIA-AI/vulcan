@@ -9,9 +9,13 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const FLOW = 'VULZ-ACME-1';
+
 const ACTOR = 'pnt-vulcan-1';
+
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
+
 const PASS: TFlowState[] = ['doing', 'ask'];
+
 const REFUSE: TFlowState[] = ['todo', 'waiting', 'done', 'dropped'];
 
 const project = (manifest?: string): string => {

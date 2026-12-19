@@ -80,16 +80,19 @@ const S13: IItem[] = [
   },
   { section: 'Added', id: 'a-note' },
 ];
+
 const S14: IItem[] = [
   ...S13,
   { section: 'Deprecated', id: 'old-flag', packages: '@a/kernel', block: block({ n: 2 }) },
   { section: 'Breaking', id: 'web-thing', packages: '@a/web', block: block({ n: 3 }) },
 ];
+
 const S15: IItem[] = [
   ...S14,
   { section: 'Breaking', id: 'temp-item', packages: '@a/kernel', block: block({ n: 4 }) },
   { section: 'Breaking', id: 'late-item', packages: '@a/kernel', block: block({ n: 5 }) },
 ];
+
 const S16: IItem[] = [
   {
     section: 'Breaking',

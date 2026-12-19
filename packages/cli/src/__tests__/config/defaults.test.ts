@@ -12,9 +12,11 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const [BASE] = ConfigLayers.shipped({ packs: [] }).layers;
+
 const [, PACK] = ConfigLayers.shipped({ packs: ['venizia'] }).layers;
 
 const PERMISSIONS = z.object({ allow: z.array(z.string()), deny: z.array(z.string()).optional() });
+
 const SHIPPED_SCHEMA = z.object({
   claude: z.object({ settings: z.object({ permissions: PERMISSIONS }) }),
   digest: z.object({ oftenDropped: z.array(z.string()) }).optional(),
@@ -36,6 +38,7 @@ const shippedOf = (opts: { value: unknown }) => {
 };
 
 const base = shippedOf({ value: BASE?.value });
+
 const pack = shippedOf({ value: PACK?.value });
 
 const project = (config: string): string => {

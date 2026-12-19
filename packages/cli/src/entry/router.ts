@@ -6,6 +6,7 @@ import { ExitCodes, VulcanCommands } from '../common/index.ts';
 import { PipedInputRefusal } from '../ui/keyboard.ts';
 
 const HELP_ALIASES = new Set(['--help', '-h']);
+
 const VERSION_ALIASES = new Set(['--version', '-v']);
 
 /** The command name an argv asks for: no argument or a help flag means help. */

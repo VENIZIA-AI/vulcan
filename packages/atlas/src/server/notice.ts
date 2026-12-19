@@ -19,7 +19,9 @@ export interface ISourceNotice {
 }
 
 const NAMES_MAX = 6;
+
 const DEFAULT_RETRY_SECONDS = 30;
+
 const MIN_RETRY_SECONDS = 5;
 
 const secondsOf = (opts: { milliseconds: number }): IDuration => {

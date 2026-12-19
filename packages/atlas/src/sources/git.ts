@@ -8,9 +8,12 @@ import { VulcanError } from '@venizia/vulcan-okf';
 import type { IRemoteRef } from './common/index.ts';
 
 const GIT_BUFFER = 64 * 1024 * 1024;
+
 /** A commit named by its hash: all 40 characters, or the 7 or more git abbreviates it to. */
 const COMMIT_SHA = /^[0-9a-f]{7,40}$/;
+
 const FULL_SHA_LENGTH = 40;
+
 const TAGS_FINGERPRINT_LENGTH = 16;
 
 export class GitRepository {

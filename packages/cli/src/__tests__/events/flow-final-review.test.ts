@@ -20,12 +20,17 @@ import { runCli } from '../helpers/run.helper.ts';
 import { wire } from './wire.helper.ts';
 
 afterAll(removeProjects);
+
 setDefaultTimeout(30_000);
 
 const DAY = 24 * 60 * 60 * 1000;
+
 const NOW = Date.now();
+
 const A = 'VULZ-ACME-1';
+
 const B = 'VULZ-ACME-2';
+
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
 
 const project = (): string => {

@@ -2,7 +2,9 @@ import { CommandScopes } from './scopes.ts';
 import type { IUsage } from './table.ts';
 
 const WIDTH = 100;
+
 const USAGE_INDENT = '  ';
+
 /** The indent of a usage's further lines and of its description. */
 const INDENT = '      ';
 

@@ -13,11 +13,14 @@ const PROJECT = {
     "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
+
 const TEMPLATE = readFileSync(
   join(BASE_DIRECTORY, AgentConstants.GUARD_EXTENSION_TEMPLATE),
   'utf8',
 );
+
 const OMP = '.omp/hooks/pre/vulcan-guards.ts';
+
 const PI = '.pi/extensions/vulcan-guards.ts';
 
 const sync = (opts: { root: string; agents: string }) => {

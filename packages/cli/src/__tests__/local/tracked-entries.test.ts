@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { chmodSync, existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { GitQueries } from '../../hooks/git-queries.ts';
 import { AutoCleanRun } from '../../local/auto-clean-run.ts';
 import { TrackedEntries as Check } from '../../local/tracked-entries.ts';
@@ -10,6 +10,7 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 /** Made-up home and templates: neither git of this test nor of the code under test reads the user's own configuration. */
 const HOME = createProject({ files: { 'templates/.keep': '' } });
+
 const OWN_ENV: Record<string, string> = {
   HOME,
   XDG_CONFIG_HOME: HOME,
@@ -18,6 +19,7 @@ const OWN_ENV: Record<string, string> = {
   GIT_CONFIG_NOSYSTEM: '1',
   GIT_TERMINAL_PROMPT: '0',
 };
+
 const before = new Map(
   Object.keys(OWN_ENV).map((name) => {
     return [name, process.env[name]];
@@ -42,7 +44,7 @@ afterAll(async () => {
 });
 
 const git = (opts: { cwd: string; args: string[] }): string => {
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: ['git', '-c', 'core.hooksPath=/dev/null', ...opts.args],
     cwd: opts.cwd,
     env: GitTestEnv.of({ home: HOME }),

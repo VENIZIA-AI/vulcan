@@ -10,9 +10,13 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const FIXTURES = join(import.meta.dir, '..', 'fixtures');
+
 const WITH_SHARED = `file:${join(FIXTURES, 'preset-with-shared')}`;
+
 const WITH_LIB = `file:${join(FIXTURES, 'preset-with-lib')}`;
+
 const FRONTEND = `file:${join(FIXTURES, 'preset-frontend')}`;
+
 const ENV = { VULCAN_NO_INSTALL: '1' };
 
 const initFrom = (opts: { preset: string; args: string[] }): string => {

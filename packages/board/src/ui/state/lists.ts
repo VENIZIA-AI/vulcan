@@ -26,6 +26,7 @@ export const TAB_STATES: Record<TBoardTab, string[]> = {
   todo: [BoardStates.TODO],
   done: [BoardStates.DONE, BoardStates.DROPPED],
 };
+
 export const TAB_LABELS: Record<TBoardTab, string> = {
   running: 'tab.running',
   paused: 'tab.paused',
@@ -77,6 +78,7 @@ export interface INeedRow {
 }
 
 const TICKER_ACTIONS = new Set(['merge', 'release', 'msg', 'commit', 'pr', 'decision']);
+
 const TICKER_LINES = 14;
 
 /** The lists the panes draw from the flows: the work rows, what waits on the owner, and the latest lines. */

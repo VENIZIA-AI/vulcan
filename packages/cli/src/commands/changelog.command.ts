@@ -3,7 +3,9 @@ import type { ICommandContext } from '../common/index.ts';
 import { runXCommand } from './x.command.ts';
 
 const SUBCOMMAND = 'check';
+
 const NOTES = 'notes';
+
 const USAGE = `usage: vulcan check changelog [--history --base <ref>] | vulcan migrate notes --version <X.Y.Z> [--migration]`;
 
 /**

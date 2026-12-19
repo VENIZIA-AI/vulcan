@@ -18,7 +18,9 @@ const VALUE_FLAGS = new Set([
   '--source',
   '--cache-dir',
 ]);
+
 const SWITCH_FLAGS = new Set(['--no-prebuilt']);
+
 const FORMATS = new Set(['md', 'json']);
 
 interface IParsed {

@@ -1,7 +1,8 @@
 # Lint and format the packages.
 
-# Each package lints itself, from its own .configs/lints/ and with its own tools (its node_modules/.bin); `bun fmt` formats with the root bunfig.toml.
-# oxlint owns the rules it has a port of, ESLint runs the house rules (houseConfigs of @venizia/dev-configs), bun fmt formats.
+# Each package lints itself, from its own .configs/linters/lint.toml, and formats with the repository's
+# .configs/formatters/fmt.toml (make/lint-names.mk). `bun lint` runs oxlint's rules, type-aware ones and the house rules
+# included, and `bun fmt` formats.
 LINT_PKG_TARGETS := $(addprefix lint-,$(PACKAGES))
 FIX_PKG_TARGETS := $(addprefix lint-fix-,$(PACKAGES))
 TYPECHECK_PKG_TARGETS := $(addprefix typecheck-,$(PACKAGES))
@@ -41,17 +42,16 @@ $(TYPECHECK_PKG_TARGETS): typecheck-%:
 	@$(MAKE) --no-print-directory -C packages/$* typecheck
 
 # The wiki is a project of its own (docs/wiki, its own lockfile, outside the workspace) linted with the rules of the
-# other two wikis: oxlint owns the rules, ESLint runs the house rules (its naming rule skips site/, which spells the
-# keys the VitePress theme API reads). The shared theme folder (site/.vitepress/theme/shared) is canonical here, so
-# it is linted here, at its source, and the other wikis copy it unedited. Its dependencies are installed first.
-WIKI_LINT := cd docs/wiki && bun install --frozen-lockfile --silent && node_modules/.bin/oxlint -c .configs/lints/oxlint.config.mts
+# other two wikis. The shared theme folder (site/.vitepress/theme/shared) is canonical here, so it is linted here, at its
+# source, and the other wikis copy it unedited. Its dependencies are installed first; the formatter covers it from the root.
+WIKI_LINT = cd docs/wiki && bun install --frozen-lockfile --silent && $(BUN_LINT)
 
 lint-wiki:
 	@echo "lint: docs/wiki"
-	@$(WIKI_LINT) --deny-warnings . && node_modules/.bin/eslint -c .configs/lints/eslint.config.mjs .
+	@$(WIKI_LINT) --max-warnings=0 .
 
 lint-fix-wiki:
-	@$(WIKI_LINT) --fix . && node_modules/.bin/eslint -c .configs/lints/eslint.config.mjs --fix .
+	@$(WIKI_LINT) --fix .
 
 # The root scripts/ is not a workspace member: it type-checks with its own tsconfig.
 lint-scripts:
@@ -59,13 +59,12 @@ lint-scripts:
 	@bun check --no-pretty -p scripts/tsconfig.json
 
 # Everything outside packages/ (the root files, scripts/, docs/, .github/, .agents/): the packages
-# format themselves. The same globs as a package, from make/fmt.mk.
+# format themselves (`packages/**` is in `ignorePatterns` of .configs/formatters/fmt.toml).
 include make/fmt.mk
-ROOT_FMT_IGNORE := --ignore-pattern 'packages/**' $(FMT_IGNORE)
 
 lint-files:
 	@echo "lint: root files"
-	@bun fmt $(BUN_FMT_FLAGS) --check $(FMT_GLOB) $(ROOT_FMT_IGNORE)
+	@$(BUN_FMT) --check
 
 # Project Contract v1, V1: VULCAN's shipped source names no project.
 command-forms-check:
@@ -112,4 +111,4 @@ wiki-shared-check:
 	@bun scripts/wiki-shared/check.ts $(or $(ARGS),--remote)
 
 fmt-files:
-	@bun fmt $(BUN_FMT_FLAGS) $(FMT_GLOB) $(ROOT_FMT_IGNORE)
+	@$(BUN_FMT)

@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { EventLog, EventStore, FlowState, PromptContext, VulzLogger } from '../../events/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { wire } from './wire.helper.ts';
@@ -8,9 +8,13 @@ import { wire } from './wire.helper.ts';
 afterAll(removeProjects);
 
 const T0 = Date.parse('2026-11-23T09:00:00Z');
+
 const FLOW = 'VULZ-ACME-1';
+
 const ACTOR = 'pnt-vulcan-1';
+
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
+
 const HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'board-context.ts');
 
 const project = (
@@ -213,7 +217,7 @@ describe('the prompt context block', () => {
     const root = project({ at: Date.now() });
 
     const run = (stdin: string) => {
-      return SpawnUtility.spawnSyncBounded({
+      return Spawn.syncBounded({
         cmd: [process.execPath, HOOK],
         cwd: root,
         env: { ...process.env, CLAUDE_PROJECT_DIR: root, VULCAN_ACTOR: ACTOR },

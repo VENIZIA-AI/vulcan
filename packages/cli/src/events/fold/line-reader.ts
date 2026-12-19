@@ -10,10 +10,14 @@ import { FlowActions, FlowFoldConstants, FlowOutcomes } from './constants.ts';
 import type { IFlowActivity, IFlowAgent, IFlowEvent } from './types.ts';
 
 const PR_NUMBER = /^#?(\d+)$/;
+
 /** A `pr` line with this ref says the pull request was merged: `--ref merged:12`. */
 const MERGED_REF = /^merged:#?(\d+)$/;
+
 const SHORT_SHA = 7;
+
 const TO_PREFIX = 'to:';
+
 const FROM_PREFIX = 'from:';
 
 /** What one line of the event log says: the line the page draws for it, and what it tells of its agent. Pure, like `FlowFold`. */

@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { BaseApplication } from '@venizia/ignis';
 import type { IApplicationInfo } from '@venizia/ignis';
 import { LoggerFactory } from '@venizia/ignis-helpers';
+import { DurationUnits, SizeUnits } from '@venizia/ignis-helpers/common';
 import { BoardServe, VULCAN_VERSION } from '@venizia/vulcan/board';
 import type { EventStore } from '@venizia/vulcan/ingest';
 import { IngestBindings } from './bindings.ts';
@@ -50,9 +51,9 @@ export class IngestApplication extends BaseApplication {
         port: opts.port,
         path: { base: opts.base, isStrict: false },
         server: {
-          idleTimeout: IngestConstants.IDLE_S,
-          maxRequestBodySize: IngestConstants.MAX_BODY_BYTES,
-          shutdownTimeout: IngestConstants.STOP_MS,
+          idleTimeout: { value: IngestConstants.IDLE_S, unit: DurationUnits.SECOND },
+          maxRequestBodySize: { value: IngestConstants.MAX_BODY_BYTES, unit: SizeUnits.BYTE },
+          shutdownTimeout: { value: IngestConstants.STOP_MS, unit: DurationUnits.MILLISECOND },
         },
       },
     });

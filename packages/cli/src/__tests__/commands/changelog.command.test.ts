@@ -8,6 +8,7 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const atlasBin = ToolRunner.resolveBin({ name: VulcanTools.ATLAS });
+
 const BREAKING_ENTRY = `---
 title: Removes a helper
 packages: ['@a/kernel']
@@ -17,6 +18,7 @@ packages: ['@a/kernel']
 
 <Badge type="warning" text="Breaking Change" />
 `;
+
 const CONFIG = `export default { project: { packages: [{ dir: 'kernel', name: '@a/kernel' }] }, knowledge: { bundle: '.agents/knowledge', changelogs: 'changes', migrationFrom: '2026-11-13' } };
 `;
 

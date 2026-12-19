@@ -1,4 +1,4 @@
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { GitQueries } from '../../hooks/git-queries.ts';
 
 export class GitTestEnv {
@@ -37,7 +37,7 @@ const GIT_ENV = GitTestEnv.of();
 
 /** Runs `git args` in `cwd`; throws with git's own message when it fails. */
 export const git = (opts: { cwd: string; args: string[] }): string => {
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: ['git', ...opts.args],
     cwd: opts.cwd,
     env: GIT_ENV,

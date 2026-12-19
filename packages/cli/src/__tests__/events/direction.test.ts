@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { join, resolve } from 'node:path';
 
 const SRC = join(import.meta.dir, '..', '..');
+
 const EVENTS = join(SRC, 'events');
 
 /** Every module specifier a file imports or re-exports, the `import type` ones included. */

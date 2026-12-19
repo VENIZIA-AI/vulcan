@@ -189,7 +189,7 @@ The complete, generated list of ARDOR exports is `ardor/.agents/knowledge/refere
 
 | Need | Use | Entry |
 |---|---|---|
-| assert a rejection, spawn a process, a repo-local tmp folder | `RejectionUtility`, `SpawnUtility`, `RepoTmp` | `@venizia/dev-configs/testing` (source `ignis/packages/dev-configs/src/testing/`) |
+| assert a rejection, spawn a process, a repo-local tmp folder | `Rejection`, `Spawn`, `RepoTmp` | `@venizia/dev-configs/testing` (source `ignis/packages/dev-configs/src/testing/`) |
 | set an env value for a test | `AppEnvs.set(key, value)` | `@venizia/ignis-helpers` |
 
 ## 10. Already enforced by lint (the mechanical part of this index)

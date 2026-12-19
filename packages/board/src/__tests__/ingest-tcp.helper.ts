@@ -13,19 +13,26 @@ import { IngestTcp } from '../ingest/tcp.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
 
 export const A = 'aaaaaaaaaaaaaaaa';
+
 export const B = 'bbbbbbbbbbbbbbbb';
+
 const made = await certificate();
+
 // A folder of its own: the test files share this module, and each removes the projects the others made.
 const own = mkdtempSync(join(tmpdir(), 'ingest-tcp-'));
 
 copyFileSync(join(made.dir, 'c.pem'), join(own, 'c.pem'));
+
 copyFileSync(join(made.dir, 'k.pem'), join(own, 'k.pem'));
+
 process.on('exit', () => {
   return rmSync(own, { recursive: true, force: true });
 });
 
 export const pair = { ...made, dir: own };
+
 const listening: IngestTcp[] = [];
+
 const sockets: TLSSocket[] = [];
 
 export const cleanUp = async (): Promise<void> => {

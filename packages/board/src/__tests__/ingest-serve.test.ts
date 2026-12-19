@@ -15,9 +15,11 @@ import { IngestServer } from '../ingest/server.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
 
 const CLI = join(import.meta.dir, '../entry/cli.ts');
+
 const A = 'aaaaaaaaaaaaaaaa';
 
 afterAll(removeProjects);
+
 afterEach(() => {
   return IngestServer.stop();
 });

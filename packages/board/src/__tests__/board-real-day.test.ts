@@ -6,6 +6,7 @@ import { BoardTestPage } from './board-page.helper.ts';
 import { REAL_DAY, realDayData } from './real-day.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
+
 /** A browser test loads the page, waits for it to start and for each click to land: more than the default five seconds. */
 const BROWSER_MS = 30_000;
 

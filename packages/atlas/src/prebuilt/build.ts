@@ -20,6 +20,7 @@ export interface IBuiltPair {
 }
 
 const REPOSITORY_NAME = /^[\w.-]+\/[\w.-]+$/;
+
 const GITHUB_REMOTE = /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/;
 
 /** HEAD, or `commit` when one is named; a name that is not a commit of this repository is refused. */

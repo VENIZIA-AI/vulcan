@@ -6,7 +6,7 @@ import { AtlasConstants } from '#src/common/index';
 import { Envelope, IndexPair, PrebuiltKeys } from '#src/prebuilt/index';
 import { GitRepository } from '#src/sources/git';
 import { SourceResolver } from '#src/sources/index';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { payloadOf, rowsOf } from './pair.helper.ts';
 import {
   commitAll,
@@ -177,7 +177,7 @@ describe('atlas index: build and sign the index of HEAD (C5)', () => {
     const { work, out } = checkout();
 
     const run = (opts: { env: Record<string, string> }) => {
-      return SpawnUtility.spawnSyncBounded({
+      return Spawn.syncBounded({
         cmd: [
           process.execPath,
           join(PACKAGE_ROOT, 'src/cli/main.ts'),

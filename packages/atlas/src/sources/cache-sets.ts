@@ -24,8 +24,10 @@ import { GitRepository } from './git.ts';
 
 /** A source's newest SHAs the cache keeps - each one a checkout and an index - so it never grows unbounded. */
 const KEPT_SHAS = 3;
+
 /** The `refs/ref-*` files the cache keeps, the newest served first: each one holds a SHA out of pruning. */
 const KEPT_REFS = 5;
+
 /** `refs/ref-<ref>` holds the SHA last served for that ref: an offline start stays on its ref. */
 const REFS = 'refs';
 

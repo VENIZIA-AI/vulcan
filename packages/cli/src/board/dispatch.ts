@@ -9,6 +9,7 @@ import { RecordValue } from '../common/record.ts';
 
 /** The package that holds the board; the cli never imports it, so it runs it as a child process. */
 const PACKAGE = '@venizia/vulcan-board';
+
 const BIN = 'vulcan-board';
 
 /**

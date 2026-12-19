@@ -25,10 +25,15 @@ import { ProjectScaffold } from '../init/scaffold.ts';
 import { ProjectRules, RuleIdsCodemod, RulesTreeCodemod } from '../rules/index.ts';
 
 const EFFECTIVE_FLAG = '--effective';
+
 const DIFF_FLAG = '--diff';
+
 const FORMAT_SUBCOMMAND = 'format';
+
 const CODEMOD_SUBCOMMAND = 'codemod';
+
 const CHECK_FLAG = '--check';
+
 const CODEMOD_NAMES: readonly string[] = [
   ConfigCodemod.NAME,
   ConfigTypeNames.NAME,

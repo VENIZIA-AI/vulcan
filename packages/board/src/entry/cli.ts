@@ -14,4 +14,5 @@ const run = async (): Promise<number> => {
 };
 
 const result = await run();
+
 process.exit(result);

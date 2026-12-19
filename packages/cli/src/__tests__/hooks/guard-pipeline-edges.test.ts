@@ -18,6 +18,7 @@ import { NOT_REPAIRS, REPAIRS } from '../helpers/repair-lines.helper.ts';
 afterAll(removeProjects);
 
 const GUARD = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'guard.ts');
+
 const MANIFEST = '.agents/local/vulcan.manifest.json';
 
 const claude = (opts: { command: string; root: string }) => {

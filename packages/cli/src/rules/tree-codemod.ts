@@ -4,22 +4,34 @@ import { RuleConstants } from './common/constants.ts';
 import { ProjectRules } from './project.ts';
 
 const AGENTS_FILE = 'AGENTS.md';
+
 const TITLE_MAX = 60;
+
 const DESCRIPTION_MAX = 160;
+
 const DEFAULT_TOPIC = 'general';
+
 const README_FILE = `${ProjectRules.FOLDER}/README.md`;
+
 const STALE_BASE_FILE = 'base/rules.md';
+
 /** The three lines `project init` wrote under the title of `.agents/rules.md` before the tree: VULCAN's own text, not the owner's. */
 const TEMPLATE_INTRO = new Set([
   "The base rules ship with VULCAN (`node_modules/@venizia/vulcan/base/rules.md`). Add this project's",
   'own rules below with bare IDs (`W-01`, `C-19`, ...). Base IDs carry the `V-` namespace (`V-W-01`),',
   'so the two never collide; never give a project rule a `V-` ID.',
 ]);
+
 const ABBREVIATIONS = ['e.g.', 'i.e.', 'etc.', 'vs.'];
+
 const CONTENTS_START = '<!-- okf:generated:contents start -->';
+
 const CONTENTS_END = '<!-- okf:generated:contents end -->';
+
 const ROW = new RegExp(`^\\|\\s*(?:\\*\\*)?(${RuleConstants.PROJECT_ID_SOURCE})(?:\\*\\*)?\\s*\\|`);
+
 const ANY_ROW = new RegExp(`^\\|\\s*(?:\\*\\*)?${RuleConstants.ID_SOURCE}(?:\\*\\*)?\\s*\\|`);
+
 const GROUP_TITLES: Record<string, string> = {
   W: 'Write boundaries',
   S: 'Security',

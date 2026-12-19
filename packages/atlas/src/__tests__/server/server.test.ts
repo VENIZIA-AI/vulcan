@@ -8,6 +8,7 @@ import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 // A project read from its own committed
 // manifest; changes and symbol over a project are server/repo-releases and server/repo-symbols.
 const REPOSITORY_ROOT = join(__dirname, '..', 'fixtures', 'acme');
+
 const TEST_VERSION = '0.0.0-test';
 
 const tempDirectories: string[] = [];

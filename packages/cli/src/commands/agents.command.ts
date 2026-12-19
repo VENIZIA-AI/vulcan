@@ -6,6 +6,7 @@ import { ConfigLoader } from '../config/index.ts';
 import { SyncFlow } from './sync.command.ts';
 
 const SUBCOMMANDS = ['list', 'add', 'remove', 'setup'];
+
 const DRY_RUN_FLAG = '--dry-run';
 
 const fail = (opts: { message: string }): number => {

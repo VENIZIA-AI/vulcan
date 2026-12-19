@@ -11,6 +11,7 @@ import { makeFixturePair, resigned, withIndex } from './pair.helper.ts';
 import type { IFixturePair } from './pair.helper.ts';
 
 const GITHUB = { owner: 'acme', repo: 'src' };
+
 const TOKEN = 'test-token-value';
 
 afterAll(() => {
@@ -20,6 +21,7 @@ afterAll(() => {
 });
 
 let fixture: IFixturePair;
+
 let fake: IFakeGithub;
 
 beforeAll(() => {

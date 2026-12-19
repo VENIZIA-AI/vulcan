@@ -9,7 +9,9 @@ import { sampleData } from '../sample-data.helper.ts';
 
 // Local noon of a fixed day: the day's lines run for two hours before it, and done flows count back a week from it.
 const NOW = new Date(2026, 10, 3, 12).getTime();
+
 const data = realDayData({ now: NOW });
+
 const views = BoardView.flowsOf({ data });
 
 const idsOf = (opts: { tab: TBoardTab; agent?: string; search?: string }): string[] => {

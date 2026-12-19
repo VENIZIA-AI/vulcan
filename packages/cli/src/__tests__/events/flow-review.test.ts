@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { EventLog, EventStore, FlowState, FlowSteps, VulzLogger } from '../../events/index.ts';
 import type { IEvent, TFlowState } from '../../events/index.ts';
 import { FlowGuard } from '../../hooks/flow-guard.ts';
@@ -10,11 +10,15 @@ import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 import { wire } from './wire.helper.ts';
 
 afterAll(removeProjects);
+
 setDefaultTimeout(60_000);
 
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
+
 const ACTOR = 'a';
+
 const ID = 'VULZ-ACME-1';
+
 const DAY = 24 * 60 * 60 * 1000;
 
 const project = (): string => {
@@ -291,7 +295,7 @@ describe('a text the log would have to cut is refused', () => {
 describe('V-P02-002: what the guard script and the message do', () => {
   const guard = (root: string): string => {
     return quiet({
-      stdout: SpawnUtility.spawnSyncBounded({
+      stdout: Spawn.syncBounded({
         cmd: CLAUDE_GUARD_COMMAND,
         cwd: root,
         env: { ...process.env, CLAUDE_PROJECT_DIR: root, VULCAN_ACTOR: ACTOR },

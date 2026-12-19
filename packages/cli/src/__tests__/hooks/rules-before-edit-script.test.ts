@@ -8,7 +8,9 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const SCRIPT = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'rules-before-edit.ts');
+
 const MANIFEST = '.agents/local/vulcan.manifest.json';
+
 const STORE = '.agents/local/vulz.db';
 
 /** A project with the events log on, as `vulcan project sync` writes it. */

@@ -5,6 +5,7 @@ import { IngestConstants } from '../ingest/constants.ts';
 import { IngestDatabase } from '../ingest/database.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
 import { IngestUdpKey } from '../ingest/udp-key.ts';
+import { DurationUnits } from '@venizia/ignis-helpers/common';
 
 const USAGE = `usage: vulcan board ingest serve --config <file>
        vulcan board ingest token add --projects <KEY,KEY> --config <file>
@@ -69,7 +70,9 @@ export class IngestCommand {
       config,
       prepare: (app) => {
         // The framework stops the application on a signal, and ends the process when that takes too long.
-        app.installShutdownSignals({ timeoutMs: IngestConstants.FORCED_EXIT_MS });
+        app.installShutdownSignals({
+          timeout: { value: IngestConstants.FORCED_EXIT_MS, unit: DurationUnits.MILLISECOND },
+        });
         process.off('SIGINT', early);
         process.off('SIGTERM', early);
 

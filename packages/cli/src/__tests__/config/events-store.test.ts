@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { ConfigEventsStore } from '../../config/events-store.ts';
 
 const CONFIG = '.configs/vulcan.config.mts';
+
 const BOARD = '.configs/vulcan/board.mts';
 
 const run = (opts: { files: Record<string, string> }) => {

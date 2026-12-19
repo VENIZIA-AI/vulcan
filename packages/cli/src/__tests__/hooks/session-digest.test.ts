@@ -5,13 +5,15 @@ import { SessionDigest, SubagentCard } from '../../hooks/index.ts';
 import { RuleStore } from '../../rules/index.ts';
 import { isolateOwnerReplySwitch } from '../helpers/owner-reply-env.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
+
 isolateOwnerReplySwitch();
 
 const SUBAGENT_CARD = SubagentCard.buildStartOutput({ root: '/nowhere' }).hookSpecificOutput
   .additionalContext;
+
 const SUBAGENT_CARD_MAX_CHARACTERS = 1600;
 
 const HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'session-start.ts');
@@ -104,7 +106,7 @@ test('the session-start hook prints the digest for CLAUDE_PROJECT_DIR', () => {
         "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } } };\n",
     },
   });
-  const child = SpawnUtility.spawnSyncBounded({
+  const child = Spawn.syncBounded({
     cmd: [process.execPath, HOOK],
     env: { ...process.env, CLAUDE_PROJECT_DIR: root },
     stdout: 'pipe',

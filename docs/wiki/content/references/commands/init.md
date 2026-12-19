@@ -113,7 +113,7 @@ For each file and hint, `vulcan project init` prints one line with an eight-colu
 | `add`     | A required line is missing from a file that `vulcan project init` does not edit, printed as a hint            |
 | `skipped` | A step `vulcan project init` did not do (see below)                                                           |
 
-The `skipped` status is printed for the two lint configs when `package.json` declares `workspaces`, and for the install when `VULCAN_NO_INSTALL=1` is set.
+The `skipped` status is printed for the lint config (`.configs/linters/lint.toml`) when `package.json` declares `workspaces`, and for the install when `VULCAN_NO_INSTALL=1` is set.
 
 When you run `vulcan project init` again on an initialized project, existing files receive the `kept` status:
 
@@ -331,7 +331,7 @@ Which coding agents do you use in this project? (comma-separated; Enter accepts 
   replaced  .git/info/exclude
 $ bun check
 ✓ No type errors in 5 files [201.02ms]
-$ devz lint
+$ bun --config=.configs/linters/lint.toml lint --no-script
 Found 0 warnings and 0 errors.
 Finished in 311ms on 8 files with 97 rules using 12 threads.
 Checking formatting...
@@ -432,9 +432,7 @@ $ cd my-product && find . -type f -not -path '*/node_modules/*' -not -path './.g
 ./package.json
 ./services/core-api/.configs/builders/Dockerfile
 ./services/core-api/.configs/builders/compile.ts
-./services/core-api/.configs/formatters/.ignore
-./services/core-api/.configs/lints/eslint.config.mjs
-./services/core-api/.configs/lints/oxlint.config.mts
+./services/core-api/.configs/linters/lint.toml
 ./services/core-api/.env.example
 ./services/core-api/package.json
 ./services/core-api/src/application.ts

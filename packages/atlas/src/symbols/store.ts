@@ -5,6 +5,7 @@ import { TextValue } from '#src/common/text';
 import type { ISymbolRecord } from './common/index.ts';
 
 const DEFAULT_SUGGESTION_LIMIT = 5;
+
 const MAX_SUGGESTION_DISTANCE = 2;
 
 /**

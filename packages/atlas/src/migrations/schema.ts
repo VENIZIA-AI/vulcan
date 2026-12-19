@@ -8,6 +8,7 @@ const SYMBOL_PATTERN =
 export const MIGRATION_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const TextSchema = z.string().min(1);
+
 const StepsSchema = z.array(TextSchema).min(1);
 
 /** One direction of a migration: a before/after pair, or ordered steps - never both, never neither. */
@@ -43,8 +44,11 @@ export const MigrationSchema = z.array(MigrationItemSchema).min(1);
 
 /** The `upgrade` of a block. */
 export type TMigrationUpgrade = z.infer<typeof MigrationUpgradeSchema>;
+
 /** The `downgrade` of a block: steps, or before and after, never both. */
 export type TMigrationDowngrade = z.infer<typeof MigrationDowngradeSchema>;
+
 /** One direction of a block, whichever way a step runs: a step's `direction` says which of the two it is. */
 export type TMigrationDirection = TMigrationUpgrade | TMigrationDowngrade;
+
 export type TMigrationItem = z.infer<typeof MigrationItemSchema>;

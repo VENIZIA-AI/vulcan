@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { WriteGuard } from '../../hooks/index.ts';
 import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 import { toolEvent } from '../helpers/hook-event.helper.ts';
@@ -8,6 +8,7 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const MANIFEST = '.agents/local/vulcan.manifest.json';
+
 /** The lines the writes guard asks about, whichever program fetches or runs them. */
 const ASKED = [
   'bunx prisma migrate deploy',
@@ -18,11 +19,12 @@ const ASKED = [
   'npx cdk destroy',
   'bunx prisma migrate resolve --applied 20240101_init',
 ];
+
 /** The lines the writes guard lets pass. */
 const SILENT = ['bunx prisma migrate status', 'npx prisma migrate dev --create-only'];
 
 const answer = (opts: { root: string; command: string }): { decision: string; text: string } => {
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: CLAUDE_GUARD_COMMAND,
     cwd: opts.root,
     env: { ...process.env, CLAUDE_PROJECT_DIR: opts.root, VULCAN_GUARD_ASKS: undefined },

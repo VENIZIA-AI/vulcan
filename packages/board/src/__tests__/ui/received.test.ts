@@ -4,6 +4,7 @@ import { BoardView } from '../../ui/state/view.ts';
 import { line } from '../../../../cli/src/__tests__/helpers/log-lines.helper.ts';
 
 const NOW = Date.now();
+
 const BASE = NOW - 10 * 60 * 60_000;
 
 const dataOf = (opts: { received: boolean }) => {

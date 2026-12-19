@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { CommandView, GitGuard, ProjectGuards, WriteGuard } from '../../hooks/index.ts';
 import type { TGitRunner, IProjectCommandCheck } from '../../hooks/index.ts';
 import { fileToolEvent } from '../helpers/hook-event.helper.ts';
@@ -33,11 +33,13 @@ const MIGRATE: IProjectCommandCheck = {
   what: 'running a migration',
   pattern: /\bbun run migrate:/,
 };
+
 const DEPLOY: IProjectCommandCheck = {
   rule: 'V-W01-002',
   what: 'deploying',
   pattern: /\bmake deploy-/,
 };
+
 const PROJECT = [MIGRATE, DEPLOY];
 
 const hitsOf = (opts: { command: string; extra?: IProjectCommandCheck[] }): string[] => {
@@ -535,7 +537,7 @@ describe('ProjectGuards.readPolicy', () => {
 });
 
 const hookRun = (opts: { root: string; command: string }) => {
-  const child = SpawnUtility.spawnSyncBounded({
+  const child = Spawn.syncBounded({
     cmd: CLAUDE_GUARD_COMMAND,
     env: { ...process.env, CLAUDE_PROJECT_DIR: opts.root, VULCAN_GUARDS: '' },
     // The wire names are snake_case: tuples keep them out of our own property names (V-C08-003).
@@ -673,7 +675,7 @@ describe('a project with a config and no local manifest is a clone that did not 
   test('the guard-outside hook denies a write outside the project in such a clone, and `vulcan project sync` passes', () => {
     const root = createProject({ files: { [CONFIG]: 'export default {};\n' } });
     const input = fileToolEvent({ tool: 'Write', path: '/srv/vulcan-fixture/x.txt', cwd: root });
-    const run = SpawnUtility.spawnSyncBounded({
+    const run = Spawn.syncBounded({
       cmd: CLAUDE_GUARD_COMMAND,
       cwd: root,
       env: {

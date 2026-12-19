@@ -8,9 +8,12 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
 const CONFIG = '.configs/vulcan.config.mts';
+
 const MODULE = '.configs/vulcan/rules.mts';
+
 /** A made-up value: no note may repeat it, whether it is a statement, a key or a name the user chose. */
 const FAKE = 'fake9137';
+
 const PACKAGE = "'@venizia/vulcan'";
 
 afterAll(removeProjects);

@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { ProjectLayout } from '../../common/constants.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
 import { CloneChecks } from '../../doctor/clone-checks.ts';
@@ -17,7 +17,7 @@ const context = (root: string) => {
 };
 
 const runPrepare = (root: string) => {
-  return SpawnUtility.spawnSyncBounded({
+  return Spawn.syncBounded({
     cmd: ['sh', '-c', ProjectLayout.PREPARE_SCRIPT],
     cwd: root,
     env: { ...process.env },

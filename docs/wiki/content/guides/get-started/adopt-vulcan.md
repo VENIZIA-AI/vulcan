@@ -113,9 +113,7 @@ $ cd my-product && find . -type f -not -path './.git/*' -not -path '*/node_modul
 ./package.json
 ./services/core-api/.configs/builders/Dockerfile
 ./services/core-api/.configs/builders/compile.ts
-./services/core-api/.configs/formatters/.ignore
-./services/core-api/.configs/lints/eslint.config.mjs
-./services/core-api/.configs/lints/oxlint.config.mts
+./services/core-api/.configs/linters/lint.toml
 ./services/core-api/.env.example
 ./services/core-api/package.json
 ./services/core-api/src/application.ts

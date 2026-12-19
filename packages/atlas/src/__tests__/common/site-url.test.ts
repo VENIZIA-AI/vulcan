@@ -2,8 +2,11 @@ import { describe, expect, test } from 'bun:test';
 import { SiteURL } from '#src/common/site-url';
 
 const ESC = String.fromCharCode(0x1b);
+
 const BEL = String.fromCharCode(0x07);
+
 const NUL = String.fromCharCode(0x00);
+
 const RLO = String.fromCharCode(0x202e);
 
 describe('SiteURL.parse', () => {

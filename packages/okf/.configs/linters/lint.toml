@@ -1,0 +1,20 @@
+# The lint settings of packages/okf, read by `bun lint` through `--config` (make/lint-names.mk).
+# `config` and the paths below are relative to the folder of the project; `bun lint` ignores the ignorePatterns of a preset, so the ones here count.
+[lint]
+config = "node_modules/@venizia/dev-configs/linters/base/oxlint.config.ts"
+ignorePatterns = ["**/*.d.ts"]
+
+[lint.rules]
+"typescript/no-deprecated" = "error"
+
+# Printing is the job of these files: the commands and the entries. stderr-logger.ts is the one writer of notes.
+[[lint.overrides]]
+files = [
+  "**/src/*/command.ts",
+  "**/src/entry/cli.ts",
+  "**/src/entry/run.ts",
+  "**/src/common/stderr-logger.ts",
+]
+
+[lint.overrides.rules]
+"no-console" = "off"

@@ -26,6 +26,7 @@ beforeEach(() => {
 });
 
 afterAll(removeProjects);
+
 afterEach(() => {
   return BoardServer.stop();
 });

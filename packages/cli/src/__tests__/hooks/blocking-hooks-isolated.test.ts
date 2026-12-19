@@ -6,6 +6,7 @@ import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 import { quiet } from '../helpers/claude-guard.helper.ts';
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
+
 const roots: string[] = [];
 
 afterAll(() => {

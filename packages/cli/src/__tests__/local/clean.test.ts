@@ -28,6 +28,7 @@ afterAll(removeProjects);
 
 const CONFIG =
   "export default { project: { name: 'acme' }, agent: { rules: { 'V-W02-001': 'on-user-word' } } };\n";
+
 const DAY = 24 * 60 * 60 * 1000;
 
 const git = (opts: { cwd: string; args: string[] }): string => {

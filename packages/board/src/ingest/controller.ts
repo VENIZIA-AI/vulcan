@@ -1,4 +1,4 @@
-import { BaseRestController, BodyLimits, controller, inject, post } from '@venizia/ignis';
+import { BaseRESTController, BodyLimits, controller, inject, post } from '@venizia/ignis';
 import type { TRouteContext } from '@venizia/ignis';
 import { HTTP } from '@venizia/ignis-helpers';
 import { AllocatorConstants } from '@venizia/vulcan/ingest';
@@ -14,7 +14,7 @@ const ROUTE = {
 
 /** The routes of an ingest server, under the base path of its config; `IngestHTTP` answers each. */
 @controller({ path: '/' })
-export class IngestController extends BaseRestController {
+export class IngestController extends BaseRESTController {
   constructor(@inject({ key: IngestBindings.HTTP }) private readonly http: IngestHTTP) {
     super({ scope: IngestController.name });
   }

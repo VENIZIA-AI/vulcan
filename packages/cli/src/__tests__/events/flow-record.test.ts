@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { EventLog, EventStore, VulzLogger } from '../../events/index.ts';
 import type { TFlowState } from '../../events/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -10,9 +10,13 @@ import { wire } from './wire.helper.ts';
 afterAll(removeProjects);
 
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
+
 const HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'event.ts');
+
 const A = 'VULZ-ACME-1';
+
 const B = 'VULZ-ACME-2';
+
 const NAMED = 'VULZ-ACME-3';
 
 const project = (): string => {
@@ -51,7 +55,7 @@ const flow = (opts: { root: string; id: string; ago: number; state?: TFlowState 
 
 /** The flow of the line the real hook writes for a command: `none` for a line with no flow. */
 const recorded = (opts: { root: string; command?: string; session?: string }): string => {
-  SpawnUtility.spawnSyncBounded({
+  Spawn.syncBounded({
     cmd: [process.execPath, HOOK],
     cwd: opts.root,
     env: { ...process.env, CLAUDE_PROJECT_DIR: opts.root, VULCAN_ACTOR: 'a' },

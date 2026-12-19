@@ -5,7 +5,9 @@ import { CleanScopes, LocalClean, LocalFormat } from '../local/index.ts';
 import type { ILocalEntry } from '../local/index.ts';
 
 const YES_FLAG = '--yes';
+
 const ALL_FLAG = '--all';
+
 const INCLUDE_FRESH_FLAG = '--include-fresh';
 
 const lineOf = (opts: { entry: ILocalEntry }): string => {

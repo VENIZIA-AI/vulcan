@@ -11,10 +11,12 @@ const PROJECT = {
     "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
+
 const CANONICAL = {
   command: 'bun',
   args: ['node_modules/.bin/vulcan', 'atlas', 'mcp', '--root', '.'],
 };
+
 /** What an earlier sync wrote: it runs a copy bunx cached when the bin is not linked where the editor starts it. Sync no longer recognises it. */
 const LEGACY = {
   command: 'bun',

@@ -2,6 +2,7 @@ import { TextValue } from '#src/common/text';
 
 /** `[#<issue>] ` at the front of a template: optional on a commit, and a commit may carry several. */
 const LEADING_ISSUE = '[#<issue>] ';
+
 const PLACEHOLDER_PATTERN = /<(dir|version|issue|date)>/;
 
 export class ReleaseTemplate {

@@ -12,6 +12,7 @@ const PROJECT = {
     "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
+
 const SHIPPED = ['vulz-build', 'vulz-docs', 'vulz-fix', 'vulz-research'];
 
 const sync = (opts: { root: string; agents: string }) => {

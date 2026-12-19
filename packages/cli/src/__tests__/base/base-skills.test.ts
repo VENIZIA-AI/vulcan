@@ -9,6 +9,7 @@ import { SkillFrontmatter } from '../../skills/index.ts';
 import { VisualizeLimits } from '../../visualize/index.ts';
 
 const SKILLS_DIRECTORY = join(BASE_DIRECTORY, 'skills');
+
 const PROJECT_NAMES = /\bIGNIS\b|\bARDOR\b|\bBANA\b|ignis-docs|VENIZIA-AI\/ignis/i;
 
 // Every project gets these and cannot shadow them (D2), so none may be written for one project.

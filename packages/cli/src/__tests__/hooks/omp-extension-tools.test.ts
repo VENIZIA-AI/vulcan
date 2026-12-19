@@ -9,7 +9,9 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
+
 const COVERED = ['bash', 'write', 'edit'];
+
 const SAFE = ['read', 'glob', 'grep', 'find', 'web_search', 'wait', 'todo', 'goal'];
 
 interface IBlock {

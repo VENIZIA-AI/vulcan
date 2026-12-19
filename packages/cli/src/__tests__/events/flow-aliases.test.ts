@@ -15,11 +15,15 @@ import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
+
 setDefaultTimeout(30_000);
 
 const KEY = 'ACME';
+
 const TEMP = 'VULZ-ACME-TABCDEFGH';
+
 const REAL = 'VULZ-ACME-7';
+
 const DAY = 86_400_000;
 
 const project = (): string => {

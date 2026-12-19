@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { EventStoreConstants } from '../../events/common/index.ts';
 import { EventStore } from '../../events/store.ts';
 import type { IEvent } from '../../events/common/index.ts';
@@ -26,10 +26,14 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const HOUR = 60 * 60 * 1000;
+
 const DAY = 24 * HOUR;
+
 /** Noon today: the script the tests spawn reads the real clock, so a fixed date makes a file the test calls fresh stale from the next day on. */
 const NOW = new Date().setHours(12, 0, 0, 0);
+
 const SCRIPT = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'auto-clean.ts');
+
 const SESSION_START = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'session-start.ts');
 
 const day = (ago: number): string => {
@@ -676,7 +680,7 @@ describe('the detached script and the session-start hook', () => {
     put({ root, path: 'tmp/old/a.txt', ago: 3 * DAY });
     put({ root, path: 'tmp/fresh/a.txt', ago: 5 * 60_000 });
 
-    const ok = SpawnUtility.spawnSyncBounded({
+    const ok = Spawn.syncBounded({
       cmd: [process.execPath, SCRIPT, root],
       stdout: 'pipe',
       stderr: 'pipe',
@@ -686,14 +690,14 @@ describe('the detached script and the session-start hook', () => {
     expect(has({ root, path: 'tmp/old' })).toBe(false);
     expect(has({ root, path: 'tmp/fresh/a.txt' })).toBe(true);
     expect(
-      SpawnUtility.spawnSyncBounded({
+      Spawn.syncBounded({
         cmd: [process.execPath, SCRIPT],
         stdout: 'pipe',
         stderr: 'pipe',
       }).exitCode,
     ).toBe(0);
     expect(
-      SpawnUtility.spawnSyncBounded({
+      Spawn.syncBounded({
         cmd: [process.execPath, SCRIPT, join(root, 'nope')],
         stdout: 'pipe',
         stderr: 'pipe',
@@ -708,7 +712,7 @@ describe('the detached script and the session-start hook', () => {
 
     const start = (): { code: number; stderr: string; ms: number } => {
       const began = performance.now();
-      const child = SpawnUtility.spawnSyncBounded({
+      const child = Spawn.syncBounded({
         cmd: [process.execPath, SESSION_START],
         env: { ...process.env, CLAUDE_PROJECT_DIR: root, VULCAN_AUTO_CLEAN: '' },
         stdout: 'pipe',
@@ -749,7 +753,7 @@ describe('the detached script and the session-start hook', () => {
 
     put({ root, path: 'tmp/old/a.txt', ago: 3 * DAY });
 
-    const child = SpawnUtility.spawnSyncBounded({
+    const child = Spawn.syncBounded({
       cmd: [process.execPath, SESSION_START],
       env: { ...process.env, CLAUDE_PROJECT_DIR: root },
       stdout: 'pipe',

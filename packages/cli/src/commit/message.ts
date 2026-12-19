@@ -3,10 +3,14 @@ import { TextValue } from '../common/index.ts';
 import type { ICommentStyle } from './common/index.ts';
 
 const INVISIBLE = /[\p{Cf}︎️]/gu;
+
 const DASHES = /[\p{Pd}−]/gu;
+
 /** The characters git picks from when `core.commentChar` is `auto`. */
 const AUTO_PREFIXES = ['#', ';', '@', '!', '$', '%', '^', '&', '|', ':'];
+
 const DEFAULT_STYLE: ICommentStyle = { prefixes: ['#'] };
+
 /** A camel-case word, an acronym, a number, or any other run of letters. */
 const TOKEN = /\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\p{N}+|\p{L}+/gu;
 

@@ -17,6 +17,7 @@ const PLAIN_OPTIONS: ReadonlyMap<string, RegExp> = new Map([
   ['node', /^(?:-c|--check|--test|--watch|--[\w-]+=.*)$/],
   ['git', /^(?:-C|-c|-P|--literal-pathspecs|--no-pager|--[\w-]+=.*)$/],
 ]);
+
 const PLAIN_SHELL_OPTIONS = /^(?:--|--noprofile|--norc|--posix|-[abcefhilmnouvx]+)$/;
 
 /** The programs that run the command their words make, so that with none written they take it from the input. */
@@ -24,6 +25,7 @@ const WRAPPERS = new Set(['command', 'env', 'exec', 'nice', 'nohup', 'sudo', 'ti
 
 /** The options with which `find` runs a command, and the words that end it. */
 const FIND_RUNS = new Set(['-exec', '-execdir', '-ok', '-okdir']);
+
 const FIND_ENDS = new Set([';', '+']);
 
 /** The words after which `parallel` lists what it feeds. */

@@ -9,6 +9,7 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const NOW = Date.parse('2026-11-03T09:30:00.000Z');
+
 const KEY = 'ACME';
 
 const rootOf = (): string => {
