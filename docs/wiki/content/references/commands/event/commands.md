@@ -75,9 +75,9 @@ States where a flow is and changes it, as one `flow` line. The line copies the f
 The states, one example for each task and the refusals are in [vulcan flow](/references/commands/flow). A change and what it prints:
 
 ```text
-$ bun node_modules/.bin/vulcan flow set VULZ-ACME-1 --done 1 --next "wait for the review"
-done: step 1 one
-01a28ea1-4b9c-72e4-a271-afb39a6b57bb
+$ bun node_modules/.bin/vulcan flow set VULZ-ACME-1 doing --done 1 --next "write the refresh in the network service"
+done: step 1 The socket takes the token
+01a28eae-8584-76e7-a333-eea7caa8a4d1
 ```
 
 The first line goes to stderr, the id to stdout.
@@ -109,21 +109,22 @@ Exit codes:
 vulcan flow show [<flow id>] [--json] [--events <n>]
 ```
 
-Prints one flow: its title, state and since when, owner, the next step, why, context, the place in the work order, the steps with `[x]` or `[ ]` (checks are not printed), the links, and its newest events (`--events <n>`, default 10). `--json` prints the same as one JSON object.
+Prints one flow: its title, state and since when, owner, the next step, why, context, the place in the work order, the steps with `[x]` or `[ ]` (checks are not printed), the links, and its newest events (`--events <n>`, default 10). `--json` prints the same as one JSON object. Without an id it takes, in order, the flow of this Claude Code session, the flow the branch names, or the only flow being worked on. It exits `1` when there is no log or when it cannot pick a flow, and `2` for an unknown flow (it lists the nearest ids).
 
 ```text
-$ bun node_modules/.bin/vulcan flow show VULZ-ACME-1 --events 2
-VULZ-ACME-1  Sign in
-state: done since 2026-12-19T14:07:45.387Z
+$ bun node_modules/.bin/vulcan flow show VULZ-ACME-1
+VULZ-ACME-1  Sign in with the shared hook
+state: doing since 2026-12-19T14:22:11.844Z
 owner: pnt-vulcan-1
-next: q?
+place in the work order: 1
+next: write the refresh in the network service
 steps:
-  [x] 1 one
-links: #12
+  [x] 1 The socket takes the token
+  [ ] 2 Refresh in the network service
 last 2 events:
-  2026-12-19T14:07:45.261Z flow     pnt-vulcan-1 Sign in
-  2026-12-19T14:07:45.387Z flow     pnt-vulcan-1 Sign in
-``` Without an id it takes, in order, the flow of this Claude Code session, the flow the branch names, or the only flow being worked on. It exits `1` when there is no log or when it cannot pick a flow, and `2` for an unknown flow (it lists the nearest ids).
+  2026-12-19T14:22:11.726Z flow     pnt-vulcan-1 Sign in with the shared hook
+  2026-12-19T14:22:11.844Z flow     pnt-vulcan-1 Sign in with the shared hook
+```
 
 ## vulcan event tail
 

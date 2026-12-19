@@ -82,7 +82,7 @@ A line that carries `steps` restates the whole list. A line with none keeps the 
 | Type | Written by |
 |---|---|
 | `session-start`, `subagent-start`, `subagent-stop`, `msg-sent`, `commit`, `pr` | The hooks, and `event add` |
-| `usage` | The hooks; `event add` accepts it, but a line written by hand is counted twice by the token meter |
+| `usage` | The hooks; `event add` accepts it, but it carries no counts |
 | `msg-received` | `event add` only: no hook writes it |
 | `needs-owner`, `decision`, `deploy` | `event add` |
 | `flow` | `flow add` and `flow set` |
