@@ -10,7 +10,7 @@
     "docs:preview": "vitepress preview site"
   },
   "devDependencies": {
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@venizia/dev-configs": "0.5.1-1",
     "eslint": "10.17.0",
     "oxlint": "1.97.0",

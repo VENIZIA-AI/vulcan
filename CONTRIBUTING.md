@@ -8,7 +8,7 @@ Everyone here follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 | Tool | Version |
 |------|---------|
-| Bun | >= 1.4 (`curl -fsSL https://bun.sh/install \| bash`) |
+| Bun | >= 1.5 (`curl -fsSL https://bun.sh/install \| bash`) |
 | Git | any recent |
 
 ```bash

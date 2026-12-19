@@ -11,7 +11,7 @@ This page helps you bring VULCAN into your work in one of two ways. Use [Start a
 
 Before starting:
 
-- Bun 1.4 or newer (1.4.4 or newer if your preset's `typecheck` script is `bun check`)
+- Bun 1.5.0 or newer
 - An existing project needs a `package.json` at its root (run `bun init` if it has none)
 - A git repository is optional for an existing project (atlas release tags and the per-machine ignore list in `.git/info/exclude` use it)
 

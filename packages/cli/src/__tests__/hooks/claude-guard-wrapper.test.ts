@@ -273,7 +273,7 @@ describe('the watchdog of the Claude guard wrapper', () => {
   test('a guard process that outlives the deadline is killed and the call is denied, whatever it printed first', () => {
     const marker = join(createProject({ files: {} }), 'pid');
     const root = project({
-      guard: `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(marker)}, String(process.pid));\nprocess.stdout.write('{"hookSpecificOutput":{"permissionDecision":"deny"}}');\nawait new Promise(() => {});\n`,
+      guard: `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(marker)}, String(process.pid));\nprocess.stdout.write('{"hookSpecificOutput":{"permissionDecision":"deny"}}');\nsetInterval(() => {}, 1000);\n`,
     });
     const result = run({ root, stdin: bash('ls'), command: quick() });
 

@@ -7,7 +7,7 @@ description: Create one monorepo with an API app and a web app that calls it, ru
 
 Goal: one monorepo with an API app (`services/core-api`) and a web app (`apps/web`) whose `/api` requests go to the API.
 
-You need Bun 1.4 or newer (1.4.4 or newer if a preset's `typecheck` script is `bun check`).
+You need Bun 1.5.0 or newer.
 
 > [!NOTE]
 > The output shown comes from the source code, not from a fresh run. The commands of steps 1 and 2 follow ARDOR's preset smoke test ([CI run](https://github.com/VENIZIA-AI/ardor/actions/runs/49054244426)), which runs them with local preset files.

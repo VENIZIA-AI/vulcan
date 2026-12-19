@@ -9,7 +9,7 @@
 [![Docs](https://img.shields.io/badge/Docs-vulcan.venizia.ai-2563EB.svg?style=flat-square)](https://vulcan.venizia.ai)
 [![npm](https://img.shields.io/npm/v/@venizia/vulcan.svg?style=flat-square&color=cb3837&label=@venizia/vulcan)](https://www.npmjs.com/package/@venizia/vulcan)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3DA639.svg?style=flat-square)](LICENSE.md)
-[![Bun](https://img.shields.io/badge/Bun-%E2%89%A51.4.4-f472b6.svg?style=flat-square&logo=bun&logoColor=white)](https://bun.sh)
+[![Bun](https://img.shields.io/badge/Bun-%E2%89%A51.5.0-f472b6.svg?style=flat-square&logo=bun&logoColor=white)](https://bun.sh)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.x-3178C6.svg?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
 [Documentation](https://vulcan.venizia.ai) &#8226;
@@ -38,7 +38,7 @@ bun node_modules/.bin/vulcan project doctor
 
 `doctor` fails with `[scaffold]` until you describe the project in `.agents/knowledge/index.md` and delete the `vulcan:scaffold` line; it is the first item `init` lists under `left to do`.
 
-Needs Bun 1.4.4 or newer. `--no-install` matters: the unscoped npm name `vulcan` belongs to an unrelated
+Needs Bun 1.5.0 or newer. `--no-install` matters: the unscoped npm name `vulcan` belongs to an unrelated
 package. A new project is one command: `bun x @venizia/vulcan project init --preset ignis`. Moving an existing
 project: [Adopt VULCAN](https://vulcan.venizia.ai/guides/get-started/adopt-vulcan).
 
