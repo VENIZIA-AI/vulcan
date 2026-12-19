@@ -10,11 +10,15 @@ import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 import { wire } from './wire.helper.ts';
 
 afterAll(removeProjects);
+
 setDefaultTimeout(60_000);
 
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
+
 const ACTOR = 'a';
+
 const ID = 'VULZ-ACME-1';
+
 const DAY = 24 * 60 * 60 * 1000;
 
 const project = (): string => {

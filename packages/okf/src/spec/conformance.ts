@@ -8,9 +8,12 @@ import type { TYamlMapping } from './frontmatter.ts';
 const VERSION_KEY = 'okf_version';
 
 const ISO_DATE = /^(\d{4}-\d{2}-\d{2})\b/;
+
 const ISO_DATETIME_WITH_OFFSET =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
 const ACTOR = /^(?:(?:human|process):\S+|[^\s/:]+\/[^\s/]+)$/;
+
 const LEVEL_TWO_HEADING = /^## (.*)$/;
 
 const getBaseName = (opts: { path: string }): string => {

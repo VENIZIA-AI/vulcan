@@ -22,6 +22,7 @@ export interface IDerivedPackages {
 }
 
 const PackagesSchema = VulcanConfigSchema.shape.packages;
+
 const PACKAGE_FILE = 'package.json';
 
 /**

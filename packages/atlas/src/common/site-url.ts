@@ -2,6 +2,7 @@
 const UNPRINTABLE =
   // eslint-disable-next-line no-control-regex -- the control range is what this refuses
   /[\u0000-\u0020\u007f-\u00a0\u00ad\u200b-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff]/;
+
 const NOT_ASCII_PRINTABLE = /[^\u0021-\u007e]/g;
 
 /** The address of a project's wiki (`knowledge.siteUrl`): a link base the plan prints, so it is a plain web address or nothing. */

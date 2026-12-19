@@ -33,11 +33,13 @@ const MIGRATE: IProjectCommandCheck = {
   what: 'running a migration',
   pattern: /\bbun run migrate:/,
 };
+
 const DEPLOY: IProjectCommandCheck = {
   rule: 'V-W01-002',
   what: 'deploying',
   pattern: /\bmake deploy-/,
 };
+
 const PROJECT = [MIGRATE, DEPLOY];
 
 const hitsOf = (opts: { command: string; extra?: IProjectCommandCheck[] }): string[] => {

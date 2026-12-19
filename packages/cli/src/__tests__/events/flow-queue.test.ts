@@ -7,10 +7,13 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
+
 setDefaultTimeout(30_000);
 
 const A = 'VULZ-ACME-1';
+
 const B = 'VULZ-ACME-2';
+
 const C = 'VULZ-ACME-3';
 
 const project = (): string => {

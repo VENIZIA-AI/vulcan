@@ -52,8 +52,11 @@ const PresetSchema = z
   });
 
 const TOKEN = /\{\{(\w+)\}\}/g;
+
 const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+
 const EXECUTABLE_BITS = 0o111;
+
 const PERMISSION_BITS = 0o777;
 
 /** A path a preset names must stay inside its own package, with symlinks resolved. */

@@ -16,7 +16,9 @@ import { WikiDefaults } from './constants.ts';
  * gitignored artifact is not on GitHub.
  */
 const SOURCE_EXTENSIONS = ['ts', 'tsx', 'md', 'json', 'mjs', 'js', 'yaml', 'yml'];
+
 const RESOURCE_LINE_PATTERN = /^resource:\s*(.+)$/;
+
 const LINE_SUFFIX_PATTERN = /(:\d+|#L\d+)$/;
 
 /**

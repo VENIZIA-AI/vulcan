@@ -18,6 +18,7 @@ export interface IListFlag {
 }
 
 const LIST_FLAGS = new Set<string>([EventFlags.STEP, EventFlags.CHECK, EventFlags.APP]);
+
 const BARE_MOVES = new Set<string>([EventFlags.TOP, EventFlags.END]);
 
 /** The arguments of `vulcan event` and `vulcan flow`: the flags read, checked, and the folder they name. */

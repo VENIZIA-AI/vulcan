@@ -30,6 +30,7 @@ const TAKES_ARGUMENT = new Set(['-j', '-l', '-o', '-W', '--jobs', '--load-averag
 
 /** The recipe lines that run a command: a comment and an echo are not one. */
 const COMMAND_PREFIX = /^[\s@+-]*/;
+
 const NOT_A_COMMAND = /^(?:#|echo\b|printf\b)/;
 
 /** How many levels of `include` and of targets `Makefile.reaches` follows; the visited sets stop a cycle before it. */

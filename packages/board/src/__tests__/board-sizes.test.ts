@@ -10,6 +10,7 @@ afterAll(() => {
 });
 
 const WIDTH = 1440;
+
 /** The browser keeps the storage of earlier pages: it is emptied before the page's scripts read it. */
 const html = BoardTestPage.fresh({
   data: BoardSizesSample.of({ base: Date.now() - 100 * 60_000 }),

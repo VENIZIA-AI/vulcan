@@ -19,7 +19,9 @@ interface IRow {
 }
 
 const INDENT = 36;
+
 const TREE_TOP = 12;
+
 const ROW_GAP = 10;
 
 /** The figure of a tree: each node under its parent, one a row. */

@@ -36,6 +36,7 @@ const FLOW_ANSWERS = new Set<string>([EventTypes.NEEDS_OWNER, EventTypes.DECISIO
 
 /** The flags of `set` that move the flow; `--top` and `--end` stand alone. */
 const MOVE_FLAGS: string[] = [EventFlags.TOP, EventFlags.AFTER, EventFlags.END];
+
 /** The flags of `set` that change the flow line itself, beside the state and the lists. */
 const CHANGE_FLAGS = new Set<string>([
   ...FlowFields.TEXTS.map((text) => {

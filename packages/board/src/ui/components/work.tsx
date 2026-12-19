@@ -15,6 +15,7 @@ export const CI_WORDS: Record<string, string> = {
   running: 'ci.running',
   merged: 'ci.merged',
 };
+
 const COLUMNS = ['col.code', 'col.title', 'col.agent', 'col.steps', 'col.tokens', 'col.age'];
 
 const MAX_SEGMENTS = 6;

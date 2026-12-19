@@ -8,14 +8,21 @@ import { VulcanError } from '@venizia/vulcan-okf';
 import type { IChunk, IDocument } from './common/index.ts';
 
 const TINY_CHUNK_MAX_CHARS = 200;
+
 const OVERSIZED_CHUNK_MAX_CHARS = 6000;
 
 const HEADING_PATTERN = /^(#{2,3})\s+(.+?)\s*$/;
+
 const CODE_SPAN_PATTERN = /`([^`\n]+)`/g;
+
 const IDENTIFIER_PATTERN = /[A-Za-z_][A-Za-z0-9_.]*/g;
+
 const CAMEL_BOUNDARY_PATTERN = /(?<=[a-z0-9])(?=[A-Z])/;
+
 const CASE_TRANSITION_PATTERN = /[a-z][A-Z]/;
+
 const SCREAMING_PATTERN = /^[A-Z][A-Z0-9]*$/;
+
 const DOTTED_PATH_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+$/;
 
 /** One section of a document before anchors, ids and oversized-splitting are applied. */

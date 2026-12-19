@@ -16,8 +16,11 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const PACKAGE = join(import.meta.dir, '../../..');
+
 const HOOKS = join(PACKAGE, 'base', 'hooks');
+
 const ROOT = '/work/project';
+
 const CHILD = '22222222-2222-4222-8222-222222222222';
 
 /** A payload agy 1.5.25 sent, recorded and sanitized (`__ROOT__` is the project); `changes` overrides top-level fields. */

@@ -174,5 +174,7 @@ export const MetricsSchema = z
   .max(6);
 
 export type TSequence = z.output<typeof SequenceSchema>;
+
 export type TLifecycle = z.output<typeof LifecycleSchema>;
+
 export type TTree = z.output<typeof TreeSchema>;

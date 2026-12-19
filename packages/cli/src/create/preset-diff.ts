@@ -21,11 +21,16 @@ import { PresetScratch } from './scratch.ts';
 import { PortRegistry } from './workspace.ts';
 
 const SUBCOMMAND = 'diff';
+
 const USAGE = `usage: vulcan package ${SUBCOMMAND} <package> [--preset <name|file:path>] [--api <backend app> | --no-api] [--full] [--check]`;
+
 const API_URL_TOKEN = '{{apiUrl}}';
+
 /** What the compared folder is called in the output. */
 const APP_SUBJECT = 'app';
+
 const PACKAGE_SUBJECT = 'package';
+
 /** Flags that take the next word as their value. */
 const VALUE_FLAGS = [CreateFlags.PRESET, CreateFlags.API];
 

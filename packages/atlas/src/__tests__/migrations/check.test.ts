@@ -29,7 +29,9 @@ const ITEM = `migration:
 `;
 
 const BREAKING = '<Badge type="warning" text="Breaking Change" />';
+
 const SHORT_BREAKING = '<Badge type="danger" text="Breaking" />';
+
 const FEATURE = '<Badge type="tip" text="New Feature" />';
 
 /** A project whose changelog folder holds `files`; `migrationFrom` is the cutover, absent for none. */

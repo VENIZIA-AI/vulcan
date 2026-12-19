@@ -8,6 +8,7 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const ENV = { VULCAN_NO_INSTALL: '1' };
+
 const FIXTURE = join(import.meta.dir, '..', 'fixtures', 'preset-with-lib');
 
 /** A copy of the preset fixture whose lib and shared presets carry every package field a preset may pass through. */

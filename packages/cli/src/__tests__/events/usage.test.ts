@@ -20,9 +20,13 @@ import { wire } from './wire.helper.ts';
 afterAll(removeProjects);
 
 const FLOW = 'VULZ-ACME-1';
+
 const ACTOR = 'pnt-vulcan-1';
+
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
+
 const BRANCH = `feat/${FLOW}-sign-in`;
+
 const HOOKS = join(import.meta.dir, '..', '..', '..', 'base', 'hooks');
 
 interface ICounts {

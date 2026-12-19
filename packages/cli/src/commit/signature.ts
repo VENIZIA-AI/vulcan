@@ -3,10 +3,14 @@ import { CommitMessage } from './message.ts';
 
 /** Any `*-by:` trailer: Co-authored-by, Signed-off-by, Co-developed-by, Assisted-by, Reviewed-by. */
 const TRAILER = /^\s*[A-Za-z][A-Za-z-]*-by\s*:\s*(.*)$/i;
+
 const ADDRESS = /<([^>]+)>/;
+
 /** `noreply`, `no-reply`, `no_reply`, or GitHub's `<id>+noreply`: the local part of an address no person reads. */
 const NOREPLY_LOCAL = /^(?:\d+\+)?no[-_]?reply$/i;
+
 const LEADING_PICTOGRAPH = /^\s*(?:\p{Extended_Pictographic}\s*)?/u;
+
 /** Markup between "Generated with" and the name: `[`, `**`, a backtick, a space. */
 const MARKUP = /^[\s[\]*_`(]+/;
 

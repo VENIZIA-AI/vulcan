@@ -10,7 +10,9 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const EVENTS = '.omp/hooks/pre/vulcan-events.ts';
+
 const GUARDS = '.omp/hooks/pre/vulcan-guards.ts';
+
 const template = readFileSync(
   join(BASE_DIRECTORY, AgentConstants.EVENTS_EXTENSION_TEMPLATE),
   'utf8',

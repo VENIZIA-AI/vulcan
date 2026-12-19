@@ -4,6 +4,7 @@ import { Stopwords } from './common/index.ts';
 import type { IQueryPlan } from './common/index.ts';
 
 const TOKEN_PATTERN = /"([^"]*)"|(\S+)/g;
+
 const CORPUS_PREFIX_PATTERN = /^corpus:(.+)$/;
 
 const isCorpus = (value: string): value is TCorpus => {

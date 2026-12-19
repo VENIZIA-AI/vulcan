@@ -11,6 +11,7 @@ import { wire } from './wire.helper.ts';
 afterAll(removeProjects);
 
 const SCRIPT = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'event.ts');
+
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
 
 const project = (opts: { events?: object; files?: Record<string, string> }): string => {

@@ -70,7 +70,9 @@ export class IngestCommand {
       config,
       prepare: (app) => {
         // The framework stops the application on a signal, and ends the process when that takes too long.
-        app.installShutdownSignals({ timeout: { value: IngestConstants.FORCED_EXIT_MS, unit: DurationUnits.MILLISECOND } });
+        app.installShutdownSignals({
+          timeout: { value: IngestConstants.FORCED_EXIT_MS, unit: DurationUnits.MILLISECOND },
+        });
         process.off('SIGINT', early);
         process.off('SIGTERM', early);
 

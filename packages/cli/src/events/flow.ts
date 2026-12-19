@@ -5,8 +5,11 @@ import { Fallback } from '../common/fallback.ts';
 import { EventText } from './text.ts';
 
 const GITDIR_LINE = /^gitdir:\s*(.+)$/m;
+
 const HEAD_REF = /^ref:\s*refs\/heads\/(.+?)\s*$/m;
+
 const HEAD_FULL_REF = /^ref:\s*(\S.*?)\s*$/m;
+
 const BRANCH_FLOW = new RegExp(`(?:^|/)(${EventConstants.FLOW_ID})(?=-|/|$)`);
 
 /** The flow a line of the log belongs to: `VULZ-<key>-<number>` (or the older `F-<number>`), from the writer, the first line of a message or the branch. */

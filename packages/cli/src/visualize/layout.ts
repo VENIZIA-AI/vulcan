@@ -3,26 +3,44 @@ import { IconSet } from './icons.ts';
 import type { TVisualizeSpec } from './schema.ts';
 
 type TFlow = NonNullable<TVisualizeSpec['flow']>;
+
 type TNode = TFlow['nodes'][number];
+
 type TEdge = TFlow['edges'][number];
 
 const MARGIN = 24;
+
 const MIN_BOX_WIDTH = 176;
+
 const MAX_BOX_WIDTH = 264;
+
 const MIN_BOX_HEIGHT = 60;
+
 const SIDE_PADDING = 24;
+
 const TOP_PADDING = 26;
+
 const MIN_COLUMN_GAP = 114;
+
 const MIN_ROW_GAP = 52;
+
 const TITLE_SIZE = 16;
+
 const SUBTITLE_SIZE = 13;
+
 const EDGE_SIZE = 13;
+
 const TITLE_LINE = 19;
+
 const SUBTITLE_LINE = 16;
+
 const EDGE_LINE = 16;
+
 const MAX_EDGE_LABEL_WIDTH = 96;
+
 /** A box does not widen for its second line: a sublabel longer than this wraps. */
 const SUBTITLE_WRAP = 168;
+
 const LABEL_CLEARANCE = 10;
 
 /**

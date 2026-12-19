@@ -29,6 +29,7 @@ const flatten = (opts: {
 };
 
 const english = flatten({ value: DEFAULT_CHROME });
+
 const vietnamese = new Map(flatten({ value: VI_CHROME }));
 
 /** Words that are the same in both languages on purpose: none today. */

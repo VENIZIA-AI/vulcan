@@ -102,6 +102,9 @@ export class TransportLocalSchemas {
 }
 
 export type TLocalParent = z.output<typeof LocalParentSchema>;
+
 export type TLocalUdp = z.output<typeof LocalUdpSchema>;
+
 export type TLocalStream = z.output<ReturnType<typeof streamSchema>>;
+
 export type TLocalEntry = TLocalParent | TLocalStream | TLocalUdp;

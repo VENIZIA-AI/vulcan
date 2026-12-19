@@ -20,9 +20,11 @@ afterAll(removeProjects);
 const DENY = VulcanConfigSchema.parse({
   commit: { message: { agent: { signature: 'deny' } } },
 });
+
 const SUBJECT_ONLY = VulcanConfigSchema.parse({
   commit: { message: { subject: { pattern: '^x' } } },
 });
+
 const OFF = VulcanConfigSchema.parse({});
 
 const repo = (opts: { files?: Record<string, string> } = {}): string => {

@@ -6,9 +6,13 @@ import { basename, dirname, join } from 'node:path';
 import { RuleAliases } from './aliases.ts';
 
 const SHIPPED_DIRECTORY = join('node_modules', '@venizia', 'vulcan', 'base', 'rules');
+
 const GUIDES_DIRECTORY = join('node_modules', '@venizia', 'vulcan', 'base', 'references');
+
 const GUIDE_GROUP = 'guide';
+
 const PROJECT_DIRECTORY = join('.agents', 'rules');
+
 const MAX_HITS = 8;
 
 /** What a search or a list shows of a rule: its ID, where it sits and the one line it is found by. */

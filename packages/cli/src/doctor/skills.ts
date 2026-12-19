@@ -21,15 +21,25 @@ import { SyncLinks } from '../sync/index.ts';
  * requirements for a skill that runs scripts.
  */
 const NAME_PATTERN = /^[a-z0-9-]{1,64}$/;
+
 const RESERVED_NAME = /claude|anthropic/;
+
 const XML_TAG = /<\/?[a-zA-Z][^>]*>/;
+
 const MAX_DESCRIPTION = 1024;
+
 const MAX_BODY_LINES = 500;
+
 const CONTENTS_AFTER_LINES = 100;
+
 const CONTENTS_WITHIN_LINES = 30;
+
 const CONTENTS_MARK = /^(\*\*Contents\*\*|#{2,3} Contents|<!-- okf:generated:contents start -->)/;
+
 const MARKDOWN_LINK = /\]\(([^)#\s]+\.md)(?:#[^)]*)?\)/g;
+
 const SCRIPT = /\.(js|mjs|ts|py|sh)$/;
+
 const REQUIREMENTS = /^## (Requirements|Prerequisites)\b/m;
 
 /** What a skills-tree entry is, read without throwing: a broken one says what is wrong with it. */

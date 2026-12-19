@@ -16,6 +16,7 @@ const MANIFEST = JSON.stringify({
     { name: 'ardor', repo: 'VENIZIA-AI/ardor', ref: 'develop' },
   ],
 });
+
 const STATUS = '.agents/local/cache/atlas/status.json';
 
 const context = (root: string) => {

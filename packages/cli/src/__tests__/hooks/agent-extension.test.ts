@@ -16,11 +16,13 @@ interface IBlock {
 }
 
 type TEvent = { toolName: string; input: Record<string, unknown> };
+
 type TContext = {
   cwd: string;
   hasUI: boolean;
   ui: { confirm: (title: string, message: string) => Promise<boolean> };
 };
+
 type THandler = (event: TEvent, context: TContext) => Promise<IBlock | undefined>;
 
 /** The `tool_call` handler the extension registers on a host, as omp and pi would call it. */
@@ -58,6 +60,7 @@ const bash = (command: string): TEvent => {
 
 const DENY_OUTSIDE_CONFIG =
   "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } }, guard: { outside: 'deny' } };\n";
+
 /** What `vulcan project sync` renders from it: the hooks read this, not the config. */
 const DENY_OUTSIDE_MANIFEST = guardManifest({ guard: { outside: 'deny' } });
 

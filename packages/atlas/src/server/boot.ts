@@ -10,7 +10,9 @@ import type { ISourceMemory } from './status.ts';
 
 /** What one index build holds at its peak (460 MB measured on the largest source of a real project, rounded up); the builds at once are capped by free memory over it. */
 const SIGNAL_EXIT_CODES = { SIGTERM: 143, SIGINT: 130, SIGHUP: 129 } as const;
+
 const children = new Set<{ kill: () => void }>();
+
 let exitHooked = false;
 
 /** One `exit` handler for every child ever started: a server that ends takes its children with it. */
@@ -28,8 +30,11 @@ const killChildrenOnExit = (): void => {
 };
 
 const BUILD_MEMORY_BYTES = 640 * 1024 ** 2;
+
 const DEFAULT_CALL_WAIT_MS = 20_000;
+
 const DEFAULT_BUILD_TIMEOUT_MS = 600_000;
+
 /** How long a child that has printed its source may go on filling the symbol cache. */
 const EXIT_GRACE_MS = 60_000;
 

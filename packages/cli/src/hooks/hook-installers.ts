@@ -3,7 +3,9 @@ import { ShellPrograms } from './shell-programs.ts';
 
 /** The programs that put hooks of their own into the repository. `husky` does it however it is called. */
 const INSTALLERS: ReadonlySet<string> = new Set(['lefthook', 'overcommit', 'pre-commit', 'prek']);
+
 const ALWAYS = 'husky';
+
 const INSTALLS: ReadonlySet<string> = new Set(['--install', '-i', 'add', 'install']);
 
 /** The programs that run another by its name or path. */

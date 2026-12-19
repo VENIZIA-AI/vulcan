@@ -8,9 +8,11 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { NOT_REPAIRS, REPAIRS } from '../helpers/repair-lines.helper.ts';
 
 setDefaultTimeout(60_000);
+
 afterAll(removeProjects);
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
+
 const ALLOW = '{"decision":"allow"}';
 
 /** A project with the manifest that marks it; `guard` is the body of a stub `guard.ts` (none: the real package). */

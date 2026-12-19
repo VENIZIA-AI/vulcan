@@ -9,8 +9,11 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const DAY = 24 * 60 * 60 * 1000;
+
 const NOW = Date.parse('2026-11-03T12:00:00Z');
+
 const MB = 1024 * 1024;
+
 const LIMITS = { maxBytes: 50 * MB, maxAgeDays: 30 };
 
 const ago = (days: number): number => {

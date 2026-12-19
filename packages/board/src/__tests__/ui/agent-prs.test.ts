@@ -5,6 +5,7 @@ import { BoardAgentInfo } from '../../ui/state/agent-info.ts';
 import { sampleData } from '../sample-data.helper.ts';
 
 const sample = sampleData({ base: Date.UTC(2026, 11, 11, 8) });
+
 const flow = sample.flows.find((one) => {
   return one.id !== 'Unsorted';
 });

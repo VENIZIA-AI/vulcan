@@ -10,6 +10,7 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const SRC = join(import.meta.dir, '..', '..');
+
 const HOOK_EVENTS = [
   'SessionStart',
   'SubagentStart',
@@ -18,8 +19,11 @@ const HOOK_EVENTS = [
   'Stop',
   'UserPromptSubmit',
 ];
+
 const HOOK = 'node_modules/@venizia/vulcan/base/hooks/event.ts';
+
 const STOP_HOOK = 'node_modules/@venizia/vulcan/base/hooks/board-stop.ts';
+
 const CONTEXT_HOOK = 'node_modules/@venizia/vulcan/base/hooks/board-context.ts';
 
 const parse = (events: unknown) => {

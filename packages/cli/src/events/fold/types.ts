@@ -4,6 +4,7 @@ import type { FlowAgentStates, FlowDecisionChoices } from './constants.ts';
 
 /** The owner's answer to a flow, as the page says it. */
 export type TFlowDecisionChoice = TConstValue<typeof FlowDecisionChoices>;
+
 /** What an agent is doing, as the fold reads it from its lines. */
 export type TFlowAgentState = TConstValue<typeof FlowAgentStates>;
 

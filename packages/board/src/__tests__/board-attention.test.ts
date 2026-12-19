@@ -11,7 +11,9 @@ afterAll(() => {
 });
 
 const DATA_TAG = '<script type="application/json"';
+
 const data = sampleData({ base: Date.now() - 100 * 60_000 });
+
 const asks = data.flows.filter((flow) => {
   return flow.id !== 'Unsorted' && flow.state === 'ask';
 }).length;

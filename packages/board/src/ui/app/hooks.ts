@@ -83,7 +83,10 @@ export const useLive = (opts: { stream: string | undefined }): TLiveState => {
             connect,
             Retry.delayOf({
               attempt: failures,
-              backoff: { initialDelay: { value: 1000, unit: DurationUnits.MILLISECOND }, jitter: RetryJitterModes.NONE },
+              backoff: {
+                initialDelay: { value: 1000, unit: DurationUnits.MILLISECOND },
+                jitter: RetryJitterModes.NONE,
+              },
             }),
           );
         }

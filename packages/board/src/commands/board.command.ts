@@ -28,6 +28,7 @@ import { BoardGitlab } from '../hosts/gitlab.ts';
 import { BoardPage } from '../page/page.ts';
 
 const SHARED_FLAGS = `[${BoardFlags.OPEN}] [${BoardFlags.SINCE} <date>] [${BoardFlags.REPO} owner/name]... [${BoardFlags.NO_GITHUB}]`;
+
 const USAGE = `usage: vulcan board show [${BoardFlags.OUT} <file>] ${SHARED_FLAGS}\n       vulcan board ${BoardServe.COMMAND} [${BoardFlags.PORT} <n>] ${SHARED_FLAGS}`;
 
 /** Starts the program that opens the browser; `target` is what it is given, `fallback` what a person is told to open if it fails. */

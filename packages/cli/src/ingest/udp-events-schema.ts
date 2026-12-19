@@ -4,6 +4,7 @@ import { UdpConstants } from '../transports/constants.ts';
 import type { TUdpUnit } from '../transports/types.ts';
 
 const SeqSchema = z.number().int().min(0);
+
 const OrdinalSchema = z.number().int().positive();
 
 const PartSchema = z.object({

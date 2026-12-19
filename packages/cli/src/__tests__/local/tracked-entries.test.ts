@@ -10,6 +10,7 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 /** Made-up home and templates: neither git of this test nor of the code under test reads the user's own configuration. */
 const HOME = createProject({ files: { 'templates/.keep': '' } });
+
 const OWN_ENV: Record<string, string> = {
   HOME,
   XDG_CONFIG_HOME: HOME,
@@ -18,6 +19,7 @@ const OWN_ENV: Record<string, string> = {
   GIT_CONFIG_NOSYSTEM: '1',
   GIT_TERMINAL_PROMPT: '0',
 };
+
 const before = new Map(
   Object.keys(OWN_ENV).map((name) => {
     return [name, process.env[name]];

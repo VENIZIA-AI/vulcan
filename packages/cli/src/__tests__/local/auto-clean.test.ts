@@ -26,10 +26,14 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const HOUR = 60 * 60 * 1000;
+
 const DAY = 24 * HOUR;
+
 /** Noon today: the script the tests spawn reads the real clock, so a fixed date makes a file the test calls fresh stale from the next day on. */
 const NOW = new Date().setHours(12, 0, 0, 0);
+
 const SCRIPT = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'auto-clean.ts');
+
 const SESSION_START = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'session-start.ts');
 
 const day = (ago: number): string => {

@@ -60,8 +60,10 @@ const PREFIXES = [
   'tl',
   'wk',
 ];
+
 /** Quoted text that is no word of the page: the names the language picker gives each language in its own tongue. */
 const NOT_WORDS = new Set(['Tiếng Việt']);
+
 const VIETNAMESE = /[À-ỹ]/;
 
 /**

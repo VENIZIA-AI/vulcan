@@ -27,7 +27,9 @@ beforeEach(() => {
 });
 
 const REPOSITORY_ROOT = IGNIS_ROOT;
+
 const FIXTURES = join(__dirname, '../fixtures/corpus');
+
 const FRESHNESS_MARKER = 'zzzfreshnessmarkerzzz';
 
 const tempDirectories: string[] = [];

@@ -50,6 +50,7 @@ interface IFileFacts {
 }
 
 const SOURCE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
+
 const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist', 'build', 'coverage']);
 
 const belongsTo = (opts: { specifier: string; packages: string[] }): boolean => {

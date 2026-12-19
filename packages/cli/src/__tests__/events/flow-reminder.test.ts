@@ -17,9 +17,13 @@ import { wire } from './wire.helper.ts';
 afterAll(removeProjects);
 
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
+
 const ENV = { VULCAN_ACTOR: 'a' };
+
 const ID = 'VULZ-ACME-1';
+
 const MINUTE = 60_000;
+
 const NOW = Date.now();
 
 const project = (log = true): string => {

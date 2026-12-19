@@ -11,21 +11,27 @@ import type { TAppSide, TLibraryType, TPackageType, TSourcePin } from './types.t
 
 /** The project's descriptor (Project Contract v1, C1): committed and generated, it holds what atlas reads, and nothing else. */
 export const MANIFEST_FILE = '.agents/atlas.manifest.json';
+
 /**
  * The one manifest file of VULCAN before 0.5.0, committed. A source pinned to an older ref still has only this one, so atlas
  * reads it when the descriptor is missing. Removed after one release.
  */
 export const LEGACY_MANIFEST_FILE = '.agents/vulcan.manifest.json';
+
 /** The manifest `vulcan project sync` writes in every clone, not committed: what atlas reads of its own project when the project publishes nothing and so has no descriptor. */
 export const LOCAL_MANIFEST_FILE = '.agents/local/vulcan.manifest.json';
+
 const MANIFEST_ENV = 'VULCAN_MANIFEST';
+
 const ROOT_ENV = 'VULCAN_PROJECT_ROOT';
+
 /** The manifest versions this atlas reads (V2); outside it, it says which VULCAN to upgrade to. */
 const MANIFEST_SCHEMA_VERSION = 1;
 
 const NPM_NAME_MAX_LENGTH = 214;
 
 const DEFAULT_TAG_PATTERN = '<dir>-v<version>';
+
 const DEFAULT_BUNDLE = '.agents/knowledge';
 
 export interface IAtlasPackage {

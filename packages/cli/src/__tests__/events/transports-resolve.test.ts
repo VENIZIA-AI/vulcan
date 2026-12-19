@@ -18,6 +18,7 @@ const CENTRAL = {
   url: 'https://c.example.com/in',
   allocate: { use: true },
 };
+
 const TOKEN = {
   use: true,
   secret: { file: '.agents/local/secrets/c.token' },

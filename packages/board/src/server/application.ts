@@ -26,7 +26,10 @@ export class BoardApplication extends BaseApplication {
         port: opts.port,
         path: { base: '/', isStrict: false },
         // A stream stays open while the page does; its heartbeat keeps it so, nothing here should cut it.
-        server: { idleTimeout: { value: 0, unit: DurationUnits.SECOND }, shutdownTimeout: { value: BoardServe.STOP_MS, unit: DurationUnits.MILLISECOND } },
+        server: {
+          idleTimeout: { value: 0, unit: DurationUnits.SECOND },
+          shutdownTimeout: { value: BoardServe.STOP_MS, unit: DurationUnits.MILLISECOND },
+        },
       },
     });
     this.run = opts.run;

@@ -23,6 +23,7 @@ export * from './directions.ts';
 export * from './plan-result.ts';
 
 const LATEST = 'latest';
+
 const NEXT = 'next';
 
 const isStable = (opts: { version: string }): boolean => {

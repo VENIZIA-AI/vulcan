@@ -19,10 +19,15 @@ import { runBoard } from './board.helper.ts';
 afterAll(removeProjects);
 
 const HOST = 'gitlab.test';
+
 const PROJECT = 'acme/platform/shop';
+
 const BASE = 'projects/acme%2Fplatform%2Fshop';
+
 const SINCE = Date.parse('2026-11-01T00:00:00Z');
+
 const WEB = 'https://gitlab.test/acme/platform/shop';
+
 const SHA_A = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
 
 /** Answers `glab api --hostname <host> <endpoint>` from `fixtures.json` (the endpoint without its query) and logs every call. */
@@ -43,6 +48,7 @@ process.stdout.write(typeof answer.raw === 'string' ? answer.raw : JSON.stringif
 const FIXTURES: Record<string, unknown> = JSON.parse(
   readFileSync(join(import.meta.dir, 'gitlab-fixtures.json'), 'utf8'),
 );
+
 const updated = '2026-11-02T10:00:00Z';
 
 const originalPath = process.env.PATH ?? '';
@@ -84,6 +90,7 @@ const read = (opts: { repos?: string[]; cwd?: string; host?: string } = {}) => {
 beforeEach(() => {
   process.env.PATH = originalPath;
 });
+
 afterEach(() => {
   process.env.PATH = originalPath;
 });

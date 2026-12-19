@@ -8,7 +8,9 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const HOME = createProject({ files: {} });
+
 const ENV = { HOME, XDG_RUNTIME_DIR: join(HOME, 'run'), BUN_INSTALL: join(HOME, '.bun') };
+
 const PROJECT = createProject({ files: { 'package.json': '{}' } });
 
 const bash = (opts: {

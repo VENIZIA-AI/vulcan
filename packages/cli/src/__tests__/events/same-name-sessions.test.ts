@@ -17,10 +17,15 @@ import { wire } from './wire.helper.ts';
 afterAll(removeProjects);
 
 const T0 = Date.parse('2026-11-23T09:00:00Z');
+
 const NAME = 'pnt-vulcan-1';
+
 const FIRST = '11111111-aaaa-4bbb-8ccc-000000000001';
+
 const SECOND = '22222222-aaaa-4bbb-8ccc-000000000002';
+
 const OWN = 'VULZ-ACME-1';
+
 const OTHER = 'VULZ-ACME-2';
 
 const flowLine = (opts: { root: string; flowId: string; at: number; session?: string }): void => {
@@ -96,7 +101,9 @@ const context = (opts: { root: string; session: string }): string | undefined =>
 };
 
 const commit = { toolName: 'Bash', toolInput: { command: 'git commit -m x' } };
+
 const edit = { toolName: 'Edit', toolInput: {} };
+
 /** More than 30 minutes after both flow lines. */
 const LATE = T0 + 40 * 60_000;
 

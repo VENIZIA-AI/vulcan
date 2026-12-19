@@ -2,6 +2,7 @@ import type { TBarForm, TPartsForm } from './constants.ts';
 
 const MONTHS =
   'january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec';
+
 /** Labels that name a moment: a month name in full or short, a day, a week, a quarter, a Vietnamese month. */
 const TIME_LABELS = [
   new RegExp(`^(${MONTHS})\\.?(\\s+\\d{2,4})?$`, 'i'),
@@ -22,10 +23,13 @@ const ORDERED_LABELS = /^[<>≤≥]?\s?\d/;
 
 /** The most parts one segmented bar shows (the palette has five validated hues); more are ranked as bars. */
 const SEGMENT_MOST = 5;
+
 /** The most bars of a ranking; the tail beyond is folded into one "Other" bar. */
 const RANK_MOST = 8;
+
 /** The most series a stacked bar tells apart; the rest are folded into "Other". */
 const STACK_MOST = 5;
+
 /** A bar chart of this many values or fewer is a stat line, not a chart. */
 const STAT_MOST = 3;
 

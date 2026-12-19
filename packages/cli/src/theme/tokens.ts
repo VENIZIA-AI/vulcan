@@ -62,6 +62,7 @@ const NEUTRAL_LIGHT: TTokenMode = {
   info: '#175cd3',
   'info-soft': '#eff8ff',
 };
+
 const NEUTRAL_DARK: TTokenMode = {
   ground: '#1b1b1f',
   bg: '#202127',
@@ -100,6 +101,7 @@ const TEXT_PAIRS: [string, string][] = [
   ['fail', 'fail-soft'],
   ['info', 'info-soft'],
 ];
+
 const MARK_PAIRS: [string, string][] = [
   ['accent', 'bg'],
   ['accent', 'ground'],
@@ -108,9 +110,12 @@ const MARK_PAIRS: [string, string][] = [
   ['fail', 'bg'],
   ['info', 'bg'],
 ];
+
 /** The text tokens a surface of the board carries; each is checked on each surface of the mode. */
 const SURFACE_TEXT = ['ink', 'body', 'muted', 'accent-text'];
+
 const SURFACE_NAMES = ['head', 'soft', 'sunk'];
+
 const SURFACE_PAIRS: [string, string][] = SURFACE_TEXT.flatMap((text) => {
   return SURFACE_NAMES.map((surface): [string, string] => {
     return [text, surface];

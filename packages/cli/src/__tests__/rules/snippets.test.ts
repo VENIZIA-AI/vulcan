@@ -25,6 +25,7 @@ const HOUSE = new Set([
 const installed: { version: string } = JSON.parse(
   readFileSync(join(PACKAGE_ROOT, 'node_modules/@venizia/dev-configs/package.json'), 'utf8'),
 );
+
 const HAS_ASYNC_RULES = Bun.semver.order(installed.version, '0.5.1-1') >= 0;
 
 /** The race rule fires only in a package that depends on @venizia/ignis. */

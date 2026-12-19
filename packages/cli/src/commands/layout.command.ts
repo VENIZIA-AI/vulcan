@@ -6,7 +6,9 @@ import { LayoutCheck } from '../layout/check.ts';
 import { LayoutConstants, LayoutRules } from '../layout/common/index.ts';
 
 const USAGE = 'usage: vulcan check layout [--write-baseline | --prune-baseline]';
+
 const WRITE_BASELINE_FLAG = '--write-baseline';
+
 const PRUNE_BASELINE_FLAG = '--prune-baseline';
 
 /**

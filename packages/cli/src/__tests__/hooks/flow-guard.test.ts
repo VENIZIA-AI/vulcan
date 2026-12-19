@@ -11,7 +11,9 @@ import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 afterAll(removeProjects);
 
 const FLOW = 'VULZ-ACME-1';
+
 const ACTOR = 'pnt-vulcan-1';
+
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
 
 const project = (opts: { log?: boolean; manifest?: string } = {}): string => {

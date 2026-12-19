@@ -3,7 +3,9 @@ import { BoardRoutes, BoardServe } from '../../../cli/src/board/common/index.ts'
 import { BoardGate } from '../server/gate.ts';
 
 const TOKEN = 'a'.repeat(32);
+
 const PORT = 4317;
+
 const HOSTNAME = BoardServe.DEFAULT_HOSTNAME;
 
 const check = (opts: {

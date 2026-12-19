@@ -23,15 +23,20 @@ export interface IRunnersScan {
 }
 
 const MAX_BYTES = 1024 * 1024;
+
 /** Not instructions: a lockfile, a build output, a vendored folder, a test, a fixture. */
 const SKIPPED_PATH =
   /(^|\/)(node_modules|dist|build|coverage|__tests__|__fixtures__|fixtures)\/|\.(test|spec)\.[cm]?[jt]sx?$|(^|\/)(bun\.lockb?|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/;
+
 /** A dated changelog file: history, frozen once written. */
 const DATED_ENTRY = /(^|\/)changelogs?\/\d{4}-\d{2}-\d{2}-[^/]*\.md$/;
+
 /** A file of a version folder, whose `log.md` says `released:` once the stable is out. */
 const VERSION_FILE = /^(.*\/)?(\d+\.\d+\.\d+)\/(log\.md|migration\.yaml)$/;
+
 /** The only files that may set a command apart as an example: prose. A script, a workflow or a Makefile never can. */
 const MARKDOWN = /\.mdx?$/i;
+
 const BINARY_EXTENSION = /\.(png|jpe?g|gif|webp|ico|pdf|woff2?|ttf|eot|zip|gz|tgz|wasm|mp4|mov)$/i;
 
 /**

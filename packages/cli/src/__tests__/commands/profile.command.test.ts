@@ -7,7 +7,9 @@ import { Spawn } from '@venizia/dev-configs/testing';
 afterAll(removeProjects);
 
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+
 const FILE = '.agents/local/profile.json';
+
 const CONFIG =
   "export default { project: { name: 'acme' }, agent: { rules: { 'V-W02-001': 'on-user-word' } } };\n";
 

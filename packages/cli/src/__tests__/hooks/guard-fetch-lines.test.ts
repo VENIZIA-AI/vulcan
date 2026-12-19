@@ -8,6 +8,7 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const MANIFEST = '.agents/local/vulcan.manifest.json';
+
 /** The lines the writes guard asks about, whichever program fetches or runs them. */
 const ASKED = [
   'bunx prisma migrate deploy',
@@ -18,6 +19,7 @@ const ASKED = [
   'npx cdk destroy',
   'bunx prisma migrate resolve --applied 20240101_init',
 ];
+
 /** The lines the writes guard lets pass. */
 const SILENT = ['bunx prisma migrate status', 'npx prisma migrate dev --create-only'];
 

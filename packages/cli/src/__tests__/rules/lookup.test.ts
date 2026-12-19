@@ -8,6 +8,7 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const SHIPPED = join(BASE_DIRECTORY, 'rules');
+
 const TOP = 3;
 
 /** Queries written for this test by the author of the descriptions: a situation and the rule that answers it. */

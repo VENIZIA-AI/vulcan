@@ -18,6 +18,7 @@ import { BoardTestPage } from './board-page.helper.ts';
 import { sampleData } from './sample-data.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
+
 /** A browser test loads the page, waits for it to start and for each click to land: more than the default five seconds. */
 const BROWSER_MS = 30_000;
 
@@ -26,11 +27,13 @@ afterAll(async () => {
   await BrowserPage.close();
   await removeProjects();
 });
+
 afterEach(() => {
   return BoardServer.stop();
 });
 
 const SINCE = Date.parse('2026-11-01');
+
 /** The page reads times by the real clock: the lines of a test are laid out from now, never from a fixed date. */
 const SAMPLE_SPAN_MINUTES = 400; // above the minute of the new agent (300), so its line is in the past
 

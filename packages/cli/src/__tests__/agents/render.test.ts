@@ -2,9 +2,11 @@ import { describe, expect, test } from 'bun:test';
 import { McpConfig } from '../../agents/index.ts';
 
 const CODEX_BLOCK_START = '# vulcan:atlas:start';
+
 const CODEX_BLOCK_END = '# vulcan:atlas:end';
 
 const ROOT = '/work/demo';
+
 const ENTRY = {
   command: 'bun',
   args: [`${ROOT}/node_modules/.bin/vulcan`, 'atlas', 'mcp', '--root', ROOT],

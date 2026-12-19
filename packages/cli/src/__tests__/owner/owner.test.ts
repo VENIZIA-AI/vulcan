@@ -40,6 +40,7 @@ const FRENCH = {
     recommend: 'Je recommande **{x}**.',
   },
 };
+
 const PROFILE = { schemaVersion: 1 };
 
 describe('the owner block defaults', () => {

@@ -9,8 +9,11 @@ import fixture from '../fixtures/omp-events-19.0.1.json';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
+
 const PACKAGE_ROOT = join(import.meta.dir, '../../..');
+
 const SESSION = fixture.context.sessionId;
+
 const ACTOR = `omp:${SESSION.slice(0, 8)}`;
 
 const isRecordValue = (value: unknown): value is Record<string, unknown> => {

@@ -16,11 +16,14 @@ import { DurationUnits } from '@venizia/ignis-helpers/common';
 
 /** The longest an answer that must come is waited for: under a test's own time limit, far over a slow machine. */
 const REPLY_MS = 4000;
+
 /** How long no answer has to come for a datagram to count as unanswered. */
 const SILENCE_MS = 200;
 
 export const A = 'aaaaaaaaaaaaaaaa';
+
 export const B = 'bbbbbbbbbbbbbbbb';
+
 export const TIMERS = {
   helloMs: 50,
   handshakeMs: 1000,

@@ -3,6 +3,7 @@ import { DiffEditKinds } from './common/index.ts';
 
 /** The size past which a line diff is not made: the table it needs grows with the product of the two lengths. */
 const MAX_TABLE_CELLS = 4_000_000;
+
 const DEFAULT_CONTEXT_LINES = 3;
 
 export interface ILineDiff {

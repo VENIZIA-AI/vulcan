@@ -20,6 +20,7 @@ const echo: IToolHandler = {
     return args;
   },
 };
+
 const failing: IToolHandler = {
   definition: { ...echo.definition, name: 'fail' },
   call: async () => {

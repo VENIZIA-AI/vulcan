@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { Spawn } from '@venizia/dev-configs/testing';
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
+
 const OLD_OPEN_ENTRY = readFileSync(
   join(import.meta.dir, '..', 'fixtures', 'old-open-hook-entry.txt'),
   'utf8',

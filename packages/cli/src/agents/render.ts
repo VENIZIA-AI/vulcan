@@ -4,8 +4,11 @@ import { RecordValue } from '../common/record.ts';
 import { RemoveOutcomes } from './common/index.ts';
 
 const CODEX_BLOCK_START = '# vulcan:atlas:start';
+
 const CODEX_BLOCK_END = '# vulcan:atlas:end';
+
 const CODEX_TABLE = '[mcp_servers.atlas]';
+
 const SERVER_NAME = 'atlas';
 
 type TMergeResult = { ok: true; changed: boolean; text: string } | { ok: false; reason: string };

@@ -76,6 +76,7 @@ const DOCTOR_SCHEMA = z.strictObject({
 const TEXT = z.string().regex(OwnerConstants.LABEL_PATTERN, {
   message: 'one line of at most 80 characters, with no backtick, pipe or quote',
 });
+
 const LANGUAGE = z.string().regex(OwnerConstants.LANGUAGE_PATTERN, {
   message: 'a language code such as en or pt-BR',
 });
@@ -97,6 +98,7 @@ const SECTION = choice({
   },
   set: OwnerSections.values(),
 });
+
 const ENFORCE = choice({
   isValid: (value) => {
     return OwnerEnforcement.isValid(value);
@@ -203,11 +205,13 @@ const LAYOUT_FOLDER = z.string().superRefine((value, context) => {
 const LAYOUT_VALUE = z.union([LAYOUT_FOLDER, z.array(LAYOUT_FOLDER).min(1)]);
 
 const MIN_DOWNLOAD_BYTES = 1024 * 1024;
+
 const MAX_DOWNLOAD_BYTES = 1024 * 1024 * 1024;
 
 const SOURCE_TRANSPORT = /^(?:(http|git):\/\/|[a-z][a-z0-9+.-]*::)/i;
 
 const NPM_NAME_PATTERN = /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/;
+
 const NPM_NAME_MAX_LENGTH = 214;
 
 const NPM_PACKAGE_NAME = z.string().superRefine((value, context) => {

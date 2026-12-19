@@ -9,12 +9,15 @@ import { Spawn } from '@venizia/dev-configs/testing';
 afterAll(removeProjects);
 
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+
 const PROJECT = {
   '.configs/vulcan.config.mts':
     "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
+
 const LOCAL = '.agents/local/profile.json';
+
 const hasScript = Bun.which('script') !== null;
 
 const ENV = hermeticEnv();

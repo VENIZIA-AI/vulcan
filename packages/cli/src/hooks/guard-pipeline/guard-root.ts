@@ -4,6 +4,7 @@ import { OutsidePaths } from '../outside-paths.ts';
 
 /** Where the package sits under a project; its `base/hooks` folder marks the folder as the project of a guard. */
 const HOOKS_FOLDER = join('node_modules', '@venizia', 'vulcan', 'base', 'hooks');
+
 /** The manifest `vulcan project sync` writes: only a project has one, wherever the package is installed. */
 const MANIFEST = join('.agents', 'local', 'vulcan.manifest.json');
 

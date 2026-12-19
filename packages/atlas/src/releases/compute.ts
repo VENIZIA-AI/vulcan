@@ -16,13 +16,16 @@ import { FolderRecords } from './folder-records.ts';
 import { ReleaseTemplate } from './template.ts';
 
 const SHORT_SHA_LENGTH = 8;
+
 const GIT_BUFFER = 256 * 1024 * 1024;
 
 /** An uncommitted changelog sorts after every committed release - inside the newest window. */
 const UNCOMMITTED_POSITION = Number.MAX_SAFE_INTEGER;
 
 const DATE_PREFIX_PATTERN = /^(\d{4}-\d{2}-\d{2})-/;
+
 const BADGE_TEXT_PATTERN = /<Badge[^>]*\stext="([^"]*)"/;
+
 /** `'<npm name>@<version>'` - a scoped name has its own `@`, so the version is after the last one. */
 const RELEASE_OVERRIDE_PATTERN = /^(.+)@([^@]+)$/;
 

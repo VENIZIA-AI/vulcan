@@ -6,6 +6,7 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const MIB = 1024 * 1024;
+
 const root = createProject({ files: { 'package.json': '{ "name": "@x/acme-workspace" }' } });
 
 const parse = (atlas: unknown) => {

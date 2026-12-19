@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { Spawn } from '@venizia/dev-configs/testing';
 
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+
 const OKF_INDEX = join(import.meta.dir, '..', '..', 'index.ts');
 
 const roots: string[] = [];
@@ -167,7 +168,9 @@ test('a renderer that throws is named, and nothing is written', () => {
 });
 
 const HOST = '.agents/knowledge/overview/host.md';
+
 const START = '<!-- okf:generated:table start -->';
+
 const END = '<!-- okf:generated:table end -->';
 
 /** A project whose `table` region lives in `host`, beside a renderer page gen would write. */

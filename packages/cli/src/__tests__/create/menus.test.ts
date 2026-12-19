@@ -8,10 +8,15 @@ import { driveTerminal, KEYS } from '../helpers/terminal.helper.ts';
 afterAll(removeProjects);
 
 const FIXTURES = join(import.meta.dir, '..', 'fixtures');
+
 const BACKEND = `file:${join(FIXTURES, 'preset-backend')}`;
+
 const WITH_LIB = `file:${join(FIXTURES, 'preset-with-lib')}`;
+
 const hasScript = Bun.which('script') !== null;
+
 const ENV = { VULCAN_NO_INSTALL: '1', TERM: 'xterm-256color' };
+
 const WRITE = 'Write these files?';
 
 /** A monorepo made by init (flags, no terminal) from the preset that also makes libraries, shared folder `libs`. */

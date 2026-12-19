@@ -10,12 +10,16 @@ import { BoardWork } from '../../ui/state/work.ts';
 import { sampleData } from '../sample-data.helper.ts';
 
 const NOW = new Date(2026, 10, 3, 12).getTime();
+
 const data = sampleData({ base: NOW - 100 * 60_000 });
+
 const views = BoardView.flowsOf({ data });
+
 const provider = new BoardDataProvider(
   { url: '' },
   { name: 'board', version: '0', description: '' },
 );
+
 const had = Object.getOwnPropertyDescriptor(globalThis, 'document');
 
 const list = (opts: { resource: string; params?: Partial<GetListParams> }) => {

@@ -17,7 +17,9 @@ export type TFlowChange =
 
 /** A step or check by its number, alone or as the full id `<flow id>.<number>`. */
 const ITEM_NUMBER = /^(?:(.+)\.)?([1-9][0-9]*)$/;
+
 const CHANGES_OF_ITEMS = new Set<string>([EventFlags.DONE, EventFlags.OPEN, EventFlags.DROP]);
+
 /** The fields of a line that say who wrote it and when, not what the flow is. */
 const WHO_AND_WHEN = new Set([
   'id',

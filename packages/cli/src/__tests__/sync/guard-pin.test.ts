@@ -12,13 +12,16 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const FOLDER = '.agents/guard';
+
 const INSTALLED = `${FOLDER}/node_modules/@venizia/vulcan`;
+
 const SETTINGS = '.claude/settings.json';
 
 interface IEntry {
   matcher?: string;
   hooks: { command: string }[];
 }
+
 interface ISettings {
   hooks: { PreToolUse: IEntry[] };
 }
@@ -80,6 +83,7 @@ const OLD_ENTRIES = (opts: { hooksFolder: string | undefined }): IEntry[] => {
 };
 
 const MANAGED = '.claude/vulcan-managed.json';
+
 /** What the release before this step left as its managed file: its guard entries. */
 const OLD_MANAGED = JSON.stringify({ hooks: { PreToolUse: oldGuards } });
 

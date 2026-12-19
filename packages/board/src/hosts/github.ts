@@ -13,7 +13,9 @@ import type { IFlowEvent } from '@venizia/vulcan/board';
 
 const PR_FIELDS =
   'number,title,author,headRefName,headRefOid,body,createdAt,updatedAt,mergedAt,closedAt,state,url,reviews,statusCheckRollup';
+
 const PASSED = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED']);
+
 const FAILED = new Set([
   'FAILURE',
   'TIMED_OUT',

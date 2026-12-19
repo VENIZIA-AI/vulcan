@@ -15,7 +15,9 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const LEGACY = AgentConstants.LEGACY_LOCAL_FILE;
+
 const PROFILE = AgentConstants.LOCAL_FILE;
+
 const OLD = {
   $generated: 'by vulcan project sync',
   schemaVersion: 1,
@@ -23,6 +25,7 @@ const OLD = {
   board: { agents: { bun: 'flame' }, serve: { autoStart: true } },
   local: { tmp: 't' },
 };
+
 const PROJECT = {
   '.configs/vulcan.config.mts': "export default { project: { name: 'acme' } };\n",
   'package.json': '{ "name": "@x/acme-workspace" }',

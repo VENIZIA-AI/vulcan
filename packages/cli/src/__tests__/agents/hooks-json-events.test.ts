@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
+
 import { EVENTS_HOOK_NAME, GUARD_HOOK_NAME, GuardHook } from '../../agents/index.ts';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';

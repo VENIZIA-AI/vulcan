@@ -9,8 +9,10 @@ import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 afterAll(removeProjects);
 
 const HOOKS = join(import.meta.dir, '..', '..', '..', 'base', 'hooks');
+
 /** What `vulcan project sync` renders from the config below for the guards: the hooks read this. */
 const MANIFEST = guardManifest({ guard: { toolOwnedPaths: ['/srv/store/**'] } });
+
 const CONFIG =
   "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } }, guard: { toolOwnedPaths: ['/srv/store/**'] } };\n";
 

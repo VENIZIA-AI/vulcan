@@ -11,6 +11,7 @@ import { wire } from './wire.helper.ts';
 afterAll(removeProjects);
 
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
+
 // Each test starts a few `vulcan` processes: on a loaded runner five seconds is not enough, and the CLI path is what is under test.
 setDefaultTimeout(30_000);
 

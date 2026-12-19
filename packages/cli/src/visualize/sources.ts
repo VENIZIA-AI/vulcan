@@ -37,6 +37,7 @@ export const TermsSchema = z
   .max(SourceLimits.MAX_TERMS);
 
 export type TSource = z.output<typeof SourceSchema>;
+
 export type TTerms = z.output<typeof TermsSchema>;
 
 /** A source and every place on the page that points at it. */
@@ -56,7 +57,9 @@ interface ISourceUse {
 }
 
 const REPO = /^[A-Za-z0-9][A-Za-z0-9._-]*(\/[A-Za-z0-9][A-Za-z0-9._-]*)*$/;
+
 const COMMIT = /^[0-9a-f]{40}$/;
+
 const LINES = /^([1-9]\d{0,6})(?:-([1-9]\d{0,6}))?$/;
 
 /** Sources: how one is written, checked and listed. */

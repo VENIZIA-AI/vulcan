@@ -120,6 +120,7 @@ const GH_TEXT: ICommandForm = {
 };
 
 const GH_GROUPS = new Set(['issue', 'pr', 'release']);
+
 const GH_ACTIONS = new Set(['checks', 'comment', 'create', 'edit', 'list', 'ready', 'view']);
 
 /** The `gh pr` and `gh issue` actions that send a text away. */

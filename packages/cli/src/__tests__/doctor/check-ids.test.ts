@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { DoctorChecks } from '../../doctor/common/constants.ts';
 
 const SOURCE = join(import.meta.dir, '../../doctor/common/constants.ts');
+
 const PAGE = join(
   import.meta.dir,
   '../../../../../docs/wiki/content/references/commands/doctor.md',

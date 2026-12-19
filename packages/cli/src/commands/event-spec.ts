@@ -12,6 +12,7 @@ const FLOW_STATE_LIST = Object.entries(FlowStateRules.OF)
     return `${state} (${rule.meaning}${rule.passesCommit ? ', a commit passes' : ''})`;
   })
   .join(', ');
+
 const EVENT_TYPE_LIST = EventTypes.addable().join(', ');
 
 /** The `event` command's entry of the command table, held apart so the table stays under the file-length limit. */

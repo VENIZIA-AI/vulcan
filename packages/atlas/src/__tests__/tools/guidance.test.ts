@@ -7,10 +7,13 @@ import { SymbolStore } from '#src/symbols/index';
 // The descriptions are the only text an agent reads before it chooses a tool: each names when to call it.
 // None of the builders runs a tool here, so the stores are empty.
 const chunks = new ChunkStore();
+
 const symbols = new SymbolStore({ symbols: [] });
+
 const releases = new ReleaseStore({
   table: { livePackages: [], packageMap: [], releases: {}, changelogs: [] },
 });
+
 const PROJECTS = 'acme and ignis';
 
 const descriptionsOf = (opts: { projects?: string }): Record<string, string> => {

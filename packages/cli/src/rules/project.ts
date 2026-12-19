@@ -6,6 +6,7 @@ import { RuleLayout } from './layout.ts';
 import { RuleParser } from './parser.ts';
 
 const PROJECT_ID = new RegExp(`^${RuleConstants.PROJECT_ID_SOURCE}$`);
+
 const RULE_FILE = new RegExp(`^${RuleConstants.PROJECT_ID_SOURCE}\\.md$`);
 
 /** Where a project keeps its own rules, and how every reader gets their rows from either layout. */

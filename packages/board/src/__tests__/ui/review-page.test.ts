@@ -7,6 +7,7 @@ import type { IEvent, TFlowState } from '../../../../cli/src/events/index.ts';
 import { FlowFold } from '../../../../cli/src/events/fold/fold.ts';
 
 const ID = 'VULZ-ACME-1';
+
 const DAY = 24 * 60 * 60 * 1000;
 
 const stated = (state: TFlowState, at: number) => {

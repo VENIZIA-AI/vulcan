@@ -9,6 +9,7 @@ import { PresetSchemaChecks } from './preset-schema-checks.ts';
 
 /** `package.json` fields a lib preset may pass through; anything else it generates itself or does not support. */
 const PACKAGE_FIELDS = ['type', 'sideEffects', 'browser', 'engines'];
+
 const GENERATED_FIELDS: Record<string, string> = {
   name: 'name',
   version: 'version',

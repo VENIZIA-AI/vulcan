@@ -10,9 +10,13 @@ import { wire } from './wire.helper.ts';
 afterAll(removeProjects);
 
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
+
 const HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'event.ts');
+
 const A = 'VULZ-ACME-1';
+
 const B = 'VULZ-ACME-2';
+
 const NAMED = 'VULZ-ACME-3';
 
 const project = (): string => {

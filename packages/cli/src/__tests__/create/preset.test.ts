@@ -17,7 +17,9 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const FIXTURE = join(import.meta.dir, '..', 'fixtures', 'preset-backend');
+
 const FRONTEND_FIXTURE = join(import.meta.dir, '..', 'fixtures', 'preset-frontend');
+
 const SHARED_FIXTURE = join(import.meta.dir, '..', 'fixtures', 'preset-with-shared');
 
 const PRESET_JSON = JSON.stringify({

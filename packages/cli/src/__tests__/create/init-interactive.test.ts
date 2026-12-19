@@ -9,7 +9,9 @@ import { Spawn } from '@venizia/dev-configs/testing';
 afterAll(removeProjects);
 
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+
 const BACKEND = join(import.meta.dir, '..', 'fixtures', 'preset-backend');
+
 const ANSWERS = ['my-product', 'services', 'core-api', 'libs'];
 
 const quote = (value: string): string => {

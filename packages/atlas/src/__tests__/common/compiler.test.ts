@@ -8,6 +8,7 @@ import { clearAtlasProject, useAtlasProject } from '../helpers/project.helper.ts
 const root = mkdtempSync(join(tmpdir(), 'atlas-compiler-'));
 
 afterEach(clearAtlasProject);
+
 afterAll(() => {
   return rmSync(root, { recursive: true, force: true });
 });

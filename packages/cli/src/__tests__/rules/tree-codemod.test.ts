@@ -28,12 +28,14 @@ const RULES = `# Agent rules
 |---|---|---|
 | C-01 | Extends V-C05-001. A bare ID of the project. | lint |
 `;
+
 const AGENTS = `# x
 
 | Read | What |
 |---|---|
 | [\`.agents/rules.md\`](.agents/rules.md) | this project's own rules |
 `;
+
 const CONFIG = "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n";
 
 const files = (opts: { rules?: string } = {}): Record<string, string> => {

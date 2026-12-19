@@ -31,6 +31,7 @@ const PRESET: IPreset = {
   files: '/x',
   atlas: [],
 };
+
 const BLOCK: IAppsBlock = {
   layout: { backend: 'services', shared: 'libs' },
   packages: [{ dir: 'core-api', name: 'core-api', path: 'services/core-api' }],

@@ -5,6 +5,7 @@ import { StderrLogger } from '@venizia/vulcan-okf';
 import type { IMigrationPlan, IMigrationResult } from './plan.ts';
 
 const DEFAULT_REGISTRY = 'https://registry.npmjs.org';
+
 const ABBREVIATED = 'application/vnd.npm.install-v1+json';
 
 /** What npm publishes for a package: its dist-tags and every version. */

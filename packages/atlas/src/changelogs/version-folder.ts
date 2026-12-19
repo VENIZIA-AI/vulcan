@@ -113,14 +113,21 @@ type TFail = (opts: { file: string; message: string }) => void;
 
 /** A stable version: the name of a version folder and the form of a version cutover. */
 export const STABLE_VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+
 /** The name of a dated changelog entry file; the group is its date. */
 export const DATED_ENTRY = /^(\d{4}-\d{2}-\d{2})-.*\.md$/;
+
 /** The part of a version after its stable: `-3` of `0.4.8-3`. */
 export const PRERELEASE_PART = /-.+$/;
+
 const ITEM_LINE = /^- \*\*(.+?)\*\* `([^`]+)`(?: \(([^)]*)\))?/;
+
 const BULLET_LINE = /^[-*] /;
+
 const SECTION_LINE = /^## (.+?)\s*$/;
+
 const RELEASED_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
 const YAML_TOP_KEY = /^(?!\s|#|-)(?:"([^"]+)"|'([^']+)'|([^:\n]+?))\s*:/gm;
 
 const isStrings = (value: unknown): value is string[] => {

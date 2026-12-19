@@ -22,6 +22,7 @@ import { GUARD_MANIFEST_FILE } from '../helpers/guard-manifest.helper.ts';
 import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
+
 isolateOwnerReplySwitch();
 
 const MANIFEST = '.agents/local/vulcan.manifest.json';

@@ -8,6 +8,7 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const CURSOR_MCP = '.cursor/mcp.json';
+
 const HOOKS = '.agents/hooks.json';
 
 /** A project where sync has written the files of `agent`. */

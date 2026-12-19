@@ -10,12 +10,18 @@ import type {
 } from './constants.ts';
 
 export type TEventType = TConstValue<typeof EventTypes>;
+
 export type TAliasOutcome = TConstValue<typeof AliasOutcomes>;
+
 /** One of the writers of an event line: `EventSources`. */
 export type TEventSource = TConstValue<typeof EventSources>;
+
 export type TEventStatus = TConstValue<typeof EventStatuses>;
+
 export type TGitActivity = TConstValue<typeof GitActivities>;
+
 export type TTranscriptSide = TConstValue<typeof TranscriptSides>;
+
 export type TFlowState = TConstValue<typeof FlowStates>;
 
 /** What a stated state means and does. */

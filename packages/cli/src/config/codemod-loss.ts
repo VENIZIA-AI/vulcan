@@ -5,6 +5,7 @@ import { ConfigFormat } from './format.ts';
 import type { TSourceFile, TTypeScript } from './format.ts';
 
 type TNode = Parameters<TTypeScript['isIdentifier']>[0];
+
 type TStatement = TSourceFile['statements'][number];
 
 /** One name a file imports, or the file's side-effect import (no name), with the module it names resolved from that file. */

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { GuardOutput } from '../../hooks/guard-pipeline/index.ts';
 
 const ask = { decision: 'ask' as const, reason: 'why' };
+
 const deny = { decision: 'deny' as const, reason: 'no' };
 
 describe('GuardOutput.render', () => {

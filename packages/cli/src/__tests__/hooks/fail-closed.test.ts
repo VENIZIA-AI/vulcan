@@ -19,6 +19,7 @@ import { fileToolEvent, toolEvent } from '../helpers/hook-event.helper.ts';
 import { REPAIRS } from '../helpers/repair-lines.helper.ts';
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
+
 const SHIPPED_SETTINGS = join(PACKAGE_ROOT, 'base', 'claude', 'settings.json');
 
 // Every test here starts bun processes (a hook, twice in some): its time is the machine's load, not a property
@@ -133,6 +134,7 @@ const WRITE_INPUT = (path: string): string => {
 };
 
 const DENY = '"permissionDecision":"deny"';
+
 const ASK = '"permissionDecision":"ask"';
 
 /** A project with the real package installed. */

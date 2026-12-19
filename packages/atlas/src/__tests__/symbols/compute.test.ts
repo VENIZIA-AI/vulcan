@@ -7,7 +7,9 @@ import { SymbolCompute } from '#src/symbols/index';
 import { restoreVariable } from '../helpers/env.helper.ts';
 
 const roots: string[] = [];
+
 const previous = { registry: process.env.VULCAN_NPM_REGISTRY };
+
 let cacheDir: string;
 
 const temp = (opts: { prefix: string }): string => {

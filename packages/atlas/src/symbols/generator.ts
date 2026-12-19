@@ -45,6 +45,7 @@ interface IDeclarationMap {
 }
 
 const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
 const BASE64_INDEX = new Map<string, number>(
   BASE64_ALPHABET.split('').map((char, at) => {
     return [char, at];
@@ -52,6 +53,7 @@ const BASE64_INDEX = new Map<string, number>(
 );
 
 const CONTINUATION_BIT = 32;
+
 const VALUE_MASK = 31;
 
 /** One base64 VLQ field: five value bits per character, the sixth marking "another character follows". */

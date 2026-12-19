@@ -19,6 +19,7 @@ interface IWalk {
 }
 
 const INDENT = '    ';
+
 const MODIFIERS = /^(?:export\s+)?(?:default\s+)?(?:declare\s+)?/;
 
 /**

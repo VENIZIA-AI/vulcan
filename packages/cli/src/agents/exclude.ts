@@ -4,10 +4,14 @@ import { AgentTable } from './table.ts';
 
 const EXCLUDE_BLOCK_START =
   '# vulcan:start - written by vulcan project sync for the agents you chose; do not edit';
+
 const EXCLUDE_BLOCK_END = '# vulcan:end';
+
 const START_PREFIX = '# vulcan:start';
+
 /** A block's start line: the project it belongs to sits in brackets after the marker, none for the git top level. */
 const START_PATTERN = /^# vulcan:start(?: \((.*)\))? - written/;
+
 const CLAUDE_SKILLS_DIRECTORY = '.claude/skills';
 
 interface IExcludeGroup {

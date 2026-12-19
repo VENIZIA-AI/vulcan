@@ -10,10 +10,12 @@ import { NOT_REPAIRS, REPAIRS } from '../helpers/repair-lines.helper.ts';
 afterAll(removeProjects);
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
+
 const SCRIPT = join(PACKAGE_ROOT, 'base', 'hooks', 'codex-guards.ts');
 
 const DENY_OUTSIDE_CONFIG =
   "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } }, guard: { outside: 'deny' } };\n";
+
 /** What `vulcan project sync` renders from it: the hooks read this, not the config. */
 const DENY_OUTSIDE_MANIFEST = guardManifest({ guard: { outside: 'deny' } });
 

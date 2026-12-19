@@ -48,6 +48,7 @@ const IGNIS = indexOf({
     chunk({ id: 'wiki:shared.md#x', document: 'shared.md', body: 'Shared words about flywheels.' }),
   ],
 });
+
 const ARDOR = indexOf({
   chunks: [
     chunk({

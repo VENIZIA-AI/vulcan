@@ -8,10 +8,12 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { Spawn } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
+
 isolateOwnerReplySwitch();
 
 const SUBAGENT_CARD = SubagentCard.buildStartOutput({ root: '/nowhere' }).hookSpecificOutput
   .additionalContext;
+
 const SUBAGENT_CARD_MAX_CHARACTERS = 1600;
 
 const HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'session-start.ts');

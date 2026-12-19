@@ -14,6 +14,7 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const KEY = 'ACME';
+
 const NOW = Date.parse('2026-12-01T00:00:00.000Z');
 
 const eventOf = (summary: string) => {

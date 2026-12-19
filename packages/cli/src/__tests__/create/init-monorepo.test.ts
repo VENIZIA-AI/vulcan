@@ -11,7 +11,9 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const BACKEND = join(import.meta.dir, '..', 'fixtures', 'preset-backend');
+
 const ENV = { VULCAN_NO_INSTALL: '1' };
+
 const FLAGS = [
   '--preset',
   `file:${BACKEND}`,

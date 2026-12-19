@@ -15,6 +15,7 @@ interface IGoldenQuery {
 }
 
 const REPOSITORY_ROOT = IGNIS_ROOT;
+
 const TOP_N = 3;
 
 const queries: IGoldenQuery[] = golden;

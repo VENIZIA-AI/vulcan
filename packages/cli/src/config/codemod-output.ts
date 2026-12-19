@@ -9,6 +9,7 @@ import { ConfigTypeRewriter } from './config-types-rewrite.ts';
 
 /** The markers of the block `vulcan package add` rewrites (`CreateConstants.APPS_BLOCK_START` begins with the first; the create layer imports this one, so it is not imported here). */
 const APPS_BLOCK_START = '// vulcan:apps:start';
+
 const APPS_BLOCK_END = '// vulcan:apps:end';
 
 /** The type a group's module is checked against in a split config. */

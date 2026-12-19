@@ -6,6 +6,7 @@ import { SrcImportsCodemod } from '../config/src-imports.ts';
 import { isAllowed } from './config.command.ts';
 
 const WRITE_FLAG = '--write';
+
 const LIST_FLAG = '--list';
 
 /**

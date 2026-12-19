@@ -11,9 +11,11 @@ afterAll(() => {
 });
 
 const data = sampleData({ base: Date.now() - 100 * 60_000 });
+
 const WORK = data.flows.filter((flow) => {
   return flow.id !== 'Unsorted';
 });
+
 const TAB_STATES: Record<string, string[]> = {
   running: ['doing', 'ask'],
   paused: ['waiting'],
@@ -34,6 +36,7 @@ const idsOf = (tab: string): string[] => {
 const ASK = WORK.find((flow) => {
   return flow.state === 'ask';
 });
+
 const TICKER_ACTIONS = ['merge', 'release', 'msg', 'commit', 'pr', 'decision'];
 
 /**

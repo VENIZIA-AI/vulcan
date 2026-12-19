@@ -14,10 +14,14 @@
 export {};
 
 const GUARD = `${import.meta.dir}/guard.ts`;
+
 const CAP_MS = 25_000;
+
 const asked = process.env['VULCAN_GUARD_DEADLINE_MS'] ?? '';
+
 /** Only a positive integer counts, and it can only shorten the deadline: a timeout is the deny of a process that cannot answer. */
 const DEADLINE_MS = /^[1-9][0-9]*$/.test(asked) ? Math.min(Number(asked), CAP_MS) : CAP_MS;
+
 /** The commands that pass while a guard cannot run: they are how it is repaired (a copy of `GuardRepair`; a test holds them equal). */
 const REPAIR =
   /^\s*(bun (install|i)( (--frozen-lockfile|--production|-p|--no-save|--ignore-scripts|--force|--verbose|--silent))*|bun node_modules\/\.bin\/vulcan project sync( --?[a-z][a-z-]*( [\w./@-]+)?)*)\s*$/;
@@ -36,7 +40,9 @@ const parseJson = (opts: { text: string }): unknown => {
 };
 
 let stdin = '';
+
 let out = '';
+
 let why: string | undefined;
 
 try {
@@ -72,8 +78,11 @@ try {
 }
 
 const answer = parseJson({ text: out });
+
 const output = isRecord(answer) ? answer.hookSpecificOutput : undefined;
+
 const isAllow = isRecord(answer) && answer.decision === 'allow';
+
 const isDeny = isRecord(output) && output.permissionDecision === 'deny';
 
 if (why === undefined && isAllow) {

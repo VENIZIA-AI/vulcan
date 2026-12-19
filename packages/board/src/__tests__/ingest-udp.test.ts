@@ -28,6 +28,7 @@ import {
 } from './ingest-udp.helper.ts';
 
 afterAll(removeProjects);
+
 afterEach(cleanUp);
 
 describe('a batch over udp', () => {

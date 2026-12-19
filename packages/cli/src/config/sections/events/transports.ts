@@ -15,7 +15,9 @@ class TransportDurations {
 }
 
 const LABEL = '[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?';
+
 const HOSTNAME = new RegExp(`^${LABEL}(?:\\.${LABEL})*$`);
+
 const NUMERIC = /^[0-9.]+$/;
 
 /** The name of an entry: its key in the profile and in the cursor table. */
@@ -281,6 +283,7 @@ const TrackedEntrySchema = z.discriminatedUnion('type', [
 ]);
 
 export type TTrackedEntry = z.output<typeof TrackedEntrySchema>;
+
 export type TTrackedTransports = TTrackedEntry[];
 
 /** What two entries of one type are compared by to find a duplicate: http by origin and path (a trailing slash trimmed), tcp and udp by host and port. A parent has none here: its path is per machine. */

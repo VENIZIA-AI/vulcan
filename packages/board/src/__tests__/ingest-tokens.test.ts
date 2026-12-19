@@ -13,8 +13,11 @@ const folder = join(createProject({ files: {} }), 'data');
 afterAll(removeProjects);
 
 const A = 'aaaaaaaaaaaaaaaa';
+
 const B = 'bbbbbbbbbbbbbbbb';
+
 const store = IngestDatabase.open({ folder });
+
 const db = store.database();
 
 describe('the tokens of a server', () => {

@@ -8,10 +8,13 @@ import { HooksFolder } from './hooks-folder.ts';
 
 /** The key of VULCAN's entry in Antigravity's hooks file: the file maps a hook name to its events. */
 export const GUARD_HOOK_NAME = 'vulcan-guards';
+
 /** The key of the entry that logs events and adds the board line (only with `events.hooks.use`): another key, so the guard entry is untouched by it. */
 export const EVENTS_HOOK_NAME = 'vulcan-events';
+
 /** Both keys VULCAN writes: a hooks file is checked, and cleaned, for each. */
 const OWN_KEYS: readonly string[] = [GUARD_HOOK_NAME, EVENTS_HOOK_NAME];
+
 /** Seconds agy waits for an events hook; it kills the hook after that and goes on. */
 const EVENT_TIMEOUT = 5;
 
@@ -31,6 +34,7 @@ const FLAT_EVENTS: ReadonlySet<string> = new Set([
   'PreInvocation',
   'PostInvocation',
 ]);
+
 /** The events agy's own hooks documentation gives as matcher groups (`{ matcher, hooks: [...] }`). */
 const GROUPED_EVENTS: ReadonlySet<string> = new Set(['PreToolUse', 'PostToolUse']);
 

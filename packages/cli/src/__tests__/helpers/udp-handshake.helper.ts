@@ -6,6 +6,7 @@ import { UdpWire } from '../../transports/udp-wire.ts';
 
 /** RFC 8032 TEST 1: a server key for tests, its seed and its public key. */
 export const SERVER_SEED = '9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60';
+
 export const SERVER_PUBLIC = Buffer.from(
   'd75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a',
   'hex',

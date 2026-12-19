@@ -23,7 +23,9 @@ interface IHost {
 
 // One literal, so `agent.hooksFolder` can switch it when sync copies this file (`HooksFolder.rewrite`).
 const PACKAGE_DIRECTORY = 'node_modules/@venizia/vulcan';
+
 const HOOKS_DIRECTORY = join(PACKAGE_DIRECTORY, 'base', 'hooks');
+
 /** The longest the extension waits, at the end of a turn or of the session, for the spawns it started; `VULCAN_EVENTS_WAIT_MS`, a positive integer, may only shorten it. */
 const WAIT_CAP_MS = 5000;
 
@@ -39,8 +41,10 @@ const LOGGED_FIELDS = new Map([
   ['write', 'path'],
   ['edit', 'path'],
 ]);
+
 /** A hook process that has not ended by then is killed: a log line is never worth a hung agent. */
 const SPAWN_TIMEOUT_MS = 15_000;
+
 /** The rules hook answers before the call runs, so a call waits for it; it is killed after this and the call goes on without context. */
 const ASK_TIMEOUT_MS = 5000;
 

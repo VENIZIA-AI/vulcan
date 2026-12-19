@@ -3,8 +3,10 @@ import { resolve } from 'node:path';
 import type { IDeclarationEntry, IPackageEntries, IPackageManifest } from './types.ts';
 
 const DECLARATION_FILE = /\.d\.[cm]?ts$/;
+
 /** A TypeScript source file that is not a declaration file. */
 const SOURCE_FILE = /(?<!\.d)\.[cm]?tsx?$/;
+
 /** The conditions of an `exports` target a source entry may be written under, in the order they are tried. */
 const SOURCE_CONDITIONS = ['types', 'import', 'default', 'bun'];
 

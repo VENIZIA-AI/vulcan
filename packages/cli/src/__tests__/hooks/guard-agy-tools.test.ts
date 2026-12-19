@@ -12,7 +12,9 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
+
 const SUPERVISOR = join(PACKAGE_ROOT, 'base', 'hooks', 'antigravity-guards.ts');
+
 const GUARD = join(PACKAGE_ROOT, 'base', 'hooks', 'guard.ts');
 
 const POLICY: IGuardPolicy = {

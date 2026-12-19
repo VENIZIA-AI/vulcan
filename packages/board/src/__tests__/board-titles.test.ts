@@ -12,6 +12,7 @@ afterAll(() => {
 
 const VIETNAMESE =
   'Tối ưu PGlite self-order (giữ PGlite, offline-first) và đánh số phiên bản x.y.z-a theo kế hoạch phát hành của quầy';
+
 const TITLES = [
   VIETNAMESE.normalize('NFC'),
   VIETNAMESE.normalize('NFD'),

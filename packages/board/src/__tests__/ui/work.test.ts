@@ -7,6 +7,7 @@ import type { TBoardTab } from '../../ui/state/lists.ts';
 import { BoardWork } from '../../ui/state/work.ts';
 
 const NOW = Date.parse('2026-11-23T12:00:00.000Z');
+
 const HOUR = 60 * 60_000;
 
 const at = (hoursAgo: number): string => {

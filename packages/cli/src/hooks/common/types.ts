@@ -8,7 +8,9 @@ import type {
 } from './constants.ts';
 
 export type TGuardDecision = TConstValue<typeof GuardDecisions>;
+
 export type TWriteRule = TConstValue<typeof WriteRules>;
+
 export type TLinkPassage = TConstValue<typeof LinkPassages>;
 
 export interface IWriteCheck {

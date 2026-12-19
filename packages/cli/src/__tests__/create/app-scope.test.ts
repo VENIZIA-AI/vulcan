@@ -8,10 +8,15 @@ import { driveTerminal, KEYS } from '../helpers/terminal.helper.ts';
 afterAll(removeProjects);
 
 const FIXTURES = join(import.meta.dir, '..', 'fixtures');
+
 const BACKEND = `file:${join(FIXTURES, 'preset-backend')}`;
+
 const FRONTEND = `file:${join(FIXTURES, 'preset-frontend')}`;
+
 const ENV = { VULCAN_NO_INSTALL: '1' };
+
 const hasScript = Bun.which('script') !== null;
+
 const INIT = [
   'project',
   'init',

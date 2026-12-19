@@ -10,8 +10,11 @@ afterAll(removeProjects);
 
 // Built from parts, so this file holds no marker of its own.
 const OURS = `${'<'.repeat(7)} HEAD`;
+
 const BASE = `${'|'.repeat(7)} 29fd7036`;
+
 const MIDDLE = '='.repeat(7);
+
 const THEIRS = `${'>'.repeat(7)} origin/develop`;
 
 const repository = (files: Record<string, string>): string => {

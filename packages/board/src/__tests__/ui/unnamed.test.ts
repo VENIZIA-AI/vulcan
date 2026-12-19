@@ -4,6 +4,7 @@ import { BoardView } from '../../ui/state/view.ts';
 import { line } from '../../../../cli/src/__tests__/helpers/log-lines.helper.ts';
 
 const NOW = Date.now();
+
 const BASE = NOW - 20 * 60_000;
 
 /** A named agent and a session with no name, both of which started, committed, asked and sent a message. */

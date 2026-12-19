@@ -35,6 +35,7 @@ afterAll(() => {
 });
 
 let fake: IFakeGithub;
+
 const touched = [
   'VULCAN_GITHUB_API_URL',
   'GITHUB_TOKEN',

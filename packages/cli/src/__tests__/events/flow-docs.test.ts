@@ -8,6 +8,7 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
+
 setDefaultTimeout(60_000);
 
 const ROOT = join(import.meta.dir, '../../../../..');
@@ -17,6 +18,7 @@ const read = (path: string): string => {
 };
 
 const PAGE = read('docs/wiki/content/references/commands/flow.md');
+
 const RULE = bodyOf({ id: 'V-P02-002' });
 
 const words = (line: string): string[] => {

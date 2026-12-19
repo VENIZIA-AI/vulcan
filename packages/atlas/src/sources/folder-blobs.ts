@@ -9,6 +9,7 @@ import { VulcanError } from '@venizia/vulcan-okf';
 import { GitRepository } from './git.ts';
 
 const FETCH_CHUNK = 100;
+
 const BLOB_LINE = /^\d+ blob ([0-9a-f]{40,64})\t/;
 
 interface IPrefetchOutcome {

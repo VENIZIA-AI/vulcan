@@ -9,10 +9,15 @@ import { Spawn } from '@venizia/dev-configs/testing';
 afterAll(removeProjects);
 
 const FIXTURES = join(import.meta.dir, '..', 'fixtures');
+
 const WITH_LIB = `file:${join(FIXTURES, 'preset-with-lib')}`;
+
 const APP_ONLY = `file:${join(FIXTURES, 'preset-backend')}`;
+
 const ENV = { VULCAN_NO_INSTALL: '1' };
+
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+
 const hasScript = Bun.which('script') !== null;
 
 /** A monorepo made by init from the preset that also makes libraries, with a shared folder `libs`. */

@@ -13,7 +13,9 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const KEY_HEADER = '-----BEGIN RSA PRIVATE KEY-----';
+
 const TOKEN = `ghp_${'a1B2c3D4'.repeat(3)}`;
+
 const CONFIG = "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } } };\n";
 
 /** A committed project holding exactly `files`. */

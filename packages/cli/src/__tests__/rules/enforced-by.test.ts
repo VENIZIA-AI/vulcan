@@ -13,6 +13,7 @@ const cellOf = (opts: { row: string }): string => {
 const CELLS = Object.entries(RuleStore.read({ packs: ['venizia'] })).map(([id, row]) => {
   return [id, cellOf({ row })] as const;
 });
+
 const DOCS = readFileSync(join(ROOT, 'docs/wiki/content/references/rules.md'), 'utf8');
 
 describe('the Enforced by column says what really enforces a rule', () => {

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { GuardInput, GuardTools } from '../../hooks/guard-pipeline/index.ts';
 
 const FILE_PATH = 'file_path';
+
 const NOTEBOOK_PATH = 'notebook_path';
 
 const wire = (opts: { tool: string; input: Record<string, unknown>; cwd?: string }): string => {

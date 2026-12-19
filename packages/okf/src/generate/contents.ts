@@ -10,11 +10,15 @@ export const CONTENTS_MIN_LINES = 100;
 
 /** The managed region okf writes the contents list into; no `okf.regions` entry may take it. */
 export const CONTENTS_ID = 'contents';
+
 /** A fence line: up to three spaces, a run of three or more backticks or tildes, then the rest. */
 const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+
 const HEADING = /^(#{1,6})[ \t]+(.+?)[ \t]*$/;
+
 /** A link, inline or by reference: its text is what the heading shows. */
 const LINK = /\[([^\]]*)\](?:\([^)]*\)|\[[^\]]*\])/g;
+
 /** What GitHub strips from a heading for its anchor: punctuation but `-` and `_`, symbols, separators but the space. */
 const ANCHOR_STRIPPED =
   /(?![ -])(?!\p{Alphabetic})[\p{No}\p{Pd}\p{Ps}\p{Pe}\p{Pi}\p{Pf}\p{Po}\p{S}\p{C}\p{Z}]/gu;

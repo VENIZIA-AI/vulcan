@@ -13,7 +13,9 @@ import { spawnSync } from 'node:child_process';
 import { BoardGithub } from './github.ts';
 
 const text = RecordValue.textOf;
+
 const FINISHED = new Set(['success', 'failed', 'canceled', 'skipped']);
+
 const SCP_REMOTE = /^(?:[^@/\s]+@)?([\w.-]+):(?!\/\/)(.+)$/;
 
 type TBase = Pick<IFlowEvent, 'flowId' | 'source' | 'ref' | 'link'>;

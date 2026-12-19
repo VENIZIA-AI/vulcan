@@ -15,6 +15,7 @@ beforeEach(() => {
 });
 
 afterAll(removeProjects);
+
 afterEach(() => {
   delete process.env[UpgradeFlags.DIST_TAGS_ENV];
 });

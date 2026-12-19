@@ -267,6 +267,7 @@ export const DEFAULT_CHROME = {
   countTransitions: 'transitions',
   countItems: 'items',
 };
+
 export type TChrome = typeof DEFAULT_CHROME;
 
 /** The sizes and words the figures of the sequence, the lifecycle and the tree share. */

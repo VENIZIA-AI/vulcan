@@ -16,12 +16,16 @@ import type {
 
 /** A state the board groups flows by. */
 export type TBoardState = TConstValue<typeof BoardStates>;
+
 /** The code host the board reads: GitHub or GitLab. */
 export type TProviderType = TConstValue<typeof ProviderTypes>;
+
 /** What `tick` did, for a test and for the note the hook prints. */
 export type TAutoStart = TConstValue<typeof AutoStartOutcomes>;
+
 /** How a running board answered a request to stop. */
 export type TBoardStopReply = TConstValue<typeof BoardStopReplies>;
+
 /** What answers on the board's port: one of `BoardPortStates`. */
 export type TBoardPortState = TConstValue<typeof BoardPortStates>;
 
@@ -30,6 +34,7 @@ export interface IBoardProvider {
   type: TProviderType;
   host: string;
 }
+
 /** A route of `vulcan board serve`: the page, the event stream or stop. */
 export type TBoardRoute = TConstValue<typeof BoardRoutes>;
 

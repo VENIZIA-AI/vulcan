@@ -4,13 +4,17 @@ import { join, relative } from 'node:path';
 import { ThemeTokens } from '../../theme/index.ts';
 
 const ROOT = join(import.meta.dir, '../../../../..');
+
 const FOLDERS = [
   'packages/board/src/ui',
   'packages/cli/src/visualize',
   'docs/wiki/site/.vitepress',
 ];
+
 const SKIPPED = ['__tests__', 'shared', 'node_modules', 'dist', 'cache'];
+
 const SOURCES = /\.(?:ts|tsx|html|css|vue|mts)$/;
+
 const COLOUR = /#[0-9a-fA-F]{8}\b|#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g;
 
 /** The consumers that still hold colours of their own, each with the colours it may keep. A new colour fails the test; a colour that left a file must leave this list. */

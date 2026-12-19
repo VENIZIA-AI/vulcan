@@ -24,6 +24,7 @@ const problems = (spec: Record<string, unknown>): string => {
 };
 
 const COMMIT = 'a55559a1b2c3d4e5f60718293a4b5c6d7e8f9012';
+
 const OTHER = '1234567890abcdef1234567890abcdef12345678';
 
 const source = (change: Record<string, unknown> = {}) => {

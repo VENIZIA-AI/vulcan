@@ -27,6 +27,7 @@ import {
 } from './ingest-tcp.helper.ts';
 
 afterAll(removeProjects);
+
 afterEach(cleanUp);
 
 describe('a tcp shipper against the listener', () => {

@@ -19,8 +19,11 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const FIXTURES = join(import.meta.dir, '..', 'fixtures');
+
 const BACKEND_PATH = join(FIXTURES, 'preset-backend');
+
 const FRONTEND = `file:${join(FIXTURES, 'preset-frontend')}`;
+
 const ENV = { VULCAN_NO_INSTALL: '1' };
 
 /** A monorepo made from its own copy of the backend preset, so the test can improve the preset afterwards. */
@@ -377,7 +380,9 @@ describe('vulcan package diff', () => {
 
 /** The monorepo of a library or shared package: its own copy of the preset with app, lib and shared kinds. */
 const WITH_SHARED_PATH = join(FIXTURES, 'preset-with-shared');
+
 const WITH_LIB_PATH = join(FIXTURES, 'preset-with-lib');
+
 const CONFIG = '.configs/vulcan/project.mts';
 
 interface ILibraryMonorepo {

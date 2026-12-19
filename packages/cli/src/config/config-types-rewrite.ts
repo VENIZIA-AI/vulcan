@@ -3,10 +3,14 @@ import { ConfigFormat } from './format.ts';
 import type { TSourceFile, TTypeScript } from './format.ts';
 
 const PACKAGE = '@venizia/vulcan';
+
 /** The namespace of the group types: its name is the same before and after. */
 const NAMESPACE = 'VulcanConfig';
+
 const WHOLE = 'VulcanConfigType';
+
 const GROUPS = ['Project', 'Agent', 'Guard', 'Board', 'Knowledge', 'Check', 'Common', 'Groups'];
+
 /** The keys of the whole-file type that a grouped config has: any other key read from it belongs to the flat shape. */
 const GROUP_KEYS = new Set(
   GROUPS.filter((group) => {
@@ -15,12 +19,14 @@ const GROUP_KEYS = new Set(
     return group.toLowerCase();
   }),
 );
+
 const FLAT_NAMES: readonly [string, string][] = [
   ['TFlatConfig', 'TVulcanConfigInput'],
   ['TResolvedConfig', 'TVulcanConfigOutput'],
 ];
 
 type TNode = Parameters<TTypeScript['forEachChild']>[0];
+
 type TStatement = TSourceFile['statements'][number];
 
 interface ISpan {

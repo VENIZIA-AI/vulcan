@@ -14,6 +14,7 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const ANSWERS: Record<string, string> = golden.answers;
+
 /** What an answer decides, in whichever shape its agent reads: Antigravity at the top, the others inside hookSpecificOutput. */
 interface IAnswer {
   decision?: string;
@@ -30,9 +31,12 @@ const reasonOf = (answer: IAnswer): string | undefined => {
 };
 
 const FILE_PATH = 'file_path';
+
 /** What `guard.ts` prints for an allow, on every agent. */
 const ALLOW = '{"decision":"allow"}';
+
 const GUARD = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'guard.ts');
+
 const AGENTS_OF_THE_BIN = ['claude', 'antigravity', 'codex', 'omp'];
 
 /** A line that two of the old scripts both answered: the one process prints both reasons in one answer, so the old answer is held to be inside it. */

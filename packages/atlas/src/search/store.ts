@@ -71,9 +71,13 @@ type TInsertParams = [
   string,
   number,
 ];
+
 type TSearchParams = [string, string | null, string | null];
+
 type TSnippetParams = string[];
+
 type TIdParams = [string];
+
 type TDocumentParams = [string];
 
 /** One `bm25`-ranked row, before the page it lands on is known and its snippet is fetched. */

@@ -33,6 +33,7 @@ const releases = new ReleaseStore({ table: TABLE });
 // $HOME/.cache, never /tmp: a fixture tree with a node_modules directory must live where the
 // developer's own caches live, not on a mount a sandbox may hide or mount noexec.
 const CACHE_ROOT = join(homedir(), '.cache');
+
 const directories: string[] = [];
 
 const makeDirectory = (): string => {

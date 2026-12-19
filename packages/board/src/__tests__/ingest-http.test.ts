@@ -13,9 +13,13 @@ import { IngestNumbers } from '../ingest/numbers.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
 
 const NOW = Date.parse('2026-06-01T12:00:00.000Z');
+
 const A = 'aaaaaaaaaaaaaaaa';
+
 const B = 'bbbbbbbbbbbbbbbb';
+
 const TEMP = 'VULZ-ACME-TAAAAAAAA';
+
 const URL_BASE = 'http://127.0.0.1:1/ingest';
 
 afterAll(removeProjects);

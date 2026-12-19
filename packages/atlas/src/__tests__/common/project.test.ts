@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { Spawn } from '@venizia/dev-configs/testing';
 
 const PROJECT_MODULE = join(__dirname, '..', '..', 'common', 'project.ts');
+
 const roots: string[] = [];
 
 afterAll(() => {

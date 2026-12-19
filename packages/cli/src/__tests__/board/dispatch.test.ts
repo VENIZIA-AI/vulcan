@@ -9,6 +9,7 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+
 const BOARD = 'node_modules/@venizia/vulcan-board';
 
 /** A project whose own `@venizia/vulcan-board` is `manifest`, with `bin` as its entry when given. */

@@ -40,11 +40,13 @@ const CodeLineSchema = z
   .string()
   .max(VisualizeLimits.MAX_CODE_LINE)
   .regex(/^[^\p{Cc}\u202A-\u202E\u2066-\u2069]*$/u, 'one line of code');
+
 /** A link is https and nothing else: no script, no data, no relative path to guess at. */
 const HttpsSchema = z
   .string()
   .max(500)
   .regex(/^https:\/\/[^\s"'<>\p{Cc}]+$/u, 'an https URL');
+
 const HexColourSchema = z
   .string()
   .regex(/^#[0-9a-fA-F]{6}$/, 'a six-digit hex colour like #3f5266');
@@ -243,6 +245,7 @@ const TimelineSchema = z.strictObject({
 });
 
 const CellSchema = text({ max: VisualizeLimits.MAX_CELL });
+
 const TOO_MANY_POINTS = `at most ${VisualizeLimits.MAX_POINTS} points: more than that is a table`;
 
 /** The charts that need no choice of form from the agent: the page draws them as the data says. */

@@ -11,7 +11,9 @@ const PROJECT = {
     "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
+
 const HOOKS = '.codex/hooks.json';
+
 const MINE = { matcher: 'Bash', hooks: [{ type: 'command', command: './my-check.sh' }] };
 
 const sync = (opts: { root: string; agents: string }) => {

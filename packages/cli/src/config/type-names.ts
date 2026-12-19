@@ -7,6 +7,7 @@ const PACKAGE_RENAMES: Readonly<Record<string, string>> = {
   kind: 'type',
   presetKind: 'presetType',
 };
+
 /** The keys of an acknowledgement of `check.doctor.privateValues.acknowledged` (an object with a `path` and a `reason`) that are renamed. */
 const ACKNOWLEDGEMENT_RENAMES: Readonly<Record<string, string>> = { kinds: 'types' };
 

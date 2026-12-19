@@ -8,7 +8,9 @@ import { SymbolWorkspace } from '../helpers/symbol-workspace.helper.ts';
 
 // A workspace the test builds itself: sources, declarations and declaration maps, the same on every machine.
 const workspace = SymbolWorkspace.create();
+
 const REPOSITORY_ROOT = workspace.root;
+
 const SAMPLE_SIZE = 50;
 
 afterAll(workspace.remove);

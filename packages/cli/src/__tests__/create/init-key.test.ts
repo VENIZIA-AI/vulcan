@@ -8,9 +8,13 @@ import { driveTerminal, KEYS } from '../helpers/terminal.helper.ts';
 afterAll(removeProjects);
 
 const hasScript = Bun.which('script') !== null;
+
 const ENV = { VULCAN_NO_INSTALL: '1', TERM: 'dumb' };
+
 const BACKEND = join(import.meta.dir, '..', 'fixtures', 'preset-backend');
+
 const PROJECT_MODULE = '.configs/vulcan/project.mts';
+
 const CONFIG = '.configs/vulcan.config.mts';
 
 const app = (name: string, extra: Record<string, string> = {}): string => {

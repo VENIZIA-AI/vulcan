@@ -19,6 +19,7 @@ export interface IServerState {
 }
 
 export const KEY = 'ACME';
+
 export const TEMP = /^VULZ-ACME-T[A-Z2-7]{8}$/;
 
 export interface ICall {

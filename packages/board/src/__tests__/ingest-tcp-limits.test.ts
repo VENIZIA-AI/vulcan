@@ -28,6 +28,7 @@ import {
 } from './ingest-tcp.helper.ts';
 
 afterAll(removeProjects);
+
 afterEach(cleanUp);
 
 const NOTHING = { sockets: 0, sources: 0, tokens: 0 };

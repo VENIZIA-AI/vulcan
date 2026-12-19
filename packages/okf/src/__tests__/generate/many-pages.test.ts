@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { Spawn } from '@venizia/dev-configs/testing';
 
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+
 const OKF_INDEX = join(import.meta.dir, '..', '..', 'index.ts');
 
 const roots: string[] = [];

@@ -3,9 +3,12 @@ import type { ISimpleCommand } from './common/index.ts';
 
 /** A word that sets a variable by its text: `NAME=value`, `NAME+=value`. */
 const ASSIGNMENT = /^([A-Za-z_]\w*)\+?=/;
+
 const NAME = /^[A-Za-z_]\w*$/;
+
 /** A variable a word reads, with or without braces and a `!` or `#` in front of the name. */
 const READ = /\$(?:\{[!#]?)?([A-Za-z_]\w*)/g;
+
 /** Programs that set each variable named among their arguments. */
 const SETTERS = new Set(['getopts', 'mapfile', 'read', 'readarray']);
 

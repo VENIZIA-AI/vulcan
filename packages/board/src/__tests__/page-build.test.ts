@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { BoardPageBuild } from '../page/build.ts';
 
 const ROOT = join(import.meta.dir, '..', '..', '..', '..');
+
 const SHIPPED = join(ROOT, 'packages/board/board.html');
 
 describe('BoardPageBuild.build', () => {

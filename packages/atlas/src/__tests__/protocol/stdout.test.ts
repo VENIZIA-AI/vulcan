@@ -3,8 +3,10 @@ import { describe, expect, test } from 'bun:test';
 import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 
 const PACKAGE_ROOT = join(__dirname, '../../..');
+
 // A project read from its own committed manifest - no IGNIS checkout needed.
 const REPOSITORY_ROOT = join(__dirname, '..', 'fixtures', 'acme');
+
 const READ_WINDOW_MS = 2000;
 
 const REQUESTS = [

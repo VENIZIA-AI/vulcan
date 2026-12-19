@@ -7,29 +7,48 @@ import { FigureLayout } from './layout.ts';
 import type { TVisualizeSpec } from './schema.ts';
 
 type TArchitecture = NonNullable<TVisualizeSpec['architecture']>;
+
 type TBox = TArchitecture['layers'][number]['boxes'][number];
+
 type TLink = TArchitecture['links'][number];
+
 type TSide = 'top' | 'bottom';
+
 type TPoint = [number, number];
 
 const PAD = 24;
+
 const GAP = 48;
+
 const MIN_BOX_WIDTH = 128;
+
 const MAX_BOX_WIDTH = 192;
+
 /** The widest the drawing is made: the wide column (1088), less its frame, holds it at 92% (see the fit rule of the page). */
 const TARGET_WIDTH = 1140;
+
 const TOP_ZONE = 32;
+
 const BOTTOM_PAD = 14;
+
 /** The least distance between two parallel lines, and so between two lanes, two margin lanes and two ends on one edge. */
 const SPACING = 24;
+
 const EDGE_INSET = 14;
+
 const TITLE_SIZE = 13;
+
 const SUB_SIZE = 13;
+
 const LABEL_SIZE = 13;
+
 const TITLE_LINE = 18;
+
 const SUB_LINE = 15;
+
 /** How far from its own line a label may sit, and how much closer it must be to it than to any other line. */
 const LABEL_REACH = 12;
+
 const LABEL_MARGIN = 6;
 
 interface IRect {

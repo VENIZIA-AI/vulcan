@@ -23,10 +23,15 @@ import { wire } from './wire.helper.ts';
 afterAll(removeProjects);
 
 const T0 = Date.parse('2026-11-23T09:00:00Z');
+
 const MINUTE = 60 * 1000;
+
 const FLOW = 'VULZ-ACME-1';
+
 const ACTOR = 'pnt-vulcan-1';
+
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
+
 const HOOKS = join(import.meta.dir, '..', '..', '..', 'base', 'hooks');
 
 const project = (opts: { log?: boolean } = {}): string => {

@@ -10,6 +10,7 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const CONFIG = '.configs/vulcan.config.mts';
+
 const PACKAGE = "'@venizia/vulcan'";
 
 const run = (opts: { files: Record<string, string>; isReverse?: boolean }): TCodemodResult => {

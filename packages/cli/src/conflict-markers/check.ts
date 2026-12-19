@@ -5,7 +5,9 @@ import { ExitCodes } from '../common/index.ts';
 
 /** The lines `git merge` writes around a conflict: ours, the base (diff3 style), the divider and theirs. */
 const MARKER = /^(?:<{7}|\|{7}|>{7})(?: |\r?$)|^={7}\r?$/;
+
 const SKIP_FLAG = '--skip';
+
 /** Room for the file list of a large repository. */
 const LIST_BYTES = 64 * 1024 * 1024;
 

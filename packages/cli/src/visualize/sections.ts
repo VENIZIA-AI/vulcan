@@ -14,6 +14,7 @@ import type { ISectionContext } from './common/index.ts';
 
 /** The numeral column and the gap of an explainer step: space a step diagram does not have beside the text. */
 const EXPLAINER_INSET = 128;
+
 /** The padding of a figure's frame (`.win`) on both sides: space the figure does not have. */
 const WIN_FRAME = 32;
 

@@ -17,6 +17,7 @@ import { BOARD_DIST } from './board.helper.ts';
 import { A, cleanUp, row, sender } from './ingest-udp.helper.ts';
 
 afterAll(removeProjects);
+
 afterEach(cleanUp);
 
 describe('the key of a udp server', () => {
