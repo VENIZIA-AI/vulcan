@@ -52,7 +52,7 @@ One row per event, each row one JSON object, in the SQLite database `.agents/loc
 | `type` | every line | The kind of line, see [the types](#the-types) |
 | `summary` | every line | One line, at most 200 characters; on a `flow` line the title |
 | `ref` | optional | A commit, a PR, `to:<recipient>` or `from:<sender>`; at most 120 characters; no folders in an address |
-| `source` | every line | `claude-hook` (all agents' hooks today), `git-hook`, `cli` or `shipper`; `antigravity-hook`, `omp-hook` not written yet |
+| `source` | every line | `claude-hook`, `antigravity-hook`, `omp-hook`, `git-hook`, `cli` or `shipper`; before 0.5.1 every agent's hook said `claude-hook` |
 | `status` | a `decision` | `approve`, `park` or `reject` |
 | `model` | a `session-start` of a hook | The model of the session |
 | `notification` | a `needs-owner` of an earlier hook | `permission_prompt`, `idle_prompt` or `elicitation_dialog`; any other value is dropped on read |
