@@ -172,6 +172,7 @@ export class AtlasSymbols {
     return BunFormatter.format({
       text: `${JSON.stringify(table, null, 2)}\n`,
       file: 'symbols.json',
+      root: repoRoot,
     });
   }
 

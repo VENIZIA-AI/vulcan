@@ -1,8 +1,7 @@
 import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { BunFormatter } from '@venizia/vulcan-okf';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-
-const FMT_CONFIG = '.configs/formatters/fmt.toml';
 
 /**
  * `bun fmt --check` over the files matching `glob` under `root`, with the `bunfig.toml` found there:
@@ -13,7 +12,9 @@ export const checkFiles = (opts: {
   root: string;
   glob: string;
 }): { code: number; output: string } => {
-  const configFlag = existsSync(join(opts.root, FMT_CONFIG)) ? [`--config=${FMT_CONFIG}`] : [];
+  const configFlag = existsSync(join(opts.root, BunFormatter.FORMAT_CONFIG))
+    ? [`--config=${BunFormatter.FORMAT_CONFIG}`]
+    : [];
   const result = SpawnUtility.spawnSyncBounded({
     cmd: [process.execPath, ...configFlag, 'fmt', '--no-script', '--check', opts.glob],
     cwd: opts.root,

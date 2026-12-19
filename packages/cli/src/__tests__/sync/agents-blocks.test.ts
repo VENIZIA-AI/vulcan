@@ -79,7 +79,7 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
     const text = readFileSync(join(root, 'AGENTS.md'), 'utf8');
 
     expect(sync({ root }).stderr).toContain('unchanged AGENTS.md');
-    expect(BunFormatter.format({ text, file: 'AGENTS.md' })).toBe(text);
+    expect(BunFormatter.format({ text, file: 'AGENTS.md', root })).toBe(text);
   });
 
   test('the rules block sits before the Atlas block, built from the config, with no path of this machine', () => {
