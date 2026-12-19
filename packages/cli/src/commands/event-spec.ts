@@ -37,7 +37,7 @@ export class EventCommandSpec {
       {
         command: 'event add',
         args: '--type <type> --summary <text> [--flow <flow id>] [--ref <ref>] [--status approve|park|reject] [--actor <name>]',
-        text: `Write one row to the event log (the database .agents/local/vulz.db). Types: ${EVENT_TYPE_LIST}. --status is required on a decision and refused elsewhere. With board.events.hooks.use on, sync installs the hooks of Claude Code, and of omp and Antigravity when you chose them, that write the log. Exit 2 on bad input.`,
+        text: `Write one row to the event log (the database .agents/local/vulz.db). Types: ${EVENT_TYPE_LIST}. --status is required on a decision and refused elsewhere. With board.events.hooks.use on, sync installs the hooks of Claude Code, omp and Antigravity for the agents you chose, and they write the log. Exit 2 on bad input.`,
       },
       {
         command: 'event tail',
@@ -47,7 +47,7 @@ export class EventCommandSpec {
       {
         command: 'event commit-hook',
         args: '--repo <folder> --sha <sha> --branch <name>',
-        text: 'Run by the git post-commit hook that sync writes with board.events.postCommit.use on: log the commit just made, on the flow of its branch, else the only flow that is doing, from a commit of your own shell. Logs nothing for an amend, a rebase, a sha already logged, a commit in a repository other than the one the project is in (--repo is not its top level), a Claude Code session, an event log that is off, or when no flow is found. Prints nothing and exits 0 always.',
+        text: 'Run by the git post-commit hook that sync writes with board.events.postCommit.use on: log the commit just made, on the flow of its branch, else the only flow that is doing, from a commit of your own shell. Logs nothing for an amend, a rebase, a sha already logged, a commit in a repository other than the one the project is in (--repo is not its top level), a Claude Code session, an event log that is off, a flow that is done or dropped, a missing or malformed --repo or --sha, or when no flow is found. Prints nothing and exits 0 always.',
       },
       {
         command: 'event ship',

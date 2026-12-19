@@ -155,7 +155,7 @@ A guard that gets no session id goes by the actor name instead ([Whose flow](#wh
 Not asked about:
 
 - any other command (`gh pr merge`, `git push` and every read are never held by this rule)
-- a line that works in another repository (`git -C`, `--git-dir`, `--work-tree <dir>`, a `cd` in the line, `gh` or `glab` with `-R` or `--repo`), because the branch and the rule here are not that repository's
+- a line that works in another repository (`git -C`, `--git-dir` or `--work-tree`, each as `--work-tree <dir>` or `--work-tree=<dir>`, a `cd` in the line, `gh` or `glab` with `-R` or `--repo`), because the branch and the rule here are not that repository's
 - a `git commit --amend`, which adds no new work
 - a commit that concludes a merge (`MERGE_HEAD` exists)
 - a session whose name is not known, and a project with no `project.key` ([event add](/references/commands/event/commands#vulcan-event-add) says why: it cannot make a flow, so the rule asks for nothing it could not give)
@@ -209,7 +209,7 @@ A label that a person or an agent writes should not contain a secret in the firs
 | Codex, pi | No event hook is written (for pi the events were not probed) | Everything; report with `vulcan event add` |
 | Cursor, Copilot | No hook file of their own; they may read `.claude/settings.json` when Claude Code is chosen too (not verified live) | The rest; report with `vulcan event add` |
 
-Each line is stored with the `source` of its own hook (`claude-hook`, `antigravity-hook` or `omp-hook`); a line written before 0.5.1 says `claude-hook` whichever agent wrote it. The actor on Antigravity is `antigravity:` and the start of the conversation id; on omp it is `omp:` and the first 8 characters of the session id. `sync` writes the omp and Antigravity hook files when you chose the agent and `board.events.hooks.use` is on, and takes them back when it is off. How each host runs them is on [Hooks on other agents](/references/hooks/other-agents).
+Each line is stored with the `source` of its own hook (`claude-hook`, `antigravity-hook` or `omp-hook`); a line that an omp or Antigravity hook wrote in an earlier release says `claude-hook`. The actor on Antigravity is `antigravity:` and the start of the conversation id; on omp it is `omp:` and the first 8 characters of the session id. `sync` writes the omp and Antigravity hook files when you chose the agent and `board.events.hooks.use` is on, and takes them back when it is off. How each host runs them is on [Hooks on other agents](/references/hooks/other-agents).
 
 ## See also
 

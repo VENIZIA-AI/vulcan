@@ -1,5 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { EventHook, EventStore } from '../../events/index.ts';
+import { join } from 'node:path';
+import { Spawn } from '@venizia/dev-configs/testing';
+import { EventHook, EventStore, FlowState } from '../../events/index.ts';
 import { EventInput } from '../../events/event-input.ts';
 import { RulesBeforeEdit } from '../../hooks/rules-before-edit.ts';
 import { RulesLookups } from '../../rules/common/index.ts';
@@ -119,5 +121,62 @@ describe('RulesBeforeEdit.decide writes the source it is given', () => {
       source: 'omp-hook',
     });
     expect(sourcesOf({ root })).toEqual(['omp-hook']);
+  });
+});
+
+describe('the hook script names the hook of the agent it is run for', () => {
+  const SCRIPT = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'event.ts');
+
+  const run = (opts: { root: string; agent: string; input: object }) => {
+    return Spawn.syncBounded({
+      cmd: [process.execPath, SCRIPT, opts.agent],
+      cwd: opts.root,
+      env: { ...process.env, VULCAN_ACTOR: '' },
+      stdin: new TextEncoder().encode(JSON.stringify(opts.input)),
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+  };
+
+  test('antigravity writes an antigravity-hook line', () => {
+    const root = project();
+    const result = run({
+      root,
+      agent: 'antigravity',
+      input: { hookEventName: 'SessionStart', conversationId: SESSION, cwd: root },
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(sourcesOf({ root })).toEqual(['antigravity-hook']);
+  });
+
+  test('omp writes an omp-hook line', () => {
+    const root = project();
+    const result = run({
+      root,
+      agent: 'omp',
+      input: { event: 'session_start', sessionId: SESSION, cwd: root },
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(sourcesOf({ root })).toEqual(['omp-hook']);
+  });
+
+  test('a pull request opened by omp is an omp-hook line, not a claude-hook one', () => {
+    const root = project();
+
+    EventHook.run({
+      root,
+      input: wire({ toolName: 'Bash', sessionId: SESSION, cwd: root }),
+      env: { VULCAN_ACTOR: 'omp:abcdef12' },
+      activity: 'pr-open',
+      isOver: FlowState.isOver,
+      source: 'omp-hook',
+    });
+
+    const sources = sourcesOf({ root });
+
+    expect(sources.length).toBeGreaterThan(0);
+    expect(new Set(sources)).toEqual(new Set(['omp-hook']));
   });
 });

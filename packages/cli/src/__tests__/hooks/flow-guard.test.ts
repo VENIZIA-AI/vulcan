@@ -161,6 +161,8 @@ describe('FlowGuard: what is not asked about, and what fails open', () => {
   test.each([
     'git -C ../ignis commit -m x',
     'git --git-dir=../ignis/.git commit -m x',
+    'git --work-tree=../ignis commit -m x',
+    'git --work-tree ../ignis commit -m x',
     'cd ../ignis && git commit -m x',
     'gh -R a/b pr create --base develop',
     'gh pr create --repo a/b --base develop',

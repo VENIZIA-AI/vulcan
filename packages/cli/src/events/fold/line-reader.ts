@@ -1,10 +1,4 @@
-import {
-  EventActorNames,
-  EventConstants,
-  EventTypes,
-  EventSources,
-  EventStatuses,
-} from '../common/index.ts';
+import { EventActorNames, EventConstants, EventTypes, EventStatuses } from '../common/index.ts';
 import type { IEvent } from '../common/index.ts';
 import { FlowActions, FlowFoldConstants, FlowOutcomes } from './constants.ts';
 import type { IFlowActivity, IFlowAgent, IFlowEvent } from './types.ts';
@@ -241,10 +235,9 @@ export class FlowLineReader {
       const state = line.type === EventTypes.SESSION_STOP ? 'idle' : 'working';
 
       // The model is what the session start said, and the harness is the hook that wrote it; both stay until a start says another.
-      const isHook = line.source === EventSources.CLAUDE_HOOK;
       const model =
         line.type === EventTypes.SESSION_START ? (line.model ?? known?.model) : known?.model;
-      const harness = isHook ? FlowFoldConstants.HARNESS_CLAUDE : known?.harness;
+      const harness = FlowFoldConstants.HARNESSES.get(line.source) ?? known?.harness;
 
       agents[line.actor] = {
         name: line.actor,

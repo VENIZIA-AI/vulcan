@@ -60,7 +60,18 @@ describe('vulcan flow show', () => {
     const root = project();
     const id = run({
       root,
-      args: ['flow', 'add', '--title', 'Sign in', '--step', 'Token', '--check', 'It renews'],
+      args: [
+        'flow',
+        'add',
+        '--title',
+        'Sign in',
+        '--step',
+        'Token',
+        '--check',
+        'It renews',
+        '--check',
+        'It expires',
+      ],
     }).stdout.trim();
 
     run({ root, args: ['flow', 'set', id, '--done', '2'] });
@@ -69,8 +80,11 @@ describe('vulcan flow show', () => {
     const json = JSON.parse(show(root, id, '--json').stdout);
 
     expect(text).toContain('steps:\n  [ ] 1 Token');
-    expect(text).toContain('checks:\n  [x] 2 It renews');
-    expect(json.checks).toEqual([{ text: 'It renews', isDone: true, n: 2 }]);
+    expect(text).toContain('checks:\n  [x] 2 It renews\n  [ ] 3 It expires');
+    expect(json.checks).toEqual([
+      { text: 'It renews', isDone: true, n: 2 },
+      { text: 'It expires', isDone: false, n: 3 },
+    ]);
   });
 
   test('a flow by its id: title, state, owner, why, steps and place, as text and as JSON', () => {
@@ -94,6 +108,8 @@ describe('vulcan flow show', () => {
       { text: 'Token', isDone: true, n: 1 },
       { text: 'Refresh', isDone: false, n: 2 },
     ]);
+    expect(json.checks).toEqual([]);
+    expect(text.stdout).not.toContain('checks:');
     expect(Object.keys(json).sort()).toEqual(
       [
         'checks',
