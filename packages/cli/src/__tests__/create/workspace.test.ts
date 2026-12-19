@@ -47,10 +47,17 @@ const projectModule = (opts: { project: string; key: string; block: IAppsBlock }
   );
 };
 
-/** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
-// A folder with no fmt.toml: the formatter falls back to Bun's own settings.
-const NO_FORMAT_CONFIG = import.meta.dir;
+// A project with the format settings init writes: what the renderers format with.
+const FORMAT_ROOT = createProject({
+  files: {
+    '.configs/formatters/fmt.toml': ProjectScaffold.renderTemplate({
+      template: 'fmt.toml',
+      name: 'demo',
+    }),
+  },
+});
 
+/** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
 afterEach(() => {
   stderr.restore();
 });
@@ -63,7 +70,7 @@ describe('workspace planners', () => {
         workspaces: ['services/*', 'libs/*'],
         catalog: { hono: '^4' },
         vulcanVersion: '0.3.0',
-        root: NO_FORMAT_CONFIG,
+        root: FORMAT_ROOT,
       }),
     );
 
@@ -306,7 +313,7 @@ describe('workspace planners', () => {
         app: 'core-api',
         preset: PRESET,
         presetPackage: { name: '@venizia/widget', version: '0.2.2' },
-        root: NO_FORMAT_CONFIG,
+        root: FORMAT_ROOT,
       }),
     );
 
@@ -638,7 +645,7 @@ describe('rendered manifests are sorted the way bun fmt wants', () => {
       workspaces: ['services/*', 'libs/*'],
       catalog: { zod: '^4', hono: '^4' },
       vulcanVersion: '0.3.0',
-      root: NO_FORMAT_CONFIG,
+      root: FORMAT_ROOT,
     });
 
     expect(accepted({ text }).code, accepted({ text }).output).toBe(0);
@@ -649,14 +656,14 @@ describe('rendered manifests are sorted the way bun fmt wants', () => {
       app: 'core-api',
       preset: { ...PRESET, urls: ['http://localhost:3000'], imports: { '#/*': './src/*' } },
       presetPackage: { name: '@fixture/backend', version: '1.0.0' },
-      root: NO_FORMAT_CONFIG,
+      root: FORMAT_ROOT,
     });
 
     expect(accepted({ text }).code, accepted({ text }).output).toBe(0);
   });
 
   test('a library manifest, whatever order the lib preset passes its fields in', () => {
-    const text = WorkspaceManifest.renderLib({ ...LIB, root: NO_FORMAT_CONFIG });
+    const text = WorkspaceManifest.renderLib({ ...LIB, root: FORMAT_ROOT });
 
     expect(Object.keys(JSON.parse(text))[0]).toBe('name');
     expect(accepted({ text }).code, accepted({ text }).output).toBe(0);

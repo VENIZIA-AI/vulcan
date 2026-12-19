@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { BunFormatter } from '@venizia/vulcan-okf';
 import { z } from 'zod';
 import { LayoutConstants, LayoutRules } from './common/index.ts';
 import type { ILayoutFinding, TLayoutRule } from './common/index.ts';
@@ -118,7 +119,14 @@ export class LayoutBaseline {
     const file = join(opts.root, LayoutConstants.BASELINE_FILE);
 
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, `${JSON.stringify(entries, null, 2)}\n`);
+    writeFileSync(
+      file,
+      BunFormatter.format({
+        text: `${JSON.stringify(entries, null, 2)}\n`,
+        file: LayoutConstants.BASELINE_FILE,
+        root: opts.root,
+      }),
+    );
 
     return entries.length;
   }

@@ -12,9 +12,12 @@ import { ReleaseCompute } from './compute.ts';
 export class AtlasReleases {
   /** The computed table, as JSON; the project `vulcan atlas` or `vulcan okf` handed over unless a test passes its own. */
   static render(opts: { project?: IAtlasProject } = {}): string {
+    const project = opts.project ?? ProjectConfig.readAtlasProject();
+
     return BunFormatter.format({
-      text: `${JSON.stringify(ReleaseCompute.compute({ project: opts.project ?? ProjectConfig.readAtlasProject() }), null, 2)}\n`,
+      text: `${JSON.stringify(ReleaseCompute.compute({ project }), null, 2)}\n`,
       file: 'releases.json',
+      root: project.root,
     });
   }
 }
