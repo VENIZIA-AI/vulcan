@@ -181,7 +181,11 @@ export class GitActivity {
             isElsewhere:
               hasCd ||
               program.args.some((word) => {
-                return ELSEWHERE.has(word) || word.startsWith('--git-dir=');
+                return (
+                  ELSEWHERE.has(word) ||
+                  word.startsWith('--git-dir=') ||
+                  word.startsWith('--work-tree=')
+                );
               }),
             isAmend: call.rest.includes('--amend'),
             ...GitActivity.placeOf({
