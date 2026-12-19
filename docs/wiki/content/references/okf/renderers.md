@@ -17,7 +17,7 @@ You configure okf under the `knowledge.okf` key in `.configs/vulcan.config.mts`.
 | `regions` | `Array<object>` | `[]` | Target files and renderers for managed markdown blocks |
 | `coverage` | `Array<object>` | `[]` | Directory axes checked for concept documentation coverage |
 | `denylist` | `string[]` | `[]` | Directory names dropped across every coverage axis |
-| `contents` | `object` | `{ files: ['AGENTS.md', '.agents/rules.md'] }` | Files that receive generated table of contents when exceeding 100 lines |
+| `contents` | `object` | `{ files: ['AGENTS.md'] }` | Files that receive generated table of contents when exceeding 100 lines |
 | `brand` | `string` | root package name, unscoped, upper-cased | How the project's name is written in prose |
 
 To configure okf features, export okf settings under `knowledge` in `.configs/vulcan.config.mts`:
@@ -323,7 +323,7 @@ This gives agents a quick overview of headings when inspecting files partially.
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
-| `files` | `string[]` | `['AGENTS.md', '.agents/rules.md']` | File paths or globs relative to repository root |
+| `files` | `string[]` | `['AGENTS.md']` | File paths or globs relative to repository root |
 
 The `contents.files` array accepts exact paths and glob patterns relative to the repository root.
 A pattern is recognised as a glob if it contains one of `* ? [ ] { }`.

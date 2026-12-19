@@ -201,7 +201,7 @@ Each description opens with when to call the tool, and names the projects the se
 
 An agent that is not told when to use atlas answers from memory. The server therefore sends the agent two texts of its own, both built from the project's config:
 
-- **`instructions`**, in the reply to `initialize`. A client can add it to the agent's context. It names the corpora (this project and every `knowledge.atlas.sources` entry), the four triggers, the rule not to answer from memory, and when a how-to-build question must search first.
+- **`instructions`**, in the reply to `initialize`. A client can add it to the agent's context. It names the corpora (this project and every `knowledge.atlas.sources` entry), the four triggers (`symbol`; `search` then `get`; `version` or `changes`; `presets`), the rule not to answer from memory, and when a how-to-build question must search first.
 - **The tool descriptions** above.
 
 This example shows the start of the `instructions` text of a project:

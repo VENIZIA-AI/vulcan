@@ -9,7 +9,7 @@ Use `vulcan` to scaffold a project or create a monorepo from a preset, write the
 Run `bun node_modules/.bin/vulcan` or pass `--help` to inspect available commands. The bin is linked at the project root only, so run it from there (in a workspace, pass `--app <app folder>` where a command takes one):
 
 ```text
-vulcan 0.4.10-12 - one setup, one workflow for every project
+vulcan 0.5.1-5 - one setup, one workflow for every project
 
 Usage: bun node_modules/.bin/vulcan <scope> <action>
 
@@ -520,13 +520,13 @@ When the installed `@venizia/vulcan` is a prerelease, `upgrade` reads the `lates
 
 ### Example run
 
-The following run pins `@venizia/vulcan` to version `0.4.8`, the version already installed, so `sync` changes nothing:
+The following run pins `@venizia/vulcan` to `<version>`, the version already installed, so `sync` changes nothing:
 
 ```text
-$ bun node_modules/.bin/vulcan project upgrade 0.4.8
+$ bun node_modules/.bin/vulcan project upgrade <version>
 bun add v1.4.3 (c6da4a4d3)
 
-installed @venizia/vulcan@0.4.8 with binaries:
+installed @venizia/vulcan@<version> with binaries:
  - vulcan
 
 [6.00ms] done
@@ -585,7 +585,7 @@ This behavior allows atlas to inspect external sources without a local project c
 ## Running vulcan
 
 Every example invokes VULCAN as `bun node_modules/.bin/vulcan` to run the `@venizia/vulcan` package pinned in your project dependencies.
-The `--no-install` flag prevents Bun from downloading packages, running pinned code instead of the unrelated npm package named `vulcan`.
+Always run the bin in `node_modules/.bin`: the name `vulcan` on npm belongs to another package.
 
 `vulcan.mk` wraps these commands in `make` targets.
 To use these targets, include the makefile in your project `Makefile`:

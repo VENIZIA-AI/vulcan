@@ -139,7 +139,7 @@ The table lists every key by its path in a group:
 | Group       | Keys                                                                                                       |
 | ----------- | ---------------------------------------------------------------------------------------------------------- |
 | `project`   | `name`, `key`, `layout`, `packages`, `presets`                                                             |
-| `agent`     | `list`, `packs`, `rules`, `digest`, `owner`, `claude`                                                      |
+| `agent`     | `list`, `hooksFolder`, `packs`, `rules`, `digest`, `owner`, `claude`                                       |
 | `guard`     | the one key `guard` holds: `toolOwnedPaths`, `outside`, `asks`, `writes`, `git`, `runners`                 |
 | `board`     | `events`, `page`, `provider`                                                                               |
 | `knowledge` | `bundle`, `wiki`, `changelogs`, `migrationFrom`, `codemodCommand`, `datedUntil`, `siteUrl`, `okf`, `atlas` |
@@ -954,7 +954,7 @@ The `okf` object configures renderers, region replacements, coverage tracking an
 | `regions`   | `Array<object>`           | `[]`                                           | Target files and renderers for generated documentation blocks                                                    |
 | `coverage`  | `Array<object>`           | `[]`                                           | Directory axes checked for concept documentation coverage                                                        |
 | `denylist`  | `string[]`                | `[]`                                           | Directory names omitted across every coverage axis                                                               |
-| `contents`  | `object`                  | `{ files: ['AGENTS.md', '.agents/rules.md'] }` | Files that receive generated table of contents when exceeding 100 lines                                          |
+| `contents`  | `object`                  | `{ files: ['AGENTS.md'] }` | Files that receive generated table of contents when exceeding 100 lines                                          |
 | `brand`     | `string`                  | root package name, unscoped, upper-cased       | How the project's name is written in prose; the brand rule of `okf check --strict` flags its title-case spelling |
 
 ### knowledge.okf.renderers
@@ -1348,6 +1348,7 @@ The variables the cli reads. The atlas server has variables of its own (`VULCAN_
 - `VULCAN_GUARD_DEADLINE_MS`, read by the Antigravity and Codex hooks and the omp and pi file: a positive integer, in milliseconds, that shortens the 25 s (30 s on omp and pi) deadline of the guard process; a longer value or anything else is ignored, and a timeout denies the call
 - `VULCAN_EVENTS_WAIT_MS`, read by the omp events file: a positive integer, in milliseconds, that shortens the 5 s the file waits at the end of a turn and at shutdown for the event processes it started; a longer value or anything else is ignored
 - `VULCAN_GUARDS`, read by the guard hooks: `off` switches the git, outside, runner and flow guards off for one session, never the guard on database writes and deploys; set it only for the command that needs it (see [Hooks and guards](/guides/core-concepts/hooks-and-guards))
+- `VULCAN_GUARD_ASKS`, `VULCAN_GUARD_OUTSIDE`, read by the guard hooks: `deny` holds every ask, or every write outside the project, as a block, whatever the manifest says; the strictest of the variable and the manifest wins (see [guard](#guard)). Set them in the shell that starts the agent, never in the project's settings
 - `VULCAN_NO_INSTALL`, read by `init`, `add`, `upgrade`: `1` prints the install, `git init`, `sync` and the checks as `skipped` and writes the files; VULCAN's own tests use it
 - `VULCAN_CONFIG`, `VULCAN_MANIFEST`, `VULCAN_PROJECT_ROOT`, read by `okf` and `atlas`: Set by `vulcan atlas` or `vulcan okf` for the tool it starts: the resolved config as JSON, the manifest rendered fresh, the project root (see [vulcan atlas/okf](/references/commands/#okf-and-atlas))
 - `VULCAN_BUN`, `VULCAN_GIT`, read by `init`, `add`: Replace the `bun` and `git` those commands run; for tests

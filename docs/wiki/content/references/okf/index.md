@@ -164,7 +164,7 @@ check: OK - OKF v0.2 + house rules - 2 files, 1 concepts
    contents: <file> has no fresh contents list - run `vulcan okf gen`
    ```
 
-   The check covers every `.md` file of the bundle except the root `log.md`, generated files, and files a renderer writes, plus the files in `knowledge.okf.contents.files` (default `AGENTS.md` and `.agents/rules.md`).
+   The check covers every `.md` file of the bundle except the root `log.md`, generated files, and files a renderer writes, plus the files in `knowledge.okf.contents.files` (default `AGENTS.md`).
    A file gets a list when it is over 100 lines and has `##` headings.
    The check fails when a list is missing or out of date.
    It also fails when a file that no longer needs a list still has one.
