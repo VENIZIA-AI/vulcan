@@ -210,6 +210,67 @@ describe('the version folder gate: blocks and ids (C1, C2)', () => {
     ).toBe(true);
   });
 
+  test('C2: a second item glued to an item line fails, with its line', () => {
+    const glued = (item: string): string[] => {
+      return problemsOf({
+        folders: {
+          '0.4.2': {
+            log: log({
+              version: '0.4.2',
+              body: `\n## Added\n${item}\n- **Three** \`three-item\`: c.\n`,
+            }),
+          },
+        },
+      });
+    };
+
+    for (const item of [
+      '- **One** `one-item`: a. - **Two** `one-item`: b.',
+      '- **One** `one-item` - **Two** `two-item`: b.',
+      '- **One** `one-item`: write ``- **A** `a`: x`` here. - **Two** `two-item`: b.',
+    ]) {
+      expect(
+        glued(item).some((line) => {
+          return (
+            line.startsWith('0.4.2/log.md') &&
+            /line \d+: a second item starts on this line/.test(line)
+          );
+        }),
+      ).toBe(true);
+    }
+  });
+
+  test('C2: a marker inside a code span, a code block or a line that is not an item is not a glued item', () => {
+    const found = problemsOf({
+      folders: {
+        '0.4.2': {
+          log: log({
+            version: '0.4.2',
+            body: [
+              '',
+              '## Added',
+              '- **One** `one-item`: a line such as ``- **A** `a`: text - **B** `a`: text`` is read as one item.',
+              '- **Two** `two-item`: write `x - **Y** `y`` in a list.',
+              '',
+              '> a quote - **A** `a` - **B** `b`',
+              '',
+              '```md',
+              '- **A** `a-item`: b - **C** `c-item`: d',
+              '```',
+              '',
+            ].join('\n'),
+          }),
+        },
+      },
+    });
+
+    expect(
+      found.some((line) => {
+        return line.includes('a second item starts on this line');
+      }),
+    ).toBe(false);
+  });
+
   test('C2: sections out of order, an unknown section, a name that is not the version fail', () => {
     const found = problemsOf({
       folders: {
