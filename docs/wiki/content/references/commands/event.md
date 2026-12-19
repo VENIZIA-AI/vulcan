@@ -200,6 +200,24 @@ The command logs a `commit` line (the first line of the commit message, at most 
 
 It prints nothing and exits `0` whatever happens. A project with `core.hooksPath` or a `post-commit` hook of its own is not touched: `vulcan project sync` and `vulcan project doctor` print the line to add to that hook, `(bun node_modules/.bin/vulcan event commit-hook --repo "$(git rev-parse --show-toplevel)" --sha "$(git rev-parse HEAD)" --branch "$(git symbolic-ref --short -q HEAD)" </dev/null >/dev/null 2>&1 &)`, run from the project folder. A hook of yours that only mentions `# vulcan:post-commit` is not ours: the marker needs the folder in brackets and the words `written by vulcan project sync`.
 
+## vulcan event ship
+
+```text
+vulcan event ship <name> [--resume | --forget | --backfill <time>]
+vulcan event ship --wake
+```
+
+Runs the shipper of one transport of `board.events.transports`: it sends the events past that name's cursor to its destination and leaves when it has been idle for a minute. The event hooks start it; `vulcan project doctor` and the `last_error` of the cursor say why a transport is behind. A halt (a refused token, a TLS pin that does not match) ends by itself when the entry or its secret changes.
+
+| Flag | What it does | Default |
+|---|---|---|
+| `--resume` | Clears a halt and the wait, and starts the shipper | Off |
+| `--backfill <time>` | Sends the events from that ISO 8601 time again | Off |
+| `--forget` | Deletes the cursor, lock and dead letters of a name that is not active | Off |
+| `--wake` | Starts the shippers of every active transport that has rows to send; a child project runs it in its parent after a relay | Off |
+
+The owner runs the three flags, never an agent: the guards refuse them. The exit code is `0` when the transport is idle, done or not active, `1` when it is halted or another shipper holds the lock, and `2` for an unknown name, `--forget` on an active transport, or bad input.
+
 ## What the Claude Code hooks log
 
 `sync` installs the hooks for `SessionStart`, `SubagentStart`, `SubagentStop`, `Stop`, `UserPromptSubmit`, `PreToolUse` (only the file-edit tools: `base/hooks/rules-before-edit.ts`, which logs nothing) and `PostToolUse` (only the `SendMessage` and `Bash` tools and the file-edit tools `Write`, `Edit`, `MultiEdit` and `NotebookEdit`). `base/hooks/event.ts` reads the payload from stdin and writes the line of its event; on `SubagentStop` it also records the subagent's tokens as `usage` lines. `base/hooks/board-stop.ts` (`Stop`) records the tokens and may [remind the session](#the-stop-hook). `base/hooks/board-context.ts` (`UserPromptSubmit` and `SessionStart`) adds [the prompt line](#the-prompt-line).
