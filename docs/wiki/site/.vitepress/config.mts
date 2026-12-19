@@ -127,8 +127,10 @@ const referencesSidebar: DefaultTheme.SidebarItem[] = [
     text: 'atlas',
     items: [
       { text: 'Overview', link: '/references/atlas/' },
+      { text: 'Server', link: '/references/atlas/server' },
       { text: 'Tools', link: '/references/atlas/tools' },
       { text: 'Sources', link: '/references/atlas/sources' },
+      { text: 'Atlas API commands', link: '/references/atlas/api-reference' },
       { text: 'Prebuilt index', link: '/references/atlas/prebuilt-index' },
     ],
   },
