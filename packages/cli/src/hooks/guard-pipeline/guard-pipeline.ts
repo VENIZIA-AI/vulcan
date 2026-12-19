@@ -36,6 +36,7 @@ export class GuardPipeline {
       return GuardFailure.decide({
         call: undefined,
         isHeld,
+        root: opts.root,
         note: policy.asksNote,
         why: opts.input.why,
       });
@@ -57,6 +58,7 @@ export class GuardPipeline {
           guard,
           call,
           isHeld,
+          root: opts.root,
           note: policy.asksNote,
         });
 
@@ -73,6 +75,7 @@ export class GuardPipeline {
     guard: INamedGuard;
     call: TGuardCall;
     isHeld: boolean;
+    root: string;
     note: IGuardPolicy['asksNote'];
   }): Promise<IGuardOutcome | undefined> {
     try {
@@ -83,6 +86,7 @@ export class GuardPipeline {
       return GuardFailure.decide({
         call: opts.call,
         isHeld: opts.isHeld,
+        root: opts.root,
         note: opts.note,
         why: `${opts.guard.name}: ${error instanceof Error ? error.message : String(error)}`,
       });

@@ -151,7 +151,7 @@ Hooks run in every session, so each kind has a stated failure mode. The guard ha
 |---|---|
 | **Tier 1**: the guard process cannot start or reply (`bun` or the package is missing, a crash, a kill, more than 30 seconds, output that is not one JSON line) | The wrapper exits 2 and denies every call, a write included, except a repair line |
 | **Tier 1**: the installed release has no `guard.ts` (an older release) | The same denial, and the text says to pin a release that has it, then run `bun node_modules/.bin/vulcan project sync` |
-| **Tier 2**: `guard.ts` runs and one guard throws (a module that does not load) | A shell call with a command is denied, a repair line passes, `run_workflow` is denied; a write, an edit or a call it cannot read asks |
+| **Tier 2**: `guard.ts` runs and one guard throws (a module that does not load) | A shell call with a command is denied, a repair line passes, `run_workflow` is denied; a write, an edit or a call it cannot read asks, and on Cursor (`CURSOR_PROJECT_DIR` set) is denied, since Cursor cannot ask |
 | The input is not JSON, or a shell call carries no command | It asks, because nothing was checked |
 | `session-start`, `subagent-start`: `bun` or the package is missing | The wrapper exits 2, which Claude Code does not treat as a block for these events; a host that treats any non-zero exit as a refusal would block |
 | `session-start`, `subagent-start`: an error inside the hook | `subagent-start` exits 0; `session-start` has no catch and exits non-zero |
@@ -166,7 +166,7 @@ The wrapper denies, rather than lets a call through, because a line that crashes
 A locked session can run exactly these commands; anything added to them (a second command, a substitution, another flag) is denied:
 
 - `bun install` or `bun i`, with any of `--frozen-lockfile`, `--production`, `-p`, `--no-save`, `--ignore-scripts`, `--force`, `--verbose`, `--silent`.
-- With `agent.hooksFolder`, `bun install --cwd <folder>` in Tier 1. Tier 2 does not accept `--cwd`: there the owner runs it in their own terminal.
+- With `agent.hooksFolder`, `bun install --cwd <folder>` with the same flags, in both tiers. Tier 2 accepts it only where `guard.ts` itself runs from that folder under the project, which it reads from where the file sits, not from the manifest; any other folder, `../`, an absolute path, a second command or a substitution is denied.
 - `bun node_modules/.bin/vulcan project sync`, with its flags. The bare `vulcan project sync` is denied.
 
 With no install at all, `node_modules/.bin/vulcan` does not exist, so only `bun install` works.

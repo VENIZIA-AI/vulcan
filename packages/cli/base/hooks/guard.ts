@@ -154,12 +154,6 @@ try {
         : ['Bash', 'Shell', 'shell', 'bash', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(
             String(name),
           );
-  const isRepair =
-    isShell &&
-    command !== undefined &&
-    /^\s*(bun (install|i)( (--frozen-lockfile|--production|-p|--no-save|--ignore-scripts|--force|--verbose|--silent))*|bun node_modules\/\.bin\/vulcan project sync( --?[a-z][a-z-]*( [\w./@-]+)?)*)\s*$/.test(
-      command,
-    );
   // The project is the event's (Antigravity: its first workspace, else the folder above the hooks file; never a folder the model names), then the nearest
   // folder up with the manifest, as `GuardRoot` does.
   const workspaces = field(payload, 'workspacePaths');
@@ -211,6 +205,23 @@ try {
     root = manifestRootOf([seed, realOf(seed)]) ?? root;
   }
 
+  // `bun install --cwd .agents/guard` is a repair line only where this file itself runs from `<project>/.agents/guard` (the one folder a project may run its hooks
+  // from): that is read from where the file sits, never from the manifest, which may be what is broken.
+  const here = realOf(import.meta.dir);
+  const hooksIndex = here.lastIndexOf('/node_modules/@venizia/vulcan');
+  const isInHooksFolder =
+    hooksIndex >= 0 && here.slice(0, hooksIndex) === realOf(`${root}/.agents/guard`);
+  const isRepair =
+    isShell &&
+    command !== undefined &&
+    (/^\s*(bun (install|i)( (--frozen-lockfile|--production|-p|--no-save|--ignore-scripts|--force|--verbose|--silent))*|bun node_modules\/\.bin\/vulcan project sync( --?[a-z][a-z-]*( [\w./@-]+)?)*)\s*$/.test(
+      command,
+    ) ||
+      (isInHooksFolder &&
+        /^\s*bun (install|i) --cwd [.]agents\/guard( (--frozen-lockfile|--production|-p|--no-save|--ignore-scripts|--force|--verbose|--silent))*\s*$/.test(
+          command,
+        )));
+
   const manifest = `${root}/.agents/local/vulcan.manifest.json`;
   let isHeld = process.env.VULCAN_GUARD_ASKS === 'deny';
 
@@ -251,8 +262,11 @@ try {
     decision = 'deny';
     reason = `A VULCAN guard failed (${message}), so this command was not checked, and a shell call is denied until the guards run. Nothing was run: run bun install to repair the install, or hand this to the owner (V-W00-001).`;
   } else if (!isRecord(payload) || typeof name !== 'string' || isCovered) {
-    decision = isHeld ? 'deny' : 'ask';
-    reason = `A VULCAN guard failed (${message}), so this call was not checked. Confirm only if the owner asked for exactly this; run bun install to repair the install.${isHeld ? '\n\nThis project denies every call that would need a human to confirm it (guard.asks: deny). Nothing was run: hand this to the owner.' : ''}`;
+    // Cursor does not enforce an ask on a tool call, so where it runs the hook an ask is a deny that says why.
+    const isCursor = process.env.CURSOR_PROJECT_DIR !== undefined;
+
+    decision = isHeld || isCursor ? 'deny' : 'ask';
+    reason = `A VULCAN guard failed (${message}), so this call was not checked. Confirm only if the owner asked for exactly this; run bun install to repair the install.${isHeld ? '\n\nThis project denies every call that would need a human to confirm it (guard.asks: deny). Nothing was run: hand this to the owner.' : isCursor ? '\n(Cursor cannot ask about a tool call: hand this to the owner)' : ''}`;
   }
 
   if (decision === undefined) {
