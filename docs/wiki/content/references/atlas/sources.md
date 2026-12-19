@@ -80,7 +80,7 @@ atlas serves `ref` instead, and says why in the status line of the server's `ins
 | The tag cannot be fetched | `could not read <tag>: ...` |
 | `pin: 'ref'` | `pin is ref` |
 
-A running server looks at its sources again when a tool is called and the [refresh](/references/atlas/#staying-current-while-the-server-runs) interval has passed since its last look. The interval is five minutes by default; the environment variable `VULCAN_ATLAS_REFRESH_SECONDS` sets it in seconds, and `0` turns the refresh off. After the installed version changed, such as after `bun update`, such a look swaps the docs to the new version's tag, with no restart.
+A running server looks at its sources again when a tool is called and the [refresh](/references/atlas/server#staying-current-while-the-server-runs) interval has passed since its last look. The interval is five minutes by default; the environment variable `VULCAN_ATLAS_REFRESH_SECONDS` sets it in seconds, and `0` turns the refresh off. After the installed version changed, such as after `bun update`, such a look swaps the docs to the new version's tag, with no restart.
 
 Set `pin: 'ref'` on a source when you want its newest docs whatever is installed:
 

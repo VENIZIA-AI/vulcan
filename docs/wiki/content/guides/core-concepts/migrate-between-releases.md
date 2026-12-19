@@ -193,7 +193,7 @@ An agent asks the atlas `migrate` tool, which answers the same plan as JSON and 
 
 A dated changelog entry carries its blocks in a `migration:` frontmatter key, which both directions read. A version folder keeps them in `migration.yaml`, keyed by item id. There each `Breaking` and `Deprecated` item owes a block, whatever its date.
 
-[The changelog check](/references/atlas/#changelogs) fails a breaking dated entry with no block when it is dated on or after `knowledge.migrationFrom`. With no `migrationFrom`, or when it is a version, no dated entry owes a block.
+[The changelog check](/references/atlas/api-reference#changelogs) fails a breaking dated entry with no block when it is dated on or after `knowledge.migrationFrom`. With no `migrationFrom`, or when it is a version, no dated entry owes a block.
 
 The frontmatter of a dated entry:
 
