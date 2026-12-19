@@ -52,7 +52,7 @@ Planning, approval, scope, reports and how the knowledge bundle stays true.
 | `V-P01-005` | Delegate by kind; the brief carries the rules | SOFT |
 | `V-P02-001` | Reports: answer first, in the reader's form | SOFT |
 | `V-P02-002` | Name the flow and state where it is | SOFT |
-| `V-P02-003` | Open every status message with the full step map and the current position | SOFT |
+| `V-P02-003` | Every status message carries the full step map and the current position | SOFT |
 
 ## Build and quality (B)
 
