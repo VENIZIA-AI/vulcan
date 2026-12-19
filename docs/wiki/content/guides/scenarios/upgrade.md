@@ -56,7 +56,7 @@ bun node_modules/.bin/vulcan project doctor
 
 ## Coming from before 0.5.0
 
-0.5.0 refuses the old flat config shape until you move it into the new groups. Run the codemod; without `--write` it only lists what it would write ([the config command](/references/commands/config)):
+0.5.0 and newer refuse the old flat config shape until you move it into the new groups. When the `sync` of step 1 stops on it, run the codemod; without `--write` it only lists what it would write ([the config command](/references/commands/config)):
 
 ```bash
 bun node_modules/.bin/vulcan config codemod config-groups . --write

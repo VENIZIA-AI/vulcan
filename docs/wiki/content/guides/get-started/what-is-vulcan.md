@@ -1,13 +1,13 @@
 ---
 title: What is VULCAN
-description: VULCAN is the rules and workflow centre for coding agents in a repository - what it offers today, how mature each part is, and what it does not do.
+description: VULCAN is the rules and workflow center for coding agents in a repository: what it offers today, how mature each part is, and what it does not do.
 ---
 
 <script setup>
 import { COUNTS } from '../../../site/.vitepress/theme/home-content'
 
 const glance = [
-  { title: `${COUNTS.rules} base rules`, text: 'In five groups. A block in AGENTS.md summarises the ones that must not be skipped.' },
+  { title: `${COUNTS.rules} base rules`, text: 'In five groups. A block in AGENTS.md summarizes the ones that must not be skipped.' },
   { title: `${COUNTS.skills} skills`, text: 'Workflows an agent loads when the task matches.' },
   { title: `${COUNTS.agents} coding agents`, text: 'Each developer chooses theirs on their own machine.' },
   { title: `${COUNTS.tools} atlas tools`, text: 'An MCP server that searches your docs, changelogs and symbols.' },
@@ -16,7 +16,7 @@ const glance = [
 
 # What is VULCAN
 
-Coding agents start every session with no memory of your rules and project facts, so every project rebuilds that setup alone. VULCAN is the rules and workflow centre for the coding agents in your repository: install it once per project, and the project gets the same rules, guards, skills, project knowledge and search. It is built for [VENIZIA](https://venizia.ai) projects whose teams want that setup written once and shared.
+Coding agents start every session with no memory of your rules and project facts, so every project rebuilds that setup alone. VULCAN is the rules and workflow center for the coding agents in your repository: install it once per project, and the project gets the same rules, guards, skills, project knowledge and search. It is built for [VENIZIA](https://venizia.ai) projects whose teams want that setup written once and shared.
 
 Install it with four commands:
 
@@ -28,11 +28,11 @@ bun node_modules/.bin/vulcan project doctor
 ```
 
 - `bun add -d --exact @venizia/vulcan` installs VULCAN as a dev dependency pinned to an exact version.
-- `vulcan project init` writes the project layer - the set of files VULCAN manages for the project, including the config and the knowledge root. Run it where a `package.json` exists; it also installs the shared style package `@venizia/dev-configs` as a pinned dev dependency ([init reference](/references/commands/init)).
+- `vulcan project init` writes the project layer: the files VULCAN manages for the project, including the config and the knowledge root. Run it where a `package.json` exists. It also installs `@venizia/dev-configs`, the shared style package, as a pinned dev dependency when it is missing ([init reference](/references/commands/init)).
 - `vulcan project sync` writes the files your agents read.
 - `vulcan project doctor` checks the result.
 
-`doctor` reports a `[scaffold]` violation while `.agents/knowledge/index.md` is still the placeholder `init` wrote. Describe the project there and delete the `vulcan:scaffold` line; it is the first item `init` lists under `left to do`.
+`doctor` fails with a `[scaffold]` violation while `.agents/knowledge/index.md` is still the placeholder `init` wrote. Describe the project there and delete the `vulcan:scaffold` line; it is the first item `init` lists under `left to do`.
 
 > [!NOTE]
 > VULCAN needs Bun 1.5.0 or newer.
@@ -44,7 +44,7 @@ bun node_modules/.bin/vulcan project doctor
 
 | Part                                                                     | What it does                                                                                                 | Where to read more                                           |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| [Base rules](/guides/core-concepts/rules-and-slots)                      | 48 rules in five groups; a block in `AGENTS.md` summarises the ones that matter most                         | `node_modules/@venizia/vulcan/base/rules/`, `.agents/rules/` |
+| [Base rules](/guides/core-concepts/rules-and-slots)                      | 48 rules in five groups; a block in `AGENTS.md` summarizes the ones that matter most                         | `node_modules/@venizia/vulcan/base/rules/`, `.agents/rules/` |
 | [Guards](/guides/core-concepts/hooks-and-guards)                         | Hooks that ask or refuse before certain risky actions                                                        | `vulcan project sync` and `guard` in the config              |
 | [Skills](/references/skills)                                             | 11 workflows an agent loads when the task matches, such as plan, build, fix, review and ship                 | `vulcan project sync` links them                             |
 | [The owner and the reply shape](/guides/core-concepts/owner-and-replies) | The agent is told to answer its owner (the person it works for) in a fixed shape and in the owner's language | `agent.owner` in the config, `vulcan profile`                |
@@ -56,7 +56,7 @@ bun node_modules/.bin/vulcan project doctor
 | Housekeeping                                                             | `vulcan project clean` lists leftover scratch items older than a day; `--yes` removes them                   | [commands](/references/commands/)                            |
 | Pages                                                                    | `vulcan page new` makes a small HTML page from a JSON spec                                                   | [commands](/references/commands/)                            |
 
-The guards ask or refuse before, for example, a database write or a deploy command that VULCAN lists, a force-push to `develop` or `main`, or some file writes outside the project. The agents they run on are in the table under [How mature it is](#how-mature-it-is).
+On the agents they run on, the guards ask or refuse before, for example, a database write or a deploy command that VULCAN lists, a force-push to `develop` or `main`, or some file writes outside the project. [Which agents are guarded](/guides/get-started/first-day#which-agents-are-guarded) lists them.
 
 The base rules fall into five groups: write boundaries, security, process, build and coding style.
 
@@ -69,13 +69,13 @@ A framework preset is a ready-made setup for a framework. `vulcan package diff` 
 ## What VULCAN does not do
 
 - It is not a tooling OS: it has no deploy command, and it does not replace your tools. It does run some commands for you during setup: `package add` and `init --preset` run `bun install` at the repository root and the preset's check scripts (`bun run <check>`, such as `typecheck` or `test`) in the new app or library.
-- It does not write to your database; the guards above ask or refuse before an agent runs one. In an auto mode an ask can be approved with no person answering: set [`guard.asks: 'deny'`](/references/configuration/#guard-asks) and run `vulcan project sync` to make it a refusal.
+- It does not write to your database. On the agents they run on, the guards ask or refuse before an agent runs a database write command that VULCAN lists. In an auto mode an ask can be approved with no human confirming it: set [`guard.asks: 'deny'`](/references/configuration/#guard-asks) and run `vulcan project sync` to make it a refusal.
 - The guards are not a sandbox. They catch many accidental commands, not all of them, and they do not stop a determined one.
 - The atlas server does not read `vulcan.config.*` itself: `vulcan atlas` loads (runs) the config and hands atlas a manifest. atlas does not execute your source files. To read symbols it loads the project's own TypeScript from `node_modules`, and `atlas migrate apply` runs the codemod binaries from the app's `node_modules`. It reads the manifest, the files the manifest lists, installed packages, and remote sources and npm tarballs it fetches.
 
 ## How mature it is
 
-VULCAN 0.5.1 is a prerelease: the config schema and the commands can still change between releases, breaking changes included, so run `vulcan project sync` after every upgrade. Read the [changelog](/changelogs/) and [Upgrade VULCAN](/guides/scenarios/upgrade) before you upgrade; a release that breaks something has migration steps there.
+VULCAN is on the 0.5.1 prerelease line: the config schema and the commands can still change between releases, breaking changes included, so run `vulcan project sync` after every upgrade. Read the [changelog](/changelogs/) and [Upgrade VULCAN](/guides/scenarios/upgrade) before you upgrade. A breaking item of 0.5.0 or later has a migration block with its steps; not every other item says what to do.
 
 What has been run, and what has not:
 
@@ -86,7 +86,7 @@ What has been run, and what has not:
 | atlas, okf            | Tests, and a smoke that installs the packed tarball and talks to it                                              | Windows                                                                                                          |
 | Owner reply shape     | Tests and daily use on Claude Code                                                                               | Languages other than English with real transcripts                                                               |
 
-NOT VERIFIED means built from the agent's documentation and unit tests, never run in that agent. The checks on omp, pi and Antigravity saw refusals; they did not cover the guard that asks before the commands VULCAN lists.
+NOT VERIFIED means built from the agent's documentation and unit tests, never run in that agent. The checks on omp, pi and Antigravity saw a refusal of a force-push to `main` on all three and of a write outside the project on omp and pi; they did not cover the guard that asks before the commands VULCAN lists, and the ask prompt was not tried in interactive use.
 
 ## Three packages, one install
 
@@ -127,6 +127,6 @@ bun node_modules/.bin/vulcan project doctor
 
 ## Where next
 
-- [Adopt VULCAN in a project](/guides/get-started/adopt-vulcan) - install, configure, and meet the contract.
-- [First day with VULCAN](/guides/get-started/first-day) - learn the daily workflow for developers and agents.
-- [The commands](/references/commands/) - every command and flag.
+- [Adopt VULCAN in a project](/guides/get-started/adopt-vulcan): install, configure, and meet the contract.
+- [First day with VULCAN](/guides/get-started/first-day): learn the daily workflow for developers and agents.
+- [The commands](/references/commands/): every command and flag.

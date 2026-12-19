@@ -12,7 +12,7 @@ Two terms come up throughout. A *hook* is a small script that the agent runs at 
 The four steps:
 
 - **1. Start an agent session** - the session-start hook and `AGENTS.md`. In Claude Code, a short digest prints to session context; the rules block of `AGENTS.md` reaches every agent that reads it.
-- **2. Watch a guard work** - the guard-writes hook. It answers with an ask before a command that VULCAN lists, such as a database write or a deploy, or one your project adds (wired for Claude Code, omp, pi and Antigravity; this guard's ask was not part of the omp, pi and Antigravity checks; see [Which agents are guarded](#which-agents-are-guarded)).
+- **2. Watch a guard work** - the guard-writes hook. It asks before a command that VULCAN lists, such as a database write or a deploy, or one your project adds (wired for Claude Code, omp, pi and Antigravity; this guard's ask was not part of the omp, pi and Antigravity checks; see [Which agents are guarded](#which-agents-are-guarded)).
 - **3. Write one knowledge page** - the OKF conformance gate. A new concept page passes the strict check.
 - **4. Ask atlas** - the atlas MCP server. A search returns hits with a short snippet; the full body comes from `get`.
 
@@ -72,7 +72,7 @@ $ echo '{"tool_name":"Bash","tool_input":{"command":"ls -la"}}' | bun node_modul
 
 The process prints `{"decision":"allow"}` and exits with code 0; the Claude Code wrapper in `settings.json` turns that into silence. An empty output is never read as an allow.
 
-Two more guards run alongside it: `guard-git` and `guard-outside` ([Hooks](/references/hooks/)).
+Two more guards run in the same process: `guard-git` and `guard-outside` ([Hooks](/references/hooks/)).
 
 ## 3. Write one knowledge page
 
@@ -111,7 +111,7 @@ The result `2 files, 1 concepts` holds when the bundle has only these files.
 
 ## 4. Ask atlas
 
-atlas indexes your documentation and answers agent queries over MCP. MCP is the protocol agents use to call tools such as atlas.
+atlas indexes your documentation and returns hits to the queries an agent sends over MCP. MCP is the protocol agents use to call tools such as atlas.
 
 You do not point atlas at any file. `vulcan atlas` reads your current config each time it starts. The [adopt guide](/guides/get-started/adopt-vulcan) covers the project setup atlas reads.
 
@@ -145,15 +145,20 @@ An agent searches with `search` and reads a hit with `get`. For the page you wro
 
 | Field of a hit | What it holds |
 |---|---|
-| `id` | `okf:overview/what-is-demo-app.md#` - the `#` ends it because the hit is the opening chunk of the document, with no heading anchor |
+| `id` | The chunk, such as `okf:overview/what-is-demo-app.md#` |
 | `corpus` | `knowledge` (your bundle) or another corpus atlas serves |
-| `title`, `headingPath` | The page title and the headings above the hit |
+| `title` | The page title |
+| `headingPath` | The headings above the hit |
+| `anchor` | The heading anchor of the hit, empty for the opening chunk of a document |
+| `score` | The rank, which depends on your bundle |
 | `snippet` | At most 300 characters, never the body |
-| `score`, `source` | The rank, which depends on your bundle, and the name of the source |
+| `source` | The name of the source |
 
-`get` with the id, the `#` dropped (`okf:overview/what-is-demo-app.md`), returns the markdown body of the page. The first reply of the server also carries its `instructions`, which the agent adds to its context (Claude Code does).
+A `#` at the end of an `id` means the hit is the opening chunk of the document, with no heading anchor. Call `get` with the `id` minus that `#` (`okf:overview/what-is-demo-app.md`) to return the markdown body of the page.
 
-To run the server by hand, send it JSON-RPC lines on stdin (`vulcan atlas mcp --root .`); the [atlas tools reference](/references/atlas/tools) shows the calls with their replies.
+The first reply of the server also carries `instructions`. Claude Code and omp add them to the agent's context; other agents vary ([Coding agents](/references/agents)).
+
+To run the server by hand, send it JSON-RPC lines on stdin (`vulcan atlas mcp --root .`); the [atlas tools reference](/references/atlas/tools) shows a `search` request and a `get` request with their replies.
 
 ## Which agents are guarded
 
@@ -167,13 +172,13 @@ The session digest from step 1 runs only in Claude Code. The write guard from st
 | omp | `.omp/hooks/pre/vulcan-guards.ts` | refusals, with a real model |
 | pi | `.pi/extensions/vulcan-guards.ts` | refusals, with a scripted provider |
 | Antigravity | a `vulcan-guards` entry in `.agents/hooks.json` | refusals |
-| Codex | `.codex/hooks.json` | no |
-| Cursor | reads Claude's `.claude/settings.json`, no file written | no |
-| Copilot (CLI, VS Code) | reads Claude's `.claude/settings.json`, no file written | no |
+| Codex | `.codex/hooks.json` | NOT VERIFIED |
+| Cursor | reads Claude's `.claude/settings.json`, no file written | NOT VERIFIED |
+| Copilot (CLI, VS Code) | reads Claude's `.claude/settings.json`, no file written | NOT VERIFIED |
 
-Pi loads its file after you trust the project, and Codex runs its file only after you trust it in `/hooks`. Codex and Cursor cannot ask, so an ask is answered as a deny. On Antigravity, `--dangerously-skip-permissions` approves an ask.
+Pi loads its file after you trust the project, and Codex runs its file only after you trust it in `/hooks`. Codex and Cursor cannot ask, so an ask becomes a deny. On Antigravity, `--dangerously-skip-permissions` approves an ask.
 
-What "verified" covers, and what it does not, is in [How mature it is](/guides/get-started/what-is-vulcan#how-mature-it-is). Do not rely on a guard marked "no".
+What "verified" covers, and what it does not, is in [How mature it is](/guides/get-started/what-is-vulcan#how-mature-it-is). Do not rely on a guard marked NOT VERIFIED.
 
 ## See also
 

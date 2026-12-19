@@ -152,25 +152,13 @@ bun node_modules/.bin/vulcan package add --preset ignis --app api2
 bun node_modules/.bin/vulcan package add --preset ignis --lib billing
 ```
 
-In a terminal `add` asks what to create. Without one, pass the flags:
-
-| Flag | What it does | Default |
-|---|---|---|
-| `--app <name>` | Adds a backend, or a frontend that proxies `/api` to a backend | required: one of `--app`, `--lib`, `--shared` |
-| `--lib <name>` | Adds a library other apps import, in the shared code folder | required: one of the three |
-| `--shared <name>` | Adds a package any side imports, when the preset ships that kind | required: one of the three |
-| `--dir <folder>` | The folder of a library | the single shared folder |
-| `--api <backend app>` or `--no-api` | Names the backend a frontend proxies to, or none | required for a frontend |
-
-Without `--dir`, a terminal asks for the library folder and offers the folder your libraries already share. Without a terminal and with several shared folders there is no default: pass `--dir`. A frontend without a terminal needs `--api` or `--no-api`.
-
-For example:
+In a terminal `add` asks what to create. Without one, pass the flags; for example, a frontend that proxies `/api` to `core-api`:
 
 ```bash
 bun node_modules/.bin/vulcan package add --preset ardor --app web --frontend-dir apps --api core-api
 ```
 
-See the [add reference](/references/commands/add).
+Every flag and its default is in the [add reference](/references/commands/add#options).
 
 ## Adopt an existing project
 
@@ -326,11 +314,12 @@ bun node_modules/.bin/vulcan project sync
 bun node_modules/.bin/vulcan project doctor
 ```
 
-With no terminal, `sync` does not ask. The stored choice lives in the gitignored `.agents/local/profile.json`, so a CI checkout never has it. The agents get their files from the first of these that exists:
+Without a terminal, `sync` does not ask. It takes the agents from the first of these that is set:
 
-1. the `--agents <list>` flag of `sync`
-2. `agent.list` in the config (the starter config written by `init` lists `claude`)
-3. `claude`, with one line that says how to choose others
+1. The `--agents <list>` flag of `sync`.
+2. The stored choice in `.agents/local/profile.json`. It is gitignored, so a CI checkout never has it.
+3. `agent.list` in the config. The starter config written by `init` lists `claude`; `init --preset` leaves it out.
+4. `claude`, with one line that says how to choose others.
 
 For CI details and output capture, see the [doctor reference](/references/commands/doctor).
 
