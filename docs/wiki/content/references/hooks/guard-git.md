@@ -26,7 +26,7 @@ description: What the guard-git hook refuses and asks about in git and gh comman
 | `git push --force` of another branch, and `git push --mirror` | ask | `V-W00-001` |
 | `git branch -D <branch>` when the branch is not merged into the current one | ask | `V-W00-001` |
 
-A denial the agent can repair itself carries its fix and prints it as `Write it again: ...`; a denial only a person can lift says to hand it over. The package rows are in [The package manager and the guard package](/references/hooks/#the-package-manager-and-the-guard-package) and the flow rule in [Boards and flows](/guides/scenarios/board-and-flows).
+A denial the agent can repair itself carries its fix and prints it as `Write it again: ...`; a denial only a person can lift says to hand it over. The package rows are in [The package manager and the guard package](/references/hooks/guard-outside#the-package-manager-and-the-guard-package) and the flow rule in [Boards and flows](/guides/scenarios/board-and-flows).
 
 A package fetched by name passes when it is a scoped package (`@scope/name`), is in `guard.runners.allow`, or is the `--no-install` form of `bun x` for a bin that `node_modules/.bin` holds here or above. That form takes no flag other than `--bun` and `--silent`. The message says to run `bun node_modules/.bin/<bin>` from the project root.
 

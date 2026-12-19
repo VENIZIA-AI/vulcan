@@ -14,7 +14,7 @@ An ask becomes a denial in four cases:
 - The local manifest is unreadable, or missing in a project that has a config.
 - The agent cannot ask (Codex and Cursor).
 
-[guard-outside](/references/hooks/#guard-outside) holds the reasons and what a project's own settings can change.
+[guard-outside](/references/hooks/guard-outside) holds the reasons and what a project's own settings can change.
 
 ```text
 $ echo '{"tool_name":"Bash","tool_input":{"command":"kubectl apply -f deploy.yaml"}}' | bun node_modules/@venizia/vulcan/base/hooks/guard.ts claude
@@ -131,7 +131,7 @@ export default defineConfig({
 
 ## What it does not see
 
-These are limits of the guard, not of your command. The guard is a guard against drift, not a sandbox ([What the guards do not stop](/references/hooks/#what-the-guards-do-not-stop)).
+These are limits of the guard, not of your command. The guard is a guard against drift, not a sandbox ([What the guards do not stop](/references/hooks/what-the-guards-do-not-stop)).
 
 - A script is not opened: `bun x.ts`, `node x.js`, `bash deploy.sh`, `./deploy.sh`, `source x` and `bun run <name>`.
 - The code of `-e` or `-c` given to `node`, `bun` or `python` is not read.

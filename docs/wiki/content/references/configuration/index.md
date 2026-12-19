@@ -99,7 +99,7 @@ Further notes on the config modules:
 - A config written with the earlier type names (`satisfies VulcanConfig`, `VulcanConfig.Project`, `TFlatConfig`, `TResolvedConfig`) is renamed by [`vulcan config codemod config-types`](/references/commands/config#config-types).
 - A `packages` that is `undefined` counts as not written. The packages are derived from the workspaces, as when the key is left out.
 - `vulcan config format` orders the keys of the file. The values are names, so the modules are not touched.
-- The guards protect every module under `.configs/vulcan/`, and every other file under `.configs/` the config imports. They protect these files as they protect the config ([hooks](/references/hooks/#the-files-the-guards-protect)).
+- The guards protect every module under `.configs/vulcan/`, and every other file under `.configs/` the config imports. They protect these files as they protect the config ([hooks](/references/hooks/guard-outside#the-files-the-guards-protect)).
 - A module outside `.configs/` is not protected. `vulcan project sync` and `vulcan project doctor` warn about it: keep the modules there.
 
 The schema is strict. An unknown key causes an error during `vulcan project doctor`:
@@ -674,7 +674,7 @@ The `guard` object configures the write guards.
 
 An `env` there that names a `VULCAN_GUARD*` variable (`VULCAN_GUARD_ASKS`, `VULCAN_GUARD_OUTSIDE`, `VULCAN_GUARDS`) is refused, and so is the sync. Both are refused because those variables are the owner's choice. They belong in the environment that launches the agent, not in a project file.
 
-An `env` that names `BUN_OPTIONS`, `NODE_OPTIONS`, a `BUN_CONFIG_*` or a `BUN_INSPECT*` variable is refused as well, because Claude Code gives that `env` to every hook and Bun loads `BUN_OPTIONS=--preload=...` before a guard runs (see [the loader variables the hooks remove](/references/hooks/#the-loader-variables-the-hooks-remove)).
+An `env` that names `BUN_OPTIONS`, `NODE_OPTIONS`, a `BUN_CONFIG_*` or a `BUN_INSPECT*` variable is refused as well, because Claude Code gives that `env` to every hook and Bun loads `BUN_OPTIONS=--preload=...` before a guard runs (see [the loader variables the hooks remove](/references/hooks/guard-outside#the-loader-variables-the-hooks-remove)).
 
 Other variables are not affected.
 
@@ -749,7 +749,7 @@ It is a drift guard, not a boundary. An agent that can edit `.configs/vulcan.con
   - `.claude/settings.local.json`
   - `node_modules/@venizia/vulcan`
 
-  So the config is changed by the owner. See [the files the guards protect](/references/hooks/#the-files-the-guards-protect).
+  So the config is changed by the owner. See [the files the guards protect](/references/hooks/guard-outside#the-files-the-guards-protect).
 
 ### guard.writes.commands
 
