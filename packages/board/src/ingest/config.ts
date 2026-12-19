@@ -8,8 +8,7 @@ import {
   SizeMultipliers,
   SizeUnits,
 } from '@venizia/vulcan-okf';
-import { EventConstants, RecordValue } from '@venizia/vulcan/board';
-import { Fallback } from '@venizia/vulcan/board/shared';
+import { EventConstants, JSONValue, RecordValue } from '@venizia/vulcan/board';
 import { IngestConstants } from './constants.ts';
 import type { IIngestConfig, IIngestTcpConfig, IIngestUdpConfig } from './types.ts';
 
@@ -20,12 +19,7 @@ import type { IIngestConfig, IIngestTcpConfig, IIngestUdpConfig } from './types.
 export class IngestConfig {
   static read(opts: { file: string }): IIngestConfig {
     const text = IngestConfig.textOf(opts);
-    const root: unknown = Fallback.of({
-      read: () => {
-        return JSON.parse(text);
-      },
-      orElse: undefined,
-    });
+    const root = JSONValue.parse({ text });
 
     if (!RecordValue.isRecord(root)) {
       throw getError({ message: `${opts.file} is not a JSON object` });

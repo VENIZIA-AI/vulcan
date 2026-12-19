@@ -1,7 +1,6 @@
 import {
   BoardConstants,
   EventConstants,
-  Fallback,
   FlowActions,
   FlowFoldConstants,
   FlowOutcomes,
@@ -73,14 +72,9 @@ export class BoardGitlab {
     let path = scp?.[2] ?? '';
 
     if (scp === null) {
-      const parsed = Fallback.of({
-        read: () => {
-          return new URL(opts.url);
-        },
-        orElse: undefined,
-      });
+      const parsed = URL.parse(opts.url);
 
-      if (parsed === undefined) {
+      if (parsed === null) {
         return undefined;
       }
 

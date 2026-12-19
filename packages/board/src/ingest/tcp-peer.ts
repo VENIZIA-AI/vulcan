@@ -1,6 +1,5 @@
 import type { Database } from 'bun:sqlite';
-import { EventStoreConstants, RecordValue } from '@venizia/vulcan/board';
-import { Fallback } from '@venizia/vulcan/board/shared';
+import { EventStoreConstants, JSONValue, RecordValue } from '@venizia/vulcan/board';
 import { FrameDecoder, Frames, TransportLimits } from '@venizia/vulcan/ingest';
 import { IngestBatchWire } from './batch-wire.ts';
 import type { IngestBatches } from './batches.ts';
@@ -118,12 +117,7 @@ export class IngestTcpPeer {
   }
 
   private judge(opts: { text: string }): void {
-    const body: unknown = Fallback.of({
-      read: () => {
-        return JSON.parse(opts.text);
-      },
-      orElse: undefined,
-    });
+    const body = JSONValue.parse({ text: opts.text });
 
     if (!RecordValue.isRecord(body)) {
       this.refuse({ status: IngestStatuses.BAD_REQUEST });
