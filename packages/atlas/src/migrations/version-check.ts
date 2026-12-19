@@ -103,12 +103,15 @@ export class VersionCheck {
       }
     }
 
-    VersionCheck.codemodProblems({
-      folder,
-      codemods: opts.codemods,
-      listLabel: opts.listLabel,
-      fail,
-    });
+    // A released folder is frozen: it keeps the codemods it names even after the runner drops them.
+    if (folder.released === undefined) {
+      VersionCheck.codemodProblems({
+        folder,
+        codemods: opts.codemods,
+        listLabel: opts.listLabel,
+        fail,
+      });
+    }
 
     // A released folder is frozen: it owes none of what the version page reads, and keeps what it has.
     if (

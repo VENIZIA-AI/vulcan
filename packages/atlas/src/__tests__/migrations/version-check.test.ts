@@ -1003,6 +1003,49 @@ describe('review round 2: a moved base, a strict runner, parser edges', () => {
     ).toBe(true);
   });
 
+  const RELEASED_LOG = log({
+    version: '0.4.1',
+    released: '2026-11-10',
+    body: '\n## Breaking\n- **Factory only** `thing-factory` (`@a/kernel`): call the factory.\n',
+  });
+
+  const GONE_BLOCK = 'thing-factory:\n' + BLOCK + '  codemod: gone\n';
+
+  test('a released folder may name a codemod the runner no longer lists; a folder in progress may not', () => {
+    const released = ChangelogCheck.scan({
+      project: projectWith({
+        folders: { '0.4.1': { log: RELEASED_LOG, migration: GONE_BLOCK } },
+        version: '0.4.1',
+      }).project,
+      codemods: ['namespace'],
+    });
+    const inProgress = ChangelogCheck.scan({
+      project: projectWith({ folders: { '0.4.2': { log: BREAKING_LOG, migration: GONE_BLOCK } } })
+        .project,
+      codemods: ['namespace'],
+    });
+
+    expect(released).toEqual([]);
+    expect(inProgress.length).toBeGreaterThan(0);
+  });
+
+  test('a project with no runner passes when only its released folders name codemods', () => {
+    const made = projectWith({
+      folders: { '0.4.1': { log: RELEASED_LOG, migration: GONE_BLOCK } },
+      version: '0.4.1',
+    });
+    const lines: string[] = [];
+    const code = ChangelogCheck.run({
+      project: made.project,
+      write: (text) => {
+        return lines.push(text);
+      },
+    });
+
+    expect(lines.join('')).not.toContain('cannot be checked');
+    expect(code).toBe(0);
+  });
+
   test('a Deprecated item with no block fails; with one it passes', () => {
     const text = log({
       version: '0.4.2',
