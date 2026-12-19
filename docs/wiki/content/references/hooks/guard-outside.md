@@ -45,7 +45,7 @@ The bun, npm, pnpm and yarn cache folders, `$XDG_RUNTIME_DIR` (lock files) and t
 | `VULCAN_GUARD_OUTSIDE` | `deny` in the launch environment holds `guard.outside` | unset |
 | `VULCAN_GUARD_ASKS` | `deny` in the launch environment holds `guard.asks` | unset |
 
-The hook reads these from the manifest, so run `vulcan project sync` after you change the config; a config the installed `vulcan` cannot parse changes nothing. Use `deny` where the agent runs in an auto mode, because an ask can be approved there without the owner seeing it. On Codex and Cursor an ask is already printed as a deny.
+The hook reads the manifest, not the config, so run `vulcan project sync` after you change a setting; sync writes the manifest, and a config the installed `vulcan` cannot parse changes nothing in it. Use `deny` where the agent runs in an auto mode, because an ask can be approved there without the owner seeing it. On Codex and Cursor an ask is already printed as a deny.
 
 ## The owner's choice in the launch environment
 
@@ -96,5 +96,10 @@ The `vulcan` command the owner runs comes from `node_modules/@venizia/vulcan`, s
 ## What it does not read
 
 - A path it cannot work out (an unset variable, a glob, a command substitution) in a place that is not a write target passes.
-- Writers it does not read: `sed -i`, `perl -pi`, `truncate`, `tar` and `unzip` into another folder and the links an archive holds, `git checkout` of a tracked link, and what a script writes with `fs`, `os.link` or `os.symlink`.
+- The links an archive holds: `tar` and `unzip` are read as a write into their folder, but a link inside the archive and a later write through it are not followed.
+- A tracked link that `git checkout` places, and a later write through it.
+- What a script writes with `fs`, `os.link` or `os.symlink`.
+- What the agent tool writes by itself (its task output, its memory) without a tool call.
+- The scratchpad folder of the agent tool is checked for its Linux path only; another system's folder was not verified.
+- Claude Code puts its built-in worktrees under `.claude/worktrees/` in the repository, which `init` gitignores.
 - The full reading rules of redirects, `~`, `$PWD`, symlinks and hard links are in the knowledge bundle of the repository.

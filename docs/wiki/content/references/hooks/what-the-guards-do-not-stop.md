@@ -13,7 +13,7 @@ The guards stop an agent that is working normally from doing what a person shoul
 - **Write from an interpreter.** A script run by `python`, `node`, `bun`, `deno`, `ruby`, `perl` or `php` writes with its own calls; the guard reads the command, not the script. An inline one (`python3 -c '...'`, `node -e '...'`) writes anywhere on every agent.
 - **Run an Antigravity `run_workflow`.** It is the same Python behind a tool of its own ([#1362](https://github.com/VENIZIA-AI/vulcan/issues/1362)).
 - **Restore a whole tree or a pattern with git.** `git checkout .`, `git restore :/`, a glob, `git stash pop`, `git apply`, `git am`, `git merge` and `git pull` can bring back an older manifest or settings file; only a path named on the line is judged.
-- **Copy or delete another way.** A hard-link copy, `xargs rm`, `awk -i inplace` and `patch` are not read.
+- **Copy or delete another way.** `xargs rm` (the files come from the pipe), `awk -i inplace` and `patch` are not read, and a hard link of a protected file under another name is not followed by a later write through it.
 - **Follow a link an archive or git placed.** A link inside an archive that `tar` or `unzip` extracts, a tracked link that `git checkout` places, and a later write through either are not followed.
 - **Use a pattern whose folder is a variable.** It is not worked out.
 - **Edit the settings of omp.** `.omp/config.yml` and `.omp/settings.json` can carry `disabledExtensions`; whether omp honors that in a project is not verified, and they are not protected.
@@ -35,4 +35,3 @@ For a line that must hold in Claude Code, use its own rules, which Claude Code e
 - A prefix rule matches the command as written, so `git -C . push` is not matched by `Bash(git push *)`: list the forms you care about.
 - `permissions.denyInsteadOfPrompting` (user or managed settings, Claude Code 2.1.319 or later) denies a call that would wait on a permission prompt. Whether it covers a prompt a hook raised with an ask is not verified here, so the `VULCAN_GUARD_ASKS=deny` variable of [guard-outside](/references/hooks/guard-outside) is the answer VULCAN controls.
 
-Only the Linux path of the scratchpad is covered; another system's folder was not verified. The hook cannot reach what the agent tool writes by itself (its task output, its memory) without a tool call. Claude Code puts its built-in worktrees under `.claude/worktrees/` in the repository, which `init` gitignores.
