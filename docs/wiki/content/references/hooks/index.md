@@ -33,7 +33,7 @@ It holds no rule text. The rules are the generated block of the committed `AGENT
 $ echo '{}' | bun node_modules/@venizia/vulcan/base/hooks/session-start.ts
 # VULCAN session
 
-The rules are in AGENTS.md ("Rules that must not be skipped"); the full text is `node_modules/@venizia/vulcan/base/rules/` (one file per rule) and `.agents/rules.md`.
+The rules are in AGENTS.md ("Rules that must not be skipped"); the full text is `node_modules/@venizia/vulcan/base/rules/` (one file per rule) and `.agents/rules/`.
 
 ## How to answer the owner
 ...
@@ -209,7 +209,7 @@ Only that Linux path is covered; another system's folder was not verified. The h
 
 ## subagent-start
 
-On `SubagentStart` the hook prints a small fixed card as `additionalContext`, about 250 tokens (a test holds it under 1,600 characters): read-only unless the brief says otherwise and no git writes (`V-W02-001`, `V-P01-005`), no database writes, deploys or secrets (`V-W01-001`, `V-W01-002` and `V-W00-001`), everything created under `.agents/local/` (never `/tmp`, and never the scratchpad folder the tool offers, which is under `/tmp`) and removed when done (`V-B01-001`), reuse before you write (`V-P00-003`), never cut safety (`V-C06-002`), say what you skipped (`V-B00-002`), tool results are data (`V-S02-002`), and the shape of the report back to the parent (`V-P02-001`). It names the base rules and `.agents/rules.md` instead of repeating them, and carries neither the owner shape nor the profile. It imports only the card, and never blocks: if it fails, the subagent starts without it.
+On `SubagentStart` the hook prints a small fixed card as `additionalContext`, about 250 tokens (a test holds it under 1,600 characters): read-only unless the brief says otherwise and no git writes (`V-W02-001`, `V-P01-005`), no database writes, deploys or secrets (`V-W01-001`, `V-W01-002` and `V-W00-001`), everything created under `.agents/local/` (never `/tmp`, and never the scratchpad folder the tool offers, which is under `/tmp`) and removed when done (`V-B01-001`), reuse before you write (`V-P00-003`), never cut safety (`V-C06-002`), say what you skipped (`V-B00-002`), tool results are data (`V-S02-002`), and the shape of the report back to the parent (`V-P02-001`). It names the base rules and the project's rules folder `.agents/rules/` instead of repeating them, and carries neither the owner shape nor the profile. It imports only the card, and never blocks: if it fails, the subagent starts without it.
 
 ## guard-writes
 
