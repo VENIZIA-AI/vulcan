@@ -7,13 +7,13 @@ tags: [architecture, hooks, failure, guards]
 
 # How the hooks fail, in full
 
-The wiki page the hooks reference page holds what a user needs. This page holds the full text it was cut from, for a change to the wrapper or the roots.
+The hooks reference page holds what a user needs: the table of failure modes and the repair lines. This page holds the full text it was cut from, for a change to the wrapper or the roots.
 
 ### How the hooks fail
 
 Several kinds of hook run in every session of every project, so each kind has a stated failure mode.
 
-- **The guard** (`guard.ts claude`, which runs `guard-writes`, `guard-git` and `guard-outside`): there are two tiers. **Tier 1**, the process cannot start or cannot answer (missing package, missing `bun`, a `guard.ts` the installed release does not have, a crash, a kill, past 30 seconds, an answer that is not one JSON line): the wrapper denies every call, a file write included, bar the repair lines `bun install` and `bun node_modules/.bin/vulcan project sync` (with `agent.hooksFolder`, also `bun install --cwd <folder>`). **Tier 2**, `guard.ts` itself caught a failure (a module that does not load, an input it cannot read): it answers by hand and exits 0. A shell call is denied, a write or an edit asks, and the ask is a deny where every ask is held (`guard.asks`, `VULCAN_GUARD_ASKS`, or a manifest that cannot be read)
+- **The guard** (`guard.ts claude`, which runs `guard-writes`, `guard-git` and `guard-outside`): there are two tiers. **Tier 1**, the process cannot start or cannot answer (missing package, missing `bun`, a `guard.ts` the installed release does not have, a crash, a kill, past 30 seconds, an answer that is not one JSON line): the wrapper denies every call, a file write included, bar the repair lines `bun install` and `bun node_modules/.bin/vulcan project sync` (with `agent.hooksFolder`, also `bun install --cwd <folder>`, accepted by the wrapper in tier 1 and not by `guard.ts` in tier 2). **Tier 2**, `guard.ts` itself caught a failure (a module that does not load, an input it cannot read): it answers by hand and exits 0. A shell call with a command is denied, a repair line passes, Antigravity's `run_workflow` is denied; a write, an edit or a call that cannot be read (not JSON, no command) asks, and the ask is a deny where asks are held (`guard.asks`, `VULCAN_GUARD_ASKS`, an unreadable or missing manifest, Codex and Cursor); the hand-written answer checks Codex only, so on Cursor it prints an ask (reported to the owner)
 
 `subagent-start` never blocks. `VULCAN_GUARDS=off` switches the git and outside guards and the flow rule off, and never the writes guard; the hand-written answer of tier 2 does not read it.
 
