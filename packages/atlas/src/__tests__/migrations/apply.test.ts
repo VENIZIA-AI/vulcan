@@ -1052,6 +1052,20 @@ echo "rewrote $2"
     });
   };
 
+  test('a listing that crashes is named as a failed listing with its exit code and output, and nothing is written', () => {
+    const CRASH = (opts: { log: string }): string => {
+      return `#!/bin/sh\necho "$@" >> "${opts.log}"\necho boom >&2\nexit 3\n`;
+    };
+
+    const { app, log } = appWith({ script: CRASH });
+    const { code, err } = apply({ app, from: '1.0.0', to: '1.2.0' });
+
+    expect(code).toBe(1);
+    expect(err).toContain('ended with exit 3: boom');
+    expect(err).not.toContain('does not offer');
+    expect(writes({ log })).toEqual([]);
+  });
+
   for (const [label, from, to] of [
     ['upgrade', '1.0.0', '1.2.0'],
     ['downgrade', '1.2.0', '1.0.0'],
@@ -1061,7 +1075,10 @@ echo "rewrote $2"
       const { code, err, out } = apply({ app, from, to });
 
       expect(code).toBe(1);
-      expect(err).toContain('does not offer the codemod');
+      expect(err).toContain('could not list its codemods');
+      expect(err).toContain('ended with exit 1');
+      expect(err).toContain('unknown command');
+      expect(err).not.toContain('does not offer');
       expect(err).toContain('nothing was written');
       expect(out).toContain('Still manual');
       expect(writes({ log })).toEqual([]);
@@ -1072,7 +1089,8 @@ echo "rewrote $2"
       const { code, err } = apply({ app, from, to });
 
       expect(code).toBe(1);
-      expect(err).toContain('cm-b');
+      expect(err).toContain('does not offer the codemod');
+      expect(err.match(/cm-b/g)).toHaveLength(1);
       expect(err).not.toContain('cm-a,');
       expect(writes({ log })).toEqual([]);
     });
