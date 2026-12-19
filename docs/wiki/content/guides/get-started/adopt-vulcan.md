@@ -185,7 +185,7 @@ bun node_modules/.bin/vulcan project init
 
 `init` writes `AGENTS.md`, `.agents/rules/README.md`, `.agents/knowledge/index.md`, `.configs/vulcan.config.mts` plus eight modules under `.configs/vulcan/`, `.dockerignore`, `bunfig.toml` and a `Makefile` (when yours lacks the VULCAN include line, it prints a hint instead).
 
-It writes the lint configs under `.configs/lints/` unless `package.json` declares `workspaces`; then it skips them with a note. It also appends the agent entries (including `.agents/local/`) to `.gitignore`, installs the missing lint packages with `bun add -d --exact` (in a workspaces project only `@venizia/dev-configs`), and ends with a numbered list of what is left to do.
+It writes `.configs/formatters/fmt.toml`, and `.configs/linters/lint.toml` unless `package.json` declares `workspaces`; then it skips the lint config with a note. It also appends the agent entries (including `.agents/local/`) to `.gitignore`, installs `@venizia/dev-configs` with `bun add -d --exact` when it is missing (Bun lints and formats itself, so no lint tool is installed), and ends with a numbered list of what is left to do.
 
 When it writes a new config, `init` also needs a project key: a terminal asks for it, and without a terminal it is made from the project name (pass `--key` to choose it). After the list, if you have no profile yet, a terminal that can draw menus offers to fill one in; elsewhere `init` prints the `vulcan profile` command.
 

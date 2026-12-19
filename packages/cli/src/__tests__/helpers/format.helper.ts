@@ -1,16 +1,21 @@
 import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+const FMT_CONFIG = '.configs/formatters/fmt.toml';
 
 /**
  * `bun fmt --check` over the files matching `glob` under `root`, with the `bunfig.toml` found there:
- * the check that a file VULCAN rendered is already formatted. `cwd` is the project, so the `[fmt]`
- * section `init` wrote is the one in force.
+ * the check that a file VULCAN rendered is already formatted. `cwd` is the project: its
+ * `.configs/formatters/fmt.toml` is passed with `--config` when there is one, else the `[fmt]` of its bunfig.toml is in force.
  */
 export const checkFiles = (opts: {
   root: string;
   glob: string;
 }): { code: number; output: string } => {
+  const configFlag = existsSync(join(opts.root, FMT_CONFIG)) ? [`--config=${FMT_CONFIG}`] : [];
   const result = SpawnUtility.spawnSyncBounded({
-    cmd: [process.execPath, 'fmt', '--no-script', '--check', opts.glob],
+    cmd: [process.execPath, ...configFlag, 'fmt', '--no-script', '--check', opts.glob],
     cwd: opts.root,
   });
 

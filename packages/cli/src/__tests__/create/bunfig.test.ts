@@ -4,32 +4,32 @@ import { join } from 'node:path';
 import { Bunfig } from '../../create/bunfig.ts';
 
 describe('Bunfig.render', () => {
-  test('is a comment line, telemetry = false and the [fmt] section bun fmt reads, the oxfmt flavor included', () => {
+  test('is two comment lines and telemetry = false: the format and lint settings are in .configs, not here', () => {
     expect(Bunfig.render()).toBe(
       [
-        '# Bun reads this file from the directory a command runs in, and bun fmt also inherits it from a parent.',
-        '# So it sits at the root, and [fmt] applies to every folder below it.',
+        '# What only the root bunfig.toml can hold: bun test and the runtime read no other file.',
+        '# The format and lint settings sit in .configs/formatters/fmt.toml and .configs/linters/lint.toml.',
         'telemetry = false',
-        '',
-        '[fmt]',
-        'printWidth = 100',
-        'singleQuote = true',
-        'arrowParens = "always"',
-        'flavor = "oxfmt"',
         '',
       ].join('\n'),
     );
+    expect(Bunfig.render()).not.toContain('[fmt]');
   });
 });
 
 describe("the VULCAN repository's own bunfig.toml", () => {
-  // What init writes, then the one section only this repository has: its bare `bun test` keeps temp folders in the repo
-  // and starts without the guard choices of the shell that runs it.
-  test('is the file init writes, plus the test preloads', () => {
+  // This repository stays on [fmt] in its bunfig.toml until its own lint and format move to the new layout; its bare `bun test`
+  // keeps temp folders in the repo and starts without the guard choices of the shell that runs it.
+  test('keeps its own [fmt] section and the test preloads', () => {
     const root = join(import.meta.dir, '..', '..', '..', '..', '..');
+    const text = readFileSync(join(root, 'bunfig.toml'), 'utf8');
 
-    expect(readFileSync(join(root, 'bunfig.toml'), 'utf8')).toBe(
-      `${Bunfig.render()}\n[test]\npreload = ["@venizia/dev-configs/testing/tmpdir-preload", "./packages/cli/src/__tests__/helpers/guard-env.preload.ts"]\n`,
+    expect(text).toContain('telemetry = false');
+    expect(text).toContain(
+      '[fmt]\nprintWidth = 100\nsingleQuote = true\narrowParens = "always"\nflavor = "oxfmt"\n',
+    );
+    expect(text).toContain(
+      '[test]\npreload = ["@venizia/dev-configs/testing/tmpdir-preload", "./packages/cli/src/__tests__/helpers/guard-env.preload.ts"]\n',
     );
   });
 });

@@ -42,6 +42,7 @@ export class WorkspaceManifest {
         workspaces: { packages: opts.workspaces, catalog: opts.catalog },
         scripts: {
           dev: "bun run --filter '*' server:dev",
+          fmt: `bun --config=${ProjectLayout.FORMAT_CONFIG} fmt --no-script`,
           prepare: ProjectLayout.PREPARE_SCRIPT,
         },
         devDependencies: { '@venizia/vulcan': opts.vulcanVersion },

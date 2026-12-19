@@ -15,7 +15,7 @@ export class DoctorChecks {
   static readonly MAKE = 'make';
   /** Generated tool files, settings and links against the config; a missing or stale one is an error. */
   static readonly ADAPTERS = 'adapters';
-  /** Packages declare @venizia/dev-configs and lint configs import the shared style; a miss is an error. */
+  /** Packages declare @venizia/dev-configs and lint configs build on the shared style; a miss is an error. The layout before bun lint is a note. */
   static readonly STYLE = 'style';
   /** The local manifest and the committed descriptor against the config; a missing or outdated one is an error. */
   static readonly MANIFEST = 'manifest';
@@ -37,7 +37,7 @@ export class DoctorChecks {
   static readonly AGENTS = 'agents';
   /** The .mcp.json atlas entry, its git visibility and the Claude settings that enable atlas; a warning. */
   static readonly MCP = 'mcp';
-  /** The bunfig.toml [fmt] oxfmt setup, no fmt script and no leftover oxfmt config; a warning. */
+  /** The [fmt] oxfmt setup (.configs/formatters/fmt.toml, or bunfig.toml before it), a fmt script that runs the formatter and no leftover oxfmt config; a warning. */
   static readonly FORMAT = 'format';
   /** The .agents/local workspace, leftovers, reply switch and the tmp folder: mostly warnings, some notes. */
   static readonly LOCAL = 'local';
@@ -129,6 +129,8 @@ export class DoctorConstants {
   /** The oxfmt config names `bun fmt` finds by itself, in a package folder or above it; they override `[fmt]`. */
   static readonly OXFMT_AUTOLOADED_FILES = ['.oxfmtrc.json', '.oxfmtrc.jsonc', 'oxfmt.config.ts'];
   static readonly LINT_CONFIG_FILE = /^(oxlint|eslint)\.config\.(mts|ts|mjs|js|cjs)$/;
-  /** Where the lint configs live under `.configs/`. */
+  /** Where the oxlint and ESLint configs live under `.configs/`: the layout before `bun lint`. */
   static readonly LINT_CONFIG_FOLDER = 'lints';
+  /** The flag that stops `bun fmt` and `bun lint` from running the script that calls them again. */
+  static readonly FMT_SCRIPT_FLAG = '--no-script';
 }

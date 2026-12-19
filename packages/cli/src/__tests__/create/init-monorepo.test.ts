@@ -285,7 +285,7 @@ describe('vulcan project init --preset', () => {
     expect(dockerfile).toBe('COPY be/api3/package.json ./be/api3/package.json\n');
   });
 
-  test('a root bunfig.toml is written with telemetry off, the [fmt] section and no release-age gate', () => {
+  test('a root bunfig.toml is written with telemetry off and no release-age gate, and the format settings are in .configs/formatters/fmt.toml', () => {
     const parent = createProject({ files: {} });
 
     runCli({ args: ['project', 'init', ...FLAGS], cwd: parent, env: ENV });
@@ -293,9 +293,27 @@ describe('vulcan project init --preset', () => {
     const text = readFileSync(join(parent, 'my-product', 'bunfig.toml'), 'utf8');
 
     expect(text.split('\n')).toContain('telemetry = false');
-    expect(text.split('\n')).toContain('[fmt]');
-    expect(text).toContain('every folder below it');
+    expect(text).not.toContain('[fmt]');
     expect(text).not.toContain('minimumReleaseAge');
+    expect(
+      readFileSync(join(parent, 'my-product', '.configs/formatters/fmt.toml'), 'utf8').split('\n'),
+    ).toContain('[fmt]');
+  });
+
+  test('a bare bun fmt at the root uses the settings of fmt.toml through the fmt script', () => {
+    const parent = createProject({ files: {} });
+
+    runCli({ args: ['project', 'init', ...FLAGS], cwd: parent, env: ENV });
+
+    const root = join(parent, 'my-product');
+    const probe = join(root, 'probe.ts');
+
+    writeFileSync(probe, 'const a = "x";\n');
+
+    const result = Bun.spawnSync([process.execPath, 'fmt'], { cwd: root });
+
+    expect(result.exitCode ?? -1, result.stderr.toString()).toBe(0);
+    expect(readFileSync(probe, 'utf8')).toBe("const a = 'x';\n");
   });
 
   test('what init and sync write passes bun fmt --check over every formatted type', () => {

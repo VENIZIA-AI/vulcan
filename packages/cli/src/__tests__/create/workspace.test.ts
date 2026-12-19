@@ -3,7 +3,7 @@ import { WorkspaceManifest, PortRegistry, PresetRecord } from '../../create/work
 import { AppsBlock, WorkspaceDocs } from '../../create/workspace-docs.ts';
 import { OkfFrontmatter } from '@venizia/vulcan-okf';
 import { ProjectLayout } from '../../common/constants.ts';
-import { Bunfig } from '../../create/bunfig.ts';
+import { ProjectScaffold } from '../../init/index.ts';
 import { checkManifests } from '../helpers/format.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { AppsBlockProblems } from '../../create/common/index.ts';
@@ -69,6 +69,7 @@ describe('workspace planners', () => {
       workspaces: { packages: ['services/*', 'libs/*'], catalog: { hono: '^4' } },
       scripts: {
         dev: "bun run --filter '*' server:dev",
+        fmt: 'bun --config=.configs/formatters/fmt.toml fmt --no-script',
         prepare: ProjectLayout.PREPARE_SCRIPT,
       },
       devDependencies: { '@venizia/vulcan': '0.3.0' },
@@ -614,7 +615,15 @@ describe('rendered manifests are sorted the way bun fmt wants', () => {
 
   const accepted = (opts: { text: string }): { code: number; output: string } => {
     return checkManifests({
-      root: createProject({ files: { 'bunfig.toml': Bunfig.render(), 'package.json': opts.text } }),
+      root: createProject({
+        files: {
+          '.configs/formatters/fmt.toml': ProjectScaffold.renderTemplate({
+            template: 'fmt.toml',
+            name: 'demo',
+          }),
+          'package.json': opts.text,
+        },
+      }),
     });
   };
 
