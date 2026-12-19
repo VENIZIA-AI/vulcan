@@ -110,7 +110,7 @@ describe.each(PACKAGES)('the layout of packages/%s', (name) => {
         : ['force-update', 'lint', 'lint:fix', 'test'],
     );
     expect(manifestOf({ name }).scripts.lint).toBe(
-      'bun --config=.configs/linters/lint.toml lint --no-script',
+      'bun --config=.configs/linters/lint.toml lint --no-script --max-warnings=0',
     );
     expect(manifestOf({ name }).scripts.test).toBe('bun test');
     expect(manifestOf({ name }).scripts['force-update']).toBe(

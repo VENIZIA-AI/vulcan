@@ -59,13 +59,12 @@ lint-scripts:
 	@bun check --no-pretty -p scripts/tsconfig.json
 
 # Everything outside packages/ (the root files, scripts/, docs/, .github/, .agents/): the packages
-# format themselves. The same globs as a package, from make/fmt.mk.
+# format themselves (`packages/**` is in `ignorePatterns` of .configs/formatters/fmt.toml).
 include make/fmt.mk
-ROOT_FMT_IGNORE := --ignore-pattern 'packages/**'
 
 lint-files:
 	@echo "lint: root files"
-	@$(BUN_FMT) --check $(FMT_GLOB) $(ROOT_FMT_IGNORE)
+	@$(BUN_FMT) --check
 
 # Project Contract v1, V1: VULCAN's shipped source names no project.
 command-forms-check:
@@ -112,4 +111,4 @@ wiki-shared-check:
 	@bun scripts/wiki-shared/check.ts $(or $(ARGS),--remote)
 
 fmt-files:
-	@$(BUN_FMT) $(FMT_GLOB) $(ROOT_FMT_IGNORE)
+	@$(BUN_FMT)

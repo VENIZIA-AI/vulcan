@@ -26,7 +26,7 @@ The rules are the `V-C-*` rules in `packages/cli/base/rules/`; this is how they 
 - **No silent catch** (`V-C03-001`): a caught error goes to stderr with the function name in brackets; in atlas a
   probe or fallback logs at debug (`StderrLogger.get('Class.method').debug(...)` of `@venizia/vulcan-okf`, silent by default). A catch that
   must stay silent (a hook protocol, a probe whose answer is the fallback) carries
-  `// eslint-disable-next-line @venizia/no-silent-catch -- <reason>`.
+  `// eslint-disable-next-line @venizia/no-silent-catch -- <reason>` (`bun lint` reads the `eslint-disable` and `oxlint-disable` comments).
 - **Errors** are thrown with `throw VulcanError.of({ message, cause })` (`@venizia/no-new-error`), `cause` only when
   one is wrapped. `VulcanError` is the one error class of VULCAN, an `Error` in `packages/okf/src/common/error.ts`,
   imported from `@venizia/vulcan-okf` (by relative path inside okf). The one `new Error` with a lint disable is

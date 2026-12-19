@@ -1,6 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE_DIRECTORY, PACKAGE_ROOT } from '../../common/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -15,16 +14,26 @@ const FILES = [
 ];
 
 /** The house rules a snippet can break; an undefined name or an unused one is noise of a snippet. */
-const HOUSE = new Set([
-  'arrow-body-style',
-  'max-depth',
-  '@stylistic/padding-line-between-statements',
-]);
+const HOUSE = new Set(['arrow-body-style', 'max-depth']);
 
 /** The async rules arrive with @venizia/dev-configs 0.5.1-1: before it, a wrong snippet may report nothing. */
 const installed: { version: string } = JSON.parse(
   readFileSync(join(PACKAGE_ROOT, 'node_modules/@venizia/dev-configs/package.json'), 'utf8'),
 );
+
+const DEV_CONFIGS = realpathSync(join(PACKAGE_ROOT, 'node_modules/@venizia/dev-configs'));
+
+const TS_CONFIG = JSON.stringify({
+  compilerOptions: {
+    strict: true,
+    target: 'es2022',
+    module: 'esnext',
+    moduleResolution: 'bundler',
+    noEmit: true,
+    jsx: 'react-jsx',
+    types: [],
+  },
+});
 
 const HAS_ASYNC_RULES = Bun.semver.order(installed.version, '0.5.1-1') >= 0;
 
@@ -80,15 +89,16 @@ const SEGMENTS = FILES.flatMap((file) => {
   return segmentsOf({ file });
 });
 
+/** One `bun lint` run over a project that holds the snippets, the way a project runs the preset of dev-configs. */
 const lintOf = (opts: {
   segments: ISegment[];
-  config: 'houseConfigs' | 'reactHouseConfigs';
+  preset: 'base' | 'react';
   extension: 'ts' | 'tsx';
 }): Map<string, string[]> => {
-  const dev = import.meta.resolve('@venizia/dev-configs/linters');
   const files: Record<string, string> = {
     'package.json': PACKAGE_JSON,
-    'eslint.config.mjs': `import { ${opts.config} } from '${dev}';\n\nexport default ${opts.config};\n`,
+    'tsconfig.json': TS_CONFIG,
+    '.configs/linters/lint.toml': `[lint]\nconfig = "node_modules/@venizia/dev-configs/linters/${opts.preset}/oxlint.config.ts"\n`,
   };
 
   for (const segment of opts.segments) {
@@ -96,36 +106,55 @@ const lintOf = (opts: {
   }
 
   const root = createProject({ files });
-  const run = spawnSync(
-    process.execPath,
-    [join(PACKAGE_ROOT, 'node_modules/.bin/eslint'), '--no-ignore', '-f', 'json', '.'],
-    { cwd: root, encoding: 'utf8' },
+  const names = opts.segments.map((segment) => {
+    return `${segment.name}.${opts.extension}`;
+  });
+
+  // The project is its own git root, so no .gitignore above it hides the files from bun lint.
+  Bun.spawnSync({ cmd: ['git', 'init', '-q', root] });
+  mkdirSync(join(root, 'node_modules', '@venizia'), { recursive: true });
+  symlinkSync(DEV_CONFIGS, join(root, 'node_modules', '@venizia', 'dev-configs'));
+
+  const run = Bun.spawnSync({
+    cmd: [
+      process.execPath,
+      '--config=.configs/linters/lint.toml',
+      'lint',
+      '--no-script',
+      '--format',
+      'json',
+      ...names,
+    ],
+    cwd: root,
+  });
+  const output = run.stdout.toString();
+  const result: { diagnostics: { code: string; filename: string }[] } = JSON.parse(
+    output.slice(output.indexOf('{')),
   );
-  const results: { filePath: string; messages: { ruleId: string | null }[] }[] = JSON.parse(
-    run.stdout,
+  const report = new Map<string, string[]>(
+    opts.segments.map((segment) => {
+      return [segment.name, []];
+    }),
   );
-  const report = new Map<string, string[]>();
 
-  for (const result of results) {
-    const rules = result.messages.flatMap((message) => {
-      const id = message.ruleId;
-
-      return id === null || HOUSE.has(id) || id.startsWith('@venizia/') ? [id ?? 'parse'] : [];
-    });
-
-    report.set(
-      result.filePath
+  for (const diagnostic of result.diagnostics) {
+    const name =
+      diagnostic.filename
         .split('/')
         .pop()
-        ?.replace(/\.tsx?$/, '') ?? '',
-      rules,
-    );
+        ?.replace(/\.tsx?$/, '') ?? '';
+    const [, scope = '', name2 = diagnostic.code] = diagnostic.code.match(/^(.+?)\((.+)\)$/) ?? [];
+    const rule = scope.startsWith('@') ? `${scope}/${name2}` : name2;
+
+    if (HOUSE.has(rule) || rule.startsWith('@venizia/')) {
+      report.get(name)?.push(rule);
+    }
   }
 
   return report;
 };
 
-/** A React snippet runs under reactHouseConfigs, so the rules of V-C00-002 run; the rest under houseConfigs. */
+/** A React snippet runs under the react preset, so the rules of V-C00-002 run; the rest under the base preset. */
 const reportOf = (opts: { segments: ISegment[] }): Map<string, string[]> => {
   const react = opts.segments.filter((segment) => {
     return segment.isReact;
@@ -135,8 +164,8 @@ const reportOf = (opts: { segments: ISegment[] }): Map<string, string[]> => {
   });
 
   return new Map([
-    ...lintOf({ segments: plain, config: 'houseConfigs', extension: 'ts' }),
-    ...lintOf({ segments: react, config: 'reactHouseConfigs', extension: 'tsx' }),
+    ...lintOf({ segments: plain, preset: 'base', extension: 'ts' }),
+    ...lintOf({ segments: react, preset: 'react', extension: 'tsx' }),
   ]);
 };
 

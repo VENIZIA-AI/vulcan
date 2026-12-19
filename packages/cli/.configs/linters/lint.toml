@@ -2,7 +2,7 @@
 # `config` and the paths below are relative to the folder of the project; `bun lint` ignores the ignorePatterns of a preset, so the ones here count.
 [lint]
 config = "node_modules/@venizia/dev-configs/linters/base/oxlint.config.ts"
-ignorePatterns = ["**/*.d.ts"]
+ignorePatterns = ["**/*.d.ts", "**/__tests__/fixtures/**"]
 
 [lint.rules]
 "typescript/no-deprecated" = "error"
@@ -11,7 +11,13 @@ ignorePatterns = ["**/*.d.ts"]
 
 # Printing is the job of these files: a command, the checks and the hooks. The files under src/hooks that print are blocking guards, which load with no other package.
 [[lint.overrides]]
-files = ["**/src/wiki/command.ts", "**/base/checks/wiki-source-links.ts", "**/base/hooks/*.ts", "**/src/hooks/guard-writes.ts", "**/src/hooks/project-guards.ts"]
+files = [
+  "**/src/wiki/command.ts",
+  "**/base/checks/wiki-source-links.ts",
+  "**/base/hooks/*.ts",
+  "**/src/hooks/guard-writes.ts",
+  "**/src/hooks/project-guards.ts",
+]
 
 [lint.overrides.rules]
 "no-console" = "off"
