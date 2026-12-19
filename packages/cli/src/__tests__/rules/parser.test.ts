@@ -203,7 +203,9 @@ describe('RuleStore.read', () => {
       expect(row).toContain(`\`${legacy}\``);
     }
 
-    expect(row).toContain('`bun --config=.configs/linters/lint.toml lint --no-script`');
+    expect(row).toContain(
+      '`bun --config=.configs/linters/lint.toml lint --no-script --max-warnings=0`',
+    );
     expect(row).toContain('`bun --config=.configs/linters/lint.toml lint --no-script --fix`');
     expect(row).toContain('`devz clean`');
     expect(row).toContain('bun .configs/builders/compile.ts');

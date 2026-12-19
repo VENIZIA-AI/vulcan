@@ -227,7 +227,7 @@ Code and writing rules define TypeScript standards, parameter limits, naming pat
 - `V-C06-001` - Use English only in code: identifiers, comments, commit messages, logs, and docs; Vietnamese belongs in chat.
   - Enforced by: SOFT
 - `V-C05-001` - Fold every argument you can into a single options object in the first position, with at most 5 parameters: `fn({ key, value })`, not `fn(key, value)`.
-  - Enforced by: LINT (at most 5 positional parameters: `@venizia/max-params-own`, `venizia/…` up to dev-configs 0.5.0-8) in a project that enables `houseConfigs` of `@venizia/dev-configs`, + SOFT
+  - Enforced by: LINT (at most 5 positional parameters: `@venizia/max-params-own`, `venizia/…` up to dev-configs 0.5.0-8) in a project that uses the `bun lint` preset of `@venizia/dev-configs`, + SOFT
   - One parameter is not an exception: `isValidName({ name })`, not `isValidName(name)`.
   - A second parameter is allowed only where the first object cannot carry it, for example a repository method that takes its data and its query options separately.
   - Mixing the two styles in one interface is itself the defect.
@@ -280,11 +280,11 @@ Code and writing rules define TypeScript standards, parameter limits, naming pat
 - `V-C07-003` - Within one folder, a file `<stem>.ts` and a folder `<stem>/` never exist together (`metadata.ts` next to `metadata/`). Import paths drop the extension, so `@/metadata` names both, and the resolver picks the file. Give the file a role name, or move it into the folder as `index.ts` and let the barrel re-export it.
   - Enforced by: SOFT - review; `find` for a name that is both a file stem and a folder at the same level
 - `V-C06-003` - The head of a `for...of` or `for...in` loop holds a name, never a call: assign the call to a `const` first, then loop over the `const`.
-  - Enforced by: LINT (`@venizia/no-call-in-loop-head`) in a project that enables `houseConfigs` or `reactHouseConfigs` of `@venizia/dev-configs` 0.5.1, + SOFT
+  - Enforced by: LINT (`@venizia/no-call-in-loop-head`) in a project that uses the `bun lint` preset of `@venizia/dev-configs` 0.5.1, + SOFT
 - `V-C06-004` - Blocks nest at most 3 levels deep inside a function. Deeper code is split into a function or flattened first.
-  - Enforced by: LINT (`max-depth` set to 3) in a project that enables `houseConfigs` or `reactHouseConfigs` of `@venizia/dev-configs` 0.5.1, + SOFT
+  - Enforced by: LINT (`max-depth` set to 3) in a project that uses the `bun lint` preset of `@venizia/dev-configs` 0.5.1, + SOFT
 - `V-C06-005` - An arrow function always has a block body with an explicit `return`. There is no implicit return, not even `(x) => x.id`.
-  - Enforced by: LINT (`arrow-body-style` set to always) in a project that enables `houseConfigs` or `reactHouseConfigs` of `@venizia/dev-configs` 0.5.1, + SOFT
+  - Enforced by: LINT (`arrow-body-style` set to always) in a project that uses the `bun lint` preset of `@venizia/dev-configs` 0.5.1, + SOFT
 
 ## Rule packs
 
@@ -305,7 +305,7 @@ The `venizia` pack holds the rules that bind the Venizia stack (Bun, `devz`, the
   - `server:dev` (`NODE_ENV=development bun run src/index.ts` for a backend, `vite --config .configs/builders/vite.config.mts` for a frontend)
   - `compile` (`bun .configs/builders/compile.ts` for a backend, `vite build --config .configs/builders/vite.config.mts` for a frontend)
   - `typecheck` (`bun check`)
-  - `lint` (`bun --config=.configs/linters/lint.toml lint --no-script`)
+  - `lint` (`bun --config=.configs/linters/lint.toml lint --no-script --max-warnings=0`)
   - `lint:fix` (`bun --config=.configs/linters/lint.toml lint --no-script --fix`)
   - `test` (`bun test`)
   - `clean` (`devz clean`)
@@ -332,7 +332,7 @@ The `venizia` pack holds the rules that bind the Venizia stack (Bun, `devz`, the
   - The one exception is a function a framework already exports (IGNIS `getError`): use it, never write another.
   - A function that is not exported is an arrow: `func-style` refuses a `function` declaration, not `const f = function () {}`.
 - `V-C09-001` - Enumerable strings are a const class plus `TConstValue`, never a raw string-literal union.
-  - Enforced by: SOFT - lint (`@venizia/const-class-values`, warn; shortened once it is an error) in a project that enables `houseConfigs` of `@venizia/dev-configs`
+  - Enforced by: SOFT - lint (`@venizia/const-class-values`, warn; shortened once it is an error) in a project that uses the `bun lint` preset of `@venizia/dev-configs`
   - Such a class `extends ConstClass`, the base that gives `values()` and `isValid(value)` (a type guard), so a runtime check exists wherever a value crosses a boundary.
     - `values()` returns the string statics, once each, as a non-empty tuple that throws when empty.
   - It declares no set and no `isValid` of its own.
@@ -342,7 +342,7 @@ The `venizia` pack holds the rules that bind the Venizia stack (Bun, `devz`, the
   - The `T`/`I` prefix follows the declaration keyword: `type` gets `T`, `interface` gets `I`.
   - An interface turned into a type alias is renamed.
 - `V-C05-002` - Declare the instance, then await on its own line (never `await new X().method()`).
-  - Enforced by: LINT (`@venizia/no-await-new-chain`, `venizia/…` up to dev-configs 0.5.0-8) in a project that enables `houseConfigs` of `@venizia/dev-configs`
+  - Enforced by: LINT (`@venizia/no-await-new-chain`, `venizia/…` up to dev-configs 0.5.0-8) in a project that uses the `bun lint` preset of `@venizia/dev-configs`
 - `V-C01-001` - A class is named by what it is.
   - Enforced by: SOFT
   - A Helper is an object you `new` or bind in the container, with state (config, connection, logger, lifecycle).
@@ -399,11 +399,11 @@ The `venizia` pack holds the rules that bind the Venizia stack (Bun, `devz`, the
 - `V-C02-003` - Every export reachable from a published package's `exports` entry, except one marked `@internal`, carries TSDoc in the format of `V-C02-001`.
   - Enforced by: SOFT - a project's own API gate may list public exports with no TSDoc; review for the rest
 - `V-C00-001` - Write async code with `async` and `await`. Calls that do not depend on each other run together with `Promise.all`. An `await` in a loop is for steps whose order matters; a loop of independent calls uses `Promise.all`, or `Execution.withLimit` when it needs a cap (V-C00-003).
-  - Enforced by: LINT (`@venizia/prefer-promise-all`) in a project that enables `houseConfigs` or `reactHouseConfigs` of `@venizia/dev-configs` 0.5.1-1, + SOFT
+  - Enforced by: LINT (`@venizia/prefer-promise-all`) in a project that uses the `bun lint` preset of `@venizia/dev-configs` 0.5.1-1, + SOFT
 - `V-C00-002` - Nothing inside a hook callback is `async` or uses `await`: not the callback, not a function declared in it. Start the call, chain `.then` and `.catch`, and return a cleanup that aborts it. Two or more dependent steps, or a `try`/`finally`, go in a plain `async` function declared outside the hook (V-C00-001); the hook calls it with `.then` and `.catch` and passes the signal.
   - Enforced by: LINT (`@venizia/no-async-hook-callback`) in a project that enables `reactHouseConfigs` of `@venizia/dev-configs` 0.5.1-1
 - `V-C00-003` - Use the `Execution` helpers of `@venizia/ignis-helpers/core`, never a hand-rolled one.
-  - Enforced by: LINT (`@venizia/prefer-execution-sleep`; `@venizia/prefer-framework-api` row `promise-race-timeout`, only in a package that depends on `@venizia/ignis`) in a project that enables `houseConfigs` or `reactHouseConfigs` of `@venizia/dev-configs` 0.5.1-1, + SOFT
+  - Enforced by: LINT (`@venizia/prefer-execution-sleep`; `@venizia/prefer-framework-api` row `promise-race-timeout`, only in a package that depends on `@venizia/ignis`) in a project that uses the `bun lint` preset of `@venizia/dev-configs` 0.5.1-1, + SOFT
 - `V-P00-004` - Use the Venizia frameworks fully (extends `V-P00-003`).
   - Enforced by: SOFT - the rules block of AGENTS.md
   - A Venizia project uses IGNIS (server), ARDOR (UI) and VULCAN (tools) fully.
