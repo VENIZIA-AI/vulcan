@@ -47,7 +47,7 @@ export class BoardController extends BaseRESTController {
     configs: {
       path: BoardServe.PAGE_PATH,
       responses: {
-        [HTTP.ResultCodes.RS_2.Ok]: OpenAPIResponse.html({
+        [HTTP.ResultCodes.RS_2.Ok]: OpenAPIResponse.htmlContent({
           description: 'The board page',
         }),
       },

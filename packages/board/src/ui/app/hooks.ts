@@ -4,6 +4,7 @@ import { Fallback } from '@venizia/vulcan/board/shared';
 import type { IBoardData } from '@venizia/vulcan/board/shared';
 import type { TLiveState } from '../common/types.ts';
 import { BoardSnapshot } from './snapshot.ts';
+import { DurationUnits } from '@venizia/ignis-helpers/common';
 
 /** The JSON of a text, or `undefined` when it is not JSON. */
 const toJSON = (opts: { text: string }): unknown => {
@@ -82,7 +83,7 @@ export const useLive = (opts: { stream: string | undefined }): TLiveState => {
             connect,
             Retry.delayOf({
               attempt: failures,
-              backoff: { initialDelayMs: 1000, jitter: RetryJitterModes.NONE },
+              backoff: { initialDelay: { value: 1000, unit: DurationUnits.MILLISECOND }, jitter: RetryJitterModes.NONE },
             }),
           );
         }

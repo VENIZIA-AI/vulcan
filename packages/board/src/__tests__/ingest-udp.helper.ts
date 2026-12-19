@@ -12,6 +12,7 @@ import { IngestServer } from '../ingest/server.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
 import { IngestUdpKey } from '../ingest/udp-key.ts';
 import { IngestUdp } from '../ingest/udp.ts';
+import { DurationUnits } from '@venizia/ignis-helpers/common';
 
 /** The longest an answer that must come is waited for: under a test's own time limit, far over a slow machine. */
 const REPLY_MS = 4000;
@@ -221,7 +222,7 @@ export const byHand = async (
         call: () => {
           return answered.promise;
         },
-        timeoutMs: ms,
+        timeout: { value: ms, unit: DurationUnits.MILLISECOND },
       });
       body = result;
     } catch (error) {

@@ -9,6 +9,7 @@ import { BoardOpenFileService } from './open-file.service.ts';
 import { BoardBindings } from './run.ts';
 import type { IBoardRun } from './run.ts';
 import { BoardWatchService } from './watch.service.ts';
+import { DurationUnits } from '@venizia/ignis-helpers/common';
 
 const logger = LoggerFactory.getLogger(['board']);
 
@@ -25,7 +26,7 @@ export class BoardApplication extends BaseApplication {
         port: opts.port,
         path: { base: '/', isStrict: false },
         // A stream stays open while the page does; its heartbeat keeps it so, nothing here should cut it.
-        server: { idleTimeout: 0, shutdownTimeout: BoardServe.STOP_MS },
+        server: { idleTimeout: { value: 0, unit: DurationUnits.SECOND }, shutdownTimeout: { value: BoardServe.STOP_MS, unit: DurationUnits.MILLISECOND } },
       },
     });
     this.run = opts.run;
