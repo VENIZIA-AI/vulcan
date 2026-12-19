@@ -63,10 +63,10 @@ rebuild: typecheck clean
 	@$(MAKE) --no-print-directory build
 
 lint:
-	@$(BUN_LINT) --max-warnings=0 $(LINT_IGNORE_FLAGS) .
-	@$(BUN_FMT) --check $(FMT_GLOB) $(LINT_IGNORE_FLAGS)
+	@$(BUN_LINT) --max-warnings=0 .
+	@$(BUN_FMT) --check
 
 # The library target set is build, typecheck, lint, lint-fix, test, clean.
 lint-fix:
-	@$(BUN_LINT) --fix $(LINT_IGNORE_FLAGS) .
-	@$(BUN_FMT) $(FMT_GLOB) $(LINT_IGNORE_FLAGS)
+	@$(BUN_LINT) --fix .
+	@$(BUN_FMT)

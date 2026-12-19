@@ -4,7 +4,4 @@
 FORMATS := plain
 POST_BUILD := bun build src/entry/cli.ts --target bun --packages external --splitting --outdir dist --entry-naming '[name].js'
 
-# The page bundle is built from src/ui by `make board-ui`: its script is minified, and a test holds it to its source.
-LINT_IGNORE := board.html
-
 include ../../make/project.mk

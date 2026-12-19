@@ -2,7 +2,7 @@
 # `config` and the paths below are relative to the folder of the project; `bun lint` ignores the ignorePatterns of a preset, so the ones here count.
 [lint]
 config = "node_modules/@venizia/dev-configs/linters/base/oxlint.config.ts"
-ignorePatterns = ["**/*.d.ts"]
+ignorePatterns = ["**/*.d.ts", "**/board.html"]
 
 [lint.rules]
 "typescript/no-deprecated" = "error"

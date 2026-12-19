@@ -7,14 +7,14 @@ ignorePatterns = ["**/*.d.ts"]
 [lint.rules]
 "typescript/no-deprecated" = "error"
 
-# The VitePress site is the shared theme that IGNIS and ARDOR copy unedited (make wiki-shared-check). Their wikis do not lint it with the house rules, and before bun lint neither did this one (ESLint ignored site/**), so these rules stay off here.
+# The VitePress site is the shared theme that IGNIS and ARDOR copy unedited (make wiki-shared-check). IGNIS lints it without the house rules (its lint.toml ignores the shared theme folder) and ARDOR ignores site/**. Here it was not linted with the house rules before bun lint either (ESLint skipped site/**), so these rules stay off for now; narrowing them is wiki work.
 [[lint.overrides]]
 files = ["site/**"]
 
 [lint.overrides.rules]
-"@typescript-eslint/naming-convention" = "off"
-"eslint/arrow-body-style" = "off"
-"eslint/max-depth" = "off"
+"typescript/naming-convention" = "off"
+"arrow-body-style" = "off"
+"max-depth" = "off"
 "@venizia/blank-line-between-declarations" = "off"
 "@venizia/padding-line-between-statements" = "off"
 "@venizia/no-call-in-loop-head" = "off"
@@ -29,7 +29,10 @@ files = ["site/**"]
 
 # These two print what the site build found.
 [[lint.overrides]]
-files = ["**/site/.vitepress/theme/shared/build-check.ts", "**/site/.vitepress/theme/shared/search-index.ts"]
+files = [
+  "**/site/.vitepress/theme/shared/build-check.ts",
+  "**/site/.vitepress/theme/shared/search-index.ts",
+]
 
 [lint.overrides.rules]
 "no-console" = "off"
