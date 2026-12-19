@@ -1,5 +1,5 @@
-import { realpathSync } from 'node:fs';
-import { resolve, sep } from 'node:path';
+import { existsSync, realpathSync } from 'node:fs';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { Fallback } from '../common/fallback.ts';
 import { GitActivities } from '../events/common/index.ts';
 import type { ISimpleCommand } from './common/index.ts';
@@ -59,6 +59,12 @@ export interface IGitActivityDetail {
   directories?: string[];
   /** Of a commit: where it ran cannot be told from the line (`GIT_DIR=`, `--git-dir`, `--work-tree`, several `-C`, a target with a variable, `~` or `-`, or none). */
   isUnclear?: boolean;
+  /** Of a commit: the place cannot be read even with `--git-dir` and `--work-tree` taken at their word (`GIT_DIR=`, several `-C`, a variable, `~` or `-`, or none). */
+  isVague?: boolean;
+  /** Of a commit: the value of `--work-tree`, in either form, before the subcommand. */
+  workTree?: string;
+  /** Of a commit: the value of `--git-dir`, in either form, before the subcommand. */
+  gitDir?: string;
 }
 
 export class GitActivity {
@@ -73,24 +79,29 @@ export class GitActivity {
   }): {
     directories: string[];
     isUnclear: boolean;
+    isVague: boolean;
+    workTree?: string;
+    gitDir?: string;
   } {
     const directories: string[] = [];
-    let isUnclear =
+    const named = GitActivity.namedPlaces({ options: opts.options });
+    let isVague =
       opts.options.filter((word) => {
         return word === '-C';
       }).length > 1 ||
-      opts.options.some((word) => {
-        return PLACE_OPTION.test(word);
-      }) ||
       opts.before.some((command) => {
         return [...command.assignments, ...command.words].some((word) => {
           return PLACE_VARIABLE.test(word);
         });
       });
 
-    const isVague = (target: string): boolean => {
+    const isBlurred = (target: string): boolean => {
       return /[$~`]/.test(target) || target === '-' || target === '';
     };
+
+    for (const value of [named.workTree, named.gitDir]) {
+      isVague ||= value !== undefined && isBlurred(value);
+    }
 
     for (const command of opts.before) {
       const program = ShellPrograms.programOf({ command });
@@ -102,16 +113,50 @@ export class GitActivity {
           }) ?? '';
 
         directories.push(target);
-        isUnclear ||= isVague(target);
+        isVague ||= isBlurred(target);
       }
     }
 
     if (opts.dir !== undefined) {
       directories.push(opts.dir);
-      isUnclear ||= isVague(opts.dir);
+      isVague ||= isBlurred(opts.dir);
     }
 
-    return { directories, isUnclear };
+    const hasOption = opts.options.some((word) => {
+      return PLACE_OPTION.test(word);
+    });
+
+    return {
+      directories,
+      isVague,
+      isUnclear: isVague || hasOption,
+      ...(named.workTree === undefined ? {} : { workTree: named.workTree }),
+      ...(named.gitDir === undefined ? {} : { gitDir: named.gitDir }),
+    };
+  }
+
+  /** The values of `--work-tree` and `--git-dir` before the subcommand, as `--name value` or `--name=value`. */
+  private static namedPlaces(opts: { options: string[] }): { workTree?: string; gitDir?: string } {
+    const found: { workTree?: string; gitDir?: string } = {};
+
+    const entries = [...opts.options.entries()];
+
+    for (const [index, word] of entries) {
+      const [name, ...joined] = word.split('=');
+      const value = joined.length > 0 ? joined.join('=') : opts.options[index + 1];
+
+      if (value === undefined) {
+        continue;
+      }
+
+      if (name === '--work-tree') {
+        found.workTree = value;
+      } else if (name === '--git-dir') {
+        found.gitDir = value;
+      }
+    }
+
+    return found;
   }
 
   /**
@@ -138,6 +183,86 @@ export class GitActivity {
       },
       orElse: false,
     });
+  }
+
+  /**
+   * Whether the flow rule judges a commit: it works in this project, as the line says. A line with no place in it is judged. Otherwise the folder
+   * is the call's folder moved by `cd`, `-C` and `--work-tree` (or the folder of `--git-dir`, a `.git` folder), and it is judged when it is inside
+   * the project and in its git repository: a repository nested in the project is another repository. A place the line does not make clear
+   * (`GIT_DIR=`, several `-C`, a variable, `~`, `-`) is not judged: the rule must not block what it cannot read.
+   */
+  static isJudged(opts: { detail: IGitActivityDetail; cwd: string; root: string }): boolean {
+    const { detail } = opts;
+    const hasPlace =
+      (detail.directories?.length ?? 0) > 0 ||
+      detail.workTree !== undefined ||
+      detail.gitDir !== undefined;
+
+    if (detail.isVague === true) {
+      return false;
+    }
+
+    if (!hasPlace) {
+      return true;
+    }
+
+    return Fallback.of({
+      read: () => {
+        let folder = opts.cwd;
+
+        for (const target of detail.directories ?? []) {
+          folder = resolve(folder, target);
+        }
+
+        if (detail.workTree !== undefined) {
+          folder = resolve(folder, detail.workTree);
+        } else if (detail.gitDir !== undefined) {
+          const gitDir = resolve(folder, detail.gitDir);
+
+          if (basename(gitDir) !== '.git') {
+            return false;
+          }
+
+          folder = dirname(gitDir);
+        }
+
+        const real = GitActivity.realOf({ path: folder });
+        const root = GitActivity.realOf({ path: opts.root });
+        const isInside = real === root || real.startsWith(root.endsWith(sep) ? root : root + sep);
+
+        return (
+          isInside && GitActivity.topOf({ folder: real }) === GitActivity.topOf({ folder: root })
+        );
+      },
+      orElse: false,
+    });
+  }
+
+  /** The real path of a folder, or its resolved path when it is not there. */
+  private static realOf(opts: { path: string }): string {
+    return Fallback.of({
+      read: () => {
+        return realpathSync(opts.path);
+      },
+      orElse: resolve(opts.path),
+    });
+  }
+
+  /** The folder with the `.git` entry at or above `folder`: the top of its repository; none when no folder above has one. */
+  private static topOf(opts: { folder: string }): string | undefined {
+    let folder = opts.folder;
+
+    while (!existsSync(join(folder, '.git'))) {
+      const parent = dirname(folder);
+
+      if (parent === folder) {
+        return undefined;
+      }
+
+      folder = parent;
+    }
+
+    return folder;
   }
 
   /** Which of the three the command line is; see `describe`. */
@@ -176,17 +301,19 @@ export class GitActivity {
             return READS.has(word);
           })
         ) {
+          const options = program.args.slice(0, program.args.indexOf(call.sub));
+
           return {
             activity: GitActivities.COMMIT,
             isElsewhere:
               hasCd ||
-              program.args.some((word) => {
+              options.some((word) => {
                 return ELSEWHERE.has(word) || PLACE_OPTION.test(word);
               }),
             isAmend: call.rest.includes('--amend'),
             ...GitActivity.placeOf({
               before: parsed.commands.slice(0, index + 1),
-              options: program.args.slice(0, program.args.indexOf(call.sub)),
+              options,
               dir: call.dir,
             }),
             isHeadMoved: parsed.commands.slice(index + 1).some((later) => {

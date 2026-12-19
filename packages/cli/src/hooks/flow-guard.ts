@@ -47,9 +47,17 @@ export class FlowGuard {
         if (
           detail === undefined ||
           (detail.activity !== GitActivities.COMMIT && detail.activity !== GitActivities.PR_OPEN) ||
-          detail.isElsewhere ||
           detail.isAmend ||
           EventConstants.FLOW_LINE.test(opts.command)
+        ) {
+          return [];
+        }
+
+        // A commit is judged by the folder it works in; a pull request by the repository its line names.
+        if (
+          detail.activity === GitActivities.COMMIT
+            ? !GitActivity.isJudged({ detail, cwd: opts.cwd ?? opts.root, root: opts.root })
+            : detail.isElsewhere
         ) {
           return [];
         }

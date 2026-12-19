@@ -147,6 +147,65 @@ describe('FlowGuard: a commit or a pull request needs a flow, in a project that 
   });
 });
 
+describe('FlowGuard: the folder a commit works in decides, not the words of the line', () => {
+  const place = (): string => {
+    const root = project();
+
+    mkdirSync(join(root, '.git'));
+    mkdirSync(join(root, 'src'));
+    mkdirSync(join(root, 'nested/.git'), { recursive: true });
+
+    return root;
+  };
+
+  test.each([
+    'git -C . commit -m x',
+    'git -C src commit -m x',
+    'git --work-tree=. commit -m x',
+    'git --work-tree . commit -m x',
+    'git --git-dir=.git commit -m x',
+    'git --git-dir .git commit -m x',
+    'cd . && git commit -m x',
+    'cd src && git commit -m x',
+  ])('%s works in this project and is judged', (command) => {
+    const [hit] = inspect({ root: place(), command });
+
+    expect(hit?.rule).toBe('V-P02-002');
+  });
+
+  test.each([
+    'git -C nested commit -m x',
+    'git --work-tree=nested commit -m x',
+    'git --git-dir=nested/.git commit -m x',
+    'cd nested && git commit -m x',
+    'git -C ../elsewhere commit -m x',
+  ])('%s works in another repository and is not judged', (command) => {
+    expect(inspect({ root: place(), command })).toEqual([]);
+  });
+
+  test.each([
+    'git -C $DIR commit -m x',
+    'git -C ~/work commit -m x',
+    'cd - && git commit -m x',
+    'GIT_DIR=elsewhere git commit -m x',
+    'git -C a -C b commit -m x',
+    'git --work-tree=$TREE commit -m x',
+  ])('%s cannot be told from the line and is not judged', (command) => {
+    expect(inspect({ root: place(), command })).toEqual([]);
+  });
+
+  test.each([
+    'git commit -m "--work-tree=/x"',
+    'git commit -m "-C ../ignis"',
+    'git commit -m "git --git-dir=/x/.git"',
+    'git commit -m x -C HEAD',
+  ])('%s has the words only after the subcommand and is judged', (command) => {
+    const [hit] = inspect({ root: place(), command });
+
+    expect(hit?.rule).toBe('V-P02-002');
+  });
+});
+
 describe('FlowGuard: what is not asked about, and what fails open', () => {
   test('an id-like word that is not "Flow: <id>" does not resolve it, and the fix says to name an existing flow first', () => {
     const [hit] = inspect({ root: project(), command: 'git commit -m "fix F-35 gear"' });
