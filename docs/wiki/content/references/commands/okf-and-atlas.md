@@ -7,7 +7,7 @@ description: Run the shipped okf and atlas tools at the version pinned by the pr
 
 `vulcan okf <args...>` and `vulcan atlas <args...>` run a shipped tool at the version pinned by `@venizia/vulcan`.
 `okf` resolves to `@venizia/vulcan-okf` (`vulcan-okf`) and `atlas` to `@venizia/vulcan-atlas` (`vulcan-atlas`); see [okf](/references/okf/) and [atlas](/references/atlas/).
-Everything after the scope goes to the tool. The old `x <tool>` form of both still runs, with a notice that names the new form.
+Everything after the scope goes to the tool. A bare `vulcan atlas` started by an agent (stdin is a pipe) is the MCP server and ends with its input; at a terminal it prints help. The old `x <tool>` form of both still runs, with a notice that names the new form.
 
 ## Environment variables
 
