@@ -178,7 +178,7 @@ The flow numbers are given over `http` only.
 
 An event belongs to the flow named by its `flowId` (`VULZ-ACME-12`; an older `F-12` shows as `VULZ-<key>-12` once the project has a `project.key`). A line with no flow is in the flow called **Unsorted**, which is not a work item. The page lists it in no tab; its lines show only in **just happened**.
 
-A pull request is in the flow named by `Flow: VULZ-ACME-12` in its body or by a flow id part of its branch name, else in Unsorted. [A flow id](/references/commands/event#a-flow-id) says how the log finds it.
+A pull request is in the flow named by `Flow: VULZ-ACME-12` in its body or by a flow id part of its branch name, else in Unsorted. [A flow id](/references/commands/event/commands#a-flow-id) says how the log finds it.
 
 - `commit`: a commit on the timeline.
 - `pr`: a pull request on the timeline (with `--ref merged:12` it is the merge).
@@ -230,7 +230,7 @@ Its holder is you while it needs you; otherwise the actor of the last piece of w
 
 ### The title of a flow
 
-The heading of a flow is its title, from the newest `flow` line of that flow (`vulcan flow set VULZ-ACME-12 --title "..." --why "..."`, see [Name a flow](/references/commands/event#name-a-flow)). A `flow` line that states no state changes neither the state, the holder nor the last line, so renaming a merged flow leaves it Done. A `flow` line that leaves out the reason or the next step keeps the one stated before it.
+The heading of a flow is its title, from the newest `flow` line of that flow (`vulcan flow set VULZ-ACME-12 --title "..." --why "..."`, see [Name a flow](/references/commands/event/commands#name-a-flow)). A `flow` line that states no state changes neither the state, the holder nor the last line, so renaming a merged flow leaves it Done. A `flow` line that leaves out the reason or the next step keeps the one stated before it.
 
 Messages, commits and the rest are lines of the pane, not headings. A flow with no `flow` line keeps the heading it had before, the words of its pull request or of its first line. The title is written in the language of the owner; the page does not translate it.
 

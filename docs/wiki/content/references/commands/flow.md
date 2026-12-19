@@ -220,7 +220,7 @@ A commit is refused when no flow that allows it is found. In a project that logs
 - the message or the body carries `Flow: VULZ-ACME-1`, or
 - a flow this session wrote in the last three days is in `doing` or `ask`.
 
-If you really go on with the work, state it: `vulcan flow set <id> doing`. Do not state it only to get a commit through. See [A commit or a pull request needs a flow](/references/commands/event#a-commit-or-a-pull-request-needs-a-flow).
+If you really go on with the work, state it: `vulcan flow set <id> doing`. Do not state it only to get a commit through. See [A commit or a pull request needs a flow](/references/commands/event/hooks#a-commit-or-a-pull-request-needs-a-flow).
 
 ## Refusals
 

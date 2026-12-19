@@ -862,7 +862,7 @@ The `events` object configures the agent event log ([vulcan event](/references/c
 | `hooks.use`      | `boolean` | `false`  | `true` makes `vulcan project sync` install the Claude Code hooks that write the log                                                                                                                                      |
 | `maxSize`        | `{ value, unit }` | `{ value: 50, unit: 'megabyte' }` | The most the event database may hold. `unit` is `byte`, `kilobyte`, `megabyte`, `gigabyte` or `terabyte`; the value is zero or more. A text such as `'50MB'` is refused |
 | `maxAge`         | `{ value, unit }` | `{ value: 30, unit: 'day' }` | The oldest a row may be, at least one day. `unit` is `millisecond`, `second`, `minute`, `hour` or `day`. `maxAgeDays` is renamed to it |
-| `postCommit.use` | `boolean` | `false`  | `true` makes `vulcan project sync` install a git `post-commit` hook that logs a commit you make in your own shell, with `hooks.use` on ([vulcan event commit-hook](/references/commands/event#vulcan-event-commit-hook)) |
+| `postCommit.use` | `boolean` | `false`  | `true` makes `vulcan project sync` install a git `post-commit` hook that logs a commit you make in your own shell, with `hooks.use` on ([vulcan event commit-hook](/references/commands/event/commands#vulcan-event-commit-hook)) |
 
 `vulcan event add` and `tail` work whatever `hooks.use` says.
 
