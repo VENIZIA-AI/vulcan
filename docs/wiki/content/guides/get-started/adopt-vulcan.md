@@ -159,8 +159,10 @@ In a terminal `add` asks what to create. Without one, pass the flags:
 | `--app <name>` | Adds a backend, or a frontend that proxies `/api` to a backend | required: one of `--app`, `--lib`, `--shared` |
 | `--lib <name>` | Adds a library other apps import, in the shared code folder | required: one of the three |
 | `--shared <name>` | Adds a package any side imports, when the preset ships that kind | required: one of the three |
-| `--dir <folder>` | The folder of a library | the single shared folder, or the one folder your libraries already share; none with several shared folders, so pass it (a terminal asks) |
-| `--api <backend app>` or `--no-api` | Names the backend a frontend proxies to, or none | required for a frontend; a terminal asks |
+| `--dir <folder>` | The folder of a library | the single shared folder |
+| `--api <backend app>` or `--no-api` | Names the backend a frontend proxies to, or none | required for a frontend |
+
+Without `--dir`, a terminal asks for the library folder and offers the folder your libraries already share. Without a terminal and with several shared folders there is no default: pass `--dir`. A frontend without a terminal needs `--api` or `--no-api`.
 
 For example:
 

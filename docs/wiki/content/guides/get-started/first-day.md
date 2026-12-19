@@ -165,11 +165,13 @@ The session digest from step 1 runs only in Claude Code. The write guard from st
 |---|---|---|
 | Claude Code | hooks in `.claude/settings.json` (guards, session digest) | yes |
 | omp | `.omp/hooks/pre/vulcan-guards.ts` | refusals, with a real model |
-| pi | `.pi/extensions/vulcan-guards.ts`; pi loads it after you trust the project | refusals, with a scripted provider |
-| Antigravity | a `vulcan-guards` entry in `.agents/hooks.json` | refusals; `--dangerously-skip-permissions` approves an ask |
-| Codex | `.codex/hooks.json`; Codex runs it only after you trust it in `/hooks`; it cannot ask, so an ask is shown as a deny | no |
-| Cursor | reads Claude's `.claude/settings.json`, no file written; an ask is answered as a deny | no |
+| pi | `.pi/extensions/vulcan-guards.ts` | refusals, with a scripted provider |
+| Antigravity | a `vulcan-guards` entry in `.agents/hooks.json` | refusals |
+| Codex | `.codex/hooks.json` | no |
+| Cursor | reads Claude's `.claude/settings.json`, no file written | no |
 | Copilot (CLI, VS Code) | reads Claude's `.claude/settings.json`, no file written | no |
+
+Pi loads its file after you trust the project, and Codex runs its file only after you trust it in `/hooks`. Codex and Cursor cannot ask, so an ask is answered as a deny. On Antigravity, `--dangerously-skip-permissions` approves an ask.
 
 What "verified" covers, and what it does not, is in [How mature it is](/guides/get-started/what-is-vulcan#how-mature-it-is). Do not rely on a guard marked "no".
 
