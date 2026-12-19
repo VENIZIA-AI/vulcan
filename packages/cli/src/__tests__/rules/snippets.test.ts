@@ -138,13 +138,12 @@ const lintOf = (opts: {
     throw new Error(`bun lint printed no report (exit ${run.exitCode}): ${run.stderr.toString()}`);
   }
 
-  const result: {
-    diagnostics: { code?: string; filename: string }[];
-    number_of_files: number;
-  } = JSON.parse(output.slice(output.indexOf('{')));
+  const result: { diagnostics: { code?: string; filename: string }[]; [key: string]: unknown } =
+    JSON.parse(output.slice(output.indexOf('{')));
+  const read = result['number_of_files'];
 
-  if (result.number_of_files !== names.length) {
-    throw new Error(`bun lint read ${result.number_of_files} of ${names.length} snippet files`);
+  if (read !== names.length) {
+    throw new Error(`bun lint read ${String(read)} of ${names.length} snippet files`);
   }
 
   const report = new Map<string, string[]>(
