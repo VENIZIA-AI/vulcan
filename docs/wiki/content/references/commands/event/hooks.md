@@ -155,7 +155,7 @@ A guard that gets no session id goes by the actor name instead ([Whose flow](#wh
 Not asked about:
 
 - any other command (`gh pr merge`, `git push` and every read are never held by this rule)
-- a commit that works in another repository, judged by the folder it works in: the call's folder moved by `cd`, `git -C <dir>`, `--work-tree` or `--git-dir` (each as `--name <dir>` or `--name=<dir>`, and only before `commit`). A folder in this project is judged like a plain `git commit`, a repository nested in the project is another repository, and a place the line does not make clear (`GIT_DIR=`, a variable, `~`, `-`, several `-C`) is not asked about
+- a commit that works in another repository, judged by the repository it works in, as git picks it: the call's folder moved by `cd` and `git -C <dir>`, or the folder of `--git-dir` (each as `--name <dir>` or `--name=<dir>`, and only before `commit`); `--work-tree` does not choose the repository and is ignored. A folder in this project is judged like a plain `git commit`, a repository nested in the project is another repository, and a place the line does not make clear (a variable, `~`, `-`, several `-C`) is not asked about
 - a `gh` or `glab` pull request line with `-R` or `--repo`, because the branch and the rule here are not that repository's
 - a `git commit --amend`, which adds no new work
 - a commit that concludes a merge (`MERGE_HEAD` exists)

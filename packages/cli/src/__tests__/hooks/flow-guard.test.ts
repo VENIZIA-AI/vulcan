@@ -163,6 +163,12 @@ describe('FlowGuard: the folder a commit works in decides, not the words of the 
     'git -C src commit -m x',
     'git --work-tree=. commit -m x',
     'git --work-tree . commit -m x',
+    'git --work-tree=nested commit -m x',
+    'git --work-tree=../other commit -m x',
+    'git --work-tree=$TREE commit -m x',
+    'git --work-tree=~/x commit -m x',
+    'git --git-dir=.git --work-tree=../other commit -m x',
+    'git --git-dir=.git --work-tree=$TREE commit -m x',
     'git --git-dir=.git commit -m x',
     'git --git-dir .git commit -m x',
     'cd . && git commit -m x',
@@ -175,8 +181,8 @@ describe('FlowGuard: the folder a commit works in decides, not the words of the 
 
   test.each([
     'git -C nested commit -m x',
-    'git --work-tree=nested commit -m x',
     'git --git-dir=nested/.git commit -m x',
+    'git --git-dir=../other/.git --work-tree=. commit -m x',
     'cd nested && git commit -m x',
     'git -C ../elsewhere commit -m x',
   ])('%s works in another repository and is not judged', (command) => {
@@ -187,9 +193,7 @@ describe('FlowGuard: the folder a commit works in decides, not the words of the 
     'git -C $DIR commit -m x',
     'git -C ~/work commit -m x',
     'cd - && git commit -m x',
-    'GIT_DIR=elsewhere git commit -m x',
     'git -C a -C b commit -m x',
-    'git --work-tree=$TREE commit -m x',
   ])('%s cannot be told from the line and is not judged', (command) => {
     expect(inspect({ root: place(), command })).toEqual([]);
   });
@@ -199,6 +203,9 @@ describe('FlowGuard: the folder a commit works in decides, not the words of the 
     'git commit -m "-C ../ignis"',
     'git commit -m "git --git-dir=/x/.git"',
     'git commit -m x -C HEAD',
+    'git commit -m "GIT_DIR=x"',
+    'echo GIT_DIR=x && git commit -m x',
+    'GIT_DIR=elsewhere git commit -m x',
   ])('%s has the words only after the subcommand and is judged', (command) => {
     const [hit] = inspect({ root: place(), command });
 
@@ -220,8 +227,7 @@ describe('FlowGuard: what is not asked about, and what fails open', () => {
   test.each([
     'git -C ../ignis commit -m x',
     'git --git-dir=../ignis/.git commit -m x',
-    'git --work-tree=../ignis commit -m x',
-    'git --work-tree ../ignis commit -m x',
+    'git --git-dir=../ignis/.git --work-tree=. commit -m x',
     'cd ../ignis && git commit -m x',
     'gh -R a/b pr create --base develop',
     'gh pr create --repo a/b --base develop',

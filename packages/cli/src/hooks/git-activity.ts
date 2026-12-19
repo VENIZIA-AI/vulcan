@@ -59,10 +59,8 @@ export interface IGitActivityDetail {
   directories?: string[];
   /** Of a commit: where it ran cannot be told from the line (`GIT_DIR=`, `--git-dir`, `--work-tree`, several `-C`, a target with a variable, `~` or `-`, or none). */
   isUnclear?: boolean;
-  /** Of a commit: the place cannot be read even with `--git-dir` and `--work-tree` taken at their word (`GIT_DIR=`, several `-C`, a variable, `~` or `-`, or none). */
+  /** Of a commit: the place cannot be read (several `-C`, a target with a variable, `~` or `-`, or none); `GIT_DIR=` and the place options are for `isUnclear` only. */
   isVague?: boolean;
-  /** Of a commit: the value of `--work-tree`, in either form, before the subcommand. */
-  workTree?: string;
   /** Of a commit: the value of `--git-dir`, in either form, before the subcommand. */
   gitDir?: string;
 }
@@ -80,28 +78,25 @@ export class GitActivity {
     directories: string[];
     isUnclear: boolean;
     isVague: boolean;
-    workTree?: string;
     gitDir?: string;
   } {
     const directories: string[] = [];
-    const named = GitActivity.namedPlaces({ options: opts.options });
+    const gitDir = GitActivity.gitDirOf({ options: opts.options });
+    const hasVariable = opts.before.some((command) => {
+      return [...command.assignments, ...command.words].some((word) => {
+        return PLACE_VARIABLE.test(word);
+      });
+    });
     let isVague =
       opts.options.filter((word) => {
         return word === '-C';
-      }).length > 1 ||
-      opts.before.some((command) => {
-        return [...command.assignments, ...command.words].some((word) => {
-          return PLACE_VARIABLE.test(word);
-        });
-      });
+      }).length > 1;
 
     const isBlurred = (target: string): boolean => {
       return /[$~`]/.test(target) || target === '-' || target === '';
     };
 
-    for (const value of [named.workTree, named.gitDir]) {
-      isVague ||= value !== undefined && isBlurred(value);
-    }
+    isVague ||= gitDir !== undefined && isBlurred(gitDir);
 
     for (const command of opts.before) {
       const program = ShellPrograms.programOf({ command });
@@ -129,30 +124,21 @@ export class GitActivity {
     return {
       directories,
       isVague,
-      isUnclear: isVague || hasOption,
-      ...(named.workTree === undefined ? {} : { workTree: named.workTree }),
-      ...(named.gitDir === undefined ? {} : { gitDir: named.gitDir }),
+      isUnclear: isVague || hasOption || hasVariable,
+      ...(gitDir === undefined ? {} : { gitDir }),
     };
   }
 
-  /** The values of `--work-tree` and `--git-dir` before the subcommand, as `--name value` or `--name=value`. */
-  private static namedPlaces(opts: { options: string[] }): { workTree?: string; gitDir?: string } {
-    const found: { workTree?: string; gitDir?: string } = {};
-
+  /** The value of `--git-dir` before the subcommand, as `--git-dir value` or `--git-dir=value`. `--work-tree` does not move the repository and is not read. */
+  private static gitDirOf(opts: { options: string[] }): string | undefined {
+    let found: string | undefined;
     const entries = [...opts.options.entries()];
 
     for (const [index, word] of entries) {
       const [name, ...joined] = word.split('=');
-      const value = joined.length > 0 ? joined.join('=') : opts.options[index + 1];
 
-      if (value === undefined) {
-        continue;
-      }
-
-      if (name === '--work-tree') {
-        found.workTree = value;
-      } else if (name === '--git-dir') {
-        found.gitDir = value;
+      if (name === '--git-dir') {
+        found = joined.length > 0 ? joined.join('=') : opts.options[index + 1];
       }
     }
 
@@ -187,16 +173,13 @@ export class GitActivity {
 
   /**
    * Whether the flow rule judges a commit: it works in this project, as the line says. A line with no place in it is judged. Otherwise the folder
-   * is the call's folder moved by `cd`, `-C` and `--work-tree` (or the folder of `--git-dir`, a `.git` folder), and it is judged when it is inside
+   * is the call's folder moved by `cd` and `-C`, or the folder of `--git-dir` (a `.git` folder); `--work-tree` does not move the repository and is ignored. It is judged when it is inside
    * the project and in its git repository: a repository nested in the project is another repository. A place the line does not make clear
-   * (`GIT_DIR=`, several `-C`, a variable, `~`, `-`) is not judged: the rule must not block what it cannot read.
+   * (several `-C`, a target with a variable, `~`, `-`) is not judged: the rule must not block what it cannot read.
    */
   static isJudged(opts: { detail: IGitActivityDetail; cwd: string; root: string }): boolean {
     const { detail } = opts;
-    const hasPlace =
-      (detail.directories?.length ?? 0) > 0 ||
-      detail.workTree !== undefined ||
-      detail.gitDir !== undefined;
+    const hasPlace = (detail.directories?.length ?? 0) > 0 || detail.gitDir !== undefined;
 
     if (detail.isVague === true) {
       return false;
@@ -214,9 +197,7 @@ export class GitActivity {
           folder = resolve(folder, target);
         }
 
-        if (detail.workTree !== undefined) {
-          folder = resolve(folder, detail.workTree);
-        } else if (detail.gitDir !== undefined) {
+        if (detail.gitDir !== undefined) {
           const gitDir = resolve(folder, detail.gitDir);
 
           if (basename(gitDir) !== '.git') {
