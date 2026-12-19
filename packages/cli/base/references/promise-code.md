@@ -59,11 +59,13 @@ const pagesOf = async (opts: { ids: string[] }): Promise<IPage[]> => {
 
 ## A time limit: `Execution.withTimeout`
 
-It rejects with an `ApplicationError` of status 504 after `timeoutMs`; the call itself keeps running,
-a promise cannot be cancelled. `message?` sets the error text. The helper takes milliseconds: your own
-timeout option stays an `IDuration` (V-C09-005), converted at the call.
+It rejects with an `ApplicationError` of status 504 after `timeout`; the call itself keeps running,
+a promise cannot be cancelled. `message?` sets the error text. `timeout` is an `IDuration`,
+`{ value, unit }` with `DurationUnits` from `@venizia/ignis-helpers/common`, the same shape as your own
+options (V-C09-005).
 
 ```ts
+import { DurationUnits } from '@venizia/ignis-helpers/common';
 import { Execution } from '@venizia/ignis-helpers/core';
 
 // before: a hand-made race, its timer stays when the call wins
@@ -84,7 +86,7 @@ const userOf = (opts: { id: string }): Promise<IUser> => {
     call: () => {
       return fetchUser(opts);
     },
-    timeoutMs: 5_000,
+    timeout: { value: 5, unit: DurationUnits.SECOND },
   });
 };
 ```
@@ -92,11 +94,12 @@ const userOf = (opts: { id: string }): Promise<IUser> => {
 ## Wait: `Execution.sleep`
 
 ```ts
+import { DurationUnits } from '@venizia/ignis-helpers/common';
 import { Execution } from '@venizia/ignis-helpers/core';
 
 // right
 const jobStateOf = async (opts: { id: string }): Promise<string> => {
-  await Execution.sleep({ ms: 200 });
+  await Execution.sleep({ duration: { value: 200, unit: DurationUnits.MILLISECOND } });
 
   const job = await findJob(opts);
 

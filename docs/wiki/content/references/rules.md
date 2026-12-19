@@ -227,7 +227,7 @@ Code and writing rules define TypeScript standards, parameter limits, naming pat
 - `V-C06-001` - Use English only in code: identifiers, comments, commit messages, logs, and docs; Vietnamese belongs in chat.
   - Enforced by: SOFT
 - `V-C05-001` - Fold every argument you can into a single options object in the first position, with at most 5 parameters: `fn({ key, value })`, not `fn(key, value)`.
-  - Enforced by: LINT (at most 5 positional parameters: `@venizia/max-params-own`, `venizia/…` up to dev-configs 0.5.0-8) in a project that enables `houseConfigs` of `@venizia/dev-configs`, + SOFT
+  - Enforced by: LINT (at most 5 positional parameters: `@venizia/max-params-own`, `venizia/…` up to dev-configs 0.5.0-8) in a project that uses the `bun lint` preset of `@venizia/dev-configs`, + SOFT
   - One parameter is not an exception: `isValidName({ name })`, not `isValidName(name)`.
   - A second parameter is allowed only where the first object cannot carry it, for example a repository method that takes its data and its query options separately.
   - Mixing the two styles in one interface is itself the defect.
@@ -238,7 +238,7 @@ Code and writing rules define TypeScript standards, parameter limits, naming pat
   - Enforced by: SOFT
   - A project lists its own exceptions in its rules (for example `tz` for a time zone).
 - `V-C03-001` - Log a caught error and act on it, return early, use a `switch` over a long if-else chain, and use no `any` where a type exists.
-  - Enforced by: LINT (oxlint preset of `@venizia/dev-configs`: braces `curly`, floating promises, a block per case `unicorn/switch-case-braces`, and after 0.5.0-8 a `default` in every `switch` `default-case`, tests exempt; `houseConfigs`: no silent catch `@venizia/no-silent-catch`) + SOFT
+  - Enforced by: LINT (the `bun lint` preset of `@venizia/dev-configs`: braces `curly`, floating promises, a block per case `unicorn/switch-case-braces`, and after 0.5.0-8 a `default` in every `switch` `default-case`, tests exempt; no silent catch `@venizia/no-silent-catch`) + SOFT
 - `V-C02-001` - A comment states a lasting fact the code cannot show (a constraint, an external contract, a non-obvious invariant) or is public-API TSDoc.
   - Enforced by: SOFT
   - One to three lines.
@@ -252,7 +252,7 @@ Code and writing rules define TypeScript standards, parameter limits, naming pat
   - A TSDoc that no longer matches the code is wrong and is fixed in the same change.
   - Machine directives and the `// SHORTCUT:` marker of V-B00-002 stay.
 - `V-C09-002` - No explicit cast in new code: `as X`, `as any`, `as unknown as X` and `as never` assert nothing; they silence the compiler where the type is wrong.
-  - Enforced by: SOFT - lint (`@typescript-eslint/consistent-type-assertions`, warn; shortened once it is an error) in a project that enables `houseConfigs` of `@venizia/dev-configs`
+  - Enforced by: SOFT - lint (`typescript/consistent-type-assertions` of the `bun lint` preset of `@venizia/dev-configs`, as a warning; shortened once it is an error)
   - Fix the type instead: a generic on the setter, a narrower parameter, a typed helper, `satisfies`.
   - A pre-existing cast is removed when the line is touched, never copied.
   - Generic parameters are full words (`ApplicationType`, `TDocument`), never `App` or `TDoc` (V-C08-001).
@@ -270,21 +270,21 @@ Code and writing rules define TypeScript standards, parameter limits, naming pat
   - The knowledge bundle is agent-facing; never conflate the two.
 - `V-C08-003` - Our types are camelCase.
   - Enforced by: LINT (naming convention) + SOFT
-  - A snake_case wire name exists only at the mapper boundary, through a string-literal key, never through an eslint-disable.
+  - A snake_case wire name exists only at the mapper boundary, through a string-literal key, never through a lint-disable.
 - `V-C09-003` - Prefer compile-time types derived from their definitions (`typeof schema`, `z.infer<typeof Schema>`, `ReturnType<typeof build>`) over hand-maintained copies.
   - Enforced by: SOFT
   - A copy drifts the day its source changes.
   - A project's stack (framework, ORM, validator) is a project rule, not a base rule.
 - `V-C05-004` - The options object (`V-C05-001`) is named `opts` and is destructured on the first line of the body. A type guard is the one single-parameter exception: it takes its value positionally, because a predicate `value is T` cannot narrow a property of `opts`.
-  - Enforced by: SOFT - review; grep `\\\\(options\\\\??: ` finds every deviation
+  - Enforced by: SOFT - review; `rg -e '\(options\??: ' -e '\(params\??: ' -e '\(args\??: '` lists every deviation
 - `V-C07-003` - Within one folder, a file `<stem>.ts` and a folder `<stem>/` never exist together (`metadata.ts` next to `metadata/`). Import paths drop the extension, so `@/metadata` names both, and the resolver picks the file. Give the file a role name, or move it into the folder as `index.ts` and let the barrel re-export it.
   - Enforced by: SOFT - review; `find` for a name that is both a file stem and a folder at the same level
 - `V-C06-003` - The head of a `for...of` or `for...in` loop holds a name, never a call: assign the call to a `const` first, then loop over the `const`.
-  - Enforced by: LINT (`@venizia/no-call-in-loop-head`) in a project that enables `houseConfigs` or `reactHouseConfigs` of `@venizia/dev-configs` 0.5.1, + SOFT
+  - Enforced by: LINT (`@venizia/no-call-in-loop-head`) in a project that uses the `bun lint` preset of `@venizia/dev-configs` 0.5.1, + SOFT
 - `V-C06-004` - Blocks nest at most 3 levels deep inside a function. Deeper code is split into a function or flattened first.
-  - Enforced by: LINT (`max-depth` set to 3) in a project that enables `houseConfigs` or `reactHouseConfigs` of `@venizia/dev-configs` 0.5.1, + SOFT
+  - Enforced by: LINT (`max-depth` set to 3) in a project that uses the `bun lint` preset of `@venizia/dev-configs` 0.5.1, + SOFT
 - `V-C06-005` - An arrow function always has a block body with an explicit `return`. There is no implicit return, not even `(x) => x.id`.
-  - Enforced by: LINT (`arrow-body-style` set to always) in a project that enables `houseConfigs` or `reactHouseConfigs` of `@venizia/dev-configs` 0.5.1, + SOFT
+  - Enforced by: LINT (`arrow-body-style` set to always) in a project that uses the `bun lint` preset of `@venizia/dev-configs` 0.5.1, + SOFT
 
 ## Rule packs
 
@@ -305,15 +305,15 @@ The `venizia` pack holds the rules that bind the Venizia stack (Bun, `devz`, the
   - `server:dev` (`NODE_ENV=development bun run src/index.ts` for a backend, `vite --config .configs/builders/vite.config.mts` for a frontend)
   - `compile` (`bun .configs/builders/compile.ts` for a backend, `vite build --config .configs/builders/vite.config.mts` for a frontend)
   - `typecheck` (`bun check`)
-  - `lint` (`devz lint`)
-  - `lint:fix` (`devz lint --fix`)
+  - `lint` (`bun --config=.configs/linters/lint.toml lint --no-script --max-warnings=0`)
+  - `lint:fix` (`bun --config=.configs/linters/lint.toml lint --no-script --fix`)
   - `test` (`bun test`)
   - `clean` (`devz clean`)
   - The logic lives in `.configs/builders/` or in `devz`, never in the `package.json` string.
   - No `dev`, `start`, `build`, `rebuild`, `preview` or `server:prod`.
   - A domain extra such as `migrate:dev` is fine.
   - An app root holds only `.configs/`, `src/`, `package.json`, `tsconfig.json` and `.env.example`.
-  - Every other config lives in `.configs/{lints,formatters,builders}/`.
+  - Every other config lives in `.configs/{builders,linters,formatters}/`.
   - A library package keeps Makefile targets: `build`, `typecheck`, `lint`, `lint-fix`, `test`, `clean`.
 - `V-B02-002` - Agent scripting uses bun by default: a script you write to do a task is `bun -e '…'` or `bun file.ts`, with `Bun.file()` for files.
   - Enforced by: SOFT
@@ -322,7 +322,7 @@ The `venizia` pack holds the rules that bind the Venizia stack (Bun, `devz`, the
 - `V-B03-004` - A downstream package's test suite loads the built output of the packages it imports, not their source. A source change in one package is invisible to another package's tests until the changed package is rebuilt.
   - Enforced by: SOFT
 - `V-C08-002` - A function name opens with its verb: `generate` `build` `to` `is` `has` `assert` `extract` `enrich` `get` `resolve`.
-  - Enforced by: LINT (arrow functions, not `function` declarations: `func-style` of the oxlint preset, tests exempt, after dev-configs 0.5.0-8; do not churn existing ones) + SOFT
+  - Enforced by: LINT (arrow functions, not `function` declarations: `func-style` of the `bun lint` preset of `@venizia/dev-configs`, tests exempt, after dev-configs 0.5.0-8; do not churn existing ones) + SOFT
   - `is*` returns a boolean and leaves the branch to the caller.
   - `assert*` throws and returns `void`.
   - `has*` is the ownership question (`hasBucket`, never `isBucketExists`).
@@ -332,7 +332,7 @@ The `venizia` pack holds the rules that bind the Venizia stack (Bun, `devz`, the
   - The one exception is a function a framework already exports (IGNIS `getError`): use it, never write another.
   - A function that is not exported is an arrow: `func-style` refuses a `function` declaration, not `const f = function () {}`.
 - `V-C09-001` - Enumerable strings are a const class plus `TConstValue`, never a raw string-literal union.
-  - Enforced by: SOFT - lint (`@venizia/const-class-values`, warn; shortened once it is an error) in a project that enables `houseConfigs` of `@venizia/dev-configs`
+  - Enforced by: SOFT - lint (`@venizia/const-class-values`, warn; shortened once it is an error) in a project that uses the `bun lint` preset of `@venizia/dev-configs`
   - Such a class `extends ConstClass`, the base that gives `values()` and `isValid(value)` (a type guard), so a runtime check exists wherever a value crosses a boundary.
     - `values()` returns the string statics, once each, as a non-empty tuple that throws when empty.
   - It declares no set and no `isValid` of its own.
@@ -342,7 +342,7 @@ The `venizia` pack holds the rules that bind the Venizia stack (Bun, `devz`, the
   - The `T`/`I` prefix follows the declaration keyword: `type` gets `T`, `interface` gets `I`.
   - An interface turned into a type alias is renamed.
 - `V-C05-002` - Declare the instance, then await on its own line (never `await new X().method()`).
-  - Enforced by: LINT (`@venizia/no-await-new-chain`, `venizia/…` up to dev-configs 0.5.0-8) in a project that enables `houseConfigs` of `@venizia/dev-configs`
+  - Enforced by: LINT (`@venizia/no-await-new-chain`, `venizia/…` up to dev-configs 0.5.0-8) in a project that uses the `bun lint` preset of `@venizia/dev-configs`
 - `V-C01-001` - A class is named by what it is.
   - Enforced by: SOFT
   - A Helper is an object you `new` or bind in the container, with state (config, connection, logger, lifecycle).
@@ -379,9 +379,9 @@ The `venizia` pack holds the rules that bind the Venizia stack (Bun, `devz`, the
   - Enforced by: SOFT
   - Reuse an existing stereotype first: `@controller` with a transport covers most new surfaces.
 - `V-C09-005` - A quantity with a unit, in an option or a public API, is an object `{ value, unit }` with the unit from a `ConstClass` of units, never a bare number with the unit in its name (`timeoutMs`, `maxBytes`, `rateKbps`) or computed inline. Shipped: `IDuration` with `DurationUnits`, `ISize` with `SizeUnits`; a missing kind is defined once in the same shape.
-  - Enforced by: LINT (`@venizia/no-unit-suffixed-quantity`) in a project that enables the house configs of `@venizia/dev-configs` 0.5.1-4, + SOFT - review; grep for unit suffixes (`Ms`, `Bytes`, `Px`) and `* 1024` in config
+  - Enforced by: LINT (`@venizia/no-unit-suffixed-quantity`) in a project that uses the `bun lint` preset of `@venizia/dev-configs` 0.5.1-4, + SOFT - review; grep for unit suffixes (`Ms`, `Bytes`, `Px`) and `* 1024` in config
 - `V-C09-006` - A type that is a value or a promise, a value or a resolver, nullable or a class uses `TValueOrPromise`, `TValueOrResolver`, `TNullable` or `TClass` of IGNIS, never the union written by hand.
-  - Enforced by: LINT (`@venizia/prefer-shared-value-types`, `@venizia/prefer-tnullable`) in a project that enables the house configs of `@venizia/dev-configs` 0.5.1-4, + SOFT
+  - Enforced by: LINT (`@venizia/prefer-shared-value-types`, `@venizia/prefer-tnullable`) in a project that uses the `bun lint` preset of `@venizia/dev-configs` 0.5.1-4, + SOFT
 - `V-C04-002` - A model file `<entity>.model.ts` holds the table const `<entity>Table`, the `@model()` class that extends `ModelFactory.defineEntity({ table, relations })`, and `export type T<Entity>`, in that order.
   - Enforced by: SOFT - review; grep `static override schema = pgTable` finds the old form
 - `V-C04-003` - A repository is `@repository({ model, dataSource }) class <Entity>Repository extends <framework base><typeof <entity>Table>` with no constructor, and only models, datasources and repositories import the ORM.
@@ -399,11 +399,11 @@ The `venizia` pack holds the rules that bind the Venizia stack (Bun, `devz`, the
 - `V-C02-003` - Every export reachable from a published package's `exports` entry, except one marked `@internal`, carries TSDoc in the format of `V-C02-001`.
   - Enforced by: SOFT - a project's own API gate may list public exports with no TSDoc; review for the rest
 - `V-C00-001` - Write async code with `async` and `await`. Calls that do not depend on each other run together with `Promise.all`. An `await` in a loop is for steps whose order matters; a loop of independent calls uses `Promise.all`, or `Execution.withLimit` when it needs a cap (V-C00-003).
-  - Enforced by: LINT (`@venizia/prefer-promise-all`) in a project that enables `houseConfigs` or `reactHouseConfigs` of `@venizia/dev-configs` 0.5.1-1, + SOFT
+  - Enforced by: LINT (`@venizia/prefer-promise-all`) in a project that uses the `bun lint` preset of `@venizia/dev-configs` 0.5.1-1, + SOFT
 - `V-C00-002` - Nothing inside a hook callback is `async` or uses `await`: not the callback, not a function declared in it. Start the call, chain `.then` and `.catch`, and return a cleanup that aborts it. Two or more dependent steps, or a `try`/`finally`, go in a plain `async` function declared outside the hook (V-C00-001); the hook calls it with `.then` and `.catch` and passes the signal.
-  - Enforced by: LINT (`@venizia/no-async-hook-callback`) in a project that enables `reactHouseConfigs` of `@venizia/dev-configs` 0.5.1-1
+  - Enforced by: LINT (`@venizia/no-async-hook-callback`) in a project that uses the React preset of `bun lint` from `@venizia/dev-configs` 0.5.1-1
 - `V-C00-003` - Use the `Execution` helpers of `@venizia/ignis-helpers/core`, never a hand-rolled one.
-  - Enforced by: LINT (`@venizia/prefer-execution-sleep`; `@venizia/prefer-framework-api` row `promise-race-timeout`, only in a package that depends on `@venizia/ignis`) in a project that enables `houseConfigs` or `reactHouseConfigs` of `@venizia/dev-configs` 0.5.1-1, + SOFT
+  - Enforced by: LINT (`@venizia/prefer-execution-sleep`; `@venizia/prefer-framework-api` row `promise-race-timeout`, only in a package that depends on `@venizia/ignis`) in a project that uses the `bun lint` preset of `@venizia/dev-configs` 0.5.1-1, + SOFT
 - `V-P00-004` - Use the Venizia frameworks fully (extends `V-P00-003`).
   - Enforced by: SOFT - the rules block of AGENTS.md
   - A Venizia project uses IGNIS (server), ARDOR (UI) and VULCAN (tools) fully.
