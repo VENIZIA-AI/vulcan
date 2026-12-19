@@ -50,3 +50,15 @@ test('the walk is sorted, so generated output never depends on the file system o
     }),
   ).toEqual(['alpha.ts', 'beta.ts', 'mid.ts', join('nested', 'a.ts'), 'zeta.ts']);
 });
+
+test('a __tests__ folder is not a subsystem, and a source folder that sits under one still counts its files', () => {
+  const root = join(makeRoot(), '__tests__', 'app');
+
+  mkdirSync(join(root, 'src', '__tests__'), { recursive: true });
+  mkdirSync(join(root, 'src', 'core'), { recursive: true });
+  writeFileSync(join(root, 'src', 'core', 'service.ts'), 'export class RealService {}\n');
+  writeFileSync(join(root, 'src', '__tests__', 'fake.ts'), 'export class FakeService {}\n');
+
+  expect(SourceScanner.listDirs({ dir: join(root, 'src') })).toEqual(['core']);
+  expect(SourceScanner.sourceFiles({ dir: join(root, 'src') })).toHaveLength(1);
+});
