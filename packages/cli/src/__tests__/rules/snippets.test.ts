@@ -95,6 +95,11 @@ const lintOf = (opts: {
   preset: 'base' | 'react';
   extension: 'ts' | 'tsx';
 }): Map<string, string[]> => {
+  // With no file names `bun lint` reads the whole folder: nothing to lint is no run.
+  if (opts.segments.length === 0) {
+    return new Map();
+  }
+
   const files: Record<string, string> = {
     'package.json': PACKAGE_JSON,
     'tsconfig.json': TS_CONFIG,
@@ -128,9 +133,20 @@ const lintOf = (opts: {
     cwd: root,
   });
   const output = run.stdout.toString();
-  const result: { diagnostics: { code: string; filename: string }[] } = JSON.parse(
-    output.slice(output.indexOf('{')),
-  );
+
+  if (!output.includes('{')) {
+    throw new Error(`bun lint printed no report (exit ${run.exitCode}): ${run.stderr.toString()}`);
+  }
+
+  const result: {
+    diagnostics: { code?: string; filename: string }[];
+    number_of_files: number;
+  } = JSON.parse(output.slice(output.indexOf('{')));
+
+  if (result.number_of_files !== names.length) {
+    throw new Error(`bun lint read ${result.number_of_files} of ${names.length} snippet files`);
+  }
+
   const report = new Map<string, string[]>(
     opts.segments.map((segment) => {
       return [segment.name, []];
@@ -143,10 +159,12 @@ const lintOf = (opts: {
         .split('/')
         .pop()
         ?.replace(/\.tsx?$/, '') ?? '';
-    const [, scope = '', name2 = diagnostic.code] = diagnostic.code.match(/^(.+?)\((.+)\)$/) ?? [];
+    // A parse error has no code: it is reported as `parse`, so a broken snippet never reads as clean.
+    const code = diagnostic.code ?? 'parse';
+    const [, scope = '', name2 = code] = code.match(/^(.+?)\((.+)\)$/) ?? [];
     const rule = scope.startsWith('@') ? `${scope}/${name2}` : name2;
 
-    if (HOUSE.has(rule) || rule.startsWith('@venizia/')) {
+    if (rule === 'parse' || HOUSE.has(rule) || rule.startsWith('@venizia/')) {
       report.get(name)?.push(rule);
     }
   }
@@ -171,6 +189,19 @@ const reportOf = (opts: { segments: ISegment[] }): Map<string, string[]> => {
 
 describe('the code of the async rules and guide follows the house rules', () => {
   const report = reportOf({ segments: SEGMENTS });
+
+  test('a snippet that does not parse is reported as parse, never as clean', () => {
+    const broken: ISegment = {
+      file: 'broken.md',
+      name: 'broken-0-0',
+      text: 'export const f = (;\n',
+      isWrong: false,
+      isReviewOnly: false,
+      isReact: false,
+    };
+
+    expect(reportOf({ segments: [broken] }).get(broken.name)).toContain('parse');
+  });
 
   test('there are snippets to check', () => {
     expect(SEGMENTS.length).toBeGreaterThan(20);
