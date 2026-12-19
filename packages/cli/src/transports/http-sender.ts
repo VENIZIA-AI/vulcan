@@ -85,8 +85,7 @@ export class HTTPSender implements IShipSender {
     timeoutMs?: number;
   }): Promise<{ response: Response } | { outcome: TShipOutcome }> {
     const { token, tls } = this.opts;
-    // `minVersion` is not in Bun's type of `fetch`'s `tls`, which takes it; a spread passes the check.
-    const floor = { minVersion: TransportLimits.TLS_FLOOR.NUMBER };
+    const floor = { minVersion: TransportLimits.TLS_FLOOR.NAME };
     let isPinWrong = false;
 
     try {

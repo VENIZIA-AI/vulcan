@@ -35,7 +35,7 @@ bun node_modules/.bin/vulcan project doctor
 `doctor` fails with `[scaffold]` until you describe the project in `.agents/knowledge/index.md` and delete the `vulcan:scaffold` line; it is the first item `init` lists under `left to do`.
 
 > [!NOTE]
-> VULCAN needs Bun 1.4 or newer.
+> VULCAN needs Bun 1.5.0 or newer.
 > It sets up seven coding agents: Claude Code, omp, Codex, Cursor, Copilot (CLI and in VS Code), Antigravity and Pi. Each developer chooses theirs on their own machine ([Coding agents](/references/agents)).
 
 <AtAGlance :items="glance" />

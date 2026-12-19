@@ -37,7 +37,7 @@ export class TransportLimits {
   /** The one name the db of a parent has. */
   static readonly PARENT_DB = 'vulz.db';
   /** The lowest TLS version a shipper speaks, in the two forms Bun takes: `fetch` the number, `node:tls` the name. */
-  static readonly TLS_FLOOR = { NUMBER: 772, NAME: 'TLSv1.3' } as const;
+  static readonly TLS_FLOOR = { NAME: 'TLSv1.3' } as const;
   /** A token shorter than this cannot be cut out of an error text without showing what it is. */
   static readonly MIN_REDACTABLE_TOKEN = 8;
   /** The longest first frame, the one with the token: a server reads no more before it knows the sender. */

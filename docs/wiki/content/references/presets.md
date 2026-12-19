@@ -52,7 +52,7 @@ dist/presets/
 
 The folder is yours to name; the official presets build into `dist/presets/{app,lib}`, and the examples here do the same.
 
-The `typecheck` script is `bun check` (Bun 1.4.4 or later); it reports the same errors as `tsc`. See [bun check](https://bun.com/docs/runtime/check).
+The `typecheck` script is `bun check` (Bun 1.5.0 or later); it reports the same errors as `tsc`. See [bun check](https://bun.com/docs/runtime/check).
 
 Two things matter in a script:
 

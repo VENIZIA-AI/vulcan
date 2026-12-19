@@ -14,7 +14,7 @@ export const checkFiles = (opts: {
     cwd: opts.root,
   });
 
-  return { code: result.exitCode, output: `${result.stdout}${result.stderr}` };
+  return { code: result.exitCode ?? -1, output: `${result.stdout}${result.stderr}` };
 };
 
 /** Every package.json under `root`, sorted and laid out the way bun fmt wants. */
