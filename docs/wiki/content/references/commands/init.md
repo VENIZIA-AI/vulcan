@@ -261,7 +261,7 @@ A preset is a framework's app template, shipped in the framework's npm package (
 Run it where the project folder should go. The project does not exist yet, so call the package by its full name:
 
 ```bash
-bun x @venizia/vulcan project init --preset ignis
+bun x @venizia/vulcan@next project init --preset ignis@next
 ```
 
 A name without a scope means the package `@venizia/<name>`, so `ignis` is `@venizia/ignis`.
@@ -369,7 +369,7 @@ The `.gitignore` it writes holds `node_modules/`, `dist/`, `*.tsbuildinfo`, the 
 Without a terminal (CI, scripts), every name comes from a flag. A missing one is an error that names it. With a published preset the app side is not known yet, so with `--project` given, the first missing flag it names is `--app`. Without `--key`, a note like `project key FRESH, made from the name: ...` is printed before the preset is located; the first sample below shows it:
 
 ```text
-$ bun x @venizia/vulcan project init --preset ignis --project fresh < /dev/null
+$ bun x @venizia/vulcan@next project init --preset ignis@next --project fresh < /dev/null
 project key FRESH, made from the name: flows will be VULZ-FRESH-<number>; to use another, change project.key in the config
 vulcan project init: missing --app (Name of the first app) - names are never chosen for you
 ```
@@ -377,7 +377,7 @@ vulcan project init: missing --app (Name of the first app) - names are never cho
 With a local preset (`file:`) the side is known, so the folder flag is named first:
 
 ```text
-$ bun x @venizia/vulcan project init --preset file:./acme-api --project fresh < /dev/null
+$ bun x @venizia/vulcan@next project init --preset file:./acme-api --project fresh < /dev/null
 project key FRESH, made from the name: flows will be VULZ-FRESH-<number>; to use another, change project.key in the config
 vulcan project init: missing --backend-dir (Backend folder (holds every backend app)) - names are never chosen for you
 ```

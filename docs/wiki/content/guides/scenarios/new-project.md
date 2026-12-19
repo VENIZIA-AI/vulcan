@@ -19,7 +19,7 @@ You need Bun 1.5.0 or newer.
 Run this where the project folder should go:
 
 ```bash
-bun x @venizia/vulcan project init --preset ignis --project my-product --key MYPROD --backend-dir services --app core-api --shared-dir libs
+bun x @venizia/vulcan@next project init --preset ignis@next --project my-product --key MYPROD --backend-dir services --app core-api --shared-dir libs
 ```
 
 `init` writes the files, runs `bun install`, `git init -b develop`, `vulcan project sync` and the preset's checks, and stops at the first step that fails. In a terminal it may also ask for a package scope, a confirmation and your coding agents. Leave out the name flags and it asks for those too.
@@ -37,7 +37,7 @@ Done. Next:
 
 ```bash
 cd my-product
-bun node_modules/.bin/vulcan package add --preset ardor --app web --frontend-dir apps --api core-api
+bun node_modules/.bin/vulcan package add --preset ardor@next --app web --frontend-dir apps --api core-api
 ```
 
 You should see, at the end:

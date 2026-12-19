@@ -24,9 +24,9 @@ The command:
 In a terminal it asks. Without one, the kind and every name come from flags:
 
 ```bash
-bun node_modules/.bin/vulcan package add --preset ignis --app api2
-bun node_modules/.bin/vulcan package add --preset ignis --lib billing
-bun node_modules/.bin/vulcan package add --preset ignis --shared common
+bun node_modules/.bin/vulcan package add --preset ignis@next --app api2
+bun node_modules/.bin/vulcan package add --preset ignis@next --lib billing
+bun node_modules/.bin/vulcan package add --preset ignis@next --shared common
 ```
 
 - `--app` makes a runnable app.
@@ -115,13 +115,13 @@ The output of the install, the lint and the build, and the timings, are cut or d
 Without a terminal, the same run is one command:
 
 ```bash
-bun node_modules/.bin/vulcan package add --preset ardor --app web --frontend-dir apps --api core-api
+bun node_modules/.bin/vulcan package add --preset ardor@next --app web --frontend-dir apps --api core-api
 ```
 
 Without `--api` and `--no-api` it stops at once:
 
 ```text
-$ bun node_modules/.bin/vulcan package add --preset ardor --app web --frontend-dir apps < /dev/null
+$ bun node_modules/.bin/vulcan package add --preset ardor@next --app web --frontend-dir apps < /dev/null
 vulcan package add: missing --api <app> or --no-api
 ```
 
@@ -315,7 +315,7 @@ Four things differ from a library:
 - **The files** come from the preset's shared kind, not its lib kind. They take the tokens `{{project}}`, `{{shared}}` (the folder name, `common`) and `{{package}}` (the npm name).
 - **The folder** is the same one a library uses. It comes from `--dir` or the project's `layout`, never from the preset or the kind, so a library and a shared package sit side by side in one `shared` folder.
 - **The config entry** carries `presetType: "shared"` next to `type: "lib"`; a library carries no `presetType`. The preset's record gains a `shared` summary ([Configuration](/references/configuration/#project-presets)).
-- **No app of the preset is needed.** The command adds no dependency on the preset's package, to the root or to the new package. A project with only frontend apps runs `vulcan package add --preset ignis --shared common` with no IGNIS app and no backend folder; the dependencies it adds are the ones the shared preset file lists.
+- **No app of the preset is needed.** The command adds no dependency on the preset's package, to the root or to the new package. A project with only frontend apps runs `vulcan package add --preset ignis@next --shared common` with no IGNIS app and no backend folder; the dependencies it adds are the ones the shared preset file lists.
 
 :::
 

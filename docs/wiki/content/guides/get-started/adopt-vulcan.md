@@ -169,7 +169,7 @@ Add VULCAN to a repository you already have in one sitting. Five steps, in order
 Every lint configuration builds on `@venizia/dev-configs`, and the `style` check in `vulcan project doctor` requires `@venizia/dev-configs` in `package.json`. Install both packages as dev dependencies, pinned with `--exact` so an upgrade is a step you take:
 
 ```bash
-bun add -d --exact @venizia/vulcan@next @venizia/dev-configs
+bun add -d --exact @venizia/vulcan@next @venizia/dev-configs@next
 ```
 
 **Check:** Open `package.json` and confirm both packages appear under `devDependencies`.

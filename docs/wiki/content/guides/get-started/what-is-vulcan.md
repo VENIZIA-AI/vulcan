@@ -21,13 +21,13 @@ Coding agents start every session with no memory of your rules and project facts
 Install it with four commands:
 
 ```bash
-bun add -d --exact @venizia/vulcan
+bun add -d --exact @venizia/vulcan@next
 bun node_modules/.bin/vulcan project init
 bun node_modules/.bin/vulcan project sync
 bun node_modules/.bin/vulcan project doctor
 ```
 
-- `bun add -d --exact @venizia/vulcan` installs VULCAN as a dev dependency pinned to an exact version.
+- `bun add -d --exact @venizia/vulcan@next` installs VULCAN as a dev dependency pinned to an exact version.
 - `vulcan project init` writes the project layer: the files VULCAN manages for the project, including the config and the knowledge root. Run it where a `package.json` exists. It also installs `@venizia/dev-configs`, the shared style package, as a pinned dev dependency when it is missing ([init reference](/references/commands/init)).
 - `vulcan project sync` writes the files your agents read.
 - `vulcan project doctor` checks the result.
