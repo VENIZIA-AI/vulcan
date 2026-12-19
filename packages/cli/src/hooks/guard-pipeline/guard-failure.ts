@@ -13,6 +13,8 @@ export class GuardFailure {
   static decide(opts: {
     call: TGuardCall | undefined;
     isHeld: boolean;
+    /** The project: with it, `bun install --cwd .agents/guard` is a repair line where the guard runs from that folder. */
+    root?: string | undefined;
     /** Which of the three ways held the asks (`policy.asksNote`); the plain `guard.asks: deny` note when not given. */
     note?: string | undefined;
     why: string;
@@ -20,7 +22,7 @@ export class GuardFailure {
     const { call } = opts;
 
     if (call?.tool === GuardTools.BASH) {
-      return GuardRepair.isRepair({ command: call.command })
+      return GuardRepair.isRepair({ command: call.command, root: opts.root, cwd: call.cwd })
         ? undefined
         : {
             decision: GuardDecisions.DENY,
