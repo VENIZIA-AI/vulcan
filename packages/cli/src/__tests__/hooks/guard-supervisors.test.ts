@@ -90,7 +90,7 @@ describe.each(['antigravity', 'codex'])(
       ['guard.ts crashes', "throw new Error('boom');\n"],
       [
         'guard.ts is killed by a signal',
-        "process.kill(process.pid, 'SIGKILL');\nawait new Promise(() => {});\n",
+        "process.kill(process.pid, 'SIGKILL');\nsetInterval(() => {}, 1000);\n",
       ],
     ];
 
@@ -113,7 +113,7 @@ describe.each(['antigravity', 'codex'])(
       const marker = join(folder, 'pid');
       const script = supervisorWith({
         agent,
-        guard: `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(marker)}, String(process.pid));\nprocess.stdout.write('{"decision":"allow"');\nawait new Promise(() => {});\n`,
+        guard: `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(marker)}, String(process.pid));\nprocess.stdout.write('{"decision":"allow"');\nsetInterval(() => {}, 1000);\n`,
       });
       const text = answer({
         script,

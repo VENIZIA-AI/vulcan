@@ -49,8 +49,9 @@ describe('the pinned key of a udp server', () => {
     expect(ServerKey.isValid({ value: base64(hex) })).toBe(false);
   });
 
-  // Why they are refused: under such a key a signature anyone can write verifies.
-  test.each([...CANONICAL, ...OTHER])('node:crypto takes a forged signature under %s', (hex) => {
+  // Why they are refused: under such a key a signature anyone can write verifies in a runtime that accepts it. Bun 1.5.0 does not;
+  // the key check stays, so it does not depend on the runtime.
+  test.each([...CANONICAL, ...OTHER])('Bun 1.5.0 rejects a forged signature under %s', (hex) => {
     const key = createPublicKey({
       key: { kty: 'OKP', crv: 'Ed25519', x: Buffer.from(hex, 'hex').toString('base64url') },
       format: 'jwk',
@@ -63,7 +64,7 @@ describe('the pinned key of a udp server', () => {
       });
     });
 
-    expect(isForged).toBe(true);
+    expect(isForged).toBe(false);
   });
 
   test('a y of p or more is refused, small order or not', () => {
