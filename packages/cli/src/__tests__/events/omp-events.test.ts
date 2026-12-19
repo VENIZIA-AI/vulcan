@@ -150,6 +150,7 @@ describe('EventInput maps the events of omp 19.0.1 onto the Claude record', () =
 
     expect(parsed).toEqual({
       actor: ACTOR,
+      source: 'omp-hook',
       root: '/work/project',
       input: WireRecord.of({
         hookEventName: 'SessionStart',
@@ -222,6 +223,7 @@ describe('the omp events extension', () => {
     });
 
     expect(start?.actor).toBe(ACTOR);
+    expect(start?.source).toBe('omp-hook');
     expect(start?.summary).toBe(fixture.context.modelId);
   });
 
@@ -492,6 +494,7 @@ describe('EventInput maps omp tool_call records before a write or an edit', () =
 
       expect(parsed).toEqual({
         actor: ACTOR,
+        source: 'omp-hook',
         root: '/work/project',
         input: WireRecord.of({
           hookEventName: 'PreToolUse',
@@ -566,6 +569,12 @@ describe('the omp events extension: tool_call asks the rules hook', () => {
 
     expect(first).toEqual({ block: true, reason: expect.stringContaining('rules search') });
     expect(second).toBeUndefined();
+
+    const shown = EventStore.readAll({ root }).events.find((line) => {
+      return line.type === 'rules-shown';
+    });
+
+    expect(shown?.source).toBe('omp-hook');
   });
 
   test('an edit of a src file is asked too; a read and an input with no string path are not', async () => {

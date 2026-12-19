@@ -3,7 +3,8 @@ import { Fallback } from '../common/fallback.ts';
 import { RecordValue } from '../common/record.ts';
 import { AntigravityTools } from '../hooks/guard-tools.ts';
 import { GuardAgents } from '../hooks/guard-pipeline/common/constants.ts';
-import { ClaudeHookEvents } from './common/index.ts';
+import { ClaudeHookEvents, EventSources } from './common/index.ts';
+import type { TEventSource } from './common/index.ts';
 
 /** What an agent's event is to the events hooks: the Claude-shaped record (or none when there is nothing to log), who wrote it and where its project is. */
 export interface IEventInput {
@@ -13,6 +14,8 @@ export interface IEventInput {
   actor?: string;
   /** The project, when the agent names it (every agent but Claude Code, which sets `CLAUDE_PROJECT_DIR`). */
   root?: string;
+  /** The hook that wrote the line; none for Claude Code, whose lines are `claude-hook`. */
+  source?: TEventSource;
 }
 
 const snake = (name: string): string => {
@@ -90,9 +93,10 @@ export class AntigravityEvent {
         : workspace === ''
           ? opts.hookCwd
           : workspace;
-    const base = {
+    const base: Omit<IEventInput, 'input'> = {
       ...(conversation === '' ? {} : { actor: AntigravityEvent.actorOf({ id: conversation }) }),
       root,
+      source: EventSources.ANTIGRAVITY_HOOK,
     };
     const toolCall = payload.toolCall;
     const call = RecordValue.isRecord(toolCall) ? toolCall : {};
@@ -196,9 +200,10 @@ export class OmpEvent {
     const root = text({ value: payload.root }) || opts.hookCwd;
     const cwd = text({ value: payload.cwd });
     const cwdField = cwd === '' ? {} : { cwd };
-    const base = {
+    const base: Omit<IEventInput, 'input'> = {
       ...(session === '' ? {} : { actor: `omp:${session.slice(0, ACTOR_SHORT)}` }),
       root,
+      source: EventSources.OMP_HOOK,
     };
 
     if (payload.event === 'session_start') {

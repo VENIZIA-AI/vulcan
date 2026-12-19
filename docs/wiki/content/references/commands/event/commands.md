@@ -109,7 +109,7 @@ Exit codes:
 vulcan flow show [<flow id>] [--json] [--events <n>]
 ```
 
-Prints one flow: its title, state and since when, owner, the next step, why, context, the place in the work order, the steps with `[x]` or `[ ]` (checks are not printed), the links, and its newest events (`--events <n>`, default 10). `--json` prints the same as one JSON object. Without an id it takes, in order, the flow of this Claude Code session, the flow the branch names, or the only flow being worked on. It exits `1` when there is no log or when it cannot pick a flow, and `2` for an unknown flow (it lists the nearest ids).
+Prints one flow: its title, state and since when, owner, the next step, why, context, the place in the work order, the steps and the checks with `[x]` or `[ ]`, the links, and its newest events (`--events <n>`, default 10). `--json` prints the same as one JSON object. Without an id it takes, in order, the flow of this Claude Code session, the flow the branch names, or the only flow being worked on. It exits `1` when there is no log or when it cannot pick a flow, and `2` for an unknown flow (it lists the nearest ids).
 
 ```text
 $ bun node_modules/.bin/vulcan flow show VULZ-ACME-1

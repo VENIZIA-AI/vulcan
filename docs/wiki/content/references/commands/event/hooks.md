@@ -209,7 +209,7 @@ A label that a person or an agent writes should not contain a secret in the firs
 | Codex, pi | No event hook is written (for pi the events were not probed) | Everything; report with `vulcan event add` |
 | Cursor, Copilot | No hook file of their own; they may read `.claude/settings.json` when Claude Code is chosen too (not verified live) | The rest; report with `vulcan event add` |
 
-Every line these hooks write is stored with `source` `claude-hook`, whichever agent wrote it, so a board shows it as Claude Code. The actor on Antigravity is `antigravity:` and the start of the conversation id; on omp it is `omp:` and the first 8 characters of the session id. `sync` writes the omp and Antigravity hook files when you chose the agent and `board.events.hooks.use` is on, and takes them back when it is off. How each host runs them is on [Hooks on other agents](/references/hooks/other-agents).
+Each line is stored with the `source` of its own hook (`claude-hook`, `antigravity-hook` or `omp-hook`); a line that an omp or Antigravity hook wrote in an earlier release says `claude-hook`. The actor on Antigravity is `antigravity:` and the start of the conversation id; on omp it is `omp:` and the first 8 characters of the session id. `sync` writes the omp and Antigravity hook files when you chose the agent and `board.events.hooks.use` is on, and takes them back when it is off. How each host runs them is on [Hooks on other agents](/references/hooks/other-agents).
 
 ## See also
 
