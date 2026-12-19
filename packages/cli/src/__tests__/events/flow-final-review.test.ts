@@ -87,7 +87,7 @@ const guard = (root: string): string[] => {
   return FlowGuard.inspect({
     root,
     command: 'git commit -m x',
-    cwd: '/',
+    cwd: root,
     sessionId: SESSION,
     env: { VULCAN_ACTOR: 'a' },
     isOver: FlowState.isOver,
