@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 import { OkfProject } from '../project/index.ts';
 import { SourceScanner } from '../source/index.ts';
 import { OkfFrontmatter } from '../spec/frontmatter.ts';
@@ -33,10 +33,6 @@ const contentsTargets = (opts: { skip: Set<string> }): string[] => {
   ];
 };
 
-const shown = (opts: { file: string }): string => {
-  return relative(OkfProject.read().root, opts.file);
-};
-
 export class ContentsFiles {
   /** Every agent-read file whose contents list is missing or stale - `check --strict` fails on them. */
   static collectProblems(opts: { skip: Set<string> }): string[] {
@@ -47,7 +43,7 @@ export class ContentsFiles {
         return ContentsList.withContents({ text }) !== text;
       })
       .map((file) => {
-        return `contents: ${shown({ file })} has no fresh contents list - run \`vulcan okf gen\``;
+        return `contents: ${SourceScanner.repoRelative({ path: file })} has no fresh contents list - run \`vulcan okf gen\``;
       });
   }
 
@@ -63,7 +59,7 @@ export class ContentsFiles {
 
       writeFileSync(file, next);
 
-      return [shown({ file })];
+      return [SourceScanner.repoRelative({ path: file })];
     });
   }
 }

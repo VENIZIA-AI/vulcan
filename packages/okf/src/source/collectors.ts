@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { isAbsolute, join, relative } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { VulcanError } from '../common/error.ts';
 import { RecordValue } from '../common/record.ts';
 import { OkfProject } from '../project/index.ts';
@@ -185,9 +185,6 @@ export class SourceCollector {
       }
 
       const subsystems = SourceScanner.listDirs({ dir: src })
-        .filter((name) => {
-          return name !== '__tests__';
-        })
         .map((name) => {
           return {
             name,
@@ -203,10 +200,8 @@ export class SourceCollector {
 
       out.push({
         pkg,
-        // Relative to src/: a project that itself sits under a __tests__ directory still counts its files.
-        total: SourceScanner.sourceFiles({ dir: src }).filter((file) => {
-          return !`/${relative(src, file)}`.includes('/__tests__/');
-        }).length,
+        // The walk prunes `__tests__` below src/, so a project that itself sits under one still counts its files.
+        total: SourceScanner.sourceFiles({ dir: src }).length,
         subsystems,
       });
     }
