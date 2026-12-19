@@ -1,9 +1,8 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ContentsList } from '@venizia/vulcan-okf';
+import { BunFormatter, ContentsList } from '@venizia/vulcan-okf';
 import { RulesBlock } from '../../agents/index.ts';
-import { BunFormatter } from '../../common/index.ts';
 import { DoctorRunner } from '../../doctor/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';

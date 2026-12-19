@@ -21,7 +21,7 @@ export class ClosingWrites {
     ProjectFile.write({
       root,
       path: 'package.json',
-      content: ManifestJSON.render({ value: opts.manifest }),
+      content: ManifestJSON.render({ value: opts.manifest, root }),
     });
     ProjectFile.write({ root, ...opts.config });
     ProjectFile.write({

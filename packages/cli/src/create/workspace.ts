@@ -34,8 +34,11 @@ export class WorkspaceManifest {
     workspaces: string[];
     catalog: Record<string, string>;
     vulcanVersion: string;
+    /** The project root: its `fmt.toml` sets the format of the file. */
+    root: string;
   }): string {
     return ManifestJSON.render({
+      root: opts.root,
       value: {
         name: opts.project,
         private: true,
@@ -172,8 +175,11 @@ export class WorkspaceManifest {
     name?: string;
     preset: IPreset;
     presetPackage: { name: string; version: string };
+    /** The project root: its `fmt.toml` sets the format of the file. */
+    root: string;
   }): string {
     return ManifestJSON.render({
+      root: opts.root,
       value: {
         name: opts.name ?? opts.app,
         version: '0.0.0',
@@ -197,6 +203,8 @@ export class WorkspaceManifest {
   /** A library's package.json: generated fields first, then what the lib preset passes through. */
   static renderLib(opts: {
     name: string;
+    /** The project root: its `fmt.toml` sets the format of the file. */
+    root: string;
     lib: {
       scripts: Record<string, string>;
       dependencies: Record<string, string>;
@@ -214,6 +222,7 @@ export class WorkspaceManifest {
     };
 
     return ManifestJSON.render({
+      root: opts.root,
       value: {
         name: opts.name,
         version: '0.0.0',

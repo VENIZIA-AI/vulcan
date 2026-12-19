@@ -98,6 +98,12 @@ const writeMonorepo = (opts: {
     [packageName]: spec.packageName === undefined ? spec.range : packageVersion,
   };
 
+  // First: every file formatted after it is formatted by these settings.
+  ProjectFile.write({
+    root,
+    path: ProjectLayout.FORMAT_CONFIG,
+    content: ProjectScaffold.renderTemplate({ template: 'fmt.toml', name: project }),
+  });
   ProjectFile.write({
     root,
     path: 'package.json',
@@ -106,6 +112,7 @@ const writeMonorepo = (opts: {
       workspaces: [`${folder}/*`, ...(shared === '' ? [] : [`${shared}/*`])],
       catalog,
       vulcanVersion: VULCAN_VERSION,
+      root,
     }),
   });
   ProjectFile.write({
@@ -116,11 +123,6 @@ const writeMonorepo = (opts: {
   ProjectFile.write({ root, path: 'README.md', content: `# ${project}\n` });
   ProjectFile.write({ root, path: '.dockerignore', content: Dockerignore.render() });
   ProjectFile.write({ root, path: 'bunfig.toml', content: Bunfig.render() });
-  ProjectFile.write({
-    root,
-    path: ProjectLayout.FORMAT_CONFIG,
-    content: ProjectScaffold.renderTemplate({ template: 'fmt.toml', name: project }),
-  });
 
   if (shared !== '') {
     ProjectFile.write({ root, path: `${shared}/.gitkeep`, content: '' });
@@ -152,6 +154,7 @@ const writeMonorepo = (opts: {
       name: packageOfApp,
       preset,
       presetPackage: { name: packageName, version: packageVersion },
+      root,
     }),
   });
 

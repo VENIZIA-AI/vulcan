@@ -48,6 +48,9 @@ const projectModule = (opts: { project: string; key: string; block: IAppsBlock }
 };
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
+// A folder with no fmt.toml: the formatter falls back to Bun's own settings.
+const NO_FORMAT_CONFIG = import.meta.dir;
+
 afterEach(() => {
   stderr.restore();
 });
@@ -60,6 +63,7 @@ describe('workspace planners', () => {
         workspaces: ['services/*', 'libs/*'],
         catalog: { hono: '^4' },
         vulcanVersion: '0.3.0',
+        root: NO_FORMAT_CONFIG,
       }),
     );
 
@@ -302,6 +306,7 @@ describe('workspace planners', () => {
         app: 'core-api',
         preset: PRESET,
         presetPackage: { name: '@venizia/widget', version: '0.2.2' },
+        root: NO_FORMAT_CONFIG,
       }),
     );
 
@@ -633,6 +638,7 @@ describe('rendered manifests are sorted the way bun fmt wants', () => {
       workspaces: ['services/*', 'libs/*'],
       catalog: { zod: '^4', hono: '^4' },
       vulcanVersion: '0.3.0',
+      root: NO_FORMAT_CONFIG,
     });
 
     expect(accepted({ text }).code, accepted({ text }).output).toBe(0);
@@ -643,13 +649,14 @@ describe('rendered manifests are sorted the way bun fmt wants', () => {
       app: 'core-api',
       preset: { ...PRESET, urls: ['http://localhost:3000'], imports: { '#/*': './src/*' } },
       presetPackage: { name: '@fixture/backend', version: '1.0.0' },
+      root: NO_FORMAT_CONFIG,
     });
 
     expect(accepted({ text }).code, accepted({ text }).output).toBe(0);
   });
 
   test('a library manifest, whatever order the lib preset passes its fields in', () => {
-    const text = WorkspaceManifest.renderLib(LIB);
+    const text = WorkspaceManifest.renderLib({ ...LIB, root: NO_FORMAT_CONFIG });
 
     expect(Object.keys(JSON.parse(text))[0]).toBe('name');
     expect(accepted({ text }).code, accepted({ text }).output).toBe(0);

@@ -463,6 +463,7 @@ export class AppScaffold {
         name: packageOfApp,
         preset,
         presetPackage: { name: packageName, version: packageVersion },
+        root: cwd,
       }),
     });
 

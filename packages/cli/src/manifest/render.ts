@@ -3,7 +3,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { ProviderTypes } from '../board/common/constants.ts';
 import { EventLimitsConfig } from '../config/sections/events/limits.ts';
-import { BunFormatter, EnvVariables } from '../common/index.ts';
+import { BunFormatter } from '@venizia/vulcan-okf';
+import { EnvVariables } from '../common/index.ts';
 import { AgentSignaturePolicies } from '../commit/common/index.ts';
 import { ProjectPackages } from '../config/index.ts';
 import { ConfigImports } from '../config/imports.ts';
@@ -291,6 +292,7 @@ export class ProjectManifest {
     return BunFormatter.format({
       text: `${JSON.stringify(ProjectManifest.build(opts), null, 2)}\n`,
       file: ManifestConstants.FILE,
+      root: opts.root,
     });
   }
 
@@ -321,6 +323,7 @@ export class ProjectManifest {
     return BunFormatter.format({
       text: `${JSON.stringify(descriptor, null, 2)}\n`,
       file: ManifestConstants.DESCRIPTOR_FILE,
+      root: opts.root,
     });
   }
 
