@@ -73,6 +73,8 @@ Every folder of `local/` has a lifetime. `vulcan project clean` has a flag for e
 | `reports/` | by `sync` | You delete it | `vulcan project clean --reports` |
 | `prototypes/` | by `sync` | You delete it | `vulcan project clean --prototypes` |
 | `profile.json` | by `vulcan profile` | `vulcan project clean --profile` resets your answers (address, language, tone, habits); the file stays | `vulcan project clean --profile` |
+| `vulcan.manifest.json` | by `sync` | Keep it: until the next `sync` the guards deny asks and outside writes, and that `sync` lists no changed rules | No `clean` flag names it |
+| `auto-clean.json` | by the automatic clean, once a day | You delete it; the clean runs again at the next session start | No `clean` flag names it |
 | `agents/` | on first write | You delete it | No `clean` flag names it |
 | `events/` | on the first flow | You delete the day files (`*.jsonl`) after `vulcan project sync`; the clean never touches the folder, and `.flow-ids/` stays | none: delete the day files yourself |
 | `vulz.db` | on first write | The automatic clean removes rows past its limits | `vulcan project clean --events` (rows past the limits) |
