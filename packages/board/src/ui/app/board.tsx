@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
-  StorageCodecs,
+  StorageCodec,
   useCopyToClipboard,
   useDocumentTitle,
   useDocumentVisibility,
@@ -26,9 +26,9 @@ import { useAttention } from './attention.ts';
 import { useLive, useNow } from './hooks.ts';
 import { BoardSnapshot } from './snapshot.ts';
 
-const SWITCH_CODEC = StorageCodecs.text({ allowed: ['on', 'off'] });
+const SWITCH_CODEC = StorageCodec.text({ allowed: ['on', 'off'] });
 
-const TAB_CODEC = StorageCodecs.text({ allowed: BoardTabs.values() });
+const TAB_CODEC = StorageCodec.text({ allowed: BoardTabs.values() });
 
 const TYPING = 'input,textarea,select,[contenteditable="true"]';
 
