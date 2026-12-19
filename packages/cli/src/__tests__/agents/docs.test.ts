@@ -48,7 +48,7 @@ describe('references/agents.md follows base/agents.json', () => {
 
       if (entry.guards === null) {
         expect(row).toContain(
-          entry.id === 'claude' ? 'hooks in `.claude/settings.json`' : 'not yet',
+          entry.id === 'claude' ? 'hooks in `.claude/settings.json`' : '`sync` writes nothing',
         );
       } else {
         expect(row).toContain(`\`${entry.guards.path}\``);
