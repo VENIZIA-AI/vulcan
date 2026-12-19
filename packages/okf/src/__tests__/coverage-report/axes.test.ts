@@ -57,13 +57,15 @@ test('an axis whose path matches nothing is a problem naming it, and the other a
   });
 });
 
-test('okf coverage itself still fails on an axis that matches nothing', () => {
+test('okf coverage itself still fails on an axis that matches nothing', async () => {
   useProjectConfig({
     root: ROOT,
     config: { okf: { coverage: [{ name: 'apps', path: 'apps/*' }] } },
   });
 
-  expect(coverage()).rejects.toThrow("okf: coverage: axis 'apps' (apps/*) matches no directory");
+  await expect(coverage()).rejects.toThrow(
+    "okf: coverage: axis 'apps' (apps/*) matches no directory",
+  );
 });
 
 test('an axis exclude drops the directories its globs match, by path from the root', () => {

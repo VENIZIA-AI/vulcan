@@ -9,7 +9,7 @@ Goal: rules, guards, skills and atlas in a repository you already have.
 
 ## What you need
 
-- Bun 1.4 or newer
+- Bun 1.5.0 or newer
 - A `package.json` at the root. `bun init` writes one.
 
 > [!NOTE]

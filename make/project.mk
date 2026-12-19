@@ -18,7 +18,7 @@ BIN := $(CURDIR)/node_modules/.bin
 export NODE_COMPILE_CACHE ?= $(abspath $(CURDIR)/../../.agents/local/cache/node-compile)
 TSC := $(BIN)/tsc
 
-# Type-checking and formatting run through Bun (>= 1.4.4): `bun check` reports what tsc reports (tsc
+# Type-checking and formatting run through Bun (>= 1.5.0): `bun check` reports what tsc reports (tsc
 # stays only where it emits), `bun fmt` formats with the [fmt] section of the root bunfig.toml.
 TYPECHECK := bun check --no-pretty
 

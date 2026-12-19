@@ -79,3 +79,15 @@ quantities-board:
     steps:
       - 'Pin the earlier `@venizia/vulcan` and `@venizia/vulcan-board`, write `maxAgeDays`, `maxBytes` and `quotaBytes` back into `ingest.json`, and downgrade every client with the server.'
   data: 'None. The server config file is read at start; the database is unchanged.'
+
+bun-1-5-0:
+  symbols:
+    - TransportLimits.TLS_FLOOR
+  upgrade:
+    steps:
+      - 'Install Bun 1.5.0 or newer (`bun upgrade`), set it in `.bun-version` and in the Bun version of your CI, and run `bun install`.'
+      - 'If you read `TransportLimits.TLS_FLOOR.NUMBER` of `@venizia/vulcan/ingest`, read `TransportLimits.TLS_FLOOR.NAME` (`TLSv1.3`) instead.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan` packages; they run on Bun 1.4.4 or newer. Read `TLS_FLOOR.NUMBER` (772) again where you used it.'
+  data: 'None.'

@@ -30,7 +30,7 @@ export const HOME: THomeContent = {
   id: 'vulcan',
   name: 'VULCAN',
   version: VERSION,
-  eyebrow: `VULCAN ${VERSION} · MIT · Bun 1.4.4+`,
+  eyebrow: `VULCAN ${VERSION} · MIT · Bun 1.5.0+`,
   title: [['Guide your coding agents.'], 'VULCAN forges the contract.'],
   lede: 'One config gives every agent in the repository the same rules, skills and project knowledge, and its guards stop a force-push to main.',
   ledeNote:

@@ -85,8 +85,6 @@ export class HTTPSender implements IShipSender {
     timeoutMs?: number;
   }): Promise<{ response: Response } | { outcome: TShipOutcome }> {
     const { token, tls } = this.opts;
-    // `minVersion` is not in Bun's type of `fetch`'s `tls`, which takes it; a spread passes the check.
-    const floor = { minVersion: TransportLimits.TLS_FLOOR.NUMBER };
     let isPinWrong = false;
 
     try {
@@ -101,7 +99,6 @@ export class HTTPSender implements IShipSender {
         redirect: 'error',
         signal: AbortSignal.timeout(opts.timeoutMs ?? this.opts.timeoutMs),
         tls: {
-          ...floor,
           ...ServerPins.options({
             tls,
             onMismatch: () => {

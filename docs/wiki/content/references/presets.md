@@ -28,7 +28,7 @@ The second is that `preset.json`, with the files it copies next to it:
   "summary": "A small HTTP API on Bun with one route.",
   "devPort": 3000,
   "dependencies": { "hono": "^4.13.13" },
-  "devDependencies": { "@types/bun": "^1.4.1", "@venizia/dev-configs": "^0.3.4", "typescript": "^6.0.3" },
+  "devDependencies": { "@types/bun": "^1.5.0", "@venizia/dev-configs": "^0.3.4", "typescript": "^6.0.3" },
   "scripts": { "server:dev": "bun run src/index.ts", "typecheck": "bun check", "test": "bun test" },
   "checks": ["typecheck", "test"],
   "urls": ["/api/hello"],
@@ -52,7 +52,7 @@ dist/presets/
 
 The folder is yours to name; the official presets build into `dist/presets/{app,lib}`, and the examples here do the same.
 
-The `typecheck` script is `bun check` (Bun 1.4.4 or later); it reports the same errors as `tsc`. See [bun check](https://bun.com/docs/runtime/check).
+The `typecheck` script is `bun check` (Bun 1.5.0 or later); it reports the same errors as `tsc`. See [bun check](https://bun.com/docs/runtime/check).
 
 Two things matter in a script:
 

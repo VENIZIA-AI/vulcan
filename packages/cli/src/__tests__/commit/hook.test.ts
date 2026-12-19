@@ -346,7 +346,7 @@ describe('the hook script', () => {
     });
 
     return {
-      code: result.exitCode,
+      code: result.exitCode ?? -1,
       stderr: result.stderr.toString(),
       calls: existsSync(calls) ? readFileSync(calls, 'utf8') : '',
     };

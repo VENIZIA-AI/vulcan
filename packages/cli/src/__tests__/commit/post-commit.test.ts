@@ -138,7 +138,7 @@ const tryGit = (opts: {
   });
 
   return {
-    code: result.exitCode,
+    code: result.exitCode ?? -1,
     stderr: result.stderr.toString(),
     stdout: result.stdout.toString(),
   };
