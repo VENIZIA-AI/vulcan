@@ -311,7 +311,7 @@ Write the version your preset was made for, and raise it only when you use a new
 Point `--preset` at the package folder with `file:`. The path resolves against the current directory.
 
 ```bash
-bun x @venizia/vulcan project init --preset file:../acme-api --project demo --backend-dir services --app core-api
+bun x @venizia/vulcan@next project init --preset file:../acme-api --project demo --backend-dir services --app core-api
 ```
 
 With `file:`, the preset package itself is written to the catalog as `file:<absolute path>`, so the generated app installs from your folder.

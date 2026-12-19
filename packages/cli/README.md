@@ -3,7 +3,7 @@
 One setup, one workflow and one coding style for every VENIZIA project. Bun-only.
 
 ```bash
-bun add -d --exact @venizia/vulcan @venizia/dev-configs
+bun add -d --exact @venizia/vulcan@next @venizia/dev-configs@next
 bun node_modules/.bin/vulcan project init
 bun node_modules/.bin/vulcan project sync
 bun node_modules/.bin/vulcan project doctor
