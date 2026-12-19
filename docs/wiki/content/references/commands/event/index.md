@@ -32,7 +32,7 @@ export default {
 };
 ```
 
-Without the key nothing is installed and nothing is written by itself. `sync` installs the hooks for Claude Code, and for omp and Antigravity when you chose them. The [config reference](/references/configuration/#board-events) lists every key.
+Without the key nothing is installed and nothing is written by itself. `sync` installs the hooks for Claude Code, and for omp and Antigravity when you chose them. The [config reference](/references/configuration/board#board-events) lists every key.
 
 ## The log
 
@@ -122,9 +122,9 @@ Some rows are never removed:
 
 The row that finished or dropped a flow stays for good, so a line that arrives late cannot make the flow open again. A flow counts under every id it had.
 
-These rows do not count against `maxSize`: the limit bounds the rest, so the file can be larger than `maxSize` by what they hold, and [events-size](/references/commands/doctor#events-size) says when they alone pass it. A size cut counts each row at its share of the file, indexes included, so one run can end a little over `maxSize` (more on a database of under a few MB), and later runs take the rest. Rows go in chunks of at most 500 rows or 2 MB, then the file is shrunk.
+These rows do not count against `maxSize`: the limit bounds the rest, so the file can be larger than `maxSize` by what they hold, and [events-size](/references/commands/doctor/runtime-checks#events-size) says when they alone pass it. A size cut counts each row at its share of the file, indexes included, so one run can end a little over `maxSize` (more on a database of under a few MB), and later runs take the rest. Rows go in chunks of at most 500 rows or 2 MB, then the file is shrunk.
 
-When the database holds more than twice `maxSize`, the cap is marked active and `vulcan project doctor` warns ([events-size](/references/commands/doctor#events-size)); a damaged or newer file fails [events-store](/references/commands/doctor#events-store). The `maxSize` of an [ingest server](/references/commands/board#run-an-ingest-server) is a different limit: it bounds the bytes of the lines it takes in.
+When the database holds more than twice `maxSize`, the cap is marked active and `vulcan project doctor` warns ([events-size](/references/commands/doctor/runtime-checks#events-size)); a damaged or newer file fails [events-store](/references/commands/doctor/runtime-checks#events-store). The `maxSize` of an [ingest server](/references/commands/board#run-an-ingest-server) is a different limit: it bounds the bytes of the lines it takes in.
 
 The removal happens in the [automatic clean](/guides/core-concepts/the-agents-folder#the-automatic-clean) at session start, and in `vulcan project clean --events`.
 
@@ -146,14 +146,14 @@ The database refuses a line that breaks these, or is over 64 KB. Do not insert `
 
 The day files do double duty once. `vulcan project sync` reads them, and the claims in `.flow-ids/`, to make the flow counter in `vulz.db`, so a new flow never gets a number an old flow had. After `sync` has run on this version you may delete the day files (`*.jsonl`). Keep `.flow-ids/`: new flows still write their claim there. Deleting the day files before `sync` restarts the numbers at 1. A project that used `board.events.dir` copies `<dir>/.flow-ids` into `.agents/local/events/` before it removes that key.
 
-The keys are in the [config reference](/references/configuration/#board-events).
+The keys are in the [config reference](/references/configuration/board#board-events).
 
 ## See also
 
 - [Event commands](/references/commands/event/commands) and [Event hooks](/references/commands/event/hooks)
 - [vulcan board show](/references/commands/board): one HTML page of the flows in this log
-- [Configuration](/references/configuration/#board-events): the `events` key
+- [Configuration](/references/configuration/board#board-events): the `events` key
 - [The .agents folder](/guides/core-concepts/the-agents-folder): where the log sits and when it goes
 - [vulcan project clean](/references/commands/clean): `--events` removes the log
 - [vulcan project sync](/references/commands/sync#the-event-hooks): when the hooks are written
-- [vulcan project doctor](/references/commands/doctor#events-store): the database check
+- [vulcan project doctor](/references/commands/doctor/runtime-checks#events-store): the database check

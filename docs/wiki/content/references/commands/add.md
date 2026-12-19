@@ -314,7 +314,7 @@ Four things differ from a library:
 
 - **The files** come from the preset's shared kind, not its lib kind. They take the tokens `{{project}}`, `{{shared}}` (the folder name, `common`) and `{{package}}` (the npm name).
 - **The folder** is the same one a library uses. It comes from `--dir` or the project's `layout`, never from the preset or the kind, so a library and a shared package sit side by side in one `shared` folder.
-- **The config entry** carries `presetType: "shared"` next to `type: "lib"`; a library carries no `presetType`. The preset's record gains a `shared` summary ([Configuration](/references/configuration/#project-presets)).
+- **The config entry** carries `presetType: "shared"` next to `type: "lib"`; a library carries no `presetType`. The preset's record gains a `shared` summary ([Configuration](/references/configuration/project#project-presets)).
 - **No app of the preset is needed.** The command adds no dependency on the preset's package, to the root or to the new package. A project with only frontend apps runs `vulcan package add --preset ignis@next --shared common` with no IGNIS app and no backend folder; the dependencies it adds are the ones the shared preset file lists.
 
 :::
@@ -363,7 +363,7 @@ A preset's side is known then only from the flags: `--frontend-dir`, `--api` or 
 
 ## The folder
 
-The preset says whether it is a backend or a frontend, and the app goes in one of that side's folders in `.configs/vulcan.config.mts`. A folder is a path of 1 to 4 segments (`--frontend-dir frontends/guests`; see [the `layout` key](/references/configuration/#project-layout)).
+The preset says whether it is a backend or a frontend, and the app goes in one of that side's folders in `.configs/vulcan.config.mts`. A folder is a path of 1 to 4 segments (`--frontend-dir frontends/guests`; see [the `layout` key](/references/configuration/project#project-layout)).
 
 - One folder listed: it is the folder. Another valid folder given with the flag is added to the list (the string becomes a list) and the confirmation says so.
 - Several folders listed: pick one with the flag, or in a terminal from a menu. Without a terminal and without the flag, `add` refuses and lists them.
@@ -462,4 +462,4 @@ The preset itself can also be refused; those messages are listed under [`vulcan 
 - [`vulcan package diff`](/references/commands/preset): what a preset changed since `add` copied it
 - [`vulcan project init`](/references/commands/init)
 - [Presets](/references/presets)
-- [The `layout` key](/references/configuration/)
+- [The `layout` key](/references/configuration/project#project-layout)

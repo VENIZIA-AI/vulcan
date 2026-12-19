@@ -111,4 +111,4 @@ You can add rule IDs with the `agent.digest.oftenDropped` configuration key. The
 
 - [Hooks and guards](/guides/core-concepts/hooks-and-guards)
 - [Rules reference](/references/rules)
-- [Configuration: agent.rules](/references/configuration/#agent-rules)
+- [Configuration: agent.rules](/references/configuration/agent#agent-rules)

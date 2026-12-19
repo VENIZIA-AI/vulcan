@@ -90,7 +90,7 @@ $ bun node_modules/.bin/vulcan config format --check
 the order: name, rules, packages, atlas, remove
 ```
 
-`vulcan project doctor` notes the same as [`config-order`](/references/commands/doctor#config-order).
+`vulcan project doctor` notes the same as [`config-order`](/references/commands/doctor/project-checks#config-order).
 
 A writing run that moved keys prints `moved <keys>; the order: <keys>`.
 

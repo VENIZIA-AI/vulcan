@@ -55,11 +55,23 @@ const referencesSidebar: DefaultTheme.SidebarItem[] = [
     text: 'References',
     items: [
       { text: 'Overview', link: '/references/' },
-      { text: 'vulcan.config', link: '/references/configuration/' },
       { text: 'Presets', link: '/references/presets' },
       { text: 'Interactive prompts', link: '/references/prompts' },
       { text: 'Coding agents', link: '/references/agents' },
       { text: 'Shipped skills', link: '/references/skills' },
+    ],
+  },
+  {
+    text: 'Configuration',
+    items: [
+      { text: 'Overview', link: '/references/configuration/' },
+      { text: 'project', link: '/references/configuration/project' },
+      { text: 'agent', link: '/references/configuration/agent' },
+      { text: 'guard', link: '/references/configuration/guard' },
+      { text: 'board', link: '/references/configuration/board' },
+      { text: 'knowledge', link: '/references/configuration/knowledge' },
+      { text: 'check', link: '/references/configuration/check' },
+      { text: 'common', link: '/references/configuration/common' },
     ],
   },
   {
@@ -74,6 +86,12 @@ const referencesSidebar: DefaultTheme.SidebarItem[] = [
       { text: 'make targets', link: '/references/commands/make-targets' },
       { text: 'agents', link: '/references/commands/agents' },
       { text: 'doctor', link: '/references/commands/doctor' },
+      { text: 'doctor project checks', link: '/references/commands/doctor/project-checks' },
+      { text: 'doctor runtime checks', link: '/references/commands/doctor/runtime-checks' },
+      {
+        text: 'doctor repo hygiene checks',
+        link: '/references/commands/doctor/repo-hygiene-checks',
+      },
       { text: 'commit-check', link: '/references/commands/commit-check' },
       { text: 'event', link: '/references/commands/event' },
       { text: 'event commands', link: '/references/commands/event/commands' },

@@ -53,7 +53,7 @@ $ echo '{"tool_name":"Bash","tool_input":{"command":"kubectl apply -f deploy.yam
 
 The output is shortened with `...`. The guard matched rule V-W01-002 and returned an ask decision. The second pair of keys repeats the first for Copilot.
 
-When Claude Code shows you the ask, you decide whether to allow the run. In an auto mode an ask can be approved with no person answering. Set [`guard.asks: 'deny'`](/references/configuration/#guard-asks) and run `vulcan project sync` to make the guard refuse instead. The guards are not a sandbox.
+When Claude Code shows you the ask, you decide whether to allow the run. In an auto mode an ask can be approved with no person answering. Set [`guard.asks: 'deny'`](/references/configuration/guard#guard-asks) and run `vulcan project sync` to make the guard refuse instead. The guards are not a sandbox.
 
 To test a database write, run the guard against a SQL statement:
 

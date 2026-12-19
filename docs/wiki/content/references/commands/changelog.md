@@ -50,7 +50,7 @@ The files are in `knowledge.changelogs`. With no such folder the check has nothi
 
 ### Dated entries
 
-A dated entry is a file named `YYYY-MM-DD-<slug>.md`. What the check reads depends on [`knowledge.migrationFrom`](/references/configuration/#knowledge):
+A dated entry is a file named `YYYY-MM-DD-<slug>.md`. What the check reads depends on [`knowledge.migrationFrom`](/references/configuration/knowledge#knowledge):
 
 - A date: entries dated on or after it are read, and older ones are never read. For the entries that get read:
   - the frontmatter has to be valid;
@@ -164,4 +164,4 @@ Each `check` problem is `<file>: <message>`; `file` is the name in the changelog
 - [Migrate between releases](/guides/core-concepts/migrate-between-releases): how the version folders and their blocks reach an app, and the rule for prereleases.
 - [`vulcan migrate`](/references/commands/migrate): reads the same blocks to plan an upgrade.
 - [atlas tools](/references/atlas/tools): `changelog:<version>#<item-id>` ids and the `changes` tool.
-- [Configuration](/references/configuration/#knowledge): `knowledge.changelogs`, `knowledge.migrationFrom` and `knowledge.datedUntil`.
+- [Configuration](/references/configuration/knowledge#knowledge): `knowledge.changelogs`, `knowledge.migrationFrom` and `knowledge.datedUntil`.
