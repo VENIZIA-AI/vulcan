@@ -5,18 +5,18 @@ description: What the event hooks of Claude Code, Antigravity and omp log, whose
 
 # Event hooks
 
-With `board.events.hooks.use` on, `vulcan project sync` installs hooks for Claude Code that write lines to the [agent event log](/references/commands/event); omp and Antigravity get a smaller set ([Other agents](#other-agents)). A hook never blocks the agent: it exits `0` and prints nothing on stdout, except the two that add context ([the prompt line](#the-prompt-line) and [the Stop hook](#the-stop-hook)). Any agent can also report through [`vulcan event add`](/references/commands/event/commands).
+With `board.events.hooks.use` on, `vulcan project sync` installs hooks for Claude Code that write lines to the [agent event log](/references/commands/event/); omp and Antigravity get a smaller set ([Other agents](#other-agents)). A hook does not block the agent: it exits `0` and prints nothing on stdout, except the two that add context ([the prompt line](#the-prompt-line) and [the Stop hook](#the-stop-hook)). One exception: on omp, the rules hook blocks the first write or edit of a kind of file in a session once, so the model sees the rules lookup before it edits. Any agent can also report through [`vulcan event add`](/references/commands/event/commands).
 
 ## What the Claude Code hooks log
 
-`sync` installs the hooks for `SessionStart`, `SubagentStart`, `SubagentStop`, `Stop`, `UserPromptSubmit`, `PreToolUse` (only the file-edit tools: the rules lookup, which logs one `rules-shown` line) and `PostToolUse` (only the `SendMessage` and `Bash` tools and the file-edit tools `Write`, `Edit`, `MultiEdit` and `NotebookEdit`). The event hook reads the payload and writes the line of its event; on `SubagentStop` it also records the subagent's tokens as `usage` lines. The `Stop` hook records the tokens and may [remind the session](#the-stop-hook). The `UserPromptSubmit` and `SessionStart` hooks add [the prompt line](#the-prompt-line).
+`sync` installs the hooks for `SessionStart`, `SubagentStart`, `SubagentStop`, `Stop`, `UserPromptSubmit`, `PreToolUse` (only the file-edit tools: the rules lookup, which logs one [`rules-shown`](/references/hooks/other-agents#the-events-on-omp) line) and `PostToolUse` (only the `SendMessage` and `Bash` tools and the file-edit tools `Write`, `Edit`, `MultiEdit` and `NotebookEdit`). The event hook reads the payload and writes the line of its event; on `SubagentStop` it also records the subagent's tokens as `usage` lines. The `Stop` hook records the tokens and may [remind the session](#the-stop-hook). The `UserPromptSubmit` and `SessionStart` hooks add [the prompt line](#the-prompt-line).
 
 | Claude Code event | Logged as | Summary | Read from the payload |
 |---|---|---|---|
 | `SessionStart` | `session-start` | the `source` and the `model`; the model is also stored in `model` | `source`, `model` |
 | `SubagentStart` | `subagent-start` | the `agent_type` and the `agent_id` | `agent_type`, `agent_id` |
 | `SubagentStop` | `subagent-stop`, and a `usage` line for its tokens | the `agent_type` and the `agent_id` | `agent_type`, `agent_id`, `agent_transcript_path` (the tokens, see [Token usage](#token-usage)) |
-| `PostToolUse` of `Bash`, when a successful command commits, or opens or merges a pull request | `commit`, or `pr` | the first line of the commit message, or `pull request opened` or `pull request merge`; never the command or a body | `tool_input.command`, read only to tell which it is (see below) |
+| `PostToolUse` of `Bash`, when a successful command commits, or opens or merges a pull request | `commit`, or `pr` | the first line of the commit message, or `pull request opened` or `pull request merge`; never the command or a body | `tool_input.command`, read only to classify the call (see below) |
 | `PostToolUse` of `Bash`, when the command reads the rules (`vulcan rules get`, or `rules search --get`) | `rules-read` | `get` or `search-get`; a line that also commits logs both, and the call counts only when it did not fail | `tool_input.command`, read only to tell its class |
 | `PreToolUse` of a file-edit tool, the first edit of a kind of file in a session | `rules-shown` | the kind of file | the tool name and the file kind |
 | `PostToolUse` of `SendMessage` | `msg-sent` | the sender's `summary` label, else `message sent`; never the text | `tool_input.to`, `tool_input.summary`, and a `Flow:` id in the first line of the message |
@@ -24,18 +24,19 @@ With `board.events.hooks.use` on, `vulcan project sync` installs hooks for Claud
 The `Bash` row in full. It logs only when the command succeeded and does one of these:
 
 - commits (`git commit`)
-- opens a pull request (`gh pr create`, `glab mr create`)
-- merges one (`gh pr merge`, `glab mr merge`; `--auto` and `--when-pipeline-succeeds` ask for a merge later and are not logged)
+- opens a pull request (`gh pr create` or `new`, `glab mr create` or `new`)
+- merges one (`gh pr merge`, `glab mr merge`; `--auto`, `--auto-merge`, `--when-pipeline-succeeds` and `--disable-auto` ask for or cancel a merge later and are not logged)
 
 More on this row:
 
-- `tool_input.command` is read only to tell which of the three it is (the guards' shell parser). For a commit, the first line of its message is then read from the repository's loose commit object, without starting git; a commit git has already packed keeps the fixed text `commit`.
-- The flow is the branch's, else the one [this session](#whose-flow) last opened.
+- `tool_input.command` is read only to classify the call, as one of the three or as a rules lookup (the guards' shell parser), and is never stored. For a commit, the first line of its message is then read from the repository's loose commit object, without starting git; a commit git has already packed keeps the fixed text `commit`.
+- A line with `--help`, `-h` or `--dry-run` is not logged, nor is a commit with `--amend`, or one that runs in another place than the project (`git -C`, `--git-dir`, `--work-tree`, a `cd` out of it, or a place the line does not make clear).
+- The flow is found as in [A flow id](/references/commands/event/commands#a-flow-id).
 - Nothing is written on a flow that is over.
 - A failed or interrupted call writes nothing.
-- A line such as `git commit ...; true` still counts, a known and bounded false hold.
+- The hook sees the exit of the whole line, not of each command in it. A line such as `git commit ...; true` that exits 0 is logged as a commit even when the commit failed; the line then has no `ref`, because `HEAD` did not move.
 
-A turn that ends (`Stop`), a notification and a tool that is used (`PostToolUse` of any tool but `SendMessage`) are not logged.
+These are not logged: a turn that ends (`Stop`), a notification, and any other tool call, including a `Bash` call that is not a commit, a pull request or a rules lookup.
 
 Lines of earlier releases (`session-stop`, `tool-tick`, a `needs-owner` the notification hook wrote, a `flow` line mirrored from a task list) are still read as before, until the age limit removes them.
 
@@ -51,7 +52,7 @@ A session with no open flow of its own gets:
 - a prompt line that says how to start one
 - a refused commit, unless the branch or the message names the flow
 
-A guard that gets no session id (an agent that does not send one) looks for a flow of the same actor name instead, and only the commit guard does. It writes nothing, so a wrong match only lets a commit through.
+The guards of Antigravity, omp and pi send no session id, so there the commit guard looks for a flow of the same actor name instead. Codex's guard reads a `session_id` from its payload (not verified live). It writes nothing, so a wrong match only lets a commit through.
 
 `msg-received` has no hook. VULCAN does not read transcripts to find out. A reader gets it from the sender's `msg-sent`, or an agent writes it with `event add`. An agent can write `commit` and `pr` with `event add` too.
 
@@ -63,7 +64,7 @@ A payload it cannot read or a folder it cannot write is a note on stderr and a l
 
 `VULCAN_GUARDS=off` switches it off.
 
-It also checks the manifest on every event, so a project that turns `log` off stops logging before the next `sync` removes the entries.
+It also checks the manifest on every event, so a project that sets `board.events.hooks.use` to `false` stops logging before the next `sync` removes the entries.
 
 ### The prompt line
 
@@ -86,7 +87,7 @@ The reason is one line with the command: `flow set <id> doing --next '...'`. For
 
 It never holds a turn twice, never when the log is off or for an unknown actor, and a log or a clock that cannot be read is no hold.
 
-The `PostToolUse` hook keeps the time of the last `Write`, `Edit`, `MultiEdit` or `NotebookEdit` call in a row of `vulz.db` (keyed by the session id, or a fixed name where a hook has no session id). It keeps no path or content of the edit, and writes no log line. The reminder's time is kept the same way. Writing a reminder time also drops the reminder times nobody touched for a week. A subagent's edits count for its parent session.
+The `PostToolUse` hook keeps the time of the last `Write`, `Edit`, `MultiEdit` or `NotebookEdit` call in a row of `vulz.db` (keyed by the session id, or a fixed name where a hook has no session id). It keeps no path or content of the edit, and writes no log line. The reminder's time is kept the same way. Writing a reminder time also drops every stored hook time (reminder, edit and rules-shown) that nobody touched for a week. A subagent's edits count for its parent session.
 
 **What it does not see.** Files changed by shell commands, a session that only runs commands, whether what the flow says is true, and an edit older than three days.
 
@@ -99,7 +100,7 @@ With `board.events.hooks.use` on, the tokens a session and its subagents use are
 ```
 
 - **Who writes it.**
-    - The `Stop` hook  records the turn's tokens first, then decides whether to hold the turn.
+    - The `Stop` hook records the turn's tokens first, then decides whether to hold the turn.
     - It also reads the transcripts of the session's subagents (`<session>/subagents/agent-<id>.jsonl`, beside the session's own) from their marks, so what one wrote after its own stop is counted.
     - A transcript with no mark is left alone: its first read is its `SubagentStop`'s, so an old one is never counted afterwards.
     - So is one written in the last ten seconds, which that hook may be reading.
@@ -113,7 +114,7 @@ With `board.events.hooks.use` on, the tokens a session and its subagents use are
     - A `flow` line keeps the id of the session that wrote it (`session`); one written by an earlier release, or in a terminal, has none.
     - A turn whose `Stop` never ran is counted by the next one, each message on its own flow.
 - **What is read.** Only the new part of the transcript, from the `mark` of the last `usage` line of that transcript (the byte after the last whole line read, and the last message counted).
-    Of an assistant line it reads `message.id`, `message.model` and the four counts of `message.usage` and of each of its `iterations`, and `output_tokens_details.thinking_tokens` of the message.
+    Of an assistant line it reads `message.id`, `message.model`, the four counts of each of its `iterations` (or of `message.usage` itself when it has none), and `output_tokens_details.thinking_tokens`, which counts for the message's own model.
     Nothing of the conversation is read into the log.
     A message is counted once by its `message.id`, at the largest value of each count over its lines.
     A session's Stop drops the lines of subagents (`isSidechain`), and a subagent's stop keeps only them.
@@ -145,44 +146,34 @@ The counts are folded below the detail under their API names (`input_tokens`, `c
 
 With `board.events.hooks.use` on, the git guard refuses `git commit`, `gh pr create` and `glab mr create` when no flow can be found for the work.
 
-The refusal says to name the branch with the flow's id when the work already has a flow, or to state `doing` (`vulcan flow set <id> doing`) when the work really goes on, never only to get a commit through. Otherwise it prints the command that makes one (`vulcan flow add --title '<what this work is>'`).
+The refusal says to name the branch with the flow's id when the work already has a flow, or to state `doing` (`vulcan flow set <id> doing`) when the work really goes on, never just to get a commit through. Otherwise it prints the command that makes one (`vulcan flow add --title '<what this work is>'`).
 
-A flow is found when:
+A flow is found as in [A flow id](/references/commands/event/commands#a-flow-id), with two differences: the id may also come from a `Flow: VULZ-ACME-12` line in a `-m` or heredoc message or a body given inline (the contents of `-F` and `--body-file` files are not read, and an id-like word elsewhere in the line does not count), and the session's flow must have been opened or updated in the last three days and be in `doing` or `ask` (a flow with no stated state counts while the board does not show it as over).
 
-- the branch name carries its id (`feature/VULZ-ACME-12-...`)
-- the command carries `Flow: VULZ-ACME-12`, in a `-m` or heredoc message, or a body given inline (the contents of `-F` and `--body-file` files are not read, and an id-like word elsewhere in the line does not count)
-- [this session](#whose-flow) last opened or updated, in the last three days, a flow that is in `doing` or `ask` (a flow with no stated state counts while the board does not show it as over)
-
-A guard that gets no session id goes by the actor name instead ([Whose flow](#whose-flow)). In a project with no `project.key` the rule does not exist, since `flow add` could not make a flow.
+A guard that gets no session id goes by the actor name instead ([Whose flow](#whose-flow)). 
 
 Not asked about:
 
 - any other command (`gh pr merge`, `git push` and every read are never held by this rule)
-- a line that works in another repository (`git -C`, `--git-dir`, `--work-tree`, a `cd` in the line, `gh -R`), because the branch and the rule here are not that repository's
+- a line that works in another repository (`git -C`, `--git-dir`, `--work-tree <dir>`, a `cd` in the line, `gh` or `glab` with `-R` or `--repo`), because the branch and the rule here are not that repository's
 - a `git commit --amend`, which adds no new work
 - a commit that concludes a merge (`MERGE_HEAD` exists)
-- a session whose name is not known, and a project with no `project.key` (it cannot make a flow, so the rule asks for nothing it could not give)
+- a session whose name is not known, and a project with no `project.key` ([event add](/references/commands/event/commands#vulcan-event-add) says why: it cannot make a flow, so the rule asks for nothing it could not give)
 
 The guard fails open: a manifest, a log or a clock that cannot be read, or a rule that cannot load, is no refusal. `VULCAN_GUARDS=off` switches it off for a session, as for every guard. A project with `board.events.hooks.use` off never loads the rule.
 
-The session is named, in order, by:
-
-1. `VULCAN_ACTOR`
-2. the name Claude Code gave the session (from its `session_id`)
-3. `claude:` and the start of the session id
-
-With neither a `VULCAN_ACTOR` nor a session id the name is `unknown`, and the guard does not refuse: every such agent would share one identity. An agent that sends no session id is therefore held only when `VULCAN_ACTOR` is set.
+The session is named as for [`event add --actor`](/references/commands/event/commands#vulcan-event-add). With neither a `VULCAN_ACTOR` nor a session id the name is `unknown`, and the guard does not refuse: every such agent would share one identity. An agent that sends no session id is therefore held only when `VULCAN_ACTOR` is set.
 
 ## Known limit: a busy database
 
-A hook waits 3 seconds for the event database (a command waits 5). Under heavy load a write can still fail: the hook prints one line on stderr that names what it lost, and the agent goes on.
+A hook process waits 3 seconds for the event database (a command waits 5), inside the hook's own time limit. Under heavy load a write can still fail: the hook prints one line on stderr that names what it lost, and the agent goes on.
 
 ## What is never stored
 
 Summaries only. The tool inputs and files it reads are:
 
 - the label and recipient of a sent message
-- the command of a `Bash` call, read only to tell a commit or a pull request from any other call and never stored
+- the command of a `Bash` call, read only to tell a commit, a pull request or a rules lookup from any other call, and never stored
 - the name of a file-edit tool, of which only the time of the call is kept (outside the log)
 - the transcript of a session or a subagent, of which only the ids, the model and the token counts of the assistant messages are read and stored
 
@@ -190,37 +181,39 @@ The log never holds a message body, the last reply of an agent (`last_assistant_
 
 Text that is stored passes through a redaction first. These become `[redacted]`:
 
-- GitHub, GitLab, npm, Slack, AWS and Google API keys
-- `sk-` and Stripe `sk_live_`/`sk_test_` keys
-- `Bearer` and `Basic` credentials
-- Hugging Face, DigitalOcean, Shopify and SendGrid tokens
-- JSON web tokens
-- private-key headers
-- long hex and base64 runs
-- the value of an `Authorization` header of any scheme
-- the values of a `Cookie` or `Set-Cookie` header
-- a password on a command line (after `--password`, `--http-password`, `--ftp-password`, `--token`, `--secret`, `--api-key` or `--key`, curl's user flag, `-p` joined to its value for the MySQL and MariaDB clients, `-p` of sshpass and of a docker, podman or az login, `-a` of redis-cli, `-P` of sqlcmd, `aws configure set` of a secret; not a variable such as `$NAME`)
-- a Slack webhook path
-- the `sig=` of a shared access URL
-- `user:password@` in a URL (the user may be empty) and the key of a DSN
-- the value of any `name=value`, `name: value` or `"name": "value"` whose name contains `key`, `token`, `secret`, `password`, `passwd`, `pwd` or `credential`, or has `pw`, `pass` or `passphrase` as a whole part (not when the value is a switch such as `true`, `off` or `1`), or after "the password is".
+- the keys and tokens of GitHub, GitLab, npm, Slack, AWS, Google, Stripe (`sk_`, `rk_`), OpenAI-style `sk-`, Hugging Face, DigitalOcean, Shopify and SendGrid
+- `Bearer` and `Basic` credentials, the value of an `Authorization` header, the values of a `Cookie` or `Set-Cookie` header
+- JSON web tokens, private-key blocks, a Slack webhook path, the `sig=` of a shared access URL
+- `user:password@` in a URL, and the key of a DSN
+- a password on a command line, after a flag such as `--password`, `--token` or `--secret`, or in the user, MySQL, sshpass, docker, redis-cli, sqlcmd and `aws configure set` forms
+- the value of a `name=value`, `name: value` or `"name": "value"` whose name holds `key`, `token`, `secret`, `password` or `credential`, and a value after "the password is"
+- long hex runs (64 characters or more) and long base64 runs (40 characters or more that mix digits, lowercase and capitals)
 
-Only the start of a long text is read, a few times the length that is kept. So a long line costs no more than a short one. That is a net for slips, not a promise: a label that a person or an agent writes should not contain a secret in the first place.
+**What it does not catch.** The redaction is a net for slips, not a promise.
+
+- A short hex value, such as a 32 or 40 character hash or key, stays.
+- Base64 that contains `/`, `-` or `_` splits into shorter runs and can slip through.
+- A plain lowercase word after `Bearer`, `Basic` or an `Authorization` scheme stays; so does a value that starts with `$`, `<`, `%` or `{`, which is taken for a placeholder.
+- A value of `--key` that is a path or a file name stays.
+- Only the start of a long text is read, a few times the length that is kept.
+
+A label that a person or an agent writes should not contain a secret in the first place.
 
 ## Other agents
 
 | Agent | What its event hooks log | Not logged |
 |---|---|---|
 | Claude Code | Everything above | |
-| Antigravity | The session start (and the board line), a message sent, a child agent started, a commit or pull request | The Stop reminder, the prompt line, subagent stops, token usage |
+| Antigravity | Session start (and board line), message sent, child agent started, commit or PR, `rules-read`, last edit time | The Stop reminder, the prompt line, subagent stops, `rules-shown`, token usage |
 | omp | The session start, a commit or pull request, the last edit time, `rules-read`, `rules-shown` | The board line, the Stop reminder, messages, subagents, token usage |
-| Codex, Cursor, Copilot, pi | No event hook is written (for pi the events were not probed) | Everything; report with `vulcan event add` |
+| Codex, pi | No event hook is written (for pi the events were not probed) | Everything; report with `vulcan event add` |
+| Cursor, Copilot | No hook file of their own; they may read `.claude/settings.json` when Claude Code is chosen too (not verified live) | The rest; report with `vulcan event add` |
 
-The actor on Antigravity is `antigravity:` and the start of the conversation id. `sync` writes the omp and Antigravity hook files when you chose the agent and `board.events.hooks.use` is on, and takes them back when it is off. How each host runs them is on [Hooks on other agents](/references/hooks/other-agents).
+Every line these hooks write is stored with `source` `claude-hook`, whichever agent wrote it, so a board shows it as Claude Code. The actor on Antigravity is `antigravity:` and the start of the conversation id; on omp it is `omp:` and the first 8 characters of the session id. `sync` writes the omp and Antigravity hook files when you chose the agent and `board.events.hooks.use` is on, and takes them back when it is off. How each host runs them is on [Hooks on other agents](/references/hooks/other-agents).
 
 ## See also
 
-- [vulcan event](/references/commands/event): the log and its fields
+- [vulcan event](/references/commands/event/): the log and its fields
 - [Event commands](/references/commands/event/commands): how a line finds its flow and how to name one
 - [vulcan project sync](/references/commands/sync#the-event-hooks): when the hooks are written
 - [Hooks on other agents](/references/hooks/other-agents): how omp and Antigravity run them

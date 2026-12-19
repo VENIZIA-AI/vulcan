@@ -22,7 +22,7 @@ $ bun node_modules/.bin/vulcan event tail --since 2026-11-03
 
 ## Turn the hooks on
 
-`vulcan event` needs a `project.key` in the config (2 to 8 uppercase letters or digits) and a `vulcan project sync` after it; without one every `event add` fails (see [Event commands](/references/commands/event/commands#vulcan-event-add)). Only the hooks need a switch. Add the key to `.configs/vulcan.config.mts`, then run `vulcan project sync`:
+`vulcan event` needs a `project.key` ([Event commands](/references/commands/event/commands#vulcan-event-add) says how). Only the hooks need a switch. Add the key to `.configs/vulcan.config.mts`, then run `vulcan project sync`:
 
 ```ts
 export default {
@@ -51,11 +51,11 @@ One row per event, each row one JSON object, in the SQLite database `.agents/loc
 | `actor` | every line | The session that wrote it, as other sessions address it (at most 80 characters) |
 | `type` | every line | The kind of line, see [the types](#the-types) |
 | `summary` | every line | One line, at most 200 characters; on a `flow` line the title |
-| `ref` | optional | A commit, a PR, or `to:<recipient>`; an address keeps its scheme and the end of its path (`to:uds:3326301.sock`) |
-| `source` | every line | Who wrote it: `claude-hook`, `antigravity-hook`, `omp-hook`, `git-hook`, `cli` or `shipper` |
+| `ref` | optional | A commit, a PR, `to:<recipient>` or `from:<sender>`; at most 120 characters; no folders in an address |
+| `source` | every line | `claude-hook` (all agents' hooks today), `git-hook`, `cli` or `shipper`; `antigravity-hook`, `omp-hook` not written yet |
 | `status` | a `decision` | `approve`, `park` or `reject` |
 | `model` | a `session-start` of a hook | The model of the session |
-| `notification` | a `needs-owner` of an earlier hook | `permission_prompt`, `idle_prompt` or `elicitation_dialog`; a board tells the harness waiting from a question by it |
+| `notification` | a `needs-owner` of an earlier hook | `permission_prompt`, `idle_prompt` or `elicitation_dialog`; any other value is dropped on read |
 | `usage`, `mark` | a `usage` line | The token counts, and where the transcript was read to: [Token usage](/references/commands/event/hooks#token-usage) |
 | `queue` | a `queue` line | The flow ids in their work order; the newest line holds |
 
@@ -81,7 +81,8 @@ A line that carries `steps` restates the whole list. A line with none keeps the 
 
 | Type | Written by |
 |---|---|
-| `session-start`, `subagent-start`, `subagent-stop`, `msg-sent`, `commit`, `pr`, `usage` | The hooks, and `event add` for the first six |
+| `session-start`, `subagent-start`, `subagent-stop`, `msg-sent`, `commit`, `pr` | The hooks, and `event add` |
+| `usage` | The hooks; `event add` accepts it, but a line written by hand is counted twice by the token meter |
 | `msg-received` | `event add` only: no hook writes it |
 | `needs-owner`, `decision`, `deploy` | `event add` |
 | `flow` | `flow add` and `flow set` |
@@ -92,7 +93,7 @@ A line that carries `steps` restates the whole list. A line with none keeps the 
 
 `event add` takes fourteen types: all but `queue`, `flow-alias`, `rules-shown` and `rules-read`.
 
-A reader cleans the free text of every line it reads the way the writer does. The fields are `summary`, `why`, `context`, `next` and `ref`. The cleaning is the same three rules:
+A reader cleans the free text of every line it reads the way the writer does. That is `summary`, `why`, `context`, `next`, `ref`, `model`, `session`, the texts of the steps, checks and apps, and the names inside `usage`, `mark` and `said`. The cleaning is the same three rules:
 
 - one line
 - anything shaped like a secret replaced by `[redacted]`
@@ -104,14 +105,24 @@ Each line is one write, so sessions that write at the same moment do not mix the
 
 ### How much is kept
 
-The log does not grow for ever. Rows are removed, oldest first, once either limit is passed:
+The log does not grow forever. Rows are removed, oldest first, once either limit is passed:
 
 - `maxAge`: 30 days by default, as `{ value: 30, unit: 'day' }`.
 - `maxSize`: `{ value: 50, unit: 'megabyte' }` for what the database holds by default (the pages in use, not the file's size on disk).
 
 The removal runs when `board.events.hooks.use` is on, or when you set a limit.
 
-Some rows are never removed: the `flow-alias` rows, the newest `queue` row, and of each flow the row that states where it is. An open flow keeps its newest `flow` row too. The row that finished or dropped a flow stays for good, so a line that arrives late cannot make the flow open again. A flow counts under every id it had. These rows do not count against `maxSize`: the limit bounds the rest, so the file can be larger than `maxSize` by what they hold, and [events-size](/references/commands/doctor#events-size) says when they alone pass it. A size cut counts each row at its share of the file, indexes included, so one run can end a little over `maxSize`, more on a database of under a few MB, and later runs take the rest. This is not what the `maxBytes` of an [ingest server](/references/commands/board#run-an-ingest-server) means: that one bounds the bytes of the lines themselves. Rows go in chunks of at most 500 rows or 2 MB, then the file is shrunk. When the database holds more than twice `maxSize`, the cap is marked active and `vulcan project doctor` warns ([events-size](/references/commands/doctor#events-size)); a damaged or newer file fails [events-store](/references/commands/doctor#events-store).
+Some rows are never removed:
+
+- the `flow-alias` rows
+- the newest `queue` row
+- of each flow, the row that states where it is, and for an open flow its newest `flow` row too
+
+The row that finished or dropped a flow stays for good, so a line that arrives late cannot make the flow open again. A flow counts under every id it had.
+
+These rows do not count against `maxSize`: the limit bounds the rest, so the file can be larger than `maxSize` by what they hold, and [events-size](/references/commands/doctor#events-size) says when they alone pass it. A size cut counts each row at its share of the file, indexes included, so one run can end a little over `maxSize` (more on a database of under a few MB), and later runs take the rest. Rows go in chunks of at most 500 rows or 2 MB, then the file is shrunk.
+
+When the database holds more than twice `maxSize`, the cap is marked active and `vulcan project doctor` warns ([events-size](/references/commands/doctor#events-size)); a damaged or newer file fails [events-store](/references/commands/doctor#events-store). The `maxSize` of an [ingest server](/references/commands/board#run-an-ingest-server) is a different limit: it bounds the bytes of the lines it takes in.
 
 The removal happens in the [automatic clean](/guides/core-concepts/the-agents-folder#the-automatic-clean) at session start, and in `vulcan project clean --events`.
 
@@ -123,7 +134,15 @@ The day files of an earlier version stay where they are, in `.agents/local/event
 sqlite3 .agents/local/vulz.db "insert into event (line) values ('<one JSON line>')"
 ```
 
-The line is the JSON text of the old line with a `project` (your project key) and an `actor` added, and `type` in place of `kind`; its `id` is 8 to 64 characters of letters, digits and `-`, and the pair (`project`, `id`) must be new. The database refuses a line that breaks these, or is over 64 KB. Do not insert `usage` lines: the usage cursor would count them twice. The day files do double duty once: `vulcan project sync` reads them, and the claims in `.flow-ids/`, to make the flow counter in `vulz.db`, so a new flow never gets a number an old flow had. After `sync` has run on this version you may delete the day files (`*.jsonl`). Keep `.flow-ids/`: new flows still write their claim there. Deleting the day files before `sync` restarts the numbers at 1. A project that used `board.events.dir` copies `<dir>/.flow-ids` into `.agents/local/events/` before it removes that key.
+The line is the JSON text of the old line with these changes:
+
+- add a `project` (your project key) and an `actor`
+- use `type` in place of `kind`
+- give an `id` of 8 to 64 characters of letters, digits and `-`; the pair (`project`, `id`) must be new
+
+The database refuses a line that breaks these, or is over 64 KB. Do not insert `usage` lines: the usage cursor would count them twice.
+
+The day files do double duty once. `vulcan project sync` reads them, and the claims in `.flow-ids/`, to make the flow counter in `vulz.db`, so a new flow never gets a number an old flow had. After `sync` has run on this version you may delete the day files (`*.jsonl`). Keep `.flow-ids/`: new flows still write their claim there. Deleting the day files before `sync` restarts the numbers at 1. A project that used `board.events.dir` copies `<dir>/.flow-ids` into `.agents/local/events/` before it removes that key.
 
 The keys are in the [config reference](/references/configuration/#board-events).
 
@@ -132,7 +151,7 @@ The keys are in the [config reference](/references/configuration/#board-events).
 - [Event commands](/references/commands/event/commands) and [Event hooks](/references/commands/event/hooks)
 - [vulcan board show](/references/commands/board): one HTML page of the flows in this log
 - [Configuration](/references/configuration/#board-events): the `events` key
-- [The .agents folder](/guides/core-concepts/the-agents-folder): where `events/` sits and when it goes
+- [The .agents folder](/guides/core-concepts/the-agents-folder): where the log sits and when it goes
 - [vulcan project clean](/references/commands/clean): `--events` removes the log
 - [vulcan project sync](/references/commands/sync#the-event-hooks): when the hooks are written
 - [vulcan project doctor](/references/commands/doctor#events-store): the database check

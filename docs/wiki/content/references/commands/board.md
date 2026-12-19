@@ -7,7 +7,7 @@ description: Fold the agent event log, and GitHub or GitLab when gh or glab can 
 
 `vulcan board show` shows what your coding agents are doing as one HTML file: each flow, whose turn it is, its current step, and what waits for you.
 
-It reads the [event log](/references/commands/event) of the project. When `gh` can read the repository it adds the pull requests, their checks and their reviews.
+It reads the [event log](/references/commands/event/) of the project. When `gh` can read the repository it adds the pull requests, their checks and their reviews.
 
 A project on GitLab sets [`provider`](/references/configuration/#board-provider) and gets merge requests, approvals, pipelines and commits through `glab`.
 
@@ -64,7 +64,7 @@ Exit codes:
 
 The flags `--open`, `--no-github` and `--repo` may be repeated.
 
-Run in a subfolder, it uses the project of that folder, as [vulcan event](/references/commands/event) does.
+Run in a subfolder, it uses the project of that folder, as [vulcan event](/references/commands/event/) does.
 
 ## Serve it live
 
@@ -149,7 +149,7 @@ The server takes one JSON file, not a project's config:
 - `udp`: leave it out for no udp listener. `host` is an IP address (`0.0.0.0`, or `::` for IPv6 and IPv4 both) and `port` where it listens. `key` is the server's Ed25519 private key, made by `ingest key new`, its path relative to the config file: a plain file, not a link, that no one else can read.
 - `retention`: how long a line is kept (`maxAge`, by when it was received) and how much is kept (`maxSize`); each is `{ "value": <number>, "unit": <unit> }`, a `maxAge` unit is `millisecond`, `second`, `minute`, `hour` or `day` (at least one day), a size unit is `byte`, `kilobyte`, `megabyte`, `gigabyte` or `terabyte`; over that, the oldest lines of the projects that hold the most go first. It runs before the port opens and then once an hour. Left out, it is on with 90 days and 2 GiB; `{ "use": false }` keeps everything.
   - Kept whatever the limits: moves of flow ids, the newest work order of a project, and of each flow the line that says where it is (an open flow also its newest line). The flow numbers a server holds are kept for good too.
-  - `maxSize` bounds the bytes of the lines that can be removed. What is kept and the database's indexes are not counted, so the file is larger than `maxSize`. This differs from the [`maxSize` of a project's event log](/references/commands/event), which counts the pages of the file, indexes included. The server logs a warning when the file is more than twice `maxSize`. Only `quota` bounds how fast the kept part grows: one byte of a flow call can become about 8 bytes of database. The file on disk stays at its largest size; its space is used again.
+  - `maxSize` bounds the bytes of the lines that can be removed. What is kept and the database's indexes are not counted, so the file is larger than `maxSize`. This differs from the [`maxSize` of a project's event log](/references/commands/event/), which counts the pages of the file, indexes included. The server logs a warning when the file is more than twice `maxSize`. Only `quota` bounds how fast the kept part grows: one byte of a flow call can become about 8 bytes of database. The file on disk stays at its largest size; its space is used again.
   - A line that arrives already older than `maxAge` is answered as received and not stored, unless it is a `flow`, `queue` or move line. A line removed for size and sent again is stored again.
 - `quota`: the size one token may send in one UTC day, lines and the bodies of flow calls together; over that the server answers 429 until the next day. Default 256 MiB. It is counted in memory, so a restart starts it again.
 
@@ -346,6 +346,6 @@ The motion is plain CSS and stops for `prefers-reduced-motion`. A logo or a name
 
 ## See also
 
-- [vulcan event](/references/commands/event): the log the board is made of
+- [vulcan event](/references/commands/event/): the log the board is made of
 - [The .agents folder](/guides/core-concepts/the-agents-folder): where the page is written and when it goes (`reports/` is kept until you delete it)
 - [vulcan project clean](/references/commands/clean): `--reports` removes it

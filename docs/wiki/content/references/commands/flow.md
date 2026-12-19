@@ -184,7 +184,7 @@ vulcan flow set VULZ-ACME-1 dropped --next "Replaced by the vendor's sign-in"
 
 ## Numbers from a server
 
-With `allocate: { use: true }` on an [http transport](/references/commands/event) that is on for you, `flow add` asks that server for the number. When it cannot, the command still makes the flow and says why:
+With `allocate: { use: true }` on an [http transport](/references/commands/event/) that is on for you, `flow add` asks that server for the number. When it cannot, the command still makes the flow and says why:
 
 | You see | Meaning |
 |---|---|
@@ -267,5 +267,5 @@ Nothing checks that what you state is true, notices a question asked only in cha
 
 ## See also
 
-- [vulcan event](/references/commands/event) - the log under the board
+- [vulcan event](/references/commands/event/) - the log under the board
 - [vulcan board show](/references/commands/board) - the page
