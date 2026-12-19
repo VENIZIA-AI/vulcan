@@ -139,7 +139,7 @@ The table lists every key by its path in a group:
 | Group       | Keys                                                                                                       |
 | ----------- | ---------------------------------------------------------------------------------------------------------- |
 | `project`   | `name`, `key`, `layout`, `packages`, `presets`                                                             |
-| `agent`     | `list`, `packs`, `rules`, `digest`, `owner`, `claude`                                                      |
+| `agent`     | `list`, `hooksFolder`, `packs`, `rules`, `digest`, `owner`, `claude`                                       |
 | `guard`     | the one key `guard` holds: `toolOwnedPaths`, `outside`, `asks`, `writes`, `git`, `runners`                 |
 | `board`     | `events`, `page`, `provider`                                                                               |
 | `knowledge` | `bundle`, `wiki`, `changelogs`, `migrationFrom`, `codemodCommand`, `datedUntil`, `siteUrl`, `okf`, `atlas` |

@@ -520,13 +520,13 @@ When the installed `@venizia/vulcan` is a prerelease, `upgrade` reads the `lates
 
 ### Example run
 
-The following run pins `@venizia/vulcan` to version `0.4.8`, the version already installed, so `sync` changes nothing:
+The following run pins `@venizia/vulcan` to `<version>`, the version already installed, so `sync` changes nothing:
 
 ```text
-$ bun node_modules/.bin/vulcan project upgrade 0.4.8
+$ bun node_modules/.bin/vulcan project upgrade <version>
 bun add v1.4.3 (c6da4a4d3)
 
-installed @venizia/vulcan@0.4.8 with binaries:
+installed @venizia/vulcan@<version> with binaries:
  - vulcan
 
 [6.00ms] done
@@ -585,7 +585,7 @@ This behavior allows atlas to inspect external sources without a local project c
 ## Running vulcan
 
 Every example invokes VULCAN as `bun node_modules/.bin/vulcan` to run the `@venizia/vulcan` package pinned in your project dependencies.
-Do not run `bunx vulcan` or `npx vulcan`: the name `vulcan` on npm belongs to another package. `node_modules/.bin/vulcan` is the pinned one.
+Always run the bin in `node_modules/.bin`: the name `vulcan` on npm belongs to another package.
 
 `vulcan.mk` wraps these commands in `make` targets.
 To use these targets, include the makefile in your project `Makefile`:
