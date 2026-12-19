@@ -49,7 +49,7 @@ The `-c` flag of `npx` and of `npm exec` takes a command line, which is read as 
 ### What passes
 
 - A scoped package, whatever its scope: `bun x @venizia/vulcan@<version> init`, `npx @acme/tool`. A scope has an owner, so nobody can register a name in it. In a file, a scoped package may be pinned with a shell placeholder after the `@` (`$(...)` or `${...}`, the form a workflow uses). A command an agent types may not, because a variable can hold `npm:<name>`.
-- A name in [`guard.runners.allow`](/references/configuration/#guard-runners-allow), with a version or a tag after it and nothing else. `shadcn@latest` passes; `shadcn@npm:ardor` is another package and does not.
+- A name in [`guard.runners.allow`](/references/configuration/guard#guard-runners-allow), with a version or a tag after it and nothing else. `shadcn@latest` passes; `shadcn@npm:ardor` is another package and does not.
 
 ## Output
 
@@ -96,5 +96,5 @@ Do not write `bun run <name>` for a command that must not fall back: it falls ba
 ## See also
 
 - [Hooks reference](/references/hooks/): `guard-git` and rule `V-S01-002`.
-- [Configuration](/references/configuration/#guard-runners-allow): `guard.runners.allow`.
+- [Configuration](/references/configuration/guard#guard-runners-allow): `guard.runners.allow`.
 - [`vulcan project doctor`](/references/commands/doctor): the other check for CI.

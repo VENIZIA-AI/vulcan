@@ -69,7 +69,7 @@ A framework preset is a ready-made setup for a framework. `vulcan package diff` 
 ## What VULCAN does not do
 
 - It is not a tooling OS: it has no deploy command, and it does not replace your tools. It does run some commands for you during setup: `package add` and `init --preset` run `bun install` at the repository root and the preset's check scripts (`bun run <check>`, such as `typecheck` or `test`) in the new app or library.
-- It does not write to your database. On the agents they run on, the guards ask or refuse before an agent runs a database write command that VULCAN lists. In an auto mode an ask can be approved with no human confirming it: set [`guard.asks: 'deny'`](/references/configuration/#guard-asks) and run `vulcan project sync` to make it a refusal.
+- It does not write to your database. On the agents they run on, the guards ask or refuse before an agent runs a database write command that VULCAN lists. In an auto mode an ask can be approved with no human confirming it: set [`guard.asks: 'deny'`](/references/configuration/guard#guard-asks) and run `vulcan project sync` to make it a refusal.
 - The guards are not a sandbox. They catch many accidental commands, not all of them, and they do not stop a determined one.
 - The atlas server does not read `vulcan.config.*` itself: `vulcan atlas` loads (runs) the config and hands atlas a manifest. atlas does not execute your source files. To read symbols it loads the project's own TypeScript from `node_modules`, and `atlas migrate apply` runs the codemod binaries from the app's `node_modules`. It reads the manifest, the files the manifest lists, installed packages, and remote sources and npm tarballs it fetches.
 

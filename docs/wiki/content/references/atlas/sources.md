@@ -49,7 +49,7 @@ Every git call of atlas runs with `GIT_ALLOW_PROTOCOL=https:ssh:file`, so git us
 
 `http://` and `git://` carry the repository in clear text with no authentication, and `ext::` and `fd::` run a command. A source that names one is refused before git is called, and the message names the source and says to use https or ssh.
 
-The tarball of a GitHub source, and an npm package read for its declarations, are read up to `knowledge.atlas.limits.download` bytes (1 MiB to 1 GiB; default 128 MiB; set it in [the config](/references/configuration/#knowledge-atlas)). A response that announces a larger length is refused before its body is read. One that sends more than it announced is cut off at the limit; nothing is kept.
+The tarball of a GitHub source, and an npm package read for its declarations, are read up to `knowledge.atlas.limits.download` bytes (1 MiB to 1 GiB; default 128 MiB; set it in [the config](/references/configuration/knowledge#knowledge-atlas)). A response that announces a larger length is refused before its body is read. One that sends more than it announced is cut off at the limit; nothing is kept.
 
 The ref advertisement of a remote is held to 16 MiB, with no setting.
 

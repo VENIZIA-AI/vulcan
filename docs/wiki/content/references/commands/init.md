@@ -250,7 +250,7 @@ The generated file contains a scaffold marker:
 <!-- vulcan:scaffold - describe the project here, then delete this line -->
 ```
 
-`vulcan project doctor` runs the `scaffold` check ([the doctor reference](/references/commands/doctor#scaffold)).
+`vulcan project doctor` runs the `scaffold` check ([the doctor reference](/references/commands/doctor/project-checks#scaffold)).
 If `.agents/knowledge/index.md` still contains `vulcan:scaffold`, `vulcan project doctor` fails with exit code 1.
 To pass the check, describe the project in `.agents/knowledge/index.md` and delete the marker line.
 

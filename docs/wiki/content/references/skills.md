@@ -102,4 +102,4 @@ The work item template is tracker-neutral: nine fixed English headings, the body
 - No skill commits, pushes or publishes: git writes follow rule `V-W02-001`, and a release follows `V-W00-001`.
 - A skill that changes files works only inside the project; scratch goes under `.agents/tmp/` (`V-B01-001`).
 - `vulz-plan` ends on the plan, and `vulz-review` is read-only: a reviewer reports, it does not fix.
-- `vulz-report` does not restate the reply shape: the session digest carries it in Claude Code, and `vulcan profile reply` prints it for any agent; both build it from the [`owner` block](/references/configuration/#agent-owner) and the developer's [profile](/references/configuration/#the-personal-profile).
+- `vulz-report` does not restate the reply shape: the session digest carries it in Claude Code, and `vulcan profile reply` prints it for any agent; both build it from the [`owner` block](/references/configuration/agent#agent-owner) and the developer's [profile](/references/configuration/agent#the-personal-profile).
