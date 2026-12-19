@@ -626,7 +626,7 @@ describe('the scripts', () => {
     ).toEqual([undefined, git(root, 'rev-parse', 'HEAD'), undefined, undefined]);
   });
 
-  test('a commit that runs in the project through -C or a cd is logged; GIT_DIR and an amend are not', () => {
+  test('a commit that runs in the project through -C or a cd is logged; GIT_DIR and an amend are not, and a message holding GIT_DIR= is', () => {
     const root = project();
     const sub = join(root, 'sub');
 
@@ -650,12 +650,13 @@ describe('the scripts', () => {
       `GIT_DIR=${root}/.git git commit -m x`,
       `env GIT_DIR=${root}/.git git commit -m x`,
       'git commit --amend -m x',
+      'git commit -m "GIT_DIR=x"',
     ]) {
       run({ script: 'event.ts', root, input: bashCall(root, command) });
       counts.push(commits().length);
     }
 
-    expect(counts).toEqual([1, 2, 3, 3, 3, 3]);
+    expect(counts).toEqual([1, 2, 3, 3, 3, 3, 4]);
   });
 
   test('a detached HEAD records its sha', () => {

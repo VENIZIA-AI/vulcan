@@ -18,29 +18,44 @@ const BRACE_EXPANSION = /\{[^{}\s]*(?:,|\.\.)[^{}\s]*\}/;
 
 const GIT_OPTIONS_WITH_VALUE = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace']);
 
-/** The subcommand of a `git` line and the words after it, past `-C <dir>`, `-c k=v` and the like. */
+/**
+ * The subcommand of a `git` line and the words after it, past `-C <dir>`, `-c k=v` and the like; `at` is where the subcommand stands in
+ * the words. `dir` is the last `-C`; `dirs` is every `-C` in order (`-C<dir>` too), `gitDir` the last `--git-dir` (both forms).
+ */
 export const gitCall = (opts: {
   args: string[];
-}): { sub: string; rest: string[]; dir?: string } => {
+}): { sub: string; rest: string[]; dir?: string; dirs: string[]; gitDir?: string; at: number } => {
   let index = 0;
   let dir: string | undefined;
+  let gitDir: string | undefined;
+  const dirs: string[] = [];
 
   while (index < opts.args.length) {
     const word = opts.args[index];
 
     if (word === '-C') {
       dir = opts.args[index + 1];
+      dirs.push(dir ?? '');
+      index += 2;
+    } else if (word === '--git-dir') {
+      gitDir = opts.args[index + 1] ?? '';
       index += 2;
     } else if (GIT_OPTIONS_WITH_VALUE.has(word)) {
       index += 2;
     } else if (word.startsWith('-')) {
+      if (word.startsWith('-C')) {
+        dirs.push(word.slice(2));
+      } else if (word.startsWith('--git-dir=')) {
+        gitDir = word.slice('--git-dir='.length);
+      }
+
       index += 1;
     } else {
-      return { sub: word, rest: opts.args.slice(index + 1), dir };
+      return { sub: word, rest: opts.args.slice(index + 1), dir, dirs, gitDir, at: index };
     }
   }
 
-  return { sub: '', rest: [], dir };
+  return { sub: '', rest: [], dir, dirs, gitDir, at: index };
 };
 
 const isProtected = (opts: { name: string }): boolean => {

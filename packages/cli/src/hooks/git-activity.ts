@@ -3,6 +3,9 @@ import { basename, dirname, join, resolve, sep } from 'node:path';
 import { Fallback } from '../common/fallback.ts';
 import { GitActivities } from '../events/common/index.ts';
 import type { ISimpleCommand } from './common/index.ts';
+import type { IShellFolder } from './shell-folders.ts';
+import { OutsidePaths } from './outside-paths.ts';
+import { ShellFolders } from './shell-folders.ts';
 import type { TGitActivity } from '../events/common/index.ts';
 import { ghCall, gitCall } from './guard-git.ts';
 import { ShellParser } from './shell.ts';
@@ -10,9 +13,6 @@ import { ShellPrograms } from './shell-programs.ts';
 
 /** Words after a subcommand that mean the line only reads or tries: nothing was committed, opened or merged. */
 const READS = new Set(['--help', '-h', '--dry-run']);
-
-/** The option of `git` that points it at another repository than the folder the hook runs in; `PLACE_OPTION` holds the rest. */
-const ELSEWHERE = new Set(['-C']);
 
 /** Options of `gh` and `glab` that name another repository. */
 const REPOSITORY = new Set(['-R', '--repo']);
@@ -49,8 +49,10 @@ const MERGE_LATER = new Set([
 /** What `GitActivity.describe` says of a line that commits, opens or merges. */
 export interface IGitActivityDetail {
   activity: TGitActivity;
-  /** The line works in another repository than the hook's folder: `git -C`, `--git-dir`, `--work-tree`, `gh -R`, or a `cd` in the line. */
-  isElsewhere: boolean;
+  /** Of a pull request: the line works in another repository than the hook's folder (`gh -R`, `--repo`, or a `cd` in the line). A commit is judged by `place`. */
+  isElsewhere?: boolean;
+  /** Of a commit, when `describe` was given the call's folder: the folder of the repository the commit goes to, and whether the line shows it. */
+  place?: { folder: string; isKnown: boolean };
   /** A `git commit --amend`: it rewrites a commit and adds no new work. */
   isAmend: boolean;
   /** A later command of the line moves `HEAD` (`checkout`, `reset`, `rebase` ...), so the sha at the end of the line is not the commit's. */
@@ -59,10 +61,6 @@ export interface IGitActivityDetail {
   directories?: string[];
   /** Of a commit: where it ran cannot be told from the line (`GIT_DIR=`, `--git-dir`, `--work-tree`, several `-C`, a target with a variable, `~` or `-`, or none). */
   isUnclear?: boolean;
-  /** Of a commit: the place cannot be read (several `-C`, a target with a variable, `~` or `-`, or none); `GIT_DIR=` and the place options are for `isUnclear` only. */
-  isVague?: boolean;
-  /** Of a commit: the value of `--git-dir`, in either form, before the subcommand. */
-  gitDir?: string;
 }
 
 export class GitActivity {
@@ -77,26 +75,36 @@ export class GitActivity {
   }): {
     directories: string[];
     isUnclear: boolean;
-    isVague: boolean;
-    gitDir?: string;
   } {
     const directories: string[] = [];
-    const gitDir = GitActivity.gitDirOf({ options: opts.options });
-    const hasVariable = opts.before.some((command) => {
-      return [...command.assignments, ...command.words].some((word) => {
-        return PLACE_VARIABLE.test(word);
-      });
-    });
-    let isVague =
+    let isUnclear =
       opts.options.filter((word) => {
         return word === '-C';
-      }).length > 1;
+      }).length > 1 ||
+      opts.options.some((word) => {
+        return PLACE_OPTION.test(word);
+      }) ||
+      opts.before.some((command, index) => {
+        // Of the commit's own command only what stands before `git` counts: its message and files are not a place.
+        const words =
+          index === opts.before.length - 1
+            ? [
+                ...command.assignments,
+                ...command.words.slice(
+                  0,
+                  command.words.length - ShellPrograms.programOf({ command }).args.length,
+                ),
+              ]
+            : [...command.assignments, ...command.words];
 
-    const isBlurred = (target: string): boolean => {
+        return words.some((word) => {
+          return PLACE_VARIABLE.test(word);
+        });
+      });
+
+    const isVague = (target: string): boolean => {
       return /[$~`]/.test(target) || target === '-' || target === '';
     };
-
-    isVague ||= gitDir !== undefined && isBlurred(gitDir);
 
     for (const command of opts.before) {
       const program = ShellPrograms.programOf({ command });
@@ -108,41 +116,16 @@ export class GitActivity {
           }) ?? '';
 
         directories.push(target);
-        isVague ||= isBlurred(target);
+        isUnclear ||= isVague(target);
       }
     }
 
     if (opts.dir !== undefined) {
       directories.push(opts.dir);
-      isVague ||= isBlurred(opts.dir);
+      isUnclear ||= isVague(opts.dir);
     }
 
-    const hasOption = opts.options.some((word) => {
-      return PLACE_OPTION.test(word);
-    });
-
-    return {
-      directories,
-      isVague,
-      isUnclear: isVague || hasOption || hasVariable,
-      ...(gitDir === undefined ? {} : { gitDir }),
-    };
-  }
-
-  /** The value of `--git-dir` before the subcommand, as `--git-dir value` or `--git-dir=value`. `--work-tree` does not move the repository and is not read. */
-  private static gitDirOf(opts: { options: string[] }): string | undefined {
-    let found: string | undefined;
-    const entries = [...opts.options.entries()];
-
-    for (const [index, word] of entries) {
-      const [name, ...joined] = word.split('=');
-
-      if (name === '--git-dir') {
-        found = joined.length > 0 ? joined.join('=') : opts.options[index + 1];
-      }
-    }
-
-    return found;
+    return { directories, isUnclear };
   }
 
   /**
@@ -172,64 +155,38 @@ export class GitActivity {
   }
 
   /**
-   * Whether the flow rule judges a commit: it works in this project, as the line says. A line with no place in it is judged. Otherwise the folder
-   * is the call's folder moved by `cd` and `-C`, or the folder of `--git-dir` (a `.git` folder); `--work-tree` does not move the repository and is ignored. It is judged when it is inside
-   * the project and in its git repository: a repository nested in the project is another repository. A place the line does not make clear
-   * (several `-C`, a target with a variable, `~`, `-`) is not judged: the rule must not block what it cannot read.
+   * The repository a commit goes to, as git picks it: the folder the commit's command runs in (`ShellFolders.foldersOf`, which follows
+   * `cd`, `pushd`, subshells and pipes), moved by each `-C` in order, or the folder of `--git-dir` (a `.git` folder). `--work-tree`
+   * does not choose the repository and is not read. A folder the line does not show (a variable, `~`, `-`, an unknown `cd`) is not known.
    */
-  static isJudged(opts: { detail: IGitActivityDetail; cwd: string; root: string }): boolean {
-    const { detail } = opts;
-    const hasPlace = (detail.directories?.length ?? 0) > 0 || detail.gitDir !== undefined;
+  private static placeIn(opts: {
+    folder: IShellFolder | undefined;
+    dirs: string[];
+    gitDir: string | undefined;
+  }): { folder: string; isKnown: boolean } {
+    const isVague = (target: string): boolean => {
+      return /[$~`]/.test(target) || target === '-' || target === '';
+    };
 
-    if (detail.isVague === true) {
-      return false;
+    let isKnown = opts.folder?.isKnown === true;
+    let folder = opts.folder?.base ?? '';
+
+    for (const dir of opts.dirs) {
+      isKnown &&= !isVague(dir);
+      folder = resolve(folder, dir);
     }
 
-    if (!hasPlace) {
-      return true;
+    if (opts.gitDir !== undefined) {
+      const gitDir = resolve(folder, opts.gitDir);
+
+      isKnown &&= !isVague(opts.gitDir) && basename(gitDir) === '.git';
+      folder = dirname(gitDir);
     }
 
-    return Fallback.of({
-      read: () => {
-        let folder = opts.cwd;
-
-        for (const target of detail.directories ?? []) {
-          folder = resolve(folder, target);
-        }
-
-        if (detail.gitDir !== undefined) {
-          const gitDir = resolve(folder, detail.gitDir);
-
-          if (basename(gitDir) !== '.git') {
-            return false;
-          }
-
-          folder = dirname(gitDir);
-        }
-
-        const real = GitActivity.realOf({ path: folder });
-        const root = GitActivity.realOf({ path: opts.root });
-        const isInside = real === root || real.startsWith(root.endsWith(sep) ? root : root + sep);
-
-        return (
-          isInside && GitActivity.topOf({ folder: real }) === GitActivity.topOf({ folder: root })
-        );
-      },
-      orElse: false,
-    });
+    return { folder, isKnown };
   }
 
-  /** The real path of a folder, or its resolved path when it is not there. */
-  private static realOf(opts: { path: string }): string {
-    return Fallback.of({
-      read: () => {
-        return realpathSync(opts.path);
-      },
-      orElse: resolve(opts.path),
-    });
-  }
-
-  /** The folder with the `.git` entry at or above `folder`: the top of its repository; none when no folder above has one. */
+  /** The folder with the `.git` entry (a folder, or the file of a linked work tree) at or above `folder`; none when no folder above has one. */
   private static topOf(opts: { folder: string }): string | undefined {
     let folder = opts.folder;
 
@@ -246,6 +203,34 @@ export class GitActivity {
     return folder;
   }
 
+  /**
+   * Whether the flow rule judges a commit: the repository it goes to (`place`) is the project's own: inside `root` by real path, with the same
+   * git top, so a repository nested in the project is another repository. A place the line does not show is not judged (a reminder must not
+   * block what it cannot read).
+   */
+  static isJudged(opts: { detail: IGitActivityDetail; root: string }): boolean {
+    const { place } = opts.detail;
+
+    if (place === undefined || !place.isKnown) {
+      return false;
+    }
+
+    return Fallback.of({
+      read: () => {
+        const real = OutsidePaths.realOf({ path: place.folder });
+        const root = OutsidePaths.realOf({ path: opts.root });
+
+        return (
+          real !== undefined &&
+          root !== undefined &&
+          OutsidePaths.isInside({ path: real, root }) &&
+          GitActivity.topOf({ folder: real }) === GitActivity.topOf({ folder: root })
+        );
+      },
+      orElse: false,
+    });
+  }
+
   /** Which of the three the command line is; see `describe`. */
   static classify(opts: { command: string }): TGitActivity | undefined {
     return GitActivity.describe(opts)?.activity;
@@ -256,8 +241,22 @@ export class GitActivity {
    * `git -C dir commit`, `gh -R x pr create` and a line chained with `&&` read the same way as for the git guard, and
    * whether it works elsewhere or amends. It returns a class and never the command: the event hook logs a fixed label, and for a commit the first line of its message.
    */
-  static describe(opts: { command: string }): IGitActivityDetail | undefined {
+  static describe(opts: {
+    command: string;
+    /** The folder the call runs in and its environment: with them a commit says where it goes (`place`). */
+    where?: { cwd: string; env: Record<string, string | undefined> };
+  }): IGitActivityDetail | undefined {
     const parsed = ShellParser.parseChecked({ command: opts.command });
+    const folders =
+      opts.where === undefined
+        ? undefined
+        : ShellFolders.foldersOf({
+            commands: parsed.commands,
+            cwd: resolve(opts.where.cwd),
+            pwd: resolve(opts.where.cwd),
+            home: opts.where.env.HOME ?? '',
+            env: opts.where.env,
+          });
 
     const isCd = (command: (typeof parsed.commands)[number]): boolean => {
       return ShellPrograms.basenameOf({ word: ShellPrograms.programOf({ command }).name }) === 'cd';
@@ -282,19 +281,21 @@ export class GitActivity {
             return READS.has(word);
           })
         ) {
-          const options = program.args.slice(0, program.args.indexOf(call.sub));
-
           return {
             activity: GitActivities.COMMIT,
-            isElsewhere:
-              hasCd ||
-              options.some((word) => {
-                return ELSEWHERE.has(word) || PLACE_OPTION.test(word);
-              }),
+            ...(folders === undefined
+              ? {}
+              : {
+                  place: GitActivity.placeIn({
+                    folder: folders[index],
+                    dirs: call.dirs,
+                    gitDir: call.gitDir,
+                  }),
+                }),
             isAmend: call.rest.includes('--amend'),
             ...GitActivity.placeOf({
               before: parsed.commands.slice(0, index + 1),
-              options,
+              options: program.args.slice(0, call.at),
               dir: call.dir,
             }),
             isHeadMoved: parsed.commands.slice(index + 1).some((later) => {

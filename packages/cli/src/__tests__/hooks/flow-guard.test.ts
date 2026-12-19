@@ -154,6 +154,8 @@ describe('FlowGuard: the folder a commit works in decides, not the words of the 
     mkdirSync(join(root, '.git'));
     mkdirSync(join(root, 'src'));
     mkdirSync(join(root, 'nested/.git'), { recursive: true });
+    mkdirSync(join(root, 'linked'));
+    writeFileSync(join(root, 'linked/.git'), 'gitdir: ../elsewhere\n');
 
     return root;
   };
@@ -161,6 +163,12 @@ describe('FlowGuard: the folder a commit works in decides, not the words of the 
   test.each([
     'git -C . commit -m x',
     'git -C src commit -m x',
+    'git -C src -C .. commit -m x',
+    'git -C. commit -m x',
+    'git -Csrc commit -m x',
+    'git -C nested --git-dir=../.git commit -m x',
+    '(cd nested); git commit -m x',
+    'cd nested && cd .. && git commit -m x',
     'git --work-tree=. commit -m x',
     'git --work-tree . commit -m x',
     'git --work-tree=nested commit -m x',
@@ -185,6 +193,12 @@ describe('FlowGuard: the folder a commit works in decides, not the words of the 
     'git --git-dir=../other/.git --work-tree=. commit -m x',
     'cd nested && git commit -m x',
     'git -C ../elsewhere commit -m x',
+    'git -C linked commit -m x',
+    'git -C nested -C . commit -m x',
+    'git -C . --git-dir=nested/.git commit -m x',
+    'git -C../elsewhere commit -m x',
+    '(cd nested && git commit -m x)',
+    'cd nested && echo hi | git commit -m x',
   ])('%s works in another repository and is not judged', (command) => {
     expect(inspect({ root: place(), command })).toEqual([]);
   });
@@ -193,7 +207,9 @@ describe('FlowGuard: the folder a commit works in decides, not the words of the 
     'git -C $DIR commit -m x',
     'git -C ~/work commit -m x',
     'cd - && git commit -m x',
-    'git -C a -C b commit -m x',
+    'git --git-dir=$DIR/.git commit -m x',
+    'git --git-dir=elsewhere commit -m x',
+    'git -C "$DIR" commit -m x',
   ])('%s cannot be told from the line and is not judged', (command) => {
     expect(inspect({ root: place(), command })).toEqual([]);
   });

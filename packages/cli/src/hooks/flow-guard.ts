@@ -17,7 +17,8 @@ import { Fallback } from '../common/fallback.ts';
  * branch names it (`feature/VULZ-ACME-12-...`), when the command carries `Flow: <id>` (in `-m` or a heredoc message or
  * a body given inline; the contents of `-F` or `--body-file` are not read), or when this session (its id, never its
  * name) last opened or updated one in the last three days that is not over; a hook with no session id goes by the actor
- * name instead. Not asked about: a line that works in another repository (`git -C`, `cd`, `gh -R`: the branch and the
+ * name instead. Not asked about: a commit that goes to another repository (judged by the repository it works in, `GitActivity.isJudged`),
+ * a pull request line that names another repository (`gh -R`, `--repo`) or follows a `cd` (the branch and the
  * rule here are not that repository's), a commit `--amend` (it adds no new work), a commit that concludes a merge
  * (`MERGE_HEAD`), and a session whose name is not known (no session id and no `VULCAN_ACTOR`: every such agent would
  * share one identity). It fails open: a log, a manifest or a clock that cannot be read is no refusal, and with
@@ -42,7 +43,10 @@ export class FlowGuard {
           return [];
         }
 
-        const detail = GitActivity.describe({ command: opts.command });
+        const detail = GitActivity.describe({
+          command: opts.command,
+          where: { cwd: opts.cwd ?? opts.root, env: opts.env },
+        });
 
         if (
           detail === undefined ||
@@ -56,8 +60,8 @@ export class FlowGuard {
         // A commit is judged by the folder it works in; a pull request by the repository its line names.
         if (
           detail.activity === GitActivities.COMMIT
-            ? !GitActivity.isJudged({ detail, cwd: opts.cwd ?? opts.root, root: opts.root })
-            : detail.isElsewhere
+            ? !GitActivity.isJudged({ detail, root: opts.root })
+            : detail.isElsewhere === true
         ) {
           return [];
         }
