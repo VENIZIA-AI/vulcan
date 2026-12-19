@@ -107,6 +107,15 @@ describe('vulcan project init', () => {
     expect(stderr).toContain('bun --config=.configs/formatters/fmt.toml fmt --no-script');
   });
 
+  test('the lint:fix script leaves arrow-body-style out: its fix drops type operators', () => {
+    const root = createProject({ files: { 'package.json': STYLED_PACKAGE } });
+    const { stderr } = runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
+
+    expect(stderr).toContain(
+      '"lint:fix": "bun --config=.configs/linters/lint.toml lint --no-script --fix --rule=arrow-body-style:off"',
+    );
+  });
+
   test('a root .dockerignore is created when there is none, and reported', () => {
     const root = createProject({ files: { 'package.json': STYLED_PACKAGE } });
     const result = runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });

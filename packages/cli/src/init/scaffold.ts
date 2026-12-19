@@ -140,7 +140,8 @@ export class ProjectScaffold {
   /**
    * The scripts a project needs to hand the configs to Bun, as `package.json` lines, without the ones it
    * declares: `lint` and `lint:fix` only where a `lint.toml` is written (a workspaces root has none), `fmt` always.
-   * `--no-script` stops `bun lint` and `bun fmt` from running the script again.
+   * `--no-script` stops `bun lint` and `bun fmt` from running the script again. `lint:fix` leaves `arrow-body-style` out:
+   * with an `oxlint.config.ts` Bun's fix for it drops the `as X` and `satisfies X` of an arrow body. `lint` still reports the rule.
    */
   static missingScripts(opts: {
     declared: Record<string, string> | undefined;
@@ -152,7 +153,7 @@ export class ProjectScaffold {
         ? []
         : [
             ['lint', lint],
-            ['lint:fix', `${lint} --fix`],
+            ['lint:fix', `${lint} --fix --rule=arrow-body-style:off`],
           ]),
       ['fmt', `bun --config=${ProjectLayout.FORMAT_CONFIG} fmt --no-script`],
     ];
