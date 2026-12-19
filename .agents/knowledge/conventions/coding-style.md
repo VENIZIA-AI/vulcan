@@ -37,7 +37,7 @@ The rules are the `V-C-*` rules in `packages/cli/base/rules/`; this is how they 
 - **Plain output.** No emoji or decorative glyphs in anything printed or shipped; section banners in
   scripts are `# -----`.
 - **Tests** name the module they cover (`sync/planner.test.ts`); helpers are `*.helper.ts`; every
-  child process in a test is bounded (`SpawnUtility.spawnSyncBounded`, or `timeout` plus `killSignal: 'SIGKILL'`).
-- `make lint-all` is the shared style (`@venizia/dev-configs`: oxlint, then ESLint with the full `houseConfigs` in
-  each package's `.configs/lints/eslint.config.mjs`, `no-console` off only for the files whose job is printing, listed in each `.configs/lints/oxlint.config.mts`, any other note going through `StderrLogger.note`;
-  `bun fmt` formats with the `[fmt]` section of the root `bunfig.toml`) and must be clean, warnings included.
+  child process in a test is bounded (`Spawn.syncBounded`, or `timeout` plus `killSignal: 'SIGKILL'`).
+- `make lint-all` is the shared style (`@venizia/dev-configs`, run by `bun lint` and `bun fmt`): each package's `.configs/linters/lint.toml` names the
+  preset and holds the project's own rules, `no-console` off only for the files whose job is printing, any other note going through `StderrLogger.note`;
+  `bun fmt` formats with the one `.configs/formatters/fmt.toml` at the root, passed with `--config` (make/lint-names.mk). It must be clean, warnings included.

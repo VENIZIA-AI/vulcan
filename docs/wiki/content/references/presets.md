@@ -131,7 +131,7 @@ A package that has `presets.lib` must keep its `presets.app` too: a lib-only pac
   "dependencies": { "zod": "^4.0.0" },
   "devDependencies": { "typescript": "^6.0.3" },
   "peerDependencies": { "@acme/core": "^1.0.0" },
-  "scripts": { "typecheck": "bun check", "lint": "eslint .", "test": "bun test" },
+  "scripts": { "typecheck": "bun check", "lint": "bun --config=.configs/linters/lint.toml lint --no-script", "test": "bun test" },
   "checks": ["typecheck"],
   "imports": { "#src/*": "./src/*.js" },
   "exports": { ".": "./src/index.ts" },

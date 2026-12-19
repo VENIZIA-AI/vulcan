@@ -55,7 +55,7 @@ describe('the root Makefile exposes the library target set', () => {
       expect(plan).toContain(`-C packages/${dir} lint-fix`);
     }
 
-    expect(plan).toContain('bun fmt');
+    expect(plan).toContain('fmt --no-script');
   });
 
   test('there is no fmt target at the root, in a package, or as a fmt-<pkg> rule', () => {

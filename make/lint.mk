@@ -44,7 +44,7 @@ $(TYPECHECK_PKG_TARGETS): typecheck-%:
 # The wiki is a project of its own (docs/wiki, its own lockfile, outside the workspace) linted with the rules of the
 # other two wikis. The shared theme folder (site/.vitepress/theme/shared) is canonical here, so it is linted here, at its
 # source, and the other wikis copy it unedited. Its dependencies are installed first; the formatter covers it from the root.
-WIKI_LINT := cd docs/wiki && bun install --frozen-lockfile --silent && $(BUN_LINT)
+WIKI_LINT = cd docs/wiki && bun install --frozen-lockfile --silent && $(BUN_LINT)
 
 lint-wiki:
 	@echo "lint: docs/wiki"

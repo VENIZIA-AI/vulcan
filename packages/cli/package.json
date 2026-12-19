@@ -42,6 +42,8 @@
     "access": "public"
   },
   "scripts": {
+    "lint": "bun --config=.configs/linters/lint.toml lint --no-script",
+    "lint:fix": "bun --config=.configs/linters/lint.toml lint --no-script --fix",
     "force-update": "sh ../../scripts/build/force-update.sh",
     "test": "bun test"
   },

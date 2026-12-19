@@ -27,8 +27,7 @@ make/       build, lint, fmt, gates, test, release, help, project (included by e
 - One routing `AGENTS.md` at the root. `CLAUDE.md` is a gitignored file holding only `@AGENTS.md`,
   written by `vulcan project sync`.
 - `.agents/plans/` and `.agents/specs/` are gitignored: saved specs and plans stay local.
-- Each package root holds exactly `.configs/` (`lints/` oxlint and ESLint naming-convention, with an optional `.ignore`; `bun fmt` formats with the
-  root `bunfig.toml`, and a `formatters/.ignore` is read by make only), `src/`, `package.json`, `tsconfig.json`, `Makefile` (including
+- Each package root holds exactly `.configs/` (`linters/lint.toml`, the `bun lint` settings of the package; `bun fmt` formats with `.configs/formatters/fmt.toml` at the repository root, and a package keeps a path out through `LINT_IGNORE` in its Makefile), `src/`, `package.json`, `tsconfig.json`, `Makefile` (including
   `make/project.mk`), `bunfig.toml`, `README.md` and `LICENSE.md`, the same in okf, atlas and cli (pinned in
   `scripts/checks/__tests__/package-layout.test.ts`). Documented differences: cli also has `base/` (the rules, skills, hooks and
   templates it ships); atlas also has `.configs/builders/` (the build tsconfig) and builds a `dist`. No env file: the

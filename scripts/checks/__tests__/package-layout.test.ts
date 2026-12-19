@@ -32,12 +32,12 @@ const LEFT_OUT: Record<string, string[]> = {
   cli: [],
   board: [],
 };
-/** The folders under `.configs/`: atlas also builds, so it also has `builders/`; board keeps a generated page out of format, so it has `formatters/`. */
+/** The folders under `.configs/`: atlas also builds, so it also has `builders/`; every package keeps its `bun lint` settings in `linters/`. */
 const CONFIG_FOLDERS: Record<string, string[]> = {
-  okf: ['lints'],
-  atlas: ['builders', 'lints'],
-  cli: ['lints'],
-  board: ['formatters', 'lints'],
+  okf: ['linters'],
+  atlas: ['builders', 'linters'],
+  cli: ['linters'],
+  board: ['linters'],
 };
 
 const tracked = (opts: { name: string }): string[] => {
