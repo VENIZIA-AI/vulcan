@@ -203,7 +203,7 @@ Secret permission checks (`chmod 600`) are skipped on `win32`.
 | warning | Parent project also ships events back here | Remove one of the two parent entries |
 | warning | Secret or cert file missing, symlink, outside allowed path, or readable by others | Use regular file; `chmod 600` secrets |
 | warning | Shipper lock process is alive but stalled | Stop the stalled process to restart shipping |
-| warning | Manifest `events.transports` cannot be read | Run `vulcan project sync` to rewrite it |
+| warning | The transports list of the manifest cannot be read | Run `vulcan project sync` to rewrite it |
 | note | Config entry has no profile entry | Expected on fresh clones and CI |
 
 ### project-key
@@ -250,7 +250,7 @@ The guarded script to add to `package.json` `scripts`:
 
 Distinct note cases:
 
-- Legacy `vulcan sync` without `project`: tells you to replace it with the guarded script above.
+- The retired form of the sync command, without `project`: tells you to replace it with the guarded script above.
 - `make <target>` reaches no sync recipe: tells you to add `bun node_modules/.bin/vulcan project sync` to one of those recipes and keep the rest of the script.
 - No install script runs sync: tells you to add the guarded `prepare` script.
 

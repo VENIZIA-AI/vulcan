@@ -162,7 +162,7 @@ export default {
 
 ### knowledge.atlas.index and prebuilt
 
-`index.keys`, `prebuilt`, and `limits.download` are written to the manifest as `atlas: { index: { keys }, prebuilt, limits: { download } }`, and only when set. Atlas reads `atlas.limits.download` from that block.
+`index.keys`, `prebuilt`, and `limits.download` are written to the manifest as `atlas: { index: { keys }, prebuilt, limits: { download } }`, and only when set. Atlas reads `limits.download` from that block.
 
 An invalid base64 key fails when the config loads. Listing keys lets consumers trust the signed prebuilt index published by CI; replace the list to rotate keys. See [the prebuilt index](/references/atlas/prebuilt-index).
 

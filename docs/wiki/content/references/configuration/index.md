@@ -161,6 +161,8 @@ The schema is strict, so a key added in a newer release fails validation in an o
 3. Confirm every machine and CI job installs that version.
 4. Add the new key to the config.
 
+The schema is strict. A VULCAN that does not know `presetType` and the `shared` summary cannot read a config that holds them. Upgrade the project's VULCAN before you record a shared package.
+
 While the installed `vulcan` cannot read the config:
 
 - `vulcan project sync` fails.

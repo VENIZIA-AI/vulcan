@@ -39,7 +39,7 @@ describe('every doctor check id is documented', () => {
     const rows = page.split('\n');
     const unnamed = Object.values(DoctorChecks).filter((id) => {
       return !rows.some((row) => {
-        return row.startsWith(`| \`${id}\``);
+        return row.startsWith(`| \`${id}\``) || row.startsWith(`| [\`${id}\`](`);
       });
     });
 

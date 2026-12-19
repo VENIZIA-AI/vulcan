@@ -160,7 +160,7 @@ Validation rules on written entries:
 If you tag per package, write `packages` explicitly before the first release: the default `tagPattern` (`<dir>-v<version>`) uses `dir` as the tag prefix.
 Writing `packages` (even as `[]`) overrides derivation completely; `vulcan project doctor` warns about workspace members absent from a written list.
 `vulcan package add` writes `type` and `presetType` automatically; do not set them by hand.
-Because the schema is strict, upgrade VULCAN before recording a `presetType: 'shared'` package.
+The schema is strict. A VULCAN that does not know `presetType` and the `shared` summary cannot read a config that holds them. Upgrade the project's VULCAN before you record a shared package.
 
 `vulcan project sync` writes `packages` into `.agents/local/vulcan.manifest.json`, and into `.agents/atlas.manifest.json` in repositories that publish.
 `vulcan project doctor` reports `[scaffold]` if `workspaces` is declared while `packages` is empty with nothing derived, and runs `[tags]` against package dirs and aliases.

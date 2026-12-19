@@ -58,7 +58,7 @@ vulcan project doctor: 1 violation(s)
 
 - Error (unknown ID): a `V-` reference in `.agents/rules/` that the base does not carry fails.
 - Error (missing pack): if the ID belongs to a rule pack you did not enable, the message says `<id> is in the <pack> pack - add '<pack>' to agent.packs in the config`.
-- Warning (config aliases): checks `rules`, `digest.oftenDropped`, and `guard.writes.commands` for earlier or aliased rule IDs. An alias still works and warns with the new ID to write. When both the alias and canonical ID (or two aliases for the same canonical ID) appear under `rules`, the earlier one is reported as ignored.
+- Warning (config aliases): checks `rules`, `agent.digest.oftenDropped`, and `guard.writes.commands` for earlier or aliased rule IDs. An alias still works and warns with the new ID to write. When both the alias and canonical ID (or two aliases for the same canonical ID) appear under `rules`, the earlier one is reported as ignored.
 
 ### rule-slots
 
