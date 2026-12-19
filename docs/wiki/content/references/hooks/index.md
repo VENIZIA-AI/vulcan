@@ -67,19 +67,65 @@ VULCAN's own CI runs `vulcan project sync` and then fails when the committed des
 
 ## What the guards are, and are not
 
-The guards that read a command line stop **accidental and drifting commands**: an agent that force-pushes `develop` because a flag looked right, or writes outside the project because a path was relative. They are not a sandbox and not a security boundary: the agent runs as the same user that owns the settings files, the manifest and the installed package, so it can change them with a program no command line shows. The hard boundary is the owner's: the immutable flag on those files (`chattr +i` on Linux, `chflags uchg` on macOS) or an operating-system sandbox around the session. A shell is a language no hand-written parser reads completely, and each independent review of this one has found another spelling that hides a command; every one found so far is fixed and kept as a test. What stays out of reach of a static parser is stated, not promised away: the value of a variable or of a command built at run time (a program named that way asks, an argument does not), an alias, a script file that holds the push. Anything that must not happen by any route belongs in the permission settings (`permissions.deny`, the `read-only` slot of `V-W02-001`) or in the remote's branch protection, not in a guard.
+The guards that read a command line stop accidental and drifting commands: an agent that force-pushes `develop` because a flag looked right, or writes outside the project because a path was relative. They are not a sandbox and not a security boundary. [What the guards do not stop](/references/hooks/what-the-guards-do-not-stop) lists what an agent can still do and where a line that must hold belongs.
 
-When a line cannot be read in full (it is over a limit above), `guard-git` and `guard-outside` deny it; `guard-writes` checks what was read. When the guard process cannot answer (it crashed, ran out of memory, or passed 30 seconds), the wrapper in `settings.json` denies the call, bar a repair line; see [How the hooks fail](#how-the-hooks-fail).
+When a line cannot be read in full (it is over a limit), `guard-git` and `guard-outside` deny it; `guard-writes` checks what was read. When the guard process cannot answer (it crashed, ran out of memory, or passed 30 seconds), the wrapper in `settings.json` denies the call, bar a repair line; see [How the hooks fail](#how-the-hooks-fail).
 
-Every spelling found so far that hides a command from `guard-git` is closed and kept as a test: quoting forms, `env -S` values, here-strings and heredocs, `find -exec`, `gh api` calls that delete a protected branch, and inputs that made the parser crash or run for minutes. A new one is fixed the same way.
+## Settings that hold for every guard
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `guard.asks` | `'deny'` makes every answer that would ask a person a deny, for every guard | `'ask'` |
+| `guard.outside` | `'deny'` makes every write outside the project a deny | `'ask'`, `'deny'` with the `venizia` pack |
+| `VULCAN_GUARD_ASKS` | `deny` in the launch environment holds `guard.asks` | Unset |
+| `VULCAN_GUARD_OUTSIDE` | `deny` in the launch environment holds `guard.outside` | Unset |
+| `VULCAN_GUARDS` | `off` in the launch environment switches off `guard-git`, `guard-outside` and the flow rule, never `guard-writes` | Unset |
+
+The hooks read the manifest, not the config, so run `vulcan project sync` after you change a setting. Use `deny` where the agent runs in an auto mode, because an ask can be approved there without the owner seeing it. A deny the guards already give (a force-push to a protected branch, a line a guard cannot read) does not change.
+
+### When an ask becomes a denial
+
+An ask becomes a denial, with the same reason and one added line ("Nothing was run: hand this to the owner"), in four cases:
+
+- The project sets `guard.asks: 'deny'`.
+- `VULCAN_GUARD_ASKS=deny` is in the launch environment.
+- The manifest is unreadable, or missing in a project that has a config (see below).
+- The agent cannot ask: Codex and Cursor print an ask as a deny.
+
+This covers the commands of `guard-writes` and of `guard.writes.commands`, a push to a branch of `guard.git.askPush`, `git push --mirror`, `git reset --hard`, a force-push to an unprotected branch, a force-delete of an unmerged branch, a write outside the project, and a hook input that could not be read.
+
+### The owner's choice in the launch environment
+
+- The effective value is the strictest of the environment and the manifest: `deny` from either wins, and the manifest cannot loosen what the environment holds.
+- Where the environment holds either variable at `deny`, `guard.toolOwnedPaths` and `guard.runners.allow` of the manifest are ignored too. The built-in tool-owned stores stay.
+- Only the exact word `deny` counts.
+- Set it in the shell that starts the agent (`VULCAN_GUARD_ASKS=deny claude`), or with an `export` in the profile of that shell. Do not set it in `.claude/settings.json` of the project: an agent that could edit that file could unset it.
+- Every hook runs with `bun --no-env-file --config=/dev/null`, so a `VULCAN_GUARDS=off` in a `.env` or a `preload` in `bunfig.toml` switches nothing off.
+
+`guard.asks` and `guard.outside` are a drift guard, not a boundary: they keep an agent that works normally from running what a human should confirm, and they do not stop one that sets out to undo them.
+
+### The manifest
+
+| State of `.agents/local/vulcan.manifest.json` | What the hooks do |
+|---|---|
+| Exists and valid | Applies the policy it holds |
+| Exists and cannot be read (a merge conflict, a half-written file) | Denies every ask and drops the project's commands, `askPush`, `toolOwnedPaths`, `configModules` and `runners.allow` |
+| Missing, in a project with a config | Denies every ask and every write outside the project |
+| Missing, in a project with no config | Applies the defaults |
+
+The answer says to run `vulcan project sync`. If the config does not parse either, `sync` stops and writes nothing: fix the config first, then run `sync`.
+
+### The loader variables the hooks remove
+
+Bun reads options from its environment, and the environment of a hook is the environment of the session. `BUN_OPTIONS=--preload=./x.ts` runs `./x.ts` before the guard does, and it is the only variable proven to. Every hook command of Claude Code, Codex and Antigravity starts by unsetting `BUN_OPTIONS`, `NODE_OPTIONS`, every `BUN_CONFIG_*` and every `BUN_INSPECT*`; the omp and pi extension starts the guards with a copy of its environment without them. The commands the agent runs are not changed. `PATH`, `NODE_PATH` and any other variable bun or node reads are not removed. `vulcan project sync` refuses a config whose `agent.claude.settings.env` sets one of them or any `VULCAN_GUARD*` variable.
 
 ## guard-outside
 
-`guard-outside` asks before a tool call writes outside the project root, denies a write to a file that could switch a guard off, and reads the package manager commands that could replace the guard package. [guard-outside](/references/hooks/guard-outside) has what it answers, the settings and launch variables that change its answers, the protected files, and how to write a call it reads.
+`guard-outside` asks before a tool call writes outside the project root and denies a write to a file that could switch a guard off. [guard-outside](/references/hooks/guard-outside) has what it answers, the protected files, and how to write a call it reads.
 
 ## What the guards do not stop
 
-The guards are a drift guard and not a sandbox. [What the guards do not stop](/references/hooks/what-the-guards-do-not-stop) lists what an agent can still do, and where a line that must hold belongs.
+[What the guards do not stop](/references/hooks/what-the-guards-do-not-stop) lists what an agent can still do, and where a line that must hold belongs.
 
 ## subagent-start
 

@@ -674,7 +674,7 @@ The `guard` object configures the write guards.
 
 An `env` there that names a `VULCAN_GUARD*` variable (`VULCAN_GUARD_ASKS`, `VULCAN_GUARD_OUTSIDE`, `VULCAN_GUARDS`) is refused, and so is the sync. Both are refused because those variables are the owner's choice. They belong in the environment that launches the agent, not in a project file.
 
-An `env` that names `BUN_OPTIONS`, `NODE_OPTIONS`, a `BUN_CONFIG_*` or a `BUN_INSPECT*` variable is refused as well, because Claude Code gives that `env` to every hook and Bun loads `BUN_OPTIONS=--preload=...` before a guard runs (see [the loader variables the hooks remove](/references/hooks/guard-outside#the-loader-variables-the-hooks-remove)).
+An `env` that names `BUN_OPTIONS`, `NODE_OPTIONS`, a `BUN_CONFIG_*` or a `BUN_INSPECT*` variable is refused as well, because Claude Code gives that `env` to every hook and Bun loads `BUN_OPTIONS=--preload=...` before a guard runs (see [the loader variables the hooks remove](/references/hooks/#the-loader-variables-the-hooks-remove)).
 
 Other variables are not affected.
 

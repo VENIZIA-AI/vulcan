@@ -7,14 +7,7 @@ description: What the guard-writes hook asks about (deploys, database writes, da
 
 `guard-writes` is one of the three guards of the `guard` hook ([Hooks](/references/hooks/)). It reads each Bash command before it runs and asks you first when the command is a deploy, a database write or a request that changes data (rules `V-W01-001` and `V-W01-002`). It asks, and another guard of the same process can deny the same call: a deny wins.
 
-An ask becomes a denial in four cases:
-
-- The project sets `guard.asks: 'deny'`.
-- `VULCAN_GUARD_ASKS=deny` is in the launch environment.
-- The local manifest is unreadable, or missing in a project that has a config.
-- The agent cannot ask (Codex and Cursor).
-
-[guard-outside](/references/hooks/guard-outside) holds the reasons and what a project's own settings can change.
+An ask becomes a denial in the cases of [Settings that hold for every guard](/references/hooks/#settings-that-hold-for-every-guard).
 
 ```text
 $ echo '{"tool_name":"Bash","tool_input":{"command":"kubectl apply -f deploy.yaml"}}' | bun node_modules/@venizia/vulcan/base/hooks/guard.ts claude
