@@ -4,8 +4,7 @@ import type { RemoteInfo, Socket } from 'node:dgram';
 import { isIPv6 } from 'node:net';
 import { LoggerFactory } from '@venizia/ignis-helpers';
 import type { IDuration } from '@venizia/vulcan-okf';
-import { RecordValue, TextValue } from '@venizia/vulcan/board';
-import { Fallback } from '@venizia/vulcan/board/shared';
+import { JSONValue, RecordValue, TextValue } from '@venizia/vulcan/board';
 import {
   IngestUdpLimits,
   UdpAdmission,
@@ -155,12 +154,7 @@ export class IngestUdp {
       return;
     }
 
-    const body: unknown = Fallback.of({
-      read: () => {
-        return JSON.parse(opened.plaintext.subarray(1).toString('utf8'));
-      },
-      orElse: undefined,
-    });
+    const body = JSONValue.parse({ text: opened.plaintext.subarray(1).toString('utf8') });
     const one: TOpened = {
       ...opened,
       answer: (said) => {

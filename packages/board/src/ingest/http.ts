@@ -2,8 +2,13 @@ import type { Database } from 'bun:sqlite';
 import { LoggerFactory } from '@venizia/ignis-helpers';
 import { DurationMultipliers } from '@venizia/vulcan-okf';
 import type { IDuration } from '@venizia/vulcan-okf';
-import { EventConstants, EventStoreConstants, RecordValue, TextValue } from '@venizia/vulcan/board';
-import { Fallback } from '@venizia/vulcan/board/shared';
+import {
+  EventConstants,
+  EventStoreConstants,
+  JSONValue,
+  RecordValue,
+  TextValue,
+} from '@venizia/vulcan/board';
 import { ProjectKey, TransportLimits } from '@venizia/vulcan/ingest';
 import { IngestBatchWire } from './batch-wire.ts';
 import type { IngestBatches } from './batches.ts';
@@ -106,12 +111,7 @@ export class IngestHTTP {
 
     const { text } = read;
 
-    const body: unknown = Fallback.of({
-      read: () => {
-        return JSON.parse(text);
-      },
-      orElse: undefined,
-    });
+    const body = JSONValue.parse({ text });
 
     if (!RecordValue.isRecord(body)) {
       return IngestHTTP.said({ status: IngestStatuses.BAD_REQUEST });
