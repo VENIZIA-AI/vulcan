@@ -103,6 +103,7 @@ const referencesSidebar: DefaultTheme.SidebarItem[] = [
         text: 'What the guards do not stop',
         link: '/references/hooks/what-the-guards-do-not-stop',
       },
+      { text: 'Hooks on other agents', link: '/references/hooks/other-agents' },
     ],
   },
   {
