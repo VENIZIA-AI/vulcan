@@ -76,6 +76,8 @@ const referencesSidebar: DefaultTheme.SidebarItem[] = [
       { text: 'doctor', link: '/references/commands/doctor' },
       { text: 'commit-check', link: '/references/commands/commit-check' },
       { text: 'event', link: '/references/commands/event' },
+      { text: 'event commands', link: '/references/commands/event/commands' },
+      { text: 'event hooks', link: '/references/commands/event/hooks' },
       { text: 'flow', link: '/references/commands/flow' },
       { text: 'board', link: '/references/commands/board' },
       { text: 'config', link: '/references/commands/config' },
