@@ -47,7 +47,12 @@ try {
     env.VULCAN_ACTOR = parsed.actor;
   }
 
-  const answer = RulesBeforeEdit.decide({ root, input, env });
+  const answer = RulesBeforeEdit.decide({
+    root,
+    input,
+    env,
+    ...(parsed.source === undefined ? {} : { source: parsed.source }),
+  });
 
   if (answer !== undefined) {
     process.stdout.write(`${JSON.stringify(answer)}\n`);

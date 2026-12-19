@@ -6,7 +6,14 @@ import {
   EventSources,
   GitActivities,
 } from './common/index.ts';
-import type { IEvent, IHookEvent, TEventType, TGitActivity, TIsOver } from './common/index.ts';
+import type {
+  IEvent,
+  IHookEvent,
+  TEventSource,
+  TEventType,
+  TGitActivity,
+  TIsOver,
+} from './common/index.ts';
 import { EventActor } from './actor.ts';
 import { EventFlow } from './flow.ts';
 import { FlowSteps } from './flow-steps.ts';
@@ -221,6 +228,7 @@ export class EventHook {
     isHeadMoved?: boolean;
     isOver?: TIsOver;
     refuses?: TIsOver;
+    source?: TEventSource;
   }): IEvent | undefined {
     const labels: Record<TGitActivity, { type: TEventType; summary: string }> = {
       [GitActivities.COMMIT]: { type: EventTypes.COMMIT, summary: EventConstants.COMMIT_LABEL },
@@ -291,6 +299,7 @@ export class EventHook {
       ...(flowId === undefined ? {} : { flowId }),
       ...(commit === undefined ? {} : { ref: commit }),
       ...(opts.now === undefined ? {} : { now: opts.now }),
+      ...(opts.source === undefined ? {} : { source: opts.source }),
     });
   }
 
@@ -301,6 +310,7 @@ export class EventHook {
     env: Record<string, string | undefined>;
     lookup: TRulesLookup;
     now?: number;
+    source?: TEventSource;
   }): IEvent | undefined {
     const actor = EventActor.resolve({
       sessionId: text({ value: opts.input.session_id }),
@@ -318,18 +328,22 @@ export class EventHook {
       summary: opts.lookup,
       actor,
       ...(opts.now === undefined ? {} : { now: opts.now }),
+      ...(opts.source === undefined ? {} : { source: opts.source }),
     });
   }
 
   /** One line of the event log, written by a hook of an agent: the line it wrote, or `undefined` when the logger wrote none. */
   static writeLine(
-    opts: Omit<Parameters<typeof EventLog.build>[0], 'source'> & { root: string },
+    opts: Omit<Parameters<typeof EventLog.build>[0], 'source'> & {
+      root: string;
+      source?: TEventSource;
+    },
   ): IEvent | undefined {
-    const { root, ...fields } = opts;
-    const event = EventLog.build({ ...fields, source: EventSources.CLAUDE_HOOK });
+    const { root, source = EventSources.CLAUDE_HOOK, ...fields } = opts;
+    const event = EventLog.build({ ...fields, source });
     const [written] = VulzLogger.commit({
       root,
-      source: EventSources.CLAUDE_HOOK,
+      source,
       events: [event],
     });
 
@@ -356,6 +370,8 @@ export class EventHook {
     isHeadMoved?: boolean;
     /** What a `Bash` call read of the rules, as `RulesLookupCommand.describe` says (the script reads the command and passes only the class). */
     lookup?: TRulesLookup;
+    /** The hook that wrote the call: Claude Code when not given. */
+    source?: TEventSource;
   }): IEvent | undefined {
     const settings = EventSettings.read({ root: opts.root });
 
@@ -388,6 +404,7 @@ export class EventHook {
               env: opts.env,
               lookup: opts.lookup,
               ...(opts.now === undefined ? {} : { now: opts.now }),
+              ...(opts.source === undefined ? {} : { source: opts.source }),
             });
 
       return (
@@ -400,6 +417,7 @@ export class EventHook {
           ...(opts.isHeadMoved === undefined ? {} : { isHeadMoved: opts.isHeadMoved }),
           ...(opts.isOver === undefined ? {} : { isOver: opts.isOver }),
           ...(opts.refuses === undefined ? {} : { refuses: opts.refuses }),
+          ...(opts.source === undefined ? {} : { source: opts.source }),
         }) ?? read
       );
     }
@@ -427,6 +445,7 @@ export class EventHook {
       ...(mapped.ref === undefined ? {} : { ref: mapped.ref }),
       ...(mapped.model === undefined ? {} : { model: mapped.model }),
       ...(opts.now === undefined ? {} : { now: opts.now }),
+      ...(opts.source === undefined ? {} : { source: opts.source }),
     });
   }
 }

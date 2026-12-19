@@ -124,6 +124,12 @@ const ITEM_LINE = /^- \*\*(.+?)\*\* `([^`]+)`(?: \(([^)]*)\))?/;
 
 const BULLET_LINE = /^[-*] /;
 
+/** An inline code span of any backtick length. */
+const CODE_SPAN = /(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)/g;
+
+/** An item marker after other text on the same line, in a line whose code spans are each one `_`: a second item glued to the end of the first. */
+const GLUED_ITEM = /\S - \*\*[^*]+\*\* `_`/;
+
 const SECTION_LINE = /^## (.+?)\s*$/;
 
 const RELEASED_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -397,6 +403,13 @@ export class VersionFolders {
       closeItem();
 
       const item = ITEM_LINE.exec(text);
+
+      if (item !== null && GLUED_ITEM.test(text.replace(CODE_SPAN, '`_`'))) {
+        fail({
+          file: 'log.md',
+          message: `line ${line}: a second item starts on this line: put each item on a line of its own`,
+        });
+      }
 
       if (item === null) {
         fail({

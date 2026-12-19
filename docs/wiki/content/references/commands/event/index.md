@@ -52,12 +52,14 @@ One row per event, each row one JSON object, in the SQLite database `.agents/loc
 | `type` | every line | The kind of line, see [the types](#the-types) |
 | `summary` | every line | One line, at most 200 characters; on a `flow` line the title |
 | `ref` | optional | A commit, a PR, `to:<recipient>` or `from:<sender>`; at most 120 characters; no folders in an address |
-| `source` | every line | `claude-hook` (all agents' hooks today), `git-hook`, `cli` or `shipper`; `antigravity-hook`, `omp-hook` not written yet |
+| `source` | every line | `claude-hook`, `antigravity-hook`, `omp-hook`, `git-hook`, `cli`, `shipper` |
 | `status` | a `decision` | `approve`, `park` or `reject` |
 | `model` | a `session-start` of a hook | The model of the session |
 | `notification` | a `needs-owner` of an earlier hook | `permission_prompt`, `idle_prompt` or `elicitation_dialog`; any other value is dropped on read |
 | `usage`, `mark` | a `usage` line | The token counts, and where the transcript was read to: [Token usage](/references/commands/event/hooks#token-usage) |
 | `queue` | a `queue` line | The flow ids in their work order; the newest line holds |
+
+A line written by an omp or Antigravity hook before this change says `claude-hook`: the source did not tell the agents apart, and those lines keep it.
 
 A `flow` line has more fields:
 

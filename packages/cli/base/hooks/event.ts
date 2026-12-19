@@ -1,5 +1,5 @@
 /**
- * Event log hook (`event.ts <agent>`: Claude Code when none is given, or `antigravity`, whose payload `src/events/event-input.ts` maps onto Claude's; SessionStart, SubagentStart, SubagentStop and PostToolUse of SendMessage, Bash and the edit
+ * Event log hook (`event.ts <agent>`: Claude Code when none is given, or `antigravity` or `omp`, whose payload `src/events/event-input.ts` maps onto Claude's; SessionStart, SubagentStart, SubagentStop and PostToolUse of SendMessage, Bash and the edit
  * tools): appends at most one line to the agent event log (src/events/hook.ts) when the manifest says `events.log` is
  * on; a Write, Edit, MultiEdit or NotebookEdit call writes no line, only the time of the session's last edit, for the
  * Stop hook. It stores names and short labels only - never a message body, the last reply, a command, a path or
@@ -116,6 +116,7 @@ try {
     ...(activity === undefined ? {} : { activity }),
     ...(isHeadMoved === undefined ? {} : { isHeadMoved }),
     ...(lookup === undefined ? {} : { lookup }),
+    ...(parsed.source === undefined ? {} : { source: parsed.source }),
   });
 
   // A subagent that stopped: its tokens go to the log, on the flow of its branch, else its parent session's. A meter that fails is its own note
