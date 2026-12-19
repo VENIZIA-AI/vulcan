@@ -37,7 +37,7 @@ The `make` targets that wrap these commands are on [make targets](/references/co
 
 ## Exit codes
 
-Every command exits `0` on success. A command that runs another program (an install, a sync, a codemod, a tool) returns that program's exit code when it fails.
+Every command exits `0` on success. A command that runs another program (an install, a sync, a codemod, a tool) returns that program's exit code when it fails: `vulcan okf` with no action exits 2 with its usage.
 
 | Command | Exits 1 | Exits 2 |
 |---|---|---|
