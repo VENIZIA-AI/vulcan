@@ -976,7 +976,7 @@ describe('doctor: bun fmt (warnings)', () => {
     expect(result).toEqual([
       {
         check: DoctorChecks.FORMAT,
-        file: 'bunfig.toml',
+        file: '.configs/formatters/fmt.toml',
         message: `missing - ${ADD_SECTION}`,
       },
     ]);
@@ -989,8 +989,8 @@ describe('doctor: bun fmt (warnings)', () => {
     expect(result).toEqual([
       {
         check: DoctorChecks.FORMAT,
-        file: 'bunfig.toml',
-        message: `no [fmt] section - ${ADD_SECTION}`,
+        file: '.configs/formatters/fmt.toml',
+        message: `missing - ${ADD_SECTION}`,
       },
     ]);
   });
@@ -1270,7 +1270,7 @@ describe('doctor: bun fmt (warnings)', () => {
     const result = runCli({ args: ['project', 'doctor'], cwd: root });
 
     expect(result.code, result.stderr).toBe(0);
-    expect(result.stderr).toContain('  warning [format] bunfig.toml: missing - ');
+    expect(result.stderr).toContain('  warning [format] .configs/formatters/fmt.toml: missing - ');
   });
 });
 

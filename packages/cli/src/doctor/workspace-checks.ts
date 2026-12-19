@@ -200,7 +200,7 @@ export class WorkspaceChecks {
   private static scriptWarnings(opts: ICheckContext): IViolation[] {
     const warnings: IViolation[] = [];
     const owners = formatOwners(opts);
-    const kinds: { script: string; config: string; check: TDoctorCheck }[] = [
+    const targets: { script: string; config: string; check: TDoctorCheck }[] = [
       { script: 'fmt', config: ProjectLayout.FORMAT_CONFIG, check: DoctorChecks.FORMAT },
       { script: 'lint', config: ProjectLayout.LINT_CONFIG, check: DoctorChecks.STYLE },
     ];
@@ -213,32 +213,32 @@ export class WorkspaceChecks {
         continue;
       }
 
-      for (const kind of kinds) {
-        const text = scripts[kind.script];
-        const command = `bun --config=${kind.config} ${kind.script} --no-script`;
-        const hasConfig = existsSync(join(opts.root, owner, kind.config));
+      for (const target of targets) {
+        const text = scripts[target.script];
+        const command = `bun --config=${target.config} ${target.script} --no-script`;
+        const hasConfig = existsSync(join(opts.root, owner, target.config));
         const isStandard =
           typeof text === 'string' &&
-          text.includes(`--config=${kind.config}`) &&
+          text.includes(`--config=${target.config}`) &&
           text.includes(DoctorConstants.FMT_SCRIPT_FLAG);
 
         if (hasConfig && !isStandard) {
           warnings.push(
             Violations.createViolation({
-              check: kind.check,
+              check: target.check,
               file: manifest,
-              message: `${kind.config} is here, but ${text === undefined ? `no "${kind.script}" script hands it to Bun` : `the "${kind.script}" script does not`}: a bare bun ${kind.script} uses Bun's defaults and says nothing - add "${kind.script}": "${command}"`,
+              message: `${target.config} is here, but ${text === undefined ? `no "${target.script}" script hands it to Bun` : `the "${target.script}" script does not`}: a bare bun ${target.script} uses Bun's defaults and says nothing - add "${target.script}": "${command}"`,
             }),
           );
         } else if (
           !hasConfig &&
-          kind.script === 'fmt' &&
+          target.script === 'fmt' &&
           text !== undefined &&
           !(typeof text === 'string' && text.includes(DoctorConstants.FMT_SCRIPT_FLAG))
         ) {
           warnings.push(
             Violations.createViolation({
-              check: kind.check,
+              check: target.check,
               file: manifest,
               message: `defines a "fmt" script without ${DoctorConstants.FMT_SCRIPT_FLAG}: bun fmt runs it instead of formatting - make it "${command}", or rename it (the standard names are lint, lint:fix and fmt)`,
             }),
@@ -502,9 +502,12 @@ export class WorkspaceChecks {
    */
   static checkFormat(opts: ICheckContext): IViolation[] {
     const warnings: IViolation[] = [];
-    const formatFile = existsSync(join(opts.root, ProjectLayout.FORMAT_CONFIG))
-      ? ProjectLayout.FORMAT_CONFIG
-      : 'bunfig.toml';
+    const isOldFormat =
+      !existsSync(join(opts.root, ProjectLayout.FORMAT_CONFIG)) &&
+      DoctorConstants.BUNFIG_FMT_SECTION.test(
+        ProjectFileReader.text({ file: join(opts.root, 'bunfig.toml') }),
+      );
+    const formatFile = isOldFormat ? 'bunfig.toml' : ProjectLayout.FORMAT_CONFIG;
     const formatPath = join(opts.root, formatFile);
     const formatText = ProjectFileReader.text({ file: formatPath });
 
