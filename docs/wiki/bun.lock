@@ -6,7 +6,7 @@
       "name": "@venizia/vulcan-docs",
       "devDependencies": {
         "@types/bun": "1.5.0",
-        "@venizia/dev-configs": "0.5.1-7",
+        "@venizia/dev-configs": "0.5.1-8",
         "pagefind": "1.6.0",
         "vitepress": "^1.6.4",
         "vue": "^3.5.46",
@@ -232,7 +232,7 @@
 
     "@ungap/structured-clone": ["@ungap/structured-clone@1.4.0", "", {}, "sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ=="],
 
-    "@venizia/dev-configs": ["@venizia/dev-configs@0.5.1-7", "", { "peerDependencies": { "eslint": "^9.0.0 || ^10.0.0", "typescript": "^6.0.0", "typescript-eslint": "^8.0.0" }, "optionalPeers": ["eslint", "typescript", "typescript-eslint"], "bin": { "devz": "dist/cli/index.js" } }, "sha512-Ri0pvE40MPONdMyVRtIZDztNUvoYZdiNas1nDFqU976dcC/gds8D2ZbS+6Pn1hI4yHv8t6L7ZuIC+Bro0dVJFA=="],
+    "@venizia/dev-configs": ["@venizia/dev-configs@0.5.1-8", "", { "peerDependencies": { "eslint": "^9.0.0 || ^10.0.0", "typescript": "^6.0.0", "typescript-eslint": "^8.0.0" }, "optionalPeers": ["eslint", "typescript", "typescript-eslint"], "bin": { "devz": "dist/cli/index.js" } }, "sha512-6kP8xy1ue2wuQ0NBilMEa5YXjDUsvg3wnkFZxa3S9EN3X3o6MqrQpGwJvMxQ0WEI7lUKCs07VlLbSdyK/bueLw=="],
 
     "@vitejs/plugin-vue": ["@vitejs/plugin-vue@5.2.4", "", { "peerDependencies": { "vite": "^5.0.0 || ^6.0.0", "vue": "^3.2.25" } }, "sha512-7Yx/SXSOcQq5HiiV3orevHUFn+pmMB4cgbEkDYgnkUWb0WfeQ/wa2yFv6D5ICiCQOVpjA7vYDXrC7AGO8yjDHA=="],
 

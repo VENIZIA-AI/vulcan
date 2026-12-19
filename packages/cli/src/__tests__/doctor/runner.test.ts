@@ -3,6 +3,7 @@ import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DoctorChecks, DoctorRunner, Makefile } from '../../doctor/index.ts';
 import { LocalChoice } from '../../agents/index.ts';
+import { ProjectLayout, VULCAN_VERSION } from '../../common/index.ts';
 import { Bunfig } from '../../create/bunfig.ts';
 import { ProjectScaffold } from '../../init/index.ts';
 import { isolateOwnerReplySwitch } from '../helpers/owner-reply-env.helper.ts';
@@ -449,6 +450,17 @@ describe('doctor', () => {
 
     const result = await findChecks({ root });
     expect(result).toEqual([DoctorChecks.STYLE]);
+  });
+
+  test('the message names the style package the way init installs it', async () => {
+    const root = createSyncedProject({
+      files: { ...CONFORMANT, 'package.json': '{ "name": "demo" }' },
+    });
+    const [violation] = await runChecksOfRules({ root });
+
+    expect(violation?.message).toContain(
+      `add ${ProjectLayout.styleSpecOf({ version: VULCAN_VERSION })} as a devDependency`,
+    );
   });
 
   test('a lint config that does not build on the shared one', async () => {

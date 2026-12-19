@@ -11,7 +11,7 @@ description: Scaffold the VULCAN project layer in an existing project, or create
 - **With `--preset`**, it creates a new monorepo with its first app ([Create a monorepo with --preset](#create-a-monorepo-with-preset)).
 
 The scaffold writes configuration files, agent routing, rules, a knowledge bundle and a Makefile.
-It appends the agent entries to `.gitignore`, and it installs the missing packages with `bun add -d --exact`, among them `@venizia/dev-configs`.
+It appends the agent entries to `.gitignore`, and it installs the missing packages with `bun add -d --exact`, among them `@venizia/dev-configs` (`@next` from a prerelease CLI, the stable release otherwise).
 
 The scaffold itself writes a file only when it does not exist yet, and `.gitignore` is the one file it appends to, keeping every line already there.
 One step does edit an existing file: when a package is missing, `bun add -d --exact` adds it to the `devDependencies` in `package.json`.
