@@ -124,8 +124,11 @@ const ITEM_LINE = /^- \*\*(.+?)\*\* `([^`]+)`(?: \(([^)]*)\))?/;
 
 const BULLET_LINE = /^[-*] /;
 
-/** An item marker after other text on the same line: a second item glued to the end of the first. */
-const GLUED_ITEM = /\S - \*\*[^*]+\*\* `[^`]+`/;
+/** An inline code span of any backtick length. */
+const CODE_SPAN = /(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)/g;
+
+/** An item marker after other text on the same line, in a line whose code spans are each one `_`: a second item glued to the end of the first. */
+const GLUED_ITEM = /\S - \*\*[^*]+\*\* `_`/;
 
 const SECTION_LINE = /^## (.+?)\s*$/;
 
@@ -191,19 +194,6 @@ export class VersionFolders {
         within: opts.within,
       }),
     });
-  }
-
-  /** A second item marker in the line that is not inside an inline code span (an even count of backticks before it). */
-  private static isGlued(opts: { text: string }): boolean {
-    const found = GLUED_ITEM.exec(opts.text);
-
-    if (found === null) {
-      return false;
-    }
-
-    const before = opts.text.slice(0, found.index + 1);
-
-    return before.split('`').length % 2 === 1;
   }
 
   /** A path that cannot be statted (a dangling link) is not a directory. */
@@ -404,13 +394,6 @@ export class VersionFolders {
         return;
       }
 
-      if (VersionFolders.isGlued({ text })) {
-        fail({
-          file: 'log.md',
-          message: `line ${line}: a second item starts inside line ${line}: put each item on a line of its own`,
-        });
-      }
-
       if (!BULLET_LINE.test(text)) {
         keep(text);
 
@@ -420,6 +403,13 @@ export class VersionFolders {
       closeItem();
 
       const item = ITEM_LINE.exec(text);
+
+      if (item !== null && GLUED_ITEM.test(text.replace(CODE_SPAN, '`_`'))) {
+        fail({
+          file: 'log.md',
+          message: `line ${line}: a second item starts on this line: put each item on a line of its own`,
+        });
+      }
 
       if (item === null) {
         fail({
