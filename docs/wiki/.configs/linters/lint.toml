@@ -7,7 +7,7 @@ ignorePatterns = ["**/*.d.ts"]
 [lint.rules]
 "typescript/no-deprecated" = "error"
 
-# The VitePress site is the shared theme that IGNIS and ARDOR copy unedited (make wiki-shared-check). IGNIS lints it without the house rules (its lint.toml ignores the shared theme folder) and ARDOR ignores site/**. Here it was not linted with the house rules before bun lint either (ESLint skipped site/**), so these rules stay off for now; narrowing them is wiki work.
+# The VitePress site is the shared theme that IGNIS and ARDOR copy unedited (make wiki-shared-check). Both skip the shared theme folder (site/.vitepress/theme/shared) because it is linted at its source, here, so this is the one place that lints it. Before bun lint it was not linted with the house rules (ESLint skipped site/**), so these rules stay off for now; narrowing them is wiki work.
 [[lint.overrides]]
 files = ["site/**"]
 
