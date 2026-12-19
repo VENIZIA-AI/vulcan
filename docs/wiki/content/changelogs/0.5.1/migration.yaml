@@ -91,3 +91,15 @@ bun-1-5-0:
     steps:
       - 'Pin the earlier `@venizia/vulcan` packages; they run on Bun 1.4.4 or newer. Read `TLS_FLOOR.NUMBER` (772) again where you used it.'
   data: 'None.'
+
+bun-formatter-root:
+  symbols:
+    - BunFormatter
+  upgrade:
+    steps:
+      - 'Find each call: `rg -n "BunFormatter.format" .`. Add `root`, the folder that holds `.configs/formatters/fmt.toml`, to each: `BunFormatter.format({ text, file, root })`.'
+      - "A call that left `root` out ran `bun fmt` in the process folder with Bun's own settings; with `root` it runs there and reads the project's `fmt.toml`, so the text can come back formatted differently. Run your own `bun fmt --check` once."
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan-okf`. It takes `root` too, so the calls need no change.'
+  data: 'None.'
