@@ -47,7 +47,7 @@ A package fetched by name passes when it is a scoped package (`@scope/name`), is
 - **Run the program by its name.** A command whose program comes from a variable, a substitution, a glob or a brace pattern is denied, and `git push` with such a word asks.
 - **Wrappers are read past:** `sudo`, `env`, `timeout 5`, `nice`, `nohup`, `xargs` and the others, so `sudo -E git push -f origin main` is denied like the plain command.
 - **A heredoc of a commit message is data.** A heredoc fed to a shell (`bash <<EOF`) is a script and is read.
-- **Run git and gh in separate calls past four queries.** A line that needs more branch queries than the guard runs is denied.
+- **Run git and gh in separate calls past four queries.** A line that needs more branch queries than the guard runs is denied, and asks when a literal `for` loop makes the extra queries.
 
 The checks on `.git` writes, aliases, hidden programs, written scripts and shell startup are in the section "What else it checks" of [guard-writes](/references/hooks/guard-writes). The full reading rules, quoting forms and limits are in the knowledge bundle of the repository.
 
@@ -56,5 +56,5 @@ The checks on `.git` writes, aliases, hidden programs, written scripts and shell
 - A line it cannot read is denied, not allowed by silence: a quote, `$(...)`, `${...}` or arithmetic that never closes, a `<<` with no delimiter word, nesting past 64 levels. The agent writes it again, so no person is asked.
 - A line over the budget is denied the same way: 2,000 commands, 20,000 words or 100,000 characters, and four levels of `sh -c`, `eval`, `watch`, `$(...)` and `env -S`.
 - One branch check that fails or times out (five seconds) lets the command pass; a line that needs more than four checks is denied.
-- When the guard crashes or times out, a shell call is denied, except `bun install` and `vulcan project sync`; a write or an edit asks ([How the hooks fail](/references/hooks/#how-the-hooks-fail)).
+- When the guard crashes or times out, a shell call is denied, except `bun install` and `vulcan project sync`; a write or an edit asks, or is denied where asks are held ([How the hooks fail](/references/hooks/#how-the-hooks-fail)).
 - `VULCAN_GUARDS=off` in the environment switches off `guard-git`, `guard-outside` and the flow rule for a session. It never switches off `guard-writes`, and a guard that failed to load does not read it.

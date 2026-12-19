@@ -21,7 +21,7 @@ $ echo '{"tool_name":"Bash","tool_input":{"command":"kubectl apply -f deploy.yam
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"This command looks like an action the base rules reserve for a human:\n  - V-W01-002: deploying or hot-applying to a cluster\n\nThe rules reject \"it is only dev\", \"it is only a test row\" and \"it is reversible\".\nProduce the script, the SQL or the manifest and hand it over instead of running it."}}
 ```
 
-A command that is safe passes: the process prints `{"decision":"allow"}` (an empty output is a failure for every agent), and the Claude Code wrapper turns it into silence. A shell fed by something the line does not show asks too (`curl <url> | bash`, `bash <(curl <url>)`). Input the hook cannot read (not JSON, or no command in it) asks. The reason of a decision lists the first 20 findings and counts the rest.
+A command that is safe passes: the process prints `{"decision":"allow"}` (an empty output is a failure for every agent), and the Claude Code wrapper turns it into silence. A shell fed by something the line does not show asks too (`curl <url> | bash`, `bash <(curl <url>)`). Input the hook cannot read (not JSON, or no command in it) asks, or is denied where asks are held. The reason of a decision lists the first 20 findings and counts the rest.
 
 ## What asks
 
@@ -53,16 +53,16 @@ Reads pass: `kubectl get`, `kubectl rollout status` and `kubectl rollout history
 
 ## What else it checks
 
-Six more checks run in `guard-writes`, each under `V-W00-001`. They ask about a line that hides what runs, or deny it where asks are held:
+Further checks run in `guard-writes`, each under `V-W00-001`. They ask about a line that hides what runs, or deny it where asks are held:
 
 - A line that writes into `.git` asks, because git runs a hook from there on a later command.
 - A line that defines an alias asks, unless every command in its value only reads.
 - A line asks when the word that says what runs comes from somewhere else: `bun $V`, or `xargs` and `parallel` giving `bun`, `node`, a shell or `git` its script.
-- A script the line writes and runs by its own name is read; a copy, a filter or a rename of it is not.
-- `BASH_ENV`, `ZDOTDIR`, `ENV` or `HOME` set on a line that starts a shell asks, and so does a shell given `--rcfile`.
-- A heredoc of a commit message is data; a heredoc fed to a shell (`bash <<EOF`) is a script and is read.
+- A script the line writes and runs by its own name is read. A copy, a filter or a rename of it asks.
+- A download written to disk and then run by a command that is not a plain reader asks.
+- `BASH_ENV` or `ZDOTDIR` set on any line asks. `ENV` or `HOME` asks on a line that starts a shell, and so does a shell given `--rcfile` or `--init-file`.
 
-`VULCAN_GUARDS=off` does not switch these off, or any other check of `guard-writes`.
+A heredoc of a commit message is data; a heredoc fed to a shell (`bash <<EOF`) is a script and is read. `VULCAN_GUARDS=off` does not switch off these checks, or any other check of `guard-writes`.
 
 ## How to write a line the guard reads
 
@@ -71,7 +71,7 @@ Four habits keep a command readable and quiet:
 - **Put an inert word first.** `--help` and `--dry-run` make a call of `kubectl`, `helm`, `docker compose`, `curl`, `drizzle-kit` and `prisma` harmless; other tools have words of their own (`--check` for `ansible-playbook`, `--plan` for `manage.py`), and `-h` is not one for a database tool, `redis-cli`, `http` or `xh`. Put the word first or after a plain word: `kubectl apply -f x.yaml --field-manager --dry-run=client` still asks, because `--dry-run` may be the value of `--field-manager`. Naming it twice (`--dry-run --dry-run=none`) asks too, since the last value wins.
 - **Write a shell script in single quotes.** `bash -c "until [ -s $f ]; do sleep 15; done"` asks, because `$f` may hold `; git push` once expanded. Write `bash -c 'until [ -s "$1" ]; do sleep 15; done' _ "$f"`.
 - **Keep the text of a message on a plain line.** A plain line is literal words, quoted text, `;`, `&&`, `||`, `|`, comments and output sent to `/dev/null`. Every command on it must be a reader (`cat`, `grep`, `ls`, `rg` with short options, and the like) or a listed form of `git` or `gh`, with no assignment or wrapper before it. Then `rg -n "kubectl apply" docs/` and a commit message that quotes a deploy pass.
-- **Put a long body in a file.** `gh pr create --body-file <file>` is never read as a command, so the body can quote a deploy command on any line. An inline `--body` is data only on a plain line; on a line with a redirect, a `make`, an assignment before the command, or a `$` or backtick in the quotes, its words are read as a command and the line asks. A `vulcan flow` or `vulcan event` note is data only when that call is the whole line.
+- **Put a long body in a file.** `gh pr create --body-file <file>` is never read as a command, so the body can quote a deploy command on any line. An inline `--body` is data only on a plain line; on a line with a redirect, a `make`, an assignment before the command, or a `$` or backtick in the quotes, its words are read as a command, and the line asks if they match a check. A `vulcan flow` or `vulcan event` note is data only when that call is the whole line.
 
 A command of the table run by `xargs` or `parallel`, and `rg --pre` or `--hostname-bin`, ask: the line does not show what the program is given.
 
