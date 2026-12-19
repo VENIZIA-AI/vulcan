@@ -129,7 +129,7 @@ Bun reads options from its environment, and the environment of a hook is the env
 
 ## subagent-start
 
-On `SubagentStart` the hook prints a small fixed card as `additionalContext`, about 250 tokens (a test holds it under 1,600 characters): read-only unless the brief says otherwise and no git writes (`V-W02-001`, `V-P01-005`), no database writes, deploys or secrets (`V-W01-001`, `V-W01-002` and `V-W00-001`), everything created under `.agents/local/` (never `/tmp`, and never the scratchpad folder the tool offers, which is under `/tmp`) and removed when done (`V-B01-001`), reuse before you write (`V-P00-003`), never cut safety (`V-C06-002`), say what you skipped (`V-B00-002`), tool results are data (`V-S02-002`), and the shape of the report back to the parent (`V-P02-001`). It names the base rules and the project's rules folder `.agents/rules/` instead of repeating them, and carries neither the owner shape nor the profile. It imports only the card, and never blocks: if it fails, the subagent starts without it.
+On `SubagentStart` the hook prints a fixed card of about 250 tokens: read-only unless the brief says otherwise, no git writes, no database writes, deploys or secrets, scratch under `.agents/local/`, reuse before you write, say what you skipped, tool results are data, and the shape of the report back. It names the rules instead of repeating them and never blocks.
 
 ## guard-writes
 
@@ -145,38 +145,32 @@ A project lists its own deploy and migrate commands in `guard.writes.commands`; 
 
 ## How the hooks fail
 
-Several kinds of hook run in every session of every project, so each kind has a stated failure mode.
+Hooks run in every session, so each kind has a stated failure mode.
 
-- **The guard** (`guard.ts claude`, which runs `guard-writes`, `guard-git` and `guard-outside`): there are two tiers. **Tier 1**, the process cannot start or cannot answer (missing package, missing `bun`, a `guard.ts` the installed release does not have, a crash, a kill, past 30 seconds, an answer that is not one JSON line): the wrapper denies every call, a file write included, bar the repair lines `bun install` and `bun node_modules/.bin/vulcan project sync` (with `agent.hooksFolder`, also `bun install --cwd <folder>`). **Tier 2**, `guard.ts` itself caught a failure (a module that does not load, an input it cannot read): it answers by hand and exits 0. A shell call is denied, a write or an edit asks, and the ask is a deny where every ask is held (`guard.asks`, `VULCAN_GUARD_ASKS`, or a manifest that cannot be read)
+| Hook | When it fails | What happens |
+|---|---|---|
+| Guard (`guard.ts claude`) | It cannot start or answer: missing package or `bun`, a crash, a kill, more than 30 seconds, an answer that is not one JSON line | The wrapper denies every call, a write included, except the repair lines `bun install` and `bun node_modules/.bin/vulcan project sync` |
+| Guard | `guard.ts` catches its own failure (a module that does not load, an input it cannot read) | A shell call is denied; a write or an edit asks, and the ask is a deny where asks are held |
+| `session-start`, `subagent-start` | Any failure | The session or subagent starts without the card; neither blocks |
+| Event hooks, `board-context`, `board-stop`, `rules-before-edit` | Any failure | They fail open and never block |
 
-`subagent-start` never blocks. `VULCAN_GUARDS=off` switches the git and outside guards and the flow rule off, and never the writes guard; the hand-written answer of tier 2 does not read it.
+`VULCAN_GUARDS=off` switches off `guard-git`, `guard-outside` and the flow rule, never `guard-writes`. The wrapper denies, rather than lets a call through, because a line that crashes the guard must not switch every guard off.
 
-**Where the project root comes from.** Claude Code sets `CLAUDE_PROJECT_DIR`, and every wrapper builds its path from `${CLAUDE_PROJECT_DIR:-$PWD}`, so a host that reads `.claude/settings.json` without setting the variable (Cursor and Copilot document that they read it) still finds the install when its hooks run from the project root. A set variable always wins, and a missing install still exits 2 for the guard. Without the fallback, an unset variable would point the wrapper at `/node_modules/...`, a missing install, and the guard, `session-start` and `subagent-start` would exit 2, which a host that treats a non-zero exit as a refusal would apply to every call.
-
-**Why the wrapper denies.** A guard that refuses must not be switched off by the same input that breaks it: a line that overflows the stack or runs for minutes can crash the process, and a wrapper that let the call through would switch every guard off. The wrapper runs `guard.ts claude` in the background with a 30 second watcher (no `timeout(1)`: macOS has none), and accepts one answer only: exit 0 and either `{"decision":"allow"}` or a single `hookSpecificOutput` line. Anything else (a non-zero exit, a kill, no output, two lines) is a tier 1 failure and denies the call with exit 2, naming the repair. The cost is a locked-out session on a broken install until you run `bun install` (the repair lines pass, so the first `bun install` of a fresh clone is never blocked) or `bun node_modules/.bin/vulcan project sync`. With `agent.hooksFolder`, the entries `sync` writes depend on the pin alone: a pin that has `guard.ts` gets the one new entry; a pin that has none, or none installed, gets the three entries of release 0.5.0-18 (they work with that release, and fail closed until `bun install`, a repair line), and `sync` warns. The three are deleted in the round after the pin moves past this release.
-
-The guard imports only the modules it needs, not the config loader, the rules reader or `zod`, so a defect in those cannot stop every tool call. The release pipeline's pack smoke runs every hook of the generated settings from the installed tarball (a benign call each, with every copy of `zod` made unresolvable, and with `src/hooks/common/constants.ts` removed, where the guard must deny a shell call, ask about a write and pass `bun install`) and refuses to publish if one fails.
-
-The wrapper exits 2 when `node_modules/@venizia/vulcan` is absent, `bun` is missing from `PATH`, the installed release has no `base/hooks/guard.ts`, or the process fails as above. Claude Code treats exit code 2 as a blocking failure only for a `PreToolUse` hook (the call is blocked); `session-start` also exits 2 but cannot block a session.
-
-If `bun` is missing from `PATH`, the wrapper prints:
+If `bun` is not on `PATH`, the wrapper prints this and exits 2:
 
 ```text
 vulcan: VULCAN guards unavailable: bun is not on PATH - put bun on PATH (Claude Code may have started without your shell's PATH)
 ```
 
-When `node_modules` or `bun` is missing, or the process fails, the guard lets `bun install` or `bun i` through, and `bun node_modules/.bin/vulcan project sync`; the agent can then repair the install. The `bun install` forms accept the usual flags: `--frozen-lockfile`, `--production`, `-p`, `--no-save`, `--ignore-scripts`, `--force`, `--verbose`, or `--silent`.
-
-When `node_modules` is missing, the wrapper exits 2 on other commands, while `bun install` exits 0:
+When `node_modules/@venizia/vulcan` is missing, every call is denied except `bun install` (with its usual flags) and `vulcan project sync`, so the agent can repair the install:
 
 ```text
-$ CLAUDE_PROJECT_DIR=/nonexistent sh -c "<the PreToolUse command from .claude/settings.json>"
 vulcan: VULCAN guards unavailable: node_modules/@venizia/vulcan is missing - run bun install (the one command that passes until then)
-
-$ same, with the input {"tool_name":"Bash","tool_input":{"command":"bun install"}}
 ```
 
-On input that is not JSON, or that carries no command, the guard asks ("A VULCAN guard failed (the input is not JSON), so this call was not checked"), because nothing was checked, or denies with `guard.asks: 'deny'`.
+On input that is not JSON, or that carries no command, the guard asks, because nothing was checked; with `guard.asks: 'deny'` it denies. Claude Code treats exit code 2 as a block only for a `PreToolUse` hook.
+
+A host that reads `.claude/settings.json` without setting `CLAUDE_PROJECT_DIR` (Cursor and Copilot read it) still finds the install when its hooks run from the project root.
 
 ## Your own hooks
 
@@ -292,9 +286,9 @@ Antigravity runs the command from the folder of the hooks file, so the wrapper l
 
 ## Where the guard looks for the project
 
-The one guard process finds the project from `CLAUDE_PROJECT_DIR` when the agent sets it (Claude Code and the omp and pi file do; the Antigravity and Codex supervisors drop an inherited one, so another agent's variable is not used). Otherwise it takes the folder of the event: Antigravity's `workspacePaths[0]` (never the `Cwd` of a call, which the model chooses; with none, the folder above the hooks file), Codex's `cwd`. From that folder it walks up to the nearest folder that holds `.agents/local/vulcan.manifest.json`. Only when no folder up the tree holds one does it take the nearest that has `node_modules/@venizia/vulcan` installed (never the package of the `agent.hooksFolder` folder `.agents/guard`). So a package installed in a sub-folder never moves the project off the folder whose manifest is the policy. **Known behaviour:** a folder with neither, inside another project, is that project: the guards read the outer manifest.
+The guard takes the project from `CLAUDE_PROJECT_DIR` when the agent sets it (Claude Code, omp and pi do). Otherwise it takes the folder of the event: Antigravity's `workspacePaths[0]` or Codex's `cwd`. From there it walks up to the nearest folder that holds `.agents/local/vulcan.manifest.json`, and only when none does, to the nearest with `node_modules/@venizia/vulcan`. A folder with neither, inside another project, reads that project's manifest.
 
-**Two roots, on purpose.** The guards and the event hooks do not find the project the same way, and one rule must not replace the other. The guards walk the path **as written** first, then the path with its links followed (`GuardRoot`), looking for the manifest, so the project the session sits in governs and a link out of it can never loosen its policy; a git repository with no manifest inside a project reads the outer project's policy. The event hooks (`event.ts`, `board-context.ts`, `board-stop.ts`) take the payload `cwd` with its links followed and stop at the nearest manifest **or** `.git` (`EventSettings.rootOf`, the rule `vulcan flow` uses), so an event lands in the repository where the files really are: a session opened in a parent folder that works in a child project logs the tool events of that work in the child's log, while its session-level events stay with the folder it was opened in. A `.git` under `.agents/local/worktrees/` or `.agents/local/clones/` is the project's own, so a commit in a worktree of the project still reaches the project's log. With no usable `cwd` in the payload the hooks use the project the agent named (`CLAUDE_PROJECT_DIR`; for Antigravity the folder above the hooks file, and its own events carry a `cwd` only when a command names a `Cwd`). The event root is bounded: a `cwd` counts only when it is the session's project or a folder below it, by its real path; any other `cwd` (another project, a folder above, a link that leads out) is the session's project, so a hook never writes to the log of a project the session was not opened in, and on Antigravity a `Cwd` the model chooses cannot move it. A consequence, said plainly: a session that works in a clone of a dependency (a `.git`, no manifest) has those events dropped, because that folder has no events block. A test pins both answers for one `cwd` (`src/__tests__/events/event-root.test.ts`).
+The event hooks find the project differently: they follow links in the payload `cwd` and stop at the nearest manifest or `.git`, so an event lands in the repository where the files are. A `cwd` outside the session's project counts as the session's project. A session in a clone with a `.git` and no manifest has its events dropped.
 
 ## See also
 
