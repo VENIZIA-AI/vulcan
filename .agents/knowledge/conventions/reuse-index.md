@@ -26,7 +26,7 @@ tags: [reuse, framework, rules]
 
 Read this before you write a helper, a type alias or a raw platform call (`V-P00-005`).
 
-- Every IGNIS name below was checked against the 0.5.1 source of `ignis/packages` on 2026-12-19: it is an export, and the members and parameters of the rows that changed in 0.5.1 were read in their files. The other rows keep their check of 2026-12-16, and the ARDOR and VULCAN rows were not checked again. The source file is given so the signature can be read; a line number is not, it goes stale.
+- Every IGNIS name below was checked against the 0.5.1 source of `ignis/packages` on 2026-12-19, and every ARDOR name in section 7 against `ardor/packages` at 0.5.1-3 the same day: it is an export, its source file exists, and the members and parameters of the rows that changed in 0.5.1 were read in their files. The other rows keep their check of 2026-12-16, and the VULCAN rows were not checked again. The source file is given so the signature can be read; a line number is not, it goes stale.
 - "Entry" is the shortest browser-safe or narrowest entry that exports the name. `@venizia/ignis-helpers/common` and `/core` are browser-safe; the root `@venizia/ignis-helpers` also exports them. `@venizia/ignis` re-exports all of `@venizia/ignis-kernel` and `@venizia/ignis-connectors/postgres`. `@venizia/ardor` re-exports `ardor-kernel`, `ardor-react` and `ardor-admin`.
 - An example is one real call shape; where only the member name was read (not every parameter) the cell says "see file".
 - Not listed: anything whose export entry could not be confirmed.
@@ -124,7 +124,7 @@ Read this before you write a helper, a type alias or a raw platform call (`V-P00
 | handler context type | `TContextOf`, `TRouteContext` | `@venizia/ignis` | `getWithDecorator(context: TContextOf<(typeof RouteConfigs)['/4']>)` | `ignis/packages/kernel` |
 | response and parameter schemas | `OpenAPIResponse`, `OpenAPISchema` | `@venizia/ignis` | `OpenAPIResponse.jsonContent({ description, schema })`; `OpenAPISchema.idParams({ idType })`; `OpenAPIResponse.errors()` | `ignis/packages/kernel/src/models/common/schemas.ts` |
 | application | `BaseApplication` | `@venizia/ignis` | `class Application extends BaseApplication { override preConfigure() { this.component(HealthCheckComponent); } }` | `ignis/packages/core-server/src/applications/base.ts` |
-| ready-made components | `HealthCheckComponent`, `APIReferenceComponent`, `AuthenticateComponent`, `AuthorizeComponent` (`@venizia/ignis`); `MailComponent` (`/mail`); `StaticAssetComponent` (`/static-asset`); `SocketIOComponent` (`/socket-io`); `WebSocketComponent` (`/websocket`) | as listed | `this.component(ApiReferenceComponent)` | `ignis/packages/core-server/src/components/` |
+| ready-made components | `HealthCheckComponent`, `APIReferenceComponent`, `AuthenticateComponent`, `AuthorizeComponent` (`@venizia/ignis`); `MailComponent` (`/mail`); `StaticAssetComponent` (`/static-asset`); `SocketIOComponent` (`/socket-io`); `WebSocketComponent` (`/websocket`) | as listed | `this.component(APIReferenceComponent)` | `ignis/packages/core-server/src/components/` |
 | gRPC controller | `BaseGRPCController` | `@venizia/ignis` | `ignis/examples/grpc-test` | `ignis/packages/core-server/src/controllers/grpc/` |
 | in-process events | `EventBus` | `@venizia/ignis` | see file | `ignis/packages/kernel/src/events/event-bus.ts` |
 
@@ -146,23 +146,23 @@ Entries resolved by `scripts/surface.ts`: the Redis helpers, `SequentialQueueHel
 
 | Need | Use | Entry | Example | Source |
 |---|---|---|---|---|
-| any hook | the `Ardor` namespace | `@venizia/ardor` | `Ardor.useRepository({ target: ProductRepository })` | `ardor/packages/ardor/src/ardor/index.ts` |
-| container access in a component | `useRepository`, `useService`, `useProvider`, `useInjectable`, `useComponent`, `useConfiguration` | `@venizia/ardor-react` | `Ardor.useService({ target: OrderService })` | `ardor/packages/react/src/hooks/use-artifact.ts` |
-| translation | `useTranslate` | `@venizia/ardor-admin` | `const translate = Ardor.useTranslate()` | `ardor/packages/admin/src/hooks/use-translate.ts` |
-| debounce, autosave | `useDebounce`, `useAutosave` | `@venizia/ardor-react` | `Ardor.useDebounce({ value, delay })` returns `{ debouncedValue }` | `ardor/packages/react/src/hooks/` |
-| `localStorage` state | `useStoredState`, `BrowserStorage`, `StorageCodecs` | `@venizia/ardor-react`, `@venizia/ardor-kernel` | `BrowserStorage.get({ key, fallback })`; `BrowserStorage.set(...)`; `BrowserStorage.remove({ key })` | `ardor/packages/kernel/src/utilities/browser-storage.ts` |
-| `navigator.clipboard` | `useCopyToClipboard`, `BrowserClipboard` | `@venizia/ardor-react`, `@venizia/ardor-kernel` | `await BrowserClipboard.writeText({ text })` | `ardor/packages/kernel/src/utilities/browser-clipboard.ts` |
-| download a blob | `BrowserFile` | `@venizia/ardor-kernel` | `BrowserFile.save({ blob, filename })` | `ardor/packages/kernel/src/utilities/browser-file.ts` |
-| `window.matchMedia`, sizes, observers | `useMediaQuery`, `useBreakpoint`, `useWindowDimensions`, `useElementSize`, `useResizeEffect`, `useIntersection` | `@venizia/ardor-react` | `Ardor.useMediaQuery({ query })` | `ardor/packages/react/src/hooks/` |
+| any hook | the `Ardor` namespace | `@venizia/ardor` | `Ardor.useRepository({ target: ProductRepository })` | `ardor/packages/ardor/src/namespace/index.ts` |
+| container access in a component | `useRepository`, `useService`, `useProvider`, `useInjectable`, `useComponent`, `useConfiguration` | `@venizia/ardor-react` | `Ardor.useService({ target: OrderService })` | `ardor/packages/react/src/injection/use-artifact.ts` |
+| translation | `useTranslate` | `@venizia/ardor-admin` | `const translate = Ardor.useTranslate()` | `ardor/packages/admin/src/i18n/use-translate.ts` |
+| debounce, autosave | `useDebounce`, `useAutosave` | `@venizia/ardor-react` | `Ardor.useDebounce({ value, delay: { value: 300, unit: DurationUnits.MILLISECOND } })` returns `{ debouncedValue }` | `ardor/packages/react/src/editing/` |
+| `localStorage` state | `useStoredState`, `BrowserStorage`, `StorageCodec` | `@venizia/ardor-react`, `@venizia/ardor-kernel` | `BrowserStorage.get({ key, fallback })`; `BrowserStorage.set(...)`; `BrowserStorage.remove({ key })` | `ardor/packages/kernel/src/browser/storage.ts` |
+| `navigator.clipboard` | `useCopyToClipboard`, `BrowserClipboard` | `@venizia/ardor-react`, `@venizia/ardor-kernel` | `await BrowserClipboard.writeText({ text })` | `ardor/packages/kernel/src/browser/clipboard.ts` |
+| download a blob | `BrowserFile` | `@venizia/ardor-kernel` | `BrowserFile.save({ blob, filename })` | `ardor/packages/kernel/src/browser/file.ts` |
+| `window.matchMedia`, sizes, observers | `useMediaQuery`, `useBreakpoint`, `useWindowDimensions`, `useElementSize`, `useResizeEffect`, `useIntersection` | `@venizia/ardor-react` | `Ardor.useMediaQuery({ query })` | `ardor/packages/react/src/viewport/` |
 | online, visibility, before-unload | `useOnlineStatus`, `useDocumentVisibility`, `useBeforeUnload` | `@venizia/ardor-react` | - | same folder |
 | `window.confirm` | `useConfirm` | `@venizia/ardor-react` | - | same folder |
-| runtime config (`import.meta.env`, injected config) | `RuntimeConfig` | `@venizia/ardor-kernel` | `RuntimeConfig.get({ ..., defaultValue })`, `RuntimeConfig.getRequired(...)` (see file for the key option) | `ardor/packages/kernel/src/utilities/runtime-config.ts` |
-| auth token | `AuthTokenStore` | `@venizia/ardor-kernel` | `AuthTokenStore.read()` | `ardor/packages/kernel/src/utilities/auth-token-store.ts` |
-| HTTP | `DefaultNetworkRequestService`, `HttpDataSource`, `HttpRepository` | `@venizia/ardor-kernel`, `@venizia/ardor/repository` | section 1.3 of `report.md` | `ardor/packages/kernel/src/services/network-request.ts` |
-| data and auth providers | `DefaultRestDataProvider`, `CountRestDataProvider`, `DefaultAuthProvider`, `DefaultAuthService` | `@venizia/ardor-admin`, `@venizia/ardor-kernel` | bound through `CoreBindings.REST_DATA_PROVIDER_OPTIONS` | `ardor/packages/admin/src/providers/` |
-| list filter to query | `ListFilterBuilder` | `@venizia/ardor-admin` | `ListFilterBuilder.build({ params })` | `ardor/packages/admin/src/providers/list-filter.ts` |
-| show an error | `useNotifyError`, `ErrorText` | `@venizia/ardor-admin` | `ErrorText.toDisplayed({ error })` | `ardor/packages/admin/src/common/error-text.ts` |
-| a feature module | `Features.define` | `@venizia/ardor-admin` | `Features.define({ name, resources, routes, menu, messages, artifacts, permissions })` | `ardor/packages/admin/src/features/feature.ts` |
+| runtime config (`import.meta.env`, injected config) | `RuntimeConfig` | `@venizia/ardor-kernel` | `RuntimeConfig.get({ ..., defaultValue })`, `RuntimeConfig.getRequired(...)` (see file for the key option) | `ardor/packages/kernel/src/application/runtime-config.ts` |
+| auth token | `AuthTokenStore` | `@venizia/ardor-kernel` | `AuthTokenStore.read()` | `ardor/packages/kernel/src/auth/token.store.ts` |
+| HTTP | `DefaultNetworkRequestService`, `HTTPDataSource`, `HTTPRepository` | `@venizia/ardor-kernel`, `@venizia/ardor/repository` (re-exports `@venizia/ignis-connectors/http`) | see the IGNIS row "remote (HTTP) repository" | `ardor/packages/kernel/src/network/request.service.ts`, `ardor/packages/kernel/src/repository/index.ts` |
+| data and auth providers | `DefaultRestDataProvider`, `CountRestDataProvider`, `DefaultAuthProvider`, `DefaultAuthService` | `@venizia/ardor-admin`, `@venizia/ardor-kernel` | bound through `CoreBindings.REST_DATA_PROVIDER_OPTIONS` | `ardor/packages/admin/src/data/` |
+| list filter to query | `ListFilterBuilder` | `@venizia/ardor-admin` | `ListFilterBuilder.build({ params })` | `ardor/packages/admin/src/data/list-filter.builder.ts` |
+| show an error | `useNotifyError`, `ErrorText` | `@venizia/ardor-admin` | `ErrorText.toDisplayed({ error })` | `ardor/packages/admin/src/error/text.ts` |
+| a feature module | `Feature.define` | `@venizia/ardor-admin` | `Feature.define({ name, resources, routes, menu, messages, artifacts, permissions })` | `ardor/packages/admin/src/feature/registry.ts` |
 | application | `ArdorApplication`, `BaseArdorApplication` | `@venizia/ardor-admin` | `ardor/examples/5-mins-qs/src/application.ts` | `ardor/packages/admin` |
 | roles and permissions | `useRoles`, `RolePermissionProvider` | `@venizia/ardor-admin`, `@venizia/ardor-kernel` | - | - |
 | constants | `App`, `RequestTypes`, `RepositoryTypes`, `CoreBindings`, `LocalStorageKeys` | `@venizia/ardor-kernel` | `App.DEFAULT_DEBOUNCE_TIME` | `ardor/packages/kernel/src/common/constants.ts` |
