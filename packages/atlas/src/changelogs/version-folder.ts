@@ -124,6 +124,9 @@ const ITEM_LINE = /^- \*\*(.+?)\*\* `([^`]+)`(?: \(([^)]*)\))?/;
 
 const BULLET_LINE = /^[-*] /;
 
+/** An item marker after other text on the same line: a second item glued to the end of the first. */
+const GLUED_ITEM = /\S - \*\*[^*]+\*\* `[^`]+`/;
+
 const SECTION_LINE = /^## (.+?)\s*$/;
 
 const RELEASED_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -188,6 +191,19 @@ export class VersionFolders {
         within: opts.within,
       }),
     });
+  }
+
+  /** A second item marker in the line that is not inside an inline code span (an even count of backticks before it). */
+  private static isGlued(opts: { text: string }): boolean {
+    const found = GLUED_ITEM.exec(opts.text);
+
+    if (found === null) {
+      return false;
+    }
+
+    const before = opts.text.slice(0, found.index + 1);
+
+    return before.split('`').length % 2 === 1;
   }
 
   /** A path that cannot be statted (a dangling link) is not a directory. */
@@ -386,6 +402,13 @@ export class VersionFolders {
         previous = known === undefined ? previous : VersionSections.ORDER.indexOf(known);
 
         return;
+      }
+
+      if (VersionFolders.isGlued({ text })) {
+        fail({
+          file: 'log.md',
+          message: `line ${line}: a second item starts inside line ${line}: put each item on a line of its own`,
+        });
       }
 
       if (!BULLET_LINE.test(text)) {
