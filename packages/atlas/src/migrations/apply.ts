@@ -75,6 +75,33 @@ const codemodRunOf = (opts: {
   return { command, status, exitCode: ran.status, text };
 };
 
+/**
+ * The codemods of `names` that the installed runner does not offer: what `<runner> --list` prints, or every name when it
+ * cannot list (a runner that dropped its codemods answers an unknown command).
+ */
+const missingFrom = (opts: {
+  runner: { bin: string; name: string; words: string[] };
+  names: string[];
+  app: string;
+}): string[] => {
+  const listed = spawnSync(opts.runner.bin, [...opts.runner.words, '--list'], {
+    cwd: opts.app,
+    encoding: 'utf8',
+    timeout: DEVZ_TIMEOUT_MS,
+    killSignal: 'SIGKILL',
+  });
+  const offered =
+    listed.status === 0
+      ? listed.stdout.split('\n').map((line) => {
+          return line.trim();
+        })
+      : [];
+
+  return opts.names.filter((name) => {
+    return !offered.includes(name);
+  });
+};
+
 /** One step of the report: its heading, what to change, the data it carries, and a closing blank line. */
 const stepSectionOf = (opts: { step: IMigrationStep }): string[] => {
   return [
@@ -458,6 +485,32 @@ export class MigrateApply {
       opts.out(reportOf({ result, outcomes }));
 
       return 1;
+    }
+
+    // The installed runner may have dropped codemods the plan links (a jump over the release that removed them): stop before anything is written.
+    for (const { plan, codemods } of planned) {
+      const runner = runners.get(plan);
+
+      if (runner === undefined) {
+        continue;
+      }
+
+      const gone = missingFrom({
+        runner,
+        names: codemods.map((entry) => {
+          return entry.codemod;
+        }),
+        app: result.app,
+      });
+
+      if (gone.length > 0) {
+        opts.err(
+          `vulcan migrate apply: the installed ${runner.name} does not offer the codemod ${gone.join(', ')} that ${plan.package} ${plan.from} to ${plan.to} links; nothing was written. Install the last release of the runner that still has ${gone.length === 1 ? 'it' : 'them'}, run ${gone.length === 1 ? 'it' : 'them'} there, then go on to ${plan.to}; the steps below stay manual\n`,
+        );
+        opts.out(reportOf({ result, outcomes }));
+
+        return 1;
+      }
     }
 
     // Only a tree that was clean at the start is staged: staging a tree with changes of its own would sweep them in.

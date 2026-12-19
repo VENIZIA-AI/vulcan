@@ -94,6 +94,7 @@ const releases = new ReleaseStore({ codemodPackages: PROJECT_PACKAGES, table: TA
 
 const STUB = (opts: { log: string }): string => {
   return `#!/bin/sh
+case " $* " in *" --list "*) printf 'cm-a\\ncm-b\\nfailing\\nirreversible\\n'; exit 0 ;; esac
 echo "$@" >> "${opts.log}"
 case "$2" in
   failing) echo "boom" >&2; exit 1 ;;
@@ -195,6 +196,7 @@ const apply = (opts: { app: string; from: string; to: string; force?: boolean })
 /** A runner like dev-configs: it refuses unstaged and untracked files, so `cm-b` refuses what `cm-a` wrote unless it is staged. */
 const SAVING_STUB = (opts: { log: string }): string => {
   return `#!/bin/sh
+case " $* " in *" --list "*) printf 'cm-a\\ncm-b\\nfailing\\nirreversible\\n'; exit 0 ;; esac
 echo "$@" >> "${opts.log}"
 case "$2" in
   cm-a) echo "// a" >> src/a.ts; echo "// new" > src/new.ts ;;
@@ -1025,4 +1027,54 @@ describe('MigrateApply.run: each step runs in its own direction (C7)', () => {
       out.join('').indexOf('### Still manual'),
     );
   });
+});
+
+describe('MigrateApply.run: a runner that no longer has a linked codemod', () => {
+  const GONE = (opts: { log: string }): string => {
+    return `#!/bin/sh
+echo "$@" >> "${opts.log}"
+echo 'devz: unknown command "codemod"' >&2
+exit 1
+`;
+  };
+
+  const ONLY_A = (opts: { log: string }): string => {
+    return `#!/bin/sh
+echo "$@" >> "${opts.log}"
+case " $* " in *" --list "*) echo cm-a; exit 0 ;; esac
+echo "rewrote $2"
+`;
+  };
+
+  const writes = (opts: { log: string }): string[] => {
+    return calls({ log: opts.log }).filter((line) => {
+      return line.includes('--write');
+    });
+  };
+
+  for (const [label, from, to] of [
+    ['upgrade', '1.0.0', '1.2.0'],
+    ['downgrade', '1.2.0', '1.0.0'],
+  ]) {
+    test(`${label}: a runner without the codemods stops the run before anything is written`, () => {
+      const { app, log } = appWith({ script: GONE });
+      const { code, err, out } = apply({ app, from, to });
+
+      expect(code).toBe(1);
+      expect(err).toContain('does not offer the codemod');
+      expect(err).toContain('nothing was written');
+      expect(out).toContain('Still manual');
+      expect(writes({ log })).toEqual([]);
+    });
+
+    test(`${label}: one missing codemod stops the run, and the ones the runner has are not run`, () => {
+      const { app, log } = appWith({ script: ONLY_A });
+      const { code, err } = apply({ app, from, to });
+
+      expect(code).toBe(1);
+      expect(err).toContain('cm-b');
+      expect(err).not.toContain('cm-a,');
+      expect(writes({ log })).toEqual([]);
+    });
+  }
 });
