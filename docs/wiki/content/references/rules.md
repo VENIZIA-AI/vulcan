@@ -7,32 +7,32 @@ description: How VULCAN rules are named and enforced, where the rules of each gr
 
 VULCAN provides a shared base of rules for coding agents across all repositories. Every rule carries a unique identifier and an enforcement level. If a page and a rule file ever differ, the rule file decides: one file per rule under `node_modules/@venizia/vulcan/base/rules/`, the pack rules among them.
 
+The rule file holds the text. Find a rule by a few words, then read it in full:
+
 ```text
-$ bun node_modules/.bin/vulcan rules search "git push"
+$ bun node_modules/.bin/vulcan rules search "git push" --get 3
+$ bun node_modules/.bin/vulcan rules get V-W01-001
 ```
 
-| Namespace | Group | Category | Listed on |
-|---|---|---|---|
-| `V-` | `W` | Write boundaries: git history, databases, deployments | [Write boundaries and security](/references/rules/write-and-security) |
-| `V-` | `S` | Security: secrets, authentication, payloads, telemetry | [Write boundaries and security](/references/rules/write-and-security) |
-| `V-` | `P` | Process: planning, approval gates, scope | [Process, build and code](/references/rules/process-build-code) |
-| `V-` | `B` | Build and quality: tests, verification, test health | [Process, build and code](/references/rules/process-build-code) |
-| `V-` | `C` | Code and writing: style, naming, options, documentation | [Process, build and code](/references/rules/process-build-code) |
-| Bare (no `V-`) | `W`, `S`, `P`, `B`, `C` | Project extensions in `.agents/rules/` | [Your own rules](#your-own-rules) |
+The pages of this section list the rules in tables, one row each, so you can see what exists and what enforces it:
 
-Base rules use the `V-` namespace (`V-W02-001`, `V-C05-001`). Project rules in `.agents/rules/` use bare identifiers (`W-01`, `C-19`) so the two never collide. The [slot](/references/rules/slots) `V-W02-001` and the [packs](/references/rules/packs) have pages of their own.
+| Page | Holds |
+|---|---|
+| [Base rules](/references/rules/base-rules) | The write boundaries (W), security (S), process (P), build (B) and code (C) rules of every project |
+| [Rule packs](/references/rules/packs) | The rules and config of a stack, such as the `venizia` pack |
+| [Rule slots](/references/rules/slots) | The rule that needs a choice in your config |
 
-## Identifiers
+Base rules use the `V-` namespace (`V-W02-001`, `V-C05-001`). Project rules in `.agents/rules/` use bare identifiers (`W-01`, `C-19`) so the two never collide.
 
-An identifier the base drops is never given to another rule. The five rules that moved to the `venizia` pack keep theirs; each is a file in the folder of its group, tagged with the pack.
+## Identifiers and aliases
 
-### Aliases
+A base ID is `V-<group><2-digit topic>-<3-digit order>`, for example `V-W01-001`; the group letter and the topic number say where the rule sits in the [tables of base rules](/references/rules/base-rules). The older IDs of a rule (`V-W-02`) are listed in its file as `aliases`, and the lookup keeps them: `vulcan rules get V-W-02` finds the rule, and so does `vulcan rules search` when the whole query is the alias. The citation check of `vulcan project doctor` reads an alias as the rule it names.
 
-A base ID is `V-<group><2-digit topic>-<3-digit order>`, for example `V-W01-001`; the group letter and the topic number say where the rule sits in the tables of this page. The IDs the rules had before 0.5.1 (`V-W-02`) are listed in each rule file as `aliases: [V-W-02]` in its frontmatter. The lookup keeps them for good: `vulcan rules get V-W-02`, `vulcan rules search` when the whole query is the alias (a query with more words finds a rule by its text, not by its aliases) and the citation check of `vulcan project doctor` read an alias as the rule it names. The config reads them until 0.6.0: the keys `rules` and `agent.digest.oftenDropped`, and `guard.writes.commands[].rule`. `vulcan project doctor` warns with the ID to write for each alias in the config, and `vulcan config codemod rule-ids --write` rewrites the aliases in `.configs/` and in the project's own rules. Until 0.6.0 the manifest `vulcan project sync` writes names the two write rules by their earlier IDs, so hooks pinned to an earlier release keep checking.
+The config reads aliases until 0.6.0, in the keys `rules` and `agent.digest.oftenDropped` and in `guard.writes.commands[].rule`. `vulcan project doctor` warns with the ID to write for each alias in the config, and `vulcan config codemod rule-ids --write` rewrites the aliases in `.configs/` and in the project's own rules.
 
 ## Enforcement vocabulary
 
-Every rule declares an enforcement mechanism in its `Enforced by` line:
+Every rule declares how it is enforced. In short: `HARD` stops you, `LINT` fails the lint, `SOFT` is yours to follow, and `slot` is the project's choice.
 
 | Mechanism | Behavior                                                           | Typical enforcement                               |
 | --------- | ------------------------------------------------------------------ | ------------------------------------------------- |
@@ -57,13 +57,7 @@ so the two never collide; never give a project rule a `V-` ID.
 Project rules can reference base rules to declare extensions, such as `Extends V-W02-001`.
 Every `V-` reference in `.agents/rules/` must point to an active base rule.
 
-When `.agents/rules/` references an unknown base rule identifier, `vulcan project doctor` reports a violation:
-
-```text
-$ bun node_modules/.bin/vulcan project doctor
-  [rule-ids] .agents/rules: V-Z-99 is not a base rule - give the extension a bare ID
-vulcan project doctor: 1 violation(s)
-```
+When `.agents/rules/` references a base rule identifier that does not exist, `vulcan project doctor` reports a violation in its `rule-ids` check and tells you to give the extension a bare ID.
 
 ## How agents see the rules
 

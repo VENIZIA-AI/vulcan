@@ -92,8 +92,7 @@ const referencesSidebar: DefaultTheme.SidebarItem[] = [
     text: 'Rules',
     items: [
       { text: 'Overview', link: '/references/rules' },
-      { text: 'Write boundaries and security', link: '/references/rules/write-and-security' },
-      { text: 'Process, build and code', link: '/references/rules/process-build-code' },
+      { text: 'Base rules', link: '/references/rules/base-rules' },
       { text: 'Rule packs', link: '/references/rules/packs' },
       { text: 'Rule slots', link: '/references/rules/slots' },
     ],

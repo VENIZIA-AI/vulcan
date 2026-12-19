@@ -269,7 +269,7 @@ $ bun node_modules/.bin/vulcan flow add --title "Sign in with the shared hook" -
 VULZ-ACME-12
 ```
 
-To change a flow that exists, give the id it printed to [`flow set`](#vulcan-flow-set): only what you give changes. A flow with no `flow` line keeps the old heading (the words of its pull request, else of its first line). The rule for agents, which applies only to a project that has `board.events.hooks.use` on, is `V-P02-002` in the [rules reference](/references/rules/process-build-code#process-p).
+To change a flow that exists, give the id it printed to [`flow set`](#vulcan-flow-set): only what you give changes. A flow with no `flow` line keeps the old heading (the words of its pull request, else of its first line). The rule for agents, which applies only to a project that has `board.events.hooks.use` on, is `V-P02-002` in the [rules reference](/references/rules/base-rules#process-p).
 
 ### A flow id
 
