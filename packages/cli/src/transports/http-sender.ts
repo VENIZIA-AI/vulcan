@@ -85,7 +85,6 @@ export class HTTPSender implements IShipSender {
     timeoutMs?: number;
   }): Promise<{ response: Response } | { outcome: TShipOutcome }> {
     const { token, tls } = this.opts;
-    const floor = { minVersion: TransportLimits.TLS_FLOOR.NAME };
     let isPinWrong = false;
 
     try {
@@ -100,7 +99,6 @@ export class HTTPSender implements IShipSender {
         redirect: 'error',
         signal: AbortSignal.timeout(opts.timeoutMs ?? this.opts.timeoutMs),
         tls: {
-          ...floor,
           ...ServerPins.options({
             tls,
             onMismatch: () => {

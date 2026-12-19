@@ -28,7 +28,7 @@ The second is that `preset.json`, with the files it copies next to it:
   "summary": "A small HTTP API on Bun with one route.",
   "devPort": 3000,
   "dependencies": { "hono": "^4.13.13" },
-  "devDependencies": { "@types/bun": "^1.4.1", "@venizia/dev-configs": "^0.3.4", "typescript": "^6.0.3" },
+  "devDependencies": { "@types/bun": "^1.5.0", "@venizia/dev-configs": "^0.3.4", "typescript": "^6.0.3" },
   "scripts": { "server:dev": "bun run src/index.ts", "typecheck": "bun check", "test": "bun test" },
   "checks": ["typecheck", "test"],
   "urls": ["/api/hello"],

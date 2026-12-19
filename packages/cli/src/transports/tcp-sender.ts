@@ -105,7 +105,6 @@ export class TcpSender implements IShipSender {
       port,
       // An address is not a server name (RFC 6066); the certificate is still checked against it.
       ...(isIP(host) === 0 ? { servername: host } : {}),
-      minVersion: TransportLimits.TLS_FLOOR.NAME,
       ...ServerPins.options({ tls, onMismatch: opts.onMismatch }),
     });
   }
