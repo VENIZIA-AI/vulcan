@@ -2,11 +2,11 @@ import { TypeScriptCompiler } from '@venizia/vulcan-atlas';
 import { builtinModules } from 'node:module';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import { ProjectFileReader } from '../common/file-reader.ts';
 import { RecordValue } from '../common/record.ts';
 import { ConfigConstants } from './common/index.ts';
 import { ImportSpecifiers } from './import-specifiers.ts';
 import { ConfigLoader } from './loader.ts';
-import { Fallback } from '../common/fallback.ts';
 import { TextValue } from '../common/text.ts';
 
 /** What an import may name without its extension, in the order a runtime tries them. */
@@ -97,15 +97,6 @@ type TResolved =
 
 /** A version that makes a package the project's own code: a folder, a link or a member of the workspace. */
 const LOCAL_PROTOCOL = /^(?:file|link|workspace|portal):/;
-
-const readJSON = (opts: { path: string }): unknown => {
-  return Fallback.of({
-    read: () => {
-      return JSON.parse(readFileSync(opts.path, 'utf8'));
-    },
-    orElse: undefined,
-  });
-};
 
 /** A specifier mapped through a `*` pattern (`@/*` to `src/*`), or `undefined` when the pattern does not match. */
 const mapPattern = (opts: {
@@ -277,15 +268,15 @@ export class ConfigImports {
   }
 
   private static aliasesOf(opts: { root: string }): IAliases {
-    const tsconfig = readJSON({ path: join(opts.root, 'tsconfig.json') });
-    const compiler = RecordValue.isRecord(tsconfig) ? tsconfig['compilerOptions'] : undefined;
+    const tsconfig = ProjectFileReader.jsonObject({ file: join(opts.root, 'tsconfig.json') });
+    const compiler = tsconfig?.['compilerOptions'];
     const paths = RecordValue.isRecord(compiler) ? compiler['paths'] : undefined;
     const baseUrl =
       RecordValue.isRecord(compiler) && typeof compiler['baseUrl'] === 'string'
         ? compiler['baseUrl']
         : '.';
-    const manifest = readJSON({ path: join(opts.root, 'package.json') });
-    const imports = RecordValue.isRecord(manifest) ? manifest['imports'] : undefined;
+    const manifest = ProjectFileReader.jsonObject({ file: join(opts.root, 'package.json') });
+    const imports = manifest?.['imports'];
 
     return {
       paths: RecordValue.isRecord(paths)
@@ -305,7 +296,7 @@ export class ConfigImports {
       declared: new Map(
         ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].flatMap(
           (field) => {
-            const block = RecordValue.isRecord(manifest) ? manifest[field] : undefined;
+            const block = manifest?.[field];
 
             return RecordValue.isRecord(block)
               ? Object.entries(block).map(([name, version]): [string, string] => {

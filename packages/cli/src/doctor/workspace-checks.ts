@@ -49,8 +49,8 @@ const FMT_FLAVOR_ADVICE =
 
 const OXFMT_LOADED_ADVICE = `bun fmt loads it and it overrides the [fmt] table of ${ProjectLayout.FORMAT_CONFIG} - delete it, or move its settings to [fmt]`;
 
-/** The folders that can hold a package.json and an oxfmt config: the root, `packages/*` and every configured package. */
-const formatOwners = (opts: ICheckContext): string[] => {
+/** The folders that can hold a package.json and an oxfmt config: the root, `packages/*` and every configured package, the retired ones only when asked. */
+const formatOwners = (opts: ICheckContext & { includeRetired?: boolean }): string[] => {
   return [
     ...new Set([
       '.',
@@ -59,7 +59,7 @@ const formatOwners = (opts: ICheckContext): string[] => {
       }),
       ...ProjectPackages.resolve({ config: opts.config })
         .filter((entry) => {
-          return !entry.retired;
+          return opts.includeRetired === true || !entry.retired;
         })
         .map((entry) => {
           return relative(opts.root, join(opts.root, entry.path)) || '.';
@@ -257,17 +257,7 @@ export class WorkspaceChecks {
    */
   static checkStyle(opts: ICheckContext): IViolation[] {
     const violations: IViolation[] = [];
-    const owners = [
-      ...new Set([
-        '.',
-        ...Violations.listDirectories({ directory: join(opts.root, 'packages') }).map((name) => {
-          return join('packages', name);
-        }),
-        ...ProjectPackages.resolve({ config: opts.config }).map((entry) => {
-          return relative(opts.root, join(opts.root, entry.path)) || '.';
-        }),
-      ]),
-    ];
+    const owners = formatOwners({ ...opts, includeRetired: true });
     const isRootDeclared = hasStylePackage({ directory: opts.root });
     let lintConfigs = 0;
 

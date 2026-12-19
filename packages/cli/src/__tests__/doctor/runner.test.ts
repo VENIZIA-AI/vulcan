@@ -599,6 +599,25 @@ describe('doctor', () => {
     expect(result).toEqual([DoctorChecks.STYLE]);
   });
 
+  test('a retired package is still an owner of the style check', async () => {
+    const root = createSyncedProject({
+      files: {
+        ...CONFORMANT,
+        '.configs/vulcan.config.mts':
+          "export default { project: { packages: [{ dir: 'kit', name: '@demo/kit', path: 'backends/kit', retired: true }] }, agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
+        'backends/kit/package.json': '{ "name": "@demo/kit" }',
+        'backends/kit/.configs/lints/oxlint.config.mts': 'export default {};\n',
+      },
+    });
+    const violations = await DoctorRunner.runChecks({ root });
+
+    expect(
+      violations.map((violation) => {
+        return [violation.check, violation.file];
+      }),
+    ).toEqual([[DoctorChecks.STYLE, 'backends/kit/.configs/lints/oxlint.config.mts']]);
+  });
+
   test("a configured package outside packages/ is an owner too (a downstream project's backends/kit)", async () => {
     const root = createSyncedProject({
       files: {
@@ -1464,6 +1483,22 @@ describe('doctor: the atlas server is registered the canonical way (warnings)', 
     expect(warnings[0].message).toContain('out of date');
     expect(warnings[0].message).toContain('bunx');
     expect(warnings[0].message).toContain('vulcan project sync');
+  });
+
+  test('the entry of the release before the scopes is reported as out of date, with the old form named', async () => {
+    const previous = JSON.stringify({
+      mcpServers: {
+        atlas: {
+          command: 'bun',
+          args: ['node_modules/.bin/vulcan', 'x', 'atlas', 'mcp', '--root', '.'], // retired-form: the entry of the release before the scopes
+        },
+      },
+    });
+    const warnings = await mcpWarnings({ root: project({ mcp: previous }) });
+
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0].message).toContain('out of date');
+    expect(warnings[0].message).toContain('old `x atlas` form');
   });
 
   test('an atlas entry that serves another root', async () => {
