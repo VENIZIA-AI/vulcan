@@ -35,6 +35,7 @@ One release train: the three packages always share a version.
 
 - [The project contract](/architecture/project-contract.md) - what a project commits, what sync writes, what doctor checks
 - [The .agents folder](/architecture/agents-folder.md) - what is tracked, what lives in `.agents/local`, how it expires and is cleaned
+- [The bypasses found in guard-git](/architecture/guard-bypasses.md) - every spelling that hid a push from the guard, and the test that keeps it denied
 
 ## Conventions
 
