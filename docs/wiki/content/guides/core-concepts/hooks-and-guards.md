@@ -51,7 +51,7 @@ The [guard-git reference](/references/hooks/#guard-git) has more.
 - It denies, for example, a part of a call that it reports as unreadable, a recognised write into the agent tool's scratchpad folder, and a write it reads to a file the guards take their policy from.
 - How unreadable input is handled depends on the agent integration; do not rely on an ask.
 
-The [guard-outside reference](/references/hooks/#guard-outside) has more.
+The [guard-outside reference](/references/hooks/guard-outside) has more.
 
 ### The other hooks
 

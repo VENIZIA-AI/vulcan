@@ -95,6 +95,11 @@ const referencesSidebar: DefaultTheme.SidebarItem[] = [
       { text: 'Overview', link: '/references/hooks/' },
       { text: 'guard-git', link: '/references/hooks/guard-git' },
       { text: 'guard-writes', link: '/references/hooks/guard-writes' },
+      { text: 'guard-outside', link: '/references/hooks/guard-outside' },
+      {
+        text: 'What the guards do not stop',
+        link: '/references/hooks/what-the-guards-do-not-stop',
+      },
     ],
   },
   {

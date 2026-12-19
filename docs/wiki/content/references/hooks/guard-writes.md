@@ -7,14 +7,7 @@ description: What the guard-writes hook asks about (deploys, database writes, da
 
 `guard-writes` is one of the three guards of the `guard` hook ([Hooks](/references/hooks/)). It reads each Bash command before it runs and asks you first when the command is a deploy, a database write or a request that changes data (rules `V-W01-001` and `V-W01-002`). It asks, and another guard of the same process can deny the same call: a deny wins.
 
-An ask becomes a denial in four cases:
-
-- The project sets `guard.asks: 'deny'`.
-- `VULCAN_GUARD_ASKS=deny` is in the launch environment.
-- The local manifest is unreadable, or missing in a project that has a config.
-- The agent cannot ask (Codex and Cursor).
-
-[guard-outside](/references/hooks/#guard-outside) holds the reasons and what a project's own settings can change.
+An ask becomes a denial in the cases of [Settings that hold for every guard](/references/hooks/#settings-that-hold-for-every-guard).
 
 ```text
 $ echo '{"tool_name":"Bash","tool_input":{"command":"kubectl apply -f deploy.yaml"}}' | bun node_modules/@venizia/vulcan/base/hooks/guard.ts claude
@@ -131,7 +124,7 @@ export default defineConfig({
 
 ## What it does not see
 
-These are limits of the guard, not of your command. The guard is a guard against drift, not a sandbox ([What the guards do not stop](/references/hooks/#what-the-guards-do-not-stop)).
+These are limits of the guard, not of your command. The guard is a guard against drift, not a sandbox ([What the guards do not stop](/references/hooks/what-the-guards-do-not-stop)).
 
 - A script is not opened: `bun x.ts`, `node x.js`, `bash deploy.sh`, `./deploy.sh`, `source x` and `bun run <name>`.
 - The code of `-e` or `-c` given to `node`, `bun` or `python` is not read.

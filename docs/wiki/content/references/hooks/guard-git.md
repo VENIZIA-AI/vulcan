@@ -5,7 +5,7 @@ description: What the guard-git hook refuses and asks about in git and gh comman
 
 # guard-git
 
-`guard-git` is one of the three guards of the `guard` hook ([Hooks](/references/hooks/)). It reads each `git` and `gh` command before it runs and refuses or asks before the risky ones. It reads the command with a shell parser (quotes, `&&`, `;`, `$(...)`, `sh -c`, `git -C <dir>`), not by matching text, so `git commit -m "never push --force"` and `echo git branch -D develop` pass. `guard-outside` reads a command with the same parser. An ask becomes a denial in the cases listed in [guard-writes](/references/hooks/guard-writes).
+`guard-git` is one of the three guards of the `guard` hook ([Hooks](/references/hooks/)). It reads each `git` and `gh` command before it runs and refuses or asks before the risky ones. It reads the command with a shell parser (quotes, `&&`, `;`, `$(...)`, `sh -c`, `git -C <dir>`), not by matching text, so `git commit -m "never push --force"` and `echo git branch -D develop` pass. `guard-outside` reads a command with the same parser. An ask becomes a denial in the cases of [Settings that hold for every guard](/references/hooks/#settings-that-hold-for-every-guard).
 
 ## What it answers
 
@@ -26,7 +26,7 @@ description: What the guard-git hook refuses and asks about in git and gh comman
 | `git push --force` of another branch, and `git push --mirror` | ask | `V-W00-001` |
 | `git branch -D <branch>` when the branch is not merged into the current one | ask | `V-W00-001` |
 
-A denial the agent can repair itself carries its fix and prints it as `Write it again: ...`; a denial only a person can lift says to hand it over. The package rows are in [The package manager and the guard package](/references/hooks/#the-package-manager-and-the-guard-package) and the flow rule in [Boards and flows](/guides/scenarios/board-and-flows).
+A denial the agent can repair itself carries its fix and prints it as `Write it again: ...`; a denial only a person can lift says to hand it over. The package rows are [below](#the-package-manager-and-the-guard-package) and the flow rule in [Boards and flows](/guides/scenarios/board-and-flows).
 
 A package fetched by name passes when it is a scoped package (`@scope/name`), is in `guard.runners.allow`, or is the `--no-install` form of `bun x` for a bin that `node_modules/.bin` holds here or above. That form takes no flag other than `--bun` and `--silent`. The message says to run `bun node_modules/.bin/<bin>` from the project root.
 
@@ -41,6 +41,17 @@ A package fetched by name passes when it is a scoped package (`@scope/name`), is
 |---|---|---|
 | `guard.git.askPush` | Branch names a plain `git push` asks about, `*` for any run of characters, such as `['develop', 'main', 'release/*']` | `[]` |
 | `guard.runners.allow` | Packages a command may fetch by name | `[]` |
+
+## The package manager and the guard package
+
+The `vulcan` command the owner runs comes from `node_modules/@venizia/vulcan`, so whatever puts another package there runs when the owner next uses it. `guard-git` reads the command of `bun`, `npm`, `pnpm` and `yarn` (rule `V-S01-001`) and denies:
+
+- `add`, `install`, `update` or `link` of `@venizia/vulcan` from a source that is not a registry version, range or tag (`file:`, `link:`, `workspace:`, a path, a URL, a git ref, an `npm:` alias).
+- `link` or `patch` of it at all, including `bun patch` into the installed copy.
+- A folder given to an install (`bun add ./evil`) that holds a package of that name or has no `package.json` to read.
+- `--registry`, `--cache-dir` or `--config`, and `BUN_CONFIG_REGISTRY`, `npm_config_registry` or `NPM_CONFIG_REGISTRY`, on an install.
+
+`bun add @venizia/vulcan@^0.5.0`, `bun add left-pad`, `bun install`, `bun remove` and `bun update` pass. This is a first line, not a boundary: an edit of `package.json`, `bunfig.toml`, `.npmrc` or a lockfile is not read, and install scripts an agent adds to a `package.json` run arbitrary code ([What the guards do not stop](/references/hooks/what-the-guards-do-not-stop)).
 
 ## How to write a line the guard reads
 
