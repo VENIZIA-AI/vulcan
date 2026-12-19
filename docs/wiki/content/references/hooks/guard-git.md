@@ -12,8 +12,8 @@ description: What the guard-git hook refuses and asks about in git and gh comman
 | Command | Answer | Rule |
 |---|---|---|
 | `git branch -D develop` (or `main`, `-d`, `--delete`; `-m` and `-M` too) | deny | `V-W00-001` |
-| `git push origin --delete develop`, `git push origin :main`, `git push -fu` | deny | `V-W00-001` |
-| `git push --force origin develop` | deny | `V-W00-001` |
+| `git push origin --delete develop`, `git push origin :main` | deny | `V-W00-001` |
+| `git push --force origin develop`, `git push -fu origin develop` | deny | `V-W00-001` |
 | `git update-ref -d refs/heads/develop` | deny | `V-W00-001` |
 | `gh api -X DELETE repos/<owner>/<repo>/git/refs/heads/develop` | deny | `V-W00-001` |
 | `gh pr merge <pr> --delete-branch` when `gh pr view` reports the head branch as `develop` or `main` | deny | `V-W00-001` |
