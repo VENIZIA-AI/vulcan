@@ -202,29 +202,35 @@ export class AtlasSymbols {
       scope: 'atlas-symbols',
     });
 
-    return packages
-      .flatMap((item) => {
-        return item.entries.flatMap((entry) => {
-          // One entry the compiler cannot read as a module (a script .d.ts, say) is skipped like a
-          // missing one: it never takes the package's other entries, or the store, down with it.
-          try {
-            return AtlasSymbols.entrySymbolsOf({
-              program,
-              repoRoot: opts.repoRoot,
-              packageName: item.manifest.name,
-              subpath: entry.subpath,
-              file: entry.file,
-            });
-          } catch (error) {
-            AtlasSymbols.warnOnce({
-              message: `skipped an export whose declaration file could not be read | package: ${item.manifest.name} | subpath: ${entry.subpath} | path: ${repoRelative({ repoRoot: opts.repoRoot, path: entry.file })} | error: ${TextValue.messageOf({ error })}`,
-            });
+    try {
+      return packages
+        .flatMap((item) => {
+          return item.entries.flatMap((entry) => {
+            // One entry the compiler cannot read as a module (a script .d.ts, say) is skipped like a
+            // missing one: it never takes the package's other entries, or the store, down with it.
+            try {
+              return AtlasSymbols.entrySymbolsOf({
+                program,
+                repoRoot: opts.repoRoot,
+                packageName: item.manifest.name,
+                subpath: entry.subpath,
+                file: entry.file,
+              });
+            } catch (error) {
+              AtlasSymbols.warnOnce({
+                message: `skipped an export whose declaration file could not be read | package: ${item.manifest.name} | subpath: ${entry.subpath} | path: ${repoRelative({ repoRoot: opts.repoRoot, path: entry.file })} | error: ${TextValue.messageOf({ error })}`,
+              });
 
-            return [];
-          }
-        });
-      })
-      .sort(AtlasSymbols.compare);
+              return [];
+            }
+          });
+        })
+        .sort(AtlasSymbols.compare);
+    } finally {
+      // What is read here is read for this call: a rebuilt map or an edited source must show on the next one.
+      AtlasSymbols.maps.clear();
+      AtlasSymbols.parsedSources.clear();
+    }
   }
 
   /** `packages/x/dist/cjs/y.d.ts` (or `dist/esm`, or a flat `dist`) as `packages/x/src/y.ts`; `undefined` when the path has no `dist` segment at all. */
@@ -513,7 +519,7 @@ export class AtlasSymbols {
     kind: TypeScript.SyntaxKind;
   }): TypeScript.Declaration[] {
     const compiler = TypeScriptCompiler.get();
-    const declared = opts.file.statements.flatMap((statement): TypeScript.Declaration[] => {
+    const topLevel = opts.file.statements.flatMap((statement): TypeScript.Declaration[] => {
       return compiler.isVariableStatement(statement)
         ? [...statement.declarationList.declarations]
         : compiler.isClassDeclaration(statement) ||
@@ -526,14 +532,14 @@ export class AtlasSymbols {
           : [];
     });
 
-    return declared.filter((declaration) => {
-      const declared = compiler.getNameOfDeclaration(declaration);
+    return topLevel.filter((declaration) => {
+      const declaredName = compiler.getNameOfDeclaration(declaration);
 
       return (
         declaration.kind === opts.kind &&
-        declared !== undefined &&
-        compiler.isIdentifier(declared) &&
-        declared.text === opts.name
+        declaredName !== undefined &&
+        compiler.isIdentifier(declaredName) &&
+        declaredName.text === opts.name
       );
     });
   }

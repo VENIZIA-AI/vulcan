@@ -64,16 +64,26 @@ const FILES: Record<string, string> = {
   'src/util.mts': '// util\n\nexport const shared = 1;\n',
 };
 
-const recordsOf = (): Map<string, { file: string; line: number }> => {
+const putFiles = (opts: { root: string; files: Record<string, string> }): void => {
+  const written = Object.entries(opts.files);
+
+  for (const [path, text] of written) {
+    mkdirSync(dirname(join(opts.root, 'packages/kit', path)), { recursive: true });
+    writeFileSync(join(opts.root, 'packages/kit', path), text);
+  }
+};
+
+const newRoot = (opts: { files: Record<string, string> }): string => {
   const root = mkdtempSync(join(tmpdir(), 'atlas-source-lines-'));
 
   roots.push(root);
+  putFiles({ root, files: opts.files });
 
-  for (const [path, text] of Object.entries(FILES)) {
-    mkdirSync(dirname(join(root, 'packages/kit', path)), { recursive: true });
-    writeFileSync(join(root, 'packages/kit', path), text);
-  }
+  return root;
+};
 
+const recordsOf = (opts: { root?: string } = {}): Map<string, { file: string; line: number }> => {
+  const root = opts.root ?? newRoot({ files: FILES });
   const records = AtlasSymbols.recordsOf({
     repoRoot: root,
     packages: [PackageEntries.readDirectory({ directory: join(root, 'packages/kit') })],
@@ -99,5 +109,59 @@ describe('source lines without declaration maps', () => {
   test('a .tsx source and a .mts source are found', () => {
     expect(found.get('View')).toEqual({ file: 'packages/kit/src/view.tsx', line: 4 });
     expect(found.get('shared')).toEqual({ file: 'packages/kit/src/util.mts', line: 3 });
+  });
+});
+
+describe('a second read sees what changed on disk', () => {
+  test('a source edited between two reads gives the new line', () => {
+    const root = newRoot({ files: FILES });
+
+    expect(recordsOf({ root }).get('LIMIT')).toEqual({
+      file: 'packages/kit/src/index.ts',
+      line: 17,
+    });
+
+    putFiles({
+      root,
+      files: { 'src/index.ts': `\n\n${FILES['src/index.ts']}` },
+    });
+
+    expect(recordsOf({ root }).get('LIMIT')).toEqual({
+      file: 'packages/kit/src/index.ts',
+      line: 19,
+    });
+  });
+
+  test('a declaration map rebuilt between two reads gives the new line', () => {
+    const files: Record<string, string> = {
+      'package.json': JSON.stringify({
+        name: '@x/kit',
+        version: '1.0.0',
+        exports: { '.': { types: './dist/index.d.ts' } },
+      }),
+      'dist/index.d.ts': 'export declare const only: 1;\n',
+      'src/index.ts': '// 1\n// 2\n// 3\n// 4\n// 5\nexport const only = 1;\n',
+      'dist/index.d.ts.map': JSON.stringify({
+        version: 3,
+        sources: ['../src/index.ts'],
+        mappings: 'AAKA',
+      }),
+    };
+    const root = newRoot({ files });
+
+    expect(recordsOf({ root }).get('only')?.line).toBe(6);
+
+    putFiles({
+      root,
+      files: {
+        'dist/index.d.ts.map': JSON.stringify({
+          version: 3,
+          sources: ['../src/index.ts'],
+          mappings: 'AAAA',
+        }),
+      },
+    });
+
+    expect(recordsOf({ root }).get('only')?.line).toBe(1);
   });
 });
