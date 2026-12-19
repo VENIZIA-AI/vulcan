@@ -855,14 +855,14 @@ export default {
 
 ## board.events
 
-The `events` object configures the agent event log ([vulcan event](/references/commands/event)). It is off until you turn it on.
+The `events` object configures the agent event log ([vulcan event](/references/commands/event/)). It is off until you turn it on.
 
 | Option           | Type      | Default  | Meaning                                                                                                                                                                                                                  |
 | ---------------- | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `hooks.use`      | `boolean` | `false`  | `true` makes `vulcan project sync` install the Claude Code hooks that write the log                                                                                                                                      |
 | `maxSize`        | `{ value, unit }` | `{ value: 50, unit: 'megabyte' }` | The most the event database may hold. `unit` is `byte`, `kilobyte`, `megabyte`, `gigabyte` or `terabyte`; the value is zero or more. A text such as `'50MB'` is refused |
 | `maxAge`         | `{ value, unit }` | `{ value: 30, unit: 'day' }` | The oldest a row may be, at least one day. `unit` is `millisecond`, `second`, `minute`, `hour` or `day`. `maxAgeDays` is renamed to it |
-| `postCommit.use` | `boolean` | `false`  | `true` makes `vulcan project sync` install a git `post-commit` hook that logs a commit you make in your own shell, with `hooks.use` on ([vulcan event commit-hook](/references/commands/event#vulcan-event-commit-hook)) |
+| `postCommit.use` | `boolean` | `false`  | `true` makes `vulcan project sync` install a git `post-commit` hook that logs a commit you make in your own shell, with `hooks.use` on ([vulcan event commit-hook](/references/commands/event/commands#vulcan-event-commit-hook)) |
 
 `vulcan event add` and `tail` work whatever `hooks.use` says.
 
@@ -1342,7 +1342,7 @@ export default {
 
 The variables the cli reads. The atlas server has variables of its own (`VULCAN_ATLAS_*`, `VULCAN_NPM_REGISTRY`, `VULCAN_GITHUB_API_URL`, `VULCAN_GITHUB_URL`, `VULCAN_CODELOAD_URL`); they are not listed here. A variable set to `off` means exactly the word `off`.
 
-- `VULCAN_ACTOR`, read by `vulcan event add`, the event hook: The name of the writer of an event line; it wins over the name Claude Code gave the session (see [vulcan event](/references/commands/event))
+- `VULCAN_ACTOR`, read by `vulcan event add`, the event hook: The name of the writer of an event line; it wins over the name Claude Code gave the session (see [vulcan event](/references/commands/event/))
 - `VULCAN_AUTO_CLEAN`, read by the session-start hook: `off` turns the daily automatic clean of `.agents/local/` off for the shell (see [local](#common-local))
 - `VULCAN_OWNER_REPLY`, read by the session-start hook: `off` leaves the owner shape card and the profile card out of the session; an agent that starts a session sets it, an owner who exported it by mistake is told by `vulcan project doctor` (see [owner](#agent-owner))
 - `VULCAN_GUARD_DEADLINE_MS`, read by the Antigravity and Codex hooks and the omp and pi file: a positive integer, in milliseconds, that shortens the 25 s (30 s on omp and pi) deadline of the guard process; a longer value or anything else is ignored, and a timeout denies the call

@@ -143,5 +143,5 @@ Folders left directly under `.agents/local/` by an earlier run or by another too
 - [The project layer](/guides/core-concepts/the-project-layer): who owns which file
 - [vulcan project clean](/references/commands/clean): the flags and the safety rules
 - [vulcan project doctor](/references/commands/doctor): the warnings
-- [vulcan event](/references/commands/event): the event log in `events/`
+- [vulcan event](/references/commands/event/): the event log in `events/`
 - [vulcan board show](/references/commands/board): the page it writes to `reports/board.html`

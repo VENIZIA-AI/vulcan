@@ -378,7 +378,7 @@ The `board.events.transports` list of the config is joined with the same names i
 
 ### events-size
 
-A warning: the event database `.agents/local/vulz.db` holds more than twice `board.events.maxSize` besides the rows retention never removes ([flow](/references/commands/event) statements, the work order, moved ids), those rows alone are over `maxSize` (raise it), `maxSize` is less than an empty database takes (about 180 KB: no clean can reach it, so raise it), or its `-wal` log file is over 128 MB. The retention removes rows by age and size in small chunks, so a database this far over means it has not run, or a process keeps the database open and nothing folds the log in. Run `vulcan project clean --events --yes`, raise `maxSize`, or find the process. It appears only when the log is on or a limit is set.
+A warning: the event database `.agents/local/vulz.db` holds more than twice `board.events.maxSize` besides the rows retention never removes ([flow](/references/commands/event/) statements, the work order, moved ids), those rows alone are over `maxSize` (raise it), `maxSize` is less than an empty database takes (about 180 KB: no clean can reach it, so raise it), or its `-wal` log file is over 128 MB. The retention removes rows by age and size in small chunks, so a database this far over means it has not run, or a process keeps the database open and nothing folds the log in. Run `vulcan project clean --events --yes`, raise `maxSize`, or find the process. It appears only when the log is on or a limit is set.
 
 ```text
   warning [events-size] .configs/vulcan.config.mts: the event database /path/.agents/local/vulz.db holds 121.4 MB, more than twice board.events.maxSize (50MB) - run `vulcan project clean --events --yes` or raise maxSize
@@ -743,6 +743,6 @@ bun node_modules/.bin/vulcan project doctor 2>&1
 - [vulcan project sync](/references/commands/sync)
 - [vulcan project clean](/references/commands/clean): takes what the `local` warnings name
 - [The .agents folder](/guides/core-concepts/the-agents-folder)
-- [vulcan event](/references/commands/event): the database behind the `events-store` check
+- [vulcan event](/references/commands/event/): the database behind the `events-store` check
 - [Configuration](/references/configuration/)
 - [Rules](/references/rules)

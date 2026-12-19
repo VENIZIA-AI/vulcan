@@ -184,7 +184,7 @@ vulcan flow set VULZ-ACME-1 dropped --next "Replaced by the vendor's sign-in"
 
 ## Numbers from a server
 
-With `allocate: { use: true }` on an [http transport](/references/commands/event) that is on for you, `flow add` asks that server for the number. When it cannot, the command still makes the flow and says why:
+With `allocate: { use: true }` on an [http transport](/references/commands/event/) that is on for you, `flow add` asks that server for the number. When it cannot, the command still makes the flow and says why:
 
 | You see | Meaning |
 |---|---|
@@ -220,7 +220,7 @@ A commit is refused when no flow that allows it is found. In a project that logs
 - the message or the body carries `Flow: VULZ-ACME-1`, or
 - a flow this session wrote in the last three days is in `doing` or `ask`.
 
-If you really go on with the work, state it: `vulcan flow set <id> doing`. Do not state it only to get a commit through. See [A commit or a pull request needs a flow](/references/commands/event#a-commit-or-a-pull-request-needs-a-flow).
+If you really go on with the work, state it: `vulcan flow set <id> doing`. Do not state it only to get a commit through. See [A commit or a pull request needs a flow](/references/commands/event/hooks#a-commit-or-a-pull-request-needs-a-flow).
 
 ## Refusals
 
@@ -267,5 +267,5 @@ Nothing checks that what you state is true, notices a question asked only in cha
 
 ## See also
 
-- [vulcan event](/references/commands/event) - the log under the board
+- [vulcan event](/references/commands/event/) - the log under the board
 - [vulcan board show](/references/commands/board) - the page

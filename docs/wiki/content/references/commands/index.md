@@ -27,7 +27,7 @@ $ bun node_modules/.bin/vulcan project doctor
 | `check runners`, `check layout` | Checks that fail CI | [runners](/references/commands/runners), [layout](/references/commands/layout) |
 | `migrate` | Moving packages between releases: `plan`, `apply`, `notes` | [migrate](/references/commands/migrate), [changelog](/references/commands/changelog) |
 | `flow` | The pieces of work on the board | [flow](/references/commands/flow) |
-| `event` | The agent event log | [event](/references/commands/event) |
+| `event` | The agent event log | [event](/references/commands/event/) |
 | `board` | The page made from the log | [board](/references/commands/board) |
 | `page` | One-off HTML pages | [visualize](/references/commands/visualize) |
 | `profile` | How you like to work | [profile](/references/commands/profile) |
