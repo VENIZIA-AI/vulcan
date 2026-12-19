@@ -1,6 +1,6 @@
 ---
 title: What is VULCAN
-description: VULCAN is the rules and workflow center for coding agents in a repository: what it offers today, how mature each part is, and what it does not do.
+description: VULCAN is the rules and workflow center for coding agents in a repository, with what it offers today, how mature each part is, and what it does not do.
 ---
 
 <script setup>
