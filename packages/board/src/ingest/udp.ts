@@ -92,7 +92,10 @@ export class IngestUdp {
 
     socket.off('error', ready.reject);
     socket.on('error', (error) => {
-      return logger.error(`udp: ${error.message}`);
+      // A reply to a client that has gone comes back as ICMP port unreachable, which the socket reports as ECONNREFUSED: only a client that left.
+      return 'code' in error && error.code === 'ECONNREFUSED'
+        ? logger.debug(`udp: ${error.message}`)
+        : logger.error(`udp: ${error.message}`);
     });
     // Nothing guards a datagram handler: a throw here would end the process.
     socket.on('message', (datagram, from) => {
