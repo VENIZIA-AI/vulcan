@@ -1,6 +1,6 @@
-import { realpathSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { isAbsolute, resolve } from 'node:path';
 import { HOOKS_FOLDER } from '../../agents/hooks-folder.ts';
+import { OutsidePaths } from '../outside-paths.ts';
 
 const FLAGS =
   '( (--frozen-lockfile|--production|-p|--no-save|--ignore-scripts|--force|--verbose|--silent))*';
@@ -8,18 +8,9 @@ const FLAGS =
 /** The commands that pass while the install is missing or out of step: they are how it is repaired (`bun install`, `vulcan project sync`). */
 const SYNC = 'bun node_modules\\/\\.bin\\/vulcan project sync( --?[a-z][a-z-]*( [\\w./@-]+)?)*';
 
-/** A path with its links followed, from its nearest folder that exists. */
+/** A path with its links followed; what does not exist is kept as text. */
 const realOf = (path: string): string => {
-  for (let directory = path; ; directory = dirname(directory)) {
-    try {
-      return realpathSync(directory) + path.slice(directory.length);
-      // eslint-disable-next-line @venizia/no-silent-catch -- a folder that is gone is skipped: the nearest one that exists is followed
-    } catch {
-      if (dirname(directory) === directory) {
-        return path;
-      }
-    }
-  }
+  return OutsidePaths.realOf({ path }) ?? path;
 };
 
 export class GuardRepair {
@@ -43,13 +34,20 @@ export class GuardRepair {
     command: string | undefined;
     root?: string | undefined;
     installedAt?: string | undefined;
+    /** The folder the shell call runs in: `--cwd .agents/guard` is relative to it, so the line passes only when it is `root`. */
+    cwd?: string | undefined;
   }): boolean {
     if (opts.command === undefined) {
       return false;
     }
 
+    const isInRoot =
+      opts.root !== undefined &&
+      opts.cwd !== undefined &&
+      isAbsolute(opts.cwd) &&
+      realOf(opts.cwd) === realOf(resolve(opts.root));
     const folder =
-      opts.root === undefined
+      opts.root === undefined || !isInRoot
         ? undefined
         : GuardRepair.folderOf({
             root: opts.root,

@@ -22,7 +22,7 @@ export class GuardFailure {
     const { call } = opts;
 
     if (call?.tool === GuardTools.BASH) {
-      return GuardRepair.isRepair({ command: call.command, root: opts.root })
+      return GuardRepair.isRepair({ command: call.command, root: opts.root, cwd: call.cwd })
         ? undefined
         : {
             decision: GuardDecisions.DENY,

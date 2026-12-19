@@ -208,7 +208,13 @@ try {
   // `bun install --cwd .agents/guard` is a repair line only where this file itself runs from `<project>/.agents/guard` (the one folder a project may run its hooks
   // from): that is read from where the file sits, never from the manifest, which may be what is broken.
   const here = realOf(import.meta.dir);
-  const isInHooksFolder = here.startsWith(`${realOf(`${root}/.agents/guard`)}/node_modules/`);
+  const rawCallCwd = agent === 'antigravity' ? (field(args, 'Cwd') ?? eventCwd) : eventCwd;
+  // The line is relative to the folder the call runs in, so it passes only when that folder is the project (a call with no folder is refused).
+  const isInHooksFolder =
+    here.startsWith(`${realOf(`${root}/.agents/guard`)}/node_modules/`) &&
+    typeof rawCallCwd === 'string' &&
+    rawCallCwd.startsWith('/') &&
+    realOf(rawCallCwd) === realOf(root);
   const isRepair =
     isShell &&
     command !== undefined &&
@@ -260,8 +266,9 @@ try {
     decision = 'deny';
     reason = `A VULCAN guard failed (${message}), so this command was not checked, and a shell call is denied until the guards run. Nothing was run: run bun install to repair the install, or hand this to the owner (V-W00-001).`;
   } else if (!isRecord(payload) || typeof name !== 'string' || isCovered) {
-    // Cursor does not enforce an ask on a tool call, so where it runs the hook an ask is a deny that says why.
-    const isCursor = process.env.CURSOR_PROJECT_DIR !== undefined;
+    // Cursor does not enforce an ask on a tool call, so where it runs the hook an ask is a deny that says why; Codex and Antigravity have their own answer.
+    const isCursor =
+      (agent === 'claude' || agent === 'omp') && process.env.CURSOR_PROJECT_DIR !== undefined;
 
     decision = isHeld || isCursor ? 'deny' : 'ask';
     reason = `A VULCAN guard failed (${message}), so this call was not checked. Confirm only if the owner asked for exactly this; run bun install to repair the install.${isHeld ? '\n\nThis project denies every call that would need a human to confirm it (guard.asks: deny). Nothing was run: hand this to the owner.' : isCursor ? '\n(Cursor cannot ask about a tool call: hand this to the owner)' : ''}`;
