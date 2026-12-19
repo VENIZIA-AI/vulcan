@@ -137,6 +137,7 @@ const namedNodeOf = (declaration: TypeScript.Declaration): TypeScript.Node => {
 
 export class AtlasSymbols {
   private static readonly maps = new Map<string, IDeclarationMap | undefined>();
+  private static readonly parsedSources = new Map<string, TypeScript.SourceFile>();
   /** Every missing entry already named: an unbuilt package is read again on every question. */
   private static readonly warnedMissing = new Set<string>();
 
@@ -201,29 +202,35 @@ export class AtlasSymbols {
       scope: 'atlas-symbols',
     });
 
-    return packages
-      .flatMap((item) => {
-        return item.entries.flatMap((entry) => {
-          // One entry the compiler cannot read as a module (a script .d.ts, say) is skipped like a
-          // missing one: it never takes the package's other entries, or the store, down with it.
-          try {
-            return AtlasSymbols.entrySymbolsOf({
-              program,
-              repoRoot: opts.repoRoot,
-              packageName: item.manifest.name,
-              subpath: entry.subpath,
-              file: entry.file,
-            });
-          } catch (error) {
-            AtlasSymbols.warnOnce({
-              message: `skipped an export whose declaration file could not be read | package: ${item.manifest.name} | subpath: ${entry.subpath} | path: ${repoRelative({ repoRoot: opts.repoRoot, path: entry.file })} | error: ${TextValue.messageOf({ error })}`,
-            });
+    try {
+      return packages
+        .flatMap((item) => {
+          return item.entries.flatMap((entry) => {
+            // One entry the compiler cannot read as a module (a script .d.ts, say) is skipped like a
+            // missing one: it never takes the package's other entries, or the store, down with it.
+            try {
+              return AtlasSymbols.entrySymbolsOf({
+                program,
+                repoRoot: opts.repoRoot,
+                packageName: item.manifest.name,
+                subpath: entry.subpath,
+                file: entry.file,
+              });
+            } catch (error) {
+              AtlasSymbols.warnOnce({
+                message: `skipped an export whose declaration file could not be read | package: ${item.manifest.name} | subpath: ${entry.subpath} | path: ${repoRelative({ repoRoot: opts.repoRoot, path: entry.file })} | error: ${TextValue.messageOf({ error })}`,
+              });
 
-            return [];
-          }
-        });
-      })
-      .sort(AtlasSymbols.compare);
+              return [];
+            }
+          });
+        })
+        .sort(AtlasSymbols.compare);
+    } finally {
+      // What is read here is read for this call: a rebuilt map or an edited source must show on the next one.
+      AtlasSymbols.maps.clear();
+      AtlasSymbols.parsedSources.clear();
+    }
   }
 
   /** `packages/x/dist/cjs/y.d.ts` (or `dist/esm`, or a flat `dist`) as `packages/x/src/y.ts`; `undefined` when the path has no `dist` segment at all. */
@@ -234,7 +241,7 @@ export class AtlasSymbols {
       return undefined;
     }
 
-    return `${matched[1]}/src/${matched[2].replace(/\.d\.ts$/, '.ts')}`;
+    return `${matched[1]}/src/${matched[2].replace(/\.d\.([mc]?ts)$/, '.$1')}`;
   }
 
   /** One line, whitespace collapsed, no `export`/`declare` modifier, no trailing semicolon, at most 300 characters. */
@@ -438,13 +445,130 @@ export class AtlasSymbols {
     }
 
     const distPath = repoRelative({ repoRoot, path: sourceFile.fileName });
-    const sourcePath = AtlasSymbols.sourcePathOf({ distPath });
+    const sourcePath = AtlasSymbols.existingSourceOf({ repoRoot, distPath });
 
-    if (sourcePath && existsSync(resolve(repoRoot, sourcePath))) {
-      return { file: sourcePath, line: line + 1 };
+    if (sourcePath) {
+      return {
+        file: sourcePath,
+        // A line of the `.d.ts` is no line of the source: a name the source does not declare by itself starts the file.
+        line: AtlasSymbols.declaredLineOf({ repoRoot, sourcePath, declaration }) ?? 1,
+      };
     }
 
     return { file: distPath, line: line + 1 };
+  }
+
+  /** The source file a `dist` declaration file was built from: a `.d.ts` comes from a `.ts` or a `.tsx`. */
+  private static existingSourceOf(opts: {
+    repoRoot: string;
+    distPath: string;
+  }): string | undefined {
+    const sourcePath = AtlasSymbols.sourcePathOf({ distPath: opts.distPath });
+
+    if (sourcePath === undefined) {
+      return undefined;
+    }
+
+    const candidates = sourcePath.endsWith('.ts') ? [sourcePath, `${sourcePath}x`] : [sourcePath];
+
+    return candidates.find((candidate) => {
+      return existsSync(resolve(opts.repoRoot, candidate));
+    });
+  }
+
+  /**
+   * The line of the declared name in the source, when no declaration map says it: the source file is parsed once, and
+   * the declaration is the one of the same form and name at the same rank as in the `.d.ts` (a class and an interface
+   * of one name, or overloads of one function, are told apart by form and rank). `undefined` when the name is not a
+   * top-level declaration of both files; the caller then starts the source file, it never keeps a line of the `.d.ts`.
+   */
+  private static declaredLineOf(opts: {
+    repoRoot: string;
+    sourcePath: string;
+    declaration: TypeScript.Declaration;
+  }): number | undefined {
+    const compiler = TypeScriptCompiler.get();
+    const name = compiler.getNameOfDeclaration(opts.declaration);
+
+    if (name === undefined || !compiler.isIdentifier(name)) {
+      return undefined;
+    }
+
+    const rank = AtlasSymbols.declarationsNamed({
+      file: opts.declaration.getSourceFile(),
+      name: name.text,
+      kind: opts.declaration.kind,
+    }).indexOf(opts.declaration);
+
+    if (rank < 0) {
+      return undefined;
+    }
+
+    const source = AtlasSymbols.parsedSourceOf({ path: resolve(opts.repoRoot, opts.sourcePath) });
+    const found = AtlasSymbols.declarationsNamed({
+      file: source,
+      name: name.text,
+      kind: opts.declaration.kind,
+    })[rank];
+
+    if (found === undefined) {
+      return undefined;
+    }
+
+    return source.getLineAndCharacterOfPosition(namedNodeOf(found).getStart(source)).line + 1;
+  }
+
+  /** The top-level declarations of `file` that are `name` of `kind`, in source order. */
+  private static declarationsNamed(opts: {
+    file: TypeScript.SourceFile;
+    name: string;
+    kind: TypeScript.SyntaxKind;
+  }): TypeScript.Declaration[] {
+    const compiler = TypeScriptCompiler.get();
+    const topLevel = opts.file.statements.flatMap((statement): TypeScript.Declaration[] => {
+      return compiler.isVariableStatement(statement)
+        ? [...statement.declarationList.declarations]
+        : compiler.isClassDeclaration(statement) ||
+            compiler.isInterfaceDeclaration(statement) ||
+            compiler.isFunctionDeclaration(statement) ||
+            compiler.isTypeAliasDeclaration(statement) ||
+            compiler.isEnumDeclaration(statement) ||
+            compiler.isModuleDeclaration(statement)
+          ? [statement]
+          : [];
+    });
+
+    return topLevel.filter((declaration) => {
+      const declaredName = compiler.getNameOfDeclaration(declaration);
+
+      return (
+        declaration.kind === opts.kind &&
+        declaredName !== undefined &&
+        compiler.isIdentifier(declaredName) &&
+        declaredName.text === opts.name
+      );
+    });
+  }
+
+  /** A source file parsed once: a package's entry asks it for hundreds of names. */
+  private static parsedSourceOf(opts: { path: string }): TypeScript.SourceFile {
+    const cached = AtlasSymbols.parsedSources.get(opts.path);
+
+    if (cached) {
+      return cached;
+    }
+
+    const compiler = TypeScriptCompiler.get();
+    const parsed = compiler.createSourceFile(
+      opts.path,
+      readFileSync(opts.path, 'utf8'),
+      compiler.ScriptTarget.Latest,
+      true,
+    );
+
+    AtlasSymbols.parsedSources.set(opts.path, parsed);
+
+    return parsed;
   }
 
   private static mappedLocationOf(opts: {
