@@ -1,5 +1,5 @@
 import { realpathSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { HOOKS_FOLDER } from '../../agents/hooks-folder.ts';
 
 const FLAGS =
@@ -7,8 +7,6 @@ const FLAGS =
 
 /** The commands that pass while the install is missing or out of step: they are how it is repaired (`bun install`, `vulcan project sync`). */
 const SYNC = 'bun node_modules\\/\\.bin\\/vulcan project sync( --?[a-z][a-z-]*( [\\w./@-]+)?)*';
-
-const PACKAGE = join('node_modules', '@venizia', 'vulcan');
 
 /** A path with its links followed, from its nearest folder that exists. */
 const realOf = (path: string): string => {
@@ -26,19 +24,15 @@ const realOf = (path: string): string => {
 
 export class GuardRepair {
   /**
-   * The folder the hooks run from (`agent.hooksFolder`, `.agents/guard`) when the package at `installedAt` sits in it under `root`, else `undefined`.
+   * The folder the hooks run from (`agent.hooksFolder`, `.agents/guard`) when the package at `installedAt` sits under its `node_modules` in `root`, whether installed flat or isolated, else `undefined`.
    * It reads where the guard runs from, never the manifest, which may be what is broken.
    */
   static folderOf(opts: { root: string; installedAt: string }): string | undefined {
-    const index = opts.installedAt.lastIndexOf(`${PACKAGE}`);
+    const folder = realOf(resolve(opts.root, HOOKS_FOLDER));
 
-    if (index < 0) {
-      return undefined;
-    }
-
-    const base = resolve(opts.installedAt.slice(0, index));
-
-    return realOf(base) === realOf(resolve(opts.root, HOOKS_FOLDER)) ? HOOKS_FOLDER : undefined;
+    return realOf(resolve(opts.installedAt)).startsWith(`${folder}/node_modules/`)
+      ? HOOKS_FOLDER
+      : undefined;
   }
 
   /**

@@ -43,6 +43,15 @@ const REFUSED = [
 describe('bun install --cwd the hooks folder is a repair line only where the hooks run from that folder', () => {
   const root = createProject({ files: { 'package.json': '{}' } });
   const inFolder = join(root, FOLDER, PACKAGE, 'src', 'hooks', 'guard-pipeline');
+  const isolated = join(
+    root,
+    FOLDER,
+    'node_modules',
+    '.bun',
+    '@venizia+vulcan@1.0.0',
+    PACKAGE,
+    'src',
+  );
   const inProject = join(root, PACKAGE, 'src', 'hooks', 'guard-pipeline');
 
   test.each(ALLOWED)('GuardRepair passes %s', (command) => {
@@ -51,6 +60,24 @@ describe('bun install --cwd the hooks folder is a repair line only where the hoo
 
   test.each(REFUSED)('GuardRepair refuses %s', (command) => {
     expect(GuardRepair.isRepair({ command, root, installedAt: inFolder })).toBe(false);
+  });
+
+  test('the line passes where the install is isolated, with the package under node_modules/.bun', () => {
+    expect(
+      GuardRepair.isRepair({
+        command: 'bun install --cwd .agents/guard',
+        root,
+        installedAt: isolated,
+      }),
+    ).toBe(true);
+  });
+
+  test('a folder that only starts with the hooks folder name does not count', () => {
+    const near = join(root, '.agents', 'guardx', PACKAGE, 'src');
+
+    expect(
+      GuardRepair.isRepair({ command: 'bun install --cwd .agents/guard', root, installedAt: near }),
+    ).toBe(false);
   });
 
   test('with no hooks folder configured the --cwd form is refused', () => {
@@ -80,9 +107,9 @@ describe('bun install --cwd the hooks folder is a repair line only where the hoo
 });
 
 describe('the hand-written fallback of guard.ts', () => {
-  const place = (opts: { folder: string }): { root: string; file: string } => {
+  const place = (opts: { folder: string; inner?: string }): { root: string; file: string } => {
     const root = createProject({ files: { 'package.json': '{}' } });
-    const file = join(root, opts.folder, PACKAGE, 'base', 'hooks', 'guard.ts');
+    const file = join(root, opts.folder, opts.inner ?? '', PACKAGE, 'base', 'hooks', 'guard.ts');
 
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, readFileSync(GUARD, 'utf8'));
@@ -111,6 +138,13 @@ describe('the hand-written fallback of guard.ts', () => {
 
   const hooks = place({ folder: FOLDER });
   const plain = place({ folder: '' });
+  const isolated = place({ folder: join(FOLDER, 'node_modules', '.bun', '@venizia+vulcan@1.0.0') });
+
+  test('passes the line where the install is isolated', () => {
+    expect(answer({ ...isolated, event: shell('bun install --cwd .agents/guard') })).toBe(
+      '{"decision":"allow"}',
+    );
+  });
 
   test.each(ALLOWED)('passes %s from the hooks folder', (command) => {
     expect(answer({ ...hooks, event: shell(command) }), command).toBe('{"decision":"allow"}');

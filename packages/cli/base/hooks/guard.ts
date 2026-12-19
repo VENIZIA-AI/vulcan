@@ -208,9 +208,7 @@ try {
   // `bun install --cwd .agents/guard` is a repair line only where this file itself runs from `<project>/.agents/guard` (the one folder a project may run its hooks
   // from): that is read from where the file sits, never from the manifest, which may be what is broken.
   const here = realOf(import.meta.dir);
-  const hooksIndex = here.lastIndexOf('/node_modules/@venizia/vulcan');
-  const isInHooksFolder =
-    hooksIndex >= 0 && here.slice(0, hooksIndex) === realOf(`${root}/.agents/guard`);
+  const isInHooksFolder = here.startsWith(`${realOf(`${root}/.agents/guard`)}/node_modules/`);
   const isRepair =
     isShell &&
     command !== undefined &&
