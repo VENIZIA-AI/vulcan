@@ -113,8 +113,10 @@ export class ProjectLayout {
     { name: 'secrets', lifetime: 'kept', removedWhen: 'the user deletes it', onDemand: true },
   ] as const;
 
-  /** What the scaffolded lint configs run; optional peers of dev-configs, so bun never installs them alone. */
-  static readonly LINT_TOOLS = ['oxlint', 'oxlint-tsgolint', 'eslint'];
+  /** The format config of a project: `bun fmt` reads it through `--config`. */
+  static readonly FORMAT_CONFIG = '.configs/formatters/fmt.toml';
+  /** The lint config of a project: `bun lint` reads it through `--config`. */
+  static readonly LINT_CONFIG = '.configs/linters/lint.toml';
   /** Written into a scaffolded file the project must fill in; doctor fails the file while it holds this. */
   static readonly SCAFFOLD_MARKER = 'vulcan:scaffold';
 }

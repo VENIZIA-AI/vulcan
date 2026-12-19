@@ -1,0 +1,7 @@
+# The format settings of this project, read by `bun fmt` through `--config` (the `fmt` script in package.json).
+# `flavor = "oxfmt"` pins the output of the shared style: without it `bun fmt` formats like Prettier.
+[fmt]
+printWidth = 100
+singleQuote = true
+arrowParens = "always"
+flavor = "oxfmt"

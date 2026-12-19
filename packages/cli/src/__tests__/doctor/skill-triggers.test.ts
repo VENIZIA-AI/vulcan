@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { ProjectLayout } from '../../common/index.ts';
 import { Bunfig } from '../../create/bunfig.ts';
 import { DoctorRunner } from '../../doctor/index.ts';
+import { ProjectScaffold } from '../../init/index.ts';
 import { SocketWarning } from './socket-warning.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
@@ -18,6 +19,10 @@ const project = (opts: { description: string }) => {
   const root = createProject({
     files: {
       'bunfig.toml': Bunfig.render(),
+      [ProjectLayout.FORMAT_CONFIG]: ProjectScaffold.renderTemplate({
+        template: 'fmt.toml',
+        name: 'acme',
+      }),
       ...Object.fromEntries(
         ProjectLayout.LOCAL_LAYOUT.map((entry) => {
           return [`.agents/local/${entry.name}/.gitkeep`, ''];

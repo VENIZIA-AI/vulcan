@@ -115,7 +115,7 @@ These are the main files of a single-package repository after `vulcan project in
 ./.agents/tmp/                   # gitignored: scratch files
 ```
 
-A single-package repository also gets lint configs in `.configs/lints/`; a monorepo keeps them in each app. What else `sync` writes depends on the agents you choose (omp, pi, Antigravity and Codex get a guard file). See the [project layer guide](/guides/core-concepts/the-project-layer) for the full contract.
+A single-package repository also gets `.configs/linters/lint.toml`; a monorepo keeps it in each app. Every project gets `.configs/formatters/fmt.toml`. What else `sync` writes depends on the agents you choose (omp, pi, Antigravity and Codex get a guard file). See the [project layer guide](/guides/core-concepts/the-project-layer) for the full contract.
 
 ## The loop
 
