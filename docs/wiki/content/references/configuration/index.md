@@ -425,7 +425,7 @@ The only pack today is `venizia`. Its rules are the rules of the Venizia stack: 
 
 These rules are not in the base rules. A project that does not list the pack is not held to them.
 
-`vulcan project sync` names each pack, its file and its rule IDs in the rules block of `AGENTS.md`. A name VULCAN does not ship is refused when the config is read. See [Rule packs](/references/rules#rule-packs).
+`vulcan project sync` names each pack, its file and its rule IDs in the rules block of `AGENTS.md`. A name VULCAN does not ship is refused when the config is read. See [Rule packs](/references/rules/packs).
 
 ```ts
 export default {
@@ -444,7 +444,7 @@ The `rules` map assigns choices to base rule slots. `vulcan project sync` update
 The SessionStart hook reads your choices and displays them during session startup. The base defines the `V-W02-001` slot with two choices:
 
 - `on-user-word`: Git operations occur only when you request them in conversation.
-- `read-only`: Git operations are read-only for the agent. `vulcan project sync` writes a `permissions.deny` list to `.claude/settings.json`. It denies all 30 git write verbs and takes no exception; a project that needs one chooses `on-user-word` and writes its own deny list ([the slot reference](/references/rules#read-only-takes-no-exceptions)).
+- `read-only`: Git operations are read-only for the agent. `vulcan project sync` writes a `permissions.deny` list to `.claude/settings.json`. It denies all 30 git write verbs and takes no exception; a project that needs one chooses `on-user-word` and writes its own deny list ([the slot reference](/references/rules/slots#read-only-takes-no-exceptions)).
 
 | Option        | Type                     | Default | Meaning                                       |
 | ------------- | ------------------------ | ------- | --------------------------------------------- |

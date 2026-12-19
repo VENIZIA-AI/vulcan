@@ -91,7 +91,15 @@ const referencesSidebar: DefaultTheme.SidebarItem[] = [
       { text: 'visualize', link: '/references/commands/visualize' },
     ],
   },
-  { text: 'Rules', items: [{ text: 'Base rules and slots', link: '/references/rules' }] },
+  {
+    text: 'Rules',
+    items: [
+      { text: 'Overview', link: '/references/rules' },
+      { text: 'Base rules', link: '/references/rules/base-rules' },
+      { text: 'Rule packs', link: '/references/rules/packs' },
+      { text: 'Rule slots', link: '/references/rules/slots' },
+    ],
+  },
   {
     text: 'Hooks',
     items: [
