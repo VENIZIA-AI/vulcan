@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { EventStoreConstants } from '../../events/common/index.ts';
 import { EventStore } from '../../events/store.ts';
 import type { IEvent } from '../../events/common/index.ts';
@@ -676,7 +676,7 @@ describe('the detached script and the session-start hook', () => {
     put({ root, path: 'tmp/old/a.txt', ago: 3 * DAY });
     put({ root, path: 'tmp/fresh/a.txt', ago: 5 * 60_000 });
 
-    const ok = SpawnUtility.spawnSyncBounded({
+    const ok = Spawn.syncBounded({
       cmd: [process.execPath, SCRIPT, root],
       stdout: 'pipe',
       stderr: 'pipe',
@@ -686,14 +686,14 @@ describe('the detached script and the session-start hook', () => {
     expect(has({ root, path: 'tmp/old' })).toBe(false);
     expect(has({ root, path: 'tmp/fresh/a.txt' })).toBe(true);
     expect(
-      SpawnUtility.spawnSyncBounded({
+      Spawn.syncBounded({
         cmd: [process.execPath, SCRIPT],
         stdout: 'pipe',
         stderr: 'pipe',
       }).exitCode,
     ).toBe(0);
     expect(
-      SpawnUtility.spawnSyncBounded({
+      Spawn.syncBounded({
         cmd: [process.execPath, SCRIPT, join(root, 'nope')],
         stdout: 'pipe',
         stderr: 'pipe',
@@ -708,7 +708,7 @@ describe('the detached script and the session-start hook', () => {
 
     const start = (): { code: number; stderr: string; ms: number } => {
       const began = performance.now();
-      const child = SpawnUtility.spawnSyncBounded({
+      const child = Spawn.syncBounded({
         cmd: [process.execPath, SESSION_START],
         env: { ...process.env, CLAUDE_PROJECT_DIR: root, VULCAN_AUTO_CLEAN: '' },
         stdout: 'pipe',
@@ -749,7 +749,7 @@ describe('the detached script and the session-start hook', () => {
 
     put({ root, path: 'tmp/old/a.txt', ago: 3 * DAY });
 
-    const child = SpawnUtility.spawnSyncBounded({
+    const child = Spawn.syncBounded({
       cmd: [process.execPath, SESSION_START],
       env: { ...process.env, CLAUDE_PROJECT_DIR: root },
       stdout: 'pipe',

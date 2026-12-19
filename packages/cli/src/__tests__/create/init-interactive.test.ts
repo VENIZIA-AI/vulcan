@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { createFakeCommand } from '../helpers/fake-command.helper.ts';
 import { createProject, packFolder, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
 
@@ -26,7 +26,7 @@ const runInTerminal = (opts: {
   env: Record<string, string>;
 }) => {
   const command = [process.execPath, CLI, ...opts.args].map(quote).join(' ');
-  const child = SpawnUtility.spawnSyncBounded({
+  const child = Spawn.syncBounded({
     cmd: ['script', '-qec', command, '/dev/null'],
     cwd: opts.cwd,
     env: { ...process.env, TERM: 'dumb', ...opts.env },

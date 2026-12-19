@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MANIFEST_FILE } from '#src/common/project-config';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 
 const CLI = join(__dirname, '..', '..', 'cli', 'main.ts');
 
@@ -36,7 +36,7 @@ const makeProject = (): string => {
 };
 
 const run = (opts: { args: string[]; cwd: string }) => {
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: [process.execPath, CLI, ...opts.args],
     cwd: opts.cwd,
     stdin: 'ignore',

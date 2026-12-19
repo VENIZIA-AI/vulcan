@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { EventLog, EventStore, FlowState, FlowSteps, VulzLogger } from '../../events/index.ts';
 import type { IEvent, TFlowState } from '../../events/index.ts';
 import { FlowGuard } from '../../hooks/flow-guard.ts';
@@ -291,7 +291,7 @@ describe('a text the log would have to cut is refused', () => {
 describe('V-P02-002: what the guard script and the message do', () => {
   const guard = (root: string): string => {
     return quiet({
-      stdout: SpawnUtility.spawnSyncBounded({
+      stdout: Spawn.syncBounded({
         cmd: CLAUDE_GUARD_COMMAND,
         cwd: root,
         env: { ...process.env, CLAUDE_PROJECT_DIR: root, VULCAN_ACTOR: ACTOR },

@@ -2,7 +2,7 @@ import { Database } from 'bun:sqlite';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { GitActivity } from '../../hooks/git-activity.ts';
 import type { TGitActivity } from '../../events/index.ts';
 import {
@@ -523,7 +523,7 @@ describe('the Bash line of the event hook', () => {
 
 describe('the scripts', () => {
   const run = (opts: { script: string; root: string; input: unknown }) => {
-    return SpawnUtility.spawnSyncBounded({
+    return Spawn.syncBounded({
       cmd: [process.execPath, join(HOOKS, opts.script)],
       cwd: opts.root,
       env: { ...process.env, CLAUDE_PROJECT_DIR: opts.root, VULCAN_ACTOR: ACTOR },

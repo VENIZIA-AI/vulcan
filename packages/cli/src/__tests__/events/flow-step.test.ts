@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { join } from 'node:path';
 import { EventHook, EventLog, EventStore, FlowState, VulzLogger } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
@@ -313,7 +313,7 @@ describe('the hook script with a task list', () => {
     open(root);
 
     const before = linesOf(root).length;
-    const child = SpawnUtility.spawnSyncBounded({
+    const child = Spawn.syncBounded({
       cmd: [process.execPath, join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'event.ts')],
       cwd: root,
       env: { ...process.env, CLAUDE_PROJECT_DIR: root, VULCAN_ACTOR: 'pnt-vulcan-1' },

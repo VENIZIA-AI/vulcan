@@ -3,7 +3,7 @@ import type { FSWatcher } from 'node:fs';
 import { join } from 'node:path';
 import {
   BaseService,
-  BindingKeys,
+  BindingKey,
   BindingNamespaces,
   BindingScopes,
   CoreBindings,
@@ -24,7 +24,7 @@ const logger = LoggerFactory.getLogger(['board']);
  */
 @service({ scope: BindingScopes.SINGLETON })
 export class BoardWatchService extends BaseService {
-  static readonly KEY = BindingKeys.build<BoardWatchService>({
+  static readonly KEY = BindingKey.build<BoardWatchService>({
     namespace: BindingNamespaces.SERVICE,
     key: BoardWatchService.name,
   });

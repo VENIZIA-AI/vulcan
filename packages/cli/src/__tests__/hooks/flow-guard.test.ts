@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { EventLog, EventStore, FlowState, VulzLogger } from '../../events/index.ts';
 import { FlowGuard } from '../../hooks/flow-guard.ts';
 import { wire } from '../events/wire.helper.ts';
@@ -239,7 +239,7 @@ describe('FlowGuard: the refusal says where it looked', () => {
 
 describe('the git guard script holds the rule', () => {
   const run = (opts: { root: string; command: string; env?: Record<string, string> }) => {
-    return SpawnUtility.spawnSyncBounded({
+    return Spawn.syncBounded({
       cmd: CLAUDE_GUARD_COMMAND,
       cwd: opts.root,
       env: {

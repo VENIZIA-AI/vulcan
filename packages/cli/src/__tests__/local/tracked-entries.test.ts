@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { chmodSync, existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { GitQueries } from '../../hooks/git-queries.ts';
 import { AutoCleanRun } from '../../local/auto-clean-run.ts';
 import { TrackedEntries as Check } from '../../local/tracked-entries.ts';
@@ -42,7 +42,7 @@ afterAll(async () => {
 });
 
 const git = (opts: { cwd: string; args: string[] }): string => {
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: ['git', '-c', 'core.hooksPath=/dev/null', ...opts.args],
     cwd: opts.cwd,
     env: GitTestEnv.of({ home: HOME }),

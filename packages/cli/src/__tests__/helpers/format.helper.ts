@@ -1,4 +1,4 @@
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { BunFormatter } from '@venizia/vulcan-okf';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +15,7 @@ export const checkFiles = (opts: {
   const configFlag = existsSync(join(opts.root, BunFormatter.FORMAT_CONFIG))
     ? [`--config=${BunFormatter.FORMAT_CONFIG}`]
     : [];
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: [process.execPath, ...configFlag, 'fmt', '--no-script', '--check', opts.glob],
     cwd: opts.root,
   });

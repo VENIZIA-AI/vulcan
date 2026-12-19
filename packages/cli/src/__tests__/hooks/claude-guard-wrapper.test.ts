@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { GuardWrapper } from '../../agents/guard-wrapper.ts';
 import { fileToolEvent, toolEvent } from '../helpers/hook-event.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -78,7 +78,7 @@ const run = (opts: {
     environment.PATH = tools;
   }
 
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: [opts.shell ?? '/bin/sh', '-c', opts.command ?? GuardWrapper.command({})],
     cwd: opts.root,
     env: environment,

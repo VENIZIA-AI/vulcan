@@ -1,15 +1,15 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import {
-  BaseRestController,
+  BaseRESTController,
   controller,
   CoreBindings,
   get,
   inject,
-  OpenApiResponses,
+  OpenAPIResponse,
   post,
 } from '@venizia/ignis';
 import type { BaseApplication, TRouteContext } from '@venizia/ignis';
-import { AbortSignals, HTTP, LoggerFactory } from '@venizia/ignis-helpers';
+import { Cancellation, HTTP, LoggerFactory } from '@venizia/ignis-helpers';
 import { BoardServe, TextValue } from '@venizia/vulcan/board';
 import type { Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
@@ -30,7 +30,7 @@ const PAGE_HEADERS = {
 
 /** The page, the stream of snapshots and the stop route; the gate in front of them has already let the request in. */
 @controller({ path: '/' })
-export class BoardController extends BaseRestController {
+export class BoardController extends BaseRESTController {
   constructor(
     @inject({ key: BoardBindings.RUN }) private readonly run: IBoardRun,
     @inject({ key: BoardWatchService.KEY }) private readonly watch: BoardWatchService,
@@ -47,7 +47,7 @@ export class BoardController extends BaseRestController {
     configs: {
       path: BoardServe.PAGE_PATH,
       responses: {
-        [HTTP.ResultCodes.RS_2.Ok]: OpenApiResponses.htmlResponse({
+        [HTTP.ResultCodes.RS_2.Ok]: OpenAPIResponse.html({
           description: 'The board page',
         }),
       },
@@ -91,7 +91,7 @@ export class BoardController extends BaseRestController {
 
     const response = streamSSE(context, async (stream) => {
       const gone = new AbortController();
-      const done = AbortSignals.any({
+      const done = Cancellation.any({
         signals: [this.stopping, context.req.raw.signal, gone.signal],
       });
       let writing = false;

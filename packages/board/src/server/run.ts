@@ -1,4 +1,4 @@
-import { BindingKeys } from '@venizia/ignis';
+import { BindingKey } from '@venizia/ignis';
 import type { BaseApplication } from '@venizia/ignis';
 import type { IBoardData, IThemeTokens } from '@venizia/vulcan/board';
 
@@ -25,9 +25,9 @@ export interface IBoardRun {
 
 /** The keys the board binds in its application. */
 export class BoardBindings {
-  static readonly RUN = BindingKeys.build<IBoardRun>({ namespace: 'board', key: 'run' });
+  static readonly RUN = BindingKey.build<IBoardRun>({ namespace: 'board', key: 'run' });
   /** The application itself, for the stop route. */
-  static readonly APPLICATION = BindingKeys.build<BaseApplication>({
+  static readonly APPLICATION = BindingKey.build<BaseApplication>({
     namespace: 'board',
     key: 'application',
   });

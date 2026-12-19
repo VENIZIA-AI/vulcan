@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { DoctorRunner } from '../../doctor/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
 
@@ -69,7 +69,7 @@ describe('doctor and the personal profile', () => {
       ['init', '-q'],
       ['add', '-f', '.agents/local/profile.json'],
     ]) {
-      expect(SpawnUtility.spawnSyncBounded({ cmd: ['git', ...args], cwd: root }).exitCode).toBe(0);
+      expect(Spawn.syncBounded({ cmd: ['git', ...args], cwd: root }).exitCode).toBe(0);
     }
 
     const result = await profileWarnings({ root });

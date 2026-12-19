@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { PackageSwap } from '../../hooks/package-swap.ts';
 import { toolEvent } from '../helpers/hook-event.helper.ts';
 import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
@@ -147,7 +147,7 @@ describe('a package manager that takes the guard package from somewhere else is 
 describe('the hook refuses the attack that was proven', () => {
   const answerOf = (command: string): string => {
     return quiet({
-      stdout: SpawnUtility.spawnSyncBounded({
+      stdout: Spawn.syncBounded({
         cmd: CLAUDE_GUARD_COMMAND,
         cwd: root,
         env: { ...process.env, CLAUDE_PROJECT_DIR: root },

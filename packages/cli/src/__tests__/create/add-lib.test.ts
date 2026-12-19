@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { checkManifests } from '../helpers/format.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
 
@@ -458,7 +458,7 @@ describe('add asks which kind when neither flag is given', () => {
           return `'${part.replaceAll("'", "'\\''")}'`;
         })
         .join(' ');
-      const child = SpawnUtility.spawnSyncBounded({
+      const child = Spawn.syncBounded({
         cmd: ['script', '-qec', command, '/dev/null'],
         cwd: opts.root,
         env: { ...process.env, TERM: 'dumb', ...ENV },

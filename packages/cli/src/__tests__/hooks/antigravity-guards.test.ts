@@ -5,7 +5,7 @@ import { GUARD_HOOK_NAME, GuardHook } from '../../agents/index.ts';
 import payloads from '../fixtures/antigravity-pretooluse.json';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { NOT_REPAIRS, REPAIRS } from '../helpers/repair-lines.helper.ts';
 
 afterAll(removeProjects);
@@ -43,7 +43,7 @@ const eventOf = (opts: { root: string; name: string; args: Record<string, unknow
 };
 
 const run = (opts: { stdin: string; root: string; env?: Record<string, string> }) => {
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: [process.execPath, SCRIPT],
     cwd: opts.root,
     env: { ...process.env, ...opts.env },
@@ -190,7 +190,7 @@ describe('the Antigravity hook command runs the real guards', () => {
   test('the project comes from workspacePaths, not from where the hook runs', () => {
     const root = installedProject();
     const elsewhere = installedProject();
-    const result = SpawnUtility.spawnSyncBounded({
+    const result = Spawn.syncBounded({
       cmd: [process.execPath, SCRIPT],
       cwd: elsewhere,
       stdin: new Blob([
@@ -297,7 +297,7 @@ describe('the hook command wrapper in .agents/hooks.json', () => {
       delete environment.VULCAN_GUARD_ASKS;
     }
 
-    const result = SpawnUtility.spawnSyncBounded({
+    const result = Spawn.syncBounded({
       cmd: ['/bin/sh', '-c', commandOf({ hooksFolder: opts.hooksFolder })],
       cwd: join(opts.root, '.agents'),
       env: environment,

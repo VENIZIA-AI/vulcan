@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { CodexHooks } from '../../agents/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { NOT_REPAIRS, REPAIRS } from '../helpers/repair-lines.helper.ts';
 
 afterAll(removeProjects);
@@ -45,7 +45,7 @@ const eventOf = (opts: { root: string; tool: string; command: string }): string 
 };
 
 const run = (opts: { root: string; stdin: string; env?: Record<string, string> }) => {
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: [process.execPath, SCRIPT],
     cwd: opts.root,
     env: { ...process.env, ...opts.env },
@@ -212,7 +212,7 @@ describe('the hook command wrapper in .codex/hooks.json', () => {
     env?: Record<string, string>;
     hooksFolder?: string;
   }) => {
-    const result = SpawnUtility.spawnSyncBounded({
+    const result = Spawn.syncBounded({
       cmd: ['/bin/sh', '-c', commandOf({ hooksFolder: opts.hooksFolder })],
       cwd: opts.root,
       // No git repository above the project, so the project is the working directory.

@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { EventLog, EventStore, FlowState, PromptContext, VulzLogger } from '../../events/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { wire } from './wire.helper.ts';
@@ -213,7 +213,7 @@ describe('the prompt context block', () => {
     const root = project({ at: Date.now() });
 
     const run = (stdin: string) => {
-      return SpawnUtility.spawnSyncBounded({
+      return Spawn.syncBounded({
         cmd: [process.execPath, HOOK],
         cwd: root,
         env: { ...process.env, CLAUDE_PROJECT_DIR: root, VULCAN_ACTOR: ACTOR },

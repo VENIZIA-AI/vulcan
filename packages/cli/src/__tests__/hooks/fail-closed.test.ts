@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { GuardWrapper } from '../../agents/guard-wrapper.ts';
 import oldGuards from '../fixtures/claude-guards-0.5.0-18.json';
 import { fileToolEvent, toolEvent } from '../helpers/hook-event.helper.ts';
@@ -107,7 +107,7 @@ const runHook = (opts: {
     delete environment.CLAUDE_PROJECT_DIR;
   }
 
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: ['/bin/sh', '-c', opts.command],
     cwd: opts.root,
     env: environment,

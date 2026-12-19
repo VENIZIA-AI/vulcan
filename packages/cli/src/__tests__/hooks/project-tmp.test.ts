@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { ProjectLayout } from '../../common/index.ts';
 import { HookConstants, ProjectTmp } from '../../hooks/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -59,7 +59,7 @@ describe('ProjectTmp.exportProjectTmp', () => {
     mkdirSync(root, { recursive: true });
     expect(ProjectTmp.exportProjectTmp({ root, envFile })).toBe(true);
 
-    const shell = SpawnUtility.spawnSyncBounded({
+    const shell = Spawn.syncBounded({
       cmd: ['sh', '-c', `. '${envFile}'; printf '%s' "$TMPDIR"`],
       stdout: 'pipe',
     });
@@ -83,7 +83,7 @@ describe('ProjectTmp.exportProjectTmp', () => {
 
     ProjectTmp.exportProjectTmp({ root, envFile });
 
-    const shell = SpawnUtility.spawnSyncBounded({
+    const shell = Spawn.syncBounded({
       cmd: [
         'sh',
         '-c',
@@ -102,7 +102,7 @@ describe('the session-start hook', () => {
   test('writes the export when Claude Code gives it a file, and still prints the digest', () => {
     const root = createProject({ files: {} });
     const envFile = join(root, 'env-file.sh');
-    const child = SpawnUtility.spawnSyncBounded({
+    const child = Spawn.syncBounded({
       cmd: [process.execPath, HOOK],
       env: {
         ...process.env,
@@ -124,7 +124,7 @@ describe('the session-start hook', () => {
 
     delete env.CLAUDE_ENV_FILE;
 
-    const child = SpawnUtility.spawnSyncBounded({
+    const child = Spawn.syncBounded({
       cmd: [process.execPath, HOOK],
       env,
       stdout: 'pipe',

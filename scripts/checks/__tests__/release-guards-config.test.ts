@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
 const HOOK = join(ROOT, 'packages', 'cli', 'base', 'hooks', 'guard.ts');
@@ -10,7 +10,7 @@ const isRecord = (opts: { value: unknown }): opts is { value: Record<string, unk
 
 /** What the shipped guard process answers for a command in this repository: its decision and the first reason line. */
 const decide = (opts: { command: string }): { decision?: string; reason: string } => {
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: ['bun', HOOK, 'claude'],
     cwd: ROOT,
     env: { ...process.env, CLAUDE_PROJECT_DIR: ROOT },
