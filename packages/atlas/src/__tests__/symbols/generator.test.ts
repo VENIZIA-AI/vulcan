@@ -25,6 +25,15 @@ describe('AtlasSymbols.sourcePathOf', () => {
     );
   });
 
+  test('maps a .d.mts and a .d.cts declaration to its .mts and .cts source', () => {
+    expect(AtlasSymbols.sourcePathOf({ distPath: 'packages/x/dist/util.d.mts' })).toBe(
+      'packages/x/src/util.mts',
+    );
+    expect(AtlasSymbols.sourcePathOf({ distPath: 'packages/x/dist/util.d.cts' })).toBe(
+      'packages/x/src/util.cts',
+    );
+  });
+
   test('leaves a path with no dist segment alone', () => {
     expect(AtlasSymbols.sourcePathOf({ distPath: 'node_modules/zod/index.d.ts' })).toBeUndefined();
   });
