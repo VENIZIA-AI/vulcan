@@ -150,7 +150,10 @@ Hooks run in every session, so each kind has a stated failure mode.
 | Hook | When it fails | What happens |
 |---|---|---|
 | Guard (`guard.ts claude`) | It cannot start or answer: missing package or `bun`, a crash, a kill, more than 30 seconds, an answer that is not one JSON line | The wrapper denies every call, a write included, except the repair lines `bun install` and `bun node_modules/.bin/vulcan project sync` |
-| Guard | `guard.ts` catches its own failure (a module that does not load, an input it cannot read) | A shell call is denied; a write or an edit asks, and the ask is a deny where asks are held |
+| Guard | `guard.ts` catches its own failure (a module that does not load) | A shell call is denied; a write or an edit asks |
+| Guard | The input is not JSON or carries no command, so the call cannot be read | It asks, because nothing was checked |
+
+Where asks are held (`guard.asks: 'deny'`), every ask in this table is a deny.
 | `session-start`, `subagent-start` | Any failure | The session or subagent starts without the card; neither blocks |
 | Event hooks, `board-context`, `board-stop`, `rules-before-edit` | Any failure | They fail open and never block |
 
@@ -168,9 +171,9 @@ When `node_modules/@venizia/vulcan` is missing, every call is denied except `bun
 vulcan: VULCAN guards unavailable: node_modules/@venizia/vulcan is missing - run bun install (the one command that passes until then)
 ```
 
-On input that is not JSON, or that carries no command, the guard asks, because nothing was checked; with `guard.asks: 'deny'` it denies. Claude Code treats exit code 2 as a block only for a `PreToolUse` hook.
+Claude Code treats exit code 2 as a block only for a `PreToolUse` hook.
 
-A host that reads `.claude/settings.json` without setting `CLAUDE_PROJECT_DIR` (Cursor and Copilot read it) still finds the install when its hooks run from the project root.
+A host that reads `.claude/settings.json` without setting `CLAUDE_PROJECT_DIR` (Cursor and Copilot are documented to read it, not verified) still finds the install when its hooks run from the project root.
 
 ## Your own hooks
 
