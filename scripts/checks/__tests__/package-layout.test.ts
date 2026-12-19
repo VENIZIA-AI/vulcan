@@ -101,13 +101,16 @@ describe.each(PACKAGES)('the layout of packages/%s', (name) => {
     }
   });
 
-  test('scripts: force-update and test, plus prepublishOnly where a dist is built', () => {
+  test('scripts: force-update, lint, lint:fix and test, plus prepublishOnly where a dist is built', () => {
     const keys = Object.keys(manifestOf({ name }).scripts).sort();
 
     expect(keys).toEqual(
       name === 'atlas' || name === 'board'
-        ? ['force-update', 'prepublishOnly', 'test']
-        : ['force-update', 'test'],
+        ? ['force-update', 'lint', 'lint:fix', 'prepublishOnly', 'test']
+        : ['force-update', 'lint', 'lint:fix', 'test'],
+    );
+    expect(manifestOf({ name }).scripts.lint).toBe(
+      'bun --config=.configs/linters/lint.toml lint --no-script',
     );
     expect(manifestOf({ name }).scripts.test).toBe('bun test');
     expect(manifestOf({ name }).scripts['force-update']).toBe(
