@@ -34,6 +34,8 @@ const FILES: Record<string, string> = {
     'export declare function make(size: number): Widget;',
     'export declare const LIMIT: 5;',
     'export type TWidget = Widget;',
+    'export declare const A: 1;',
+    'export declare const B: 2;',
     '',
   ].join('\n'),
   'src/index.ts': [
@@ -56,6 +58,9 @@ const FILES: Record<string, string> = {
     'export const LIMIT = 5;',
     '',
     'export type TWidget = Widget;',
+    '',
+    'const pair = { A: 1, B: 2 } as const;',
+    'export const { A, B } = pair;',
     '',
   ].join('\n'),
   'dist/view.d.ts': 'export declare function View(): number;\n',
@@ -104,6 +109,11 @@ describe('source lines without declaration maps', () => {
     expect(found.get('make')).toEqual({ file: 'packages/kit/src/index.ts', line: 11 });
     expect(found.get('LIMIT')).toEqual({ file: 'packages/kit/src/index.ts', line: 17 });
     expect(found.get('TWidget')).toEqual({ file: 'packages/kit/src/index.ts', line: 19 });
+  });
+
+  test('a name the source does not declare by itself gets line 1 of its source, never the line of the .d.ts', () => {
+    expect(found.get('A')).toEqual({ file: 'packages/kit/src/index.ts', line: 1 });
+    expect(found.get('B')).toEqual({ file: 'packages/kit/src/index.ts', line: 1 });
   });
 
   test('a .tsx source and a .mts source are found', () => {

@@ -11,6 +11,7 @@ import type { IMigrationPlan, IMigrationResult, IMigrationStep } from './plan.ts
 import { MigrateReport } from './report.ts';
 
 const DEVZ_TIMEOUT_MS = 10 * 60 * 1000;
+const LIST_TIMEOUT_MS = 30_000;
 const NOT_REVERSIBLE_EXIT = 2;
 const NOT_REVERSIBLE_TEXT = 'not reversible';
 const OUTPUT_LINES_MAX = 30;
@@ -73,6 +74,46 @@ const codemodRunOf = (opts: {
   const status = isNotReversible ? CodemodStatuses.NOT_REVERSIBLE : CodemodStatuses.FAILED;
 
   return { command, status, exitCode: ran.status, text };
+};
+
+/**
+ * What the installed runner offers (`<runner> --list`, 30 seconds at most): the codemods of `names` it lacks, each once,
+ * or why it could not list (the exit code or signal and what it printed; a runner that dropped its codemods answers an
+ * unknown command).
+ */
+const missingFrom = (opts: {
+  runner: { bin: string; name: string; words: string[] };
+  names: string[];
+  app: string;
+}): { missing: string[] } | { failed: string } => {
+  const args = [...opts.runner.words, '--list'];
+  const listed = spawnSync(opts.runner.bin, args, {
+    cwd: opts.app,
+    encoding: 'utf8',
+    timeout: LIST_TIMEOUT_MS,
+    killSignal: 'SIGKILL',
+  });
+
+  if (listed.status !== 0) {
+    const ended =
+      listed.status === null ? `signal ${listed.signal ?? 'none'}` : `exit ${listed.status}`;
+    const printed =
+      `${listed.stdout ?? ''}${listed.stderr ?? ''}${listed.error?.message ?? ''}`.trim();
+
+    return {
+      failed: `\`${[opts.runner.name, ...args].join(' ')}\` ended with ${ended}${printed === '' ? '' : `: ${printed.slice(0, 300)}`}`,
+    };
+  }
+
+  const offered = listed.stdout.split('\n').map((line) => {
+    return line.trim();
+  });
+
+  return {
+    missing: [...new Set(opts.names)].filter((name) => {
+      return !offered.includes(name);
+    }),
+  };
 };
 
 /** One step of the report: its heading, what to change, the data it carries, and a closing blank line. */
@@ -458,6 +499,38 @@ export class MigrateApply {
       opts.out(reportOf({ result, outcomes }));
 
       return 1;
+    }
+
+    // The installed runner may have dropped codemods the plan links (a jump over the release that removed them): stop before anything is written.
+    for (const { plan, codemods } of planned) {
+      const runner = runners.get(plan);
+
+      if (runner === undefined) {
+        continue;
+      }
+
+      const listing = missingFrom({
+        runner,
+        names: codemods.map((entry) => {
+          return entry.codemod;
+        }),
+        app: result.app,
+      });
+      const gone = 'missing' in listing ? listing.missing : [];
+
+      if ('failed' in listing || gone.length > 0) {
+        const cause =
+          'failed' in listing
+            ? `the installed ${runner.name} could not list its codemods (${listing.failed}), so ${plan.package} ${plan.from} to ${plan.to} cannot be checked against it`
+            : `the installed ${runner.name} does not offer the codemod ${gone.join(', ')} that ${plan.package} ${plan.from} to ${plan.to} links`;
+
+        opts.err(
+          `vulcan migrate apply: ${cause}; nothing was written. If the runner dropped the codemods, install the last release of it that still has them, run them there, then go on to ${plan.to}; the steps below stay manual\n`,
+        );
+        opts.out(reportOf({ result, outcomes }));
+
+        return 1;
+      }
     }
 
     // Only a tree that was clean at the start is staged: staging a tree with changes of its own would sweep them in.

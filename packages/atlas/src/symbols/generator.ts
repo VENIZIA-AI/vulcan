@@ -450,7 +450,8 @@ export class AtlasSymbols {
     if (sourcePath) {
       return {
         file: sourcePath,
-        line: AtlasSymbols.declaredLineOf({ repoRoot, sourcePath, declaration }) ?? line + 1,
+        // A line of the `.d.ts` is no line of the source: a name the source does not declare by itself starts the file.
+        line: AtlasSymbols.declaredLineOf({ repoRoot, sourcePath, declaration }) ?? 1,
       };
     }
 
@@ -479,7 +480,7 @@ export class AtlasSymbols {
    * The line of the declared name in the source, when no declaration map says it: the source file is parsed once, and
    * the declaration is the one of the same form and name at the same rank as in the `.d.ts` (a class and an interface
    * of one name, or overloads of one function, are told apart by form and rank). `undefined` when the name is not a
-   * top-level declaration of both files.
+   * top-level declaration of both files; the caller then starts the source file, it never keeps a line of the `.d.ts`.
    */
   private static declaredLineOf(opts: {
     repoRoot: string;
@@ -498,6 +499,11 @@ export class AtlasSymbols {
       name: name.text,
       kind: opts.declaration.kind,
     }).indexOf(opts.declaration);
+
+    if (rank < 0) {
+      return undefined;
+    }
+
     const source = AtlasSymbols.parsedSourceOf({ path: resolve(opts.repoRoot, opts.sourcePath) });
     const found = AtlasSymbols.declarationsNamed({
       file: source,
@@ -505,7 +511,7 @@ export class AtlasSymbols {
       kind: opts.declaration.kind,
     })[rank];
 
-    if (rank < 0 || found === undefined) {
+    if (found === undefined) {
       return undefined;
     }
 
