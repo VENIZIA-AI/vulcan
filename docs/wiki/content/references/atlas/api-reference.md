@@ -1,9 +1,9 @@
 ---
-title: API reference
+title: Atlas API commands
 description: Reference for atlas surface, api, symbols, releases, and changelogs CLI commands.
 ---
 
-# API reference
+# Atlas API commands
 
 These atlas commands inspect or generate your project's public API snapshots, API wiki pages, symbol tables, release tables, and changelog checks.
 Use them when you build packages, verify TSDoc coverage, generate wiki reference pages, or prepare a release.
@@ -40,7 +40,7 @@ It locates them through each package's `exports` field, not a fixed `dist/` dire
 When no live package exists, `vulcan atlas surface gen` and `vulcan atlas surface check` on an existing file fail with `"add packages to .configs/vulcan.config.*"`.
 If no snapshot file exists yet, `vulcan atlas surface check` reports `not set up` before it reads any package.
 
-## API reference
+## API pages
 
 `vulcan atlas api` generates or checks one markdown reference page for each package `exports` entry under `knowledge.wiki`.
 Run it with no subcommand to print usage and exit with code `2`:

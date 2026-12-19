@@ -13,7 +13,7 @@ Run it as `vulcan atlas <command>` to search docs, inspect exported symbols, che
 | [Server](/references/atlas/server) | Starting the MCP server, cold starts, env vars, `status`, `pull`, and live refresh |
 | [Tools](/references/atlas/tools) | MCP tool inputs, replies, and `migrate plan` or `apply` |
 | [Sources](/references/atlas/sources) | External repository fetching, pinning, caching, and credentials |
-| [API reference](/references/atlas/api-reference) | `surface`, `api`, `symbols`, `releases`, and `changelogs` commands |
+| [Atlas API commands](/references/atlas/api-reference) | `surface`, `api`, `symbols`, `releases`, and `changelogs` commands |
 | [Prebuilt index](/references/atlas/prebuilt-index) | Index format, building, signing, CI publishing, limits, and verification |
 
 ## CLI commands
@@ -35,7 +35,7 @@ $ bun node_modules/.bin/vulcan atlas pull
 | `index keygen` | Writes the signing key pair for the index |
 | `index publish` | Publishes the signed index from CI ([CI](/references/atlas/prebuilt-index#publishing-from-ci)) |
 | `surface gen\|check` | Writes or checks `.agents/knowledge/reference/public-surface.md` |
-| `api gen\|check\|undocumented` | Writes, checks, or audits API pages ([API reference](/references/atlas/api-reference#api-reference)) |
+| `api gen\|check\|undocumented` | Writes, checks, or audits API pages ([Atlas API commands](/references/atlas/api-reference#api-pages)) |
 | `symbols` | Prints the symbol table read from built `.d.ts` files |
 | `releases` | Prints the release table read from git tags |
 | `changelogs check` | Validates `migration:` blocks ([Changelogs](/references/atlas/api-reference#changelogs)) |
@@ -136,30 +136,6 @@ When an atlas tool has nothing to read, it returns an error message explaining t
   - Meaning: the changelog directory holds no dated files.
   - Fix: add dated changelog files with `packages:` frontmatter.
 
-## Moved sections
-
-Sections from earlier versions of this page now live on dedicated pages:
-
-| Legacy anchor | New location |
-|---|---|
-| `#starting-the-server` | [Starting the server](/references/atlas/server#starting-the-server) |
-| `#tools` | [Tools](/references/atlas/server#tools) |
-| `#why-atlas-shows-develop` | [Why atlas shows develop](/references/atlas/server#why-atlas-shows-develop) |
-| `#pull` | [Pull](/references/atlas/server#pull) |
-| `#staying-current-while-the-server-runs` | [Staying current](/references/atlas/server#staying-current-while-the-server-runs) |
-| `#index` | [Building and signing](/references/atlas/prebuilt-index#building-and-signing) |
-| `#publishing-from-ci` | [Publishing from CI](/references/atlas/prebuilt-index#publishing-from-ci) |
-| `#surface` | [Surface](/references/atlas/api-reference#surface) |
-| `#api-reference` | [API reference](/references/atlas/api-reference#api-reference) |
-| `#symbols` | [Symbols](/references/atlas/api-reference#symbols) |
-| `#releases` | [Releases](/references/atlas/api-reference#releases) |
-| `#changelogs` | [Changelogs](/references/atlas/api-reference#changelogs) |
-
 ## See also
 
-- [atlas server](/references/atlas/server)
-- [atlas tools](/references/atlas/tools)
-- [atlas sources](/references/atlas/sources)
-- [atlas API reference](/references/atlas/api-reference)
-- [atlas prebuilt index](/references/atlas/prebuilt-index)
 - [Configuration](/references/configuration/)

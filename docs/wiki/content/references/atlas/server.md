@@ -163,7 +163,7 @@ For tool arguments and reply schemas, see the [atlas tools reference](/reference
 - `vulcan atlas status` names the ref the last build read.
 - The `version` tool reports how each source was pinned and why.
 
-## Pull
+## Status
 
 Run `vulcan atlas status` (`--root <dir>` and `--cache-dir <dir>` accepted) to see what atlas reads from disk. It lists declared sources with the ref from the last build, recorded build status, and each declared `@venizia/*` package copy (highlighting mismatched versions).
 
@@ -182,6 +182,8 @@ The @venizia/* packages this project declares, and the copy atlas reads of each 
 ```
 
 Because `status` reads only the disk, a ref stays at its old value after an update until a server checks again.
+
+## Pull
 
 Run `vulcan atlas pull` to fetch external sources declared in the manifest plus any `--source` arguments. Sources come only from the manifest and `--source`; no user-level file is read.
 

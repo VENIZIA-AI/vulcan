@@ -205,6 +205,8 @@ A pair for another commit, repository, or format is never used. Replaying an old
 | Request timeout | `30 s` | Timeout per request (listing, envelope, gz) |
 | Asset listing | `2,000` assets | `20` pages of `100` assets each |
 
+Fine-grained tokens and release listings with several hundred assets are not tested.
+
 ## The keys
 
 Each repository uses an ed25519 key pair. Public keys are 32 raw bytes, base64-encoded.
@@ -229,11 +231,3 @@ Pairs signed only by a removed key stop verifying immediately. Readers build loc
 A signature proves that the repository's CI built the pair. Someone with push access can change the key list and sign new pairs, but they already have code write access. Someone who can only modify release assets cannot forge a pair without the private key.
 
 The index contains the repository's own documentation text and is published only to that repository's release. If the repository becomes public, its release becomes public as well.
-
-## What was and was not checked
-
-- Verified: a classic token with the `repo` scope reads a private repository's release and downloads its asset through the API (returning `404` without the token).
-- Verified: the reader uses `redirect: 'manual'` and explicitly omits `Authorization` whenever the request URL host differs from the API base host.
-- Verified: an atlas release from before the key block reads a manifest that carries it and serves the project unchanged.
-- Not tested: fine-grained tokens.
-- Not tested: release listings with several hundred assets.
