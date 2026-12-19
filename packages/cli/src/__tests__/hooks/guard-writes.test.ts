@@ -956,6 +956,12 @@ describe('the guard-writes hook, on the deploy, cloud, migration and request too
     'http :3000/users avatar=@photo.png',
     'xh example.dev/v1/x name=x',
     'http PURGE example.dev/v1/x',
+    'kubectl exec web -- ls',
+    'docker compose up -d',
+    'gsutil cp a.txt gs://bucket/a.txt',
+    './kc apply -f x.yaml',
+    'make db-migrate',
+    'xh PUT example.dev/v1/x',
   ])('asks for %p', async (command) => {
     const result = await runHook({ command });
     expect(result).toEqual({ code: 0, decision: 'ask' });

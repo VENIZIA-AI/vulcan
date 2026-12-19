@@ -91,7 +91,11 @@ const referencesSidebar: DefaultTheme.SidebarItem[] = [
   { text: 'Rules', items: [{ text: 'Base rules and slots', link: '/references/rules' }] },
   {
     text: 'Hooks',
-    items: [{ text: 'Overview', link: '/references/hooks/' }],
+    items: [
+      { text: 'Overview', link: '/references/hooks/' },
+      { text: 'guard-git', link: '/references/hooks/guard-git' },
+      { text: 'guard-writes', link: '/references/hooks/guard-writes' },
+    ],
   },
   {
     text: 'okf',
