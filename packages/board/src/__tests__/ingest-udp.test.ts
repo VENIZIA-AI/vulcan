@@ -277,17 +277,14 @@ describe('a client that has gone', () => {
     });
   };
 
-  test('is no error: a reply to a closed port comes back as ECONNREFUSED and is said at debug level only', async () => {
-    const server = await listen();
-    const emitted = spyOn(Socket.prototype, 'emit');
-    const said = spyOn(console, 'error').mockImplementation(() => {});
+  /** A client that sends a handshake datagram and closes in the send callback, so the server answers a port that is closed. */
+  const leave = async (opts: { port: number }): Promise<void> => {
     const client = createSocket('udp4');
     const gone = Promise.withResolvers<void>();
 
-    // The datagram is out of the client, and the client is closed before the server answers it.
     client.send(
       UdpWire.hello0({ random: randomBytes(UdpConstants.RANDOM_BYTES) }),
-      server.port,
+      opts.port,
       '127.0.0.1',
       () => {
         client.close();
@@ -295,26 +292,62 @@ describe('a client that has gone', () => {
       },
     );
     await gone.promise;
+  };
 
-    const deadline = Date.now() + 2000;
-
-    while (!refused({ calls: emitted.mock.calls }) && Date.now() < deadline) {
-      // oxlint-disable-next-line no-await-in-loop -- waits for the system to report the refused reply
-      await Bun.sleep(10);
-    }
-
-    const writes = said.mock.calls.map((args) => {
+  const errorLines = (opts: { lines: unknown[][] }): string[] => {
+    return opts.lines.map((args) => {
       return args.join(' ');
     });
-    const isRefused = refused({ calls: emitted.mock.calls });
+  };
 
-    emitted.mockRestore();
-    said.mockRestore();
-    expect(isRefused, 'the refused reply was forced').toBe(true);
-    expect(
-      writes.filter((text) => {
-        return text.includes('ECONNREFUSED');
-      }),
-    ).toEqual([]);
+  test('is no error: a reply to a closed port comes back as ECONNREFUSED and is said at debug level only', async () => {
+    const server = await listen();
+    const emitted = spyOn(Socket.prototype, 'emit');
+    const said = spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      const deadline = Date.now() + 4000;
+
+      // A fresh client each round, until the system reports the refused reply: neither a fast nor a slow runner decides.
+      while (!refused({ calls: emitted.mock.calls }) && Date.now() < deadline) {
+        // oxlint-disable-next-line no-await-in-loop -- one client after the other, until the refused reply is reported
+        await leave({ port: server.port });
+        // oxlint-disable-next-line no-await-in-loop -- gives the server the time to answer
+        await Bun.sleep(50);
+      }
+
+      expect(refused({ calls: emitted.mock.calls }), 'the refused reply was forced').toBe(true);
+      expect(
+        errorLines({ lines: said.mock.calls }).filter((text) => {
+          return text.includes('ECONNREFUSED');
+        }),
+      ).toEqual([]);
+    } finally {
+      emitted.mockRestore();
+      said.mockRestore();
+    }
+  });
+
+  test('any other error of the listener socket is still said at error level', async () => {
+    const server = await listen();
+    const said = spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      const socket: unknown = Reflect.get(server.udp, 'socket');
+
+      expect(socket).toBeInstanceOf(Socket);
+
+      if (socket instanceof Socket) {
+        socket.emit('error', Object.assign(new Error('boom'), { code: 'EACCES' }));
+      }
+
+      expect(
+        errorLines({ lines: said.mock.calls }).filter((text) => {
+          return text.includes('udp: boom');
+        }),
+      ).toHaveLength(1);
+    } finally {
+      said.mockRestore();
+    }
   });
 });
