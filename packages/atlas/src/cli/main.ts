@@ -284,6 +284,17 @@ const NOTHING_TO_SERVE = (opts: { root: string }): string => {
   return `nothing to serve at ${opts.root} - run in a project (\`vulcan project sync\` writes .agents/atlas.manifest.json), or pass --source <owner/repo>@<ref>`;
 };
 
+/** One line on stderr for each source that could not be served, with its reason. */
+const reportUnavailable = (opts: { boot: SourceBoot }): void => {
+  const unavailableSources = opts.boot.unavailable();
+
+  for (const { source, reason } of unavailableSources) {
+    console.error(
+      `${AtlasConstants.SERVER_NAME}: source '${source.name}' is not served - ${reason}`,
+    );
+  }
+};
+
 /** The server the arguments ask for; a usage error names what is missing. */
 const readServer = async (
   opts: { isFresh?: boolean } = {},
@@ -321,13 +332,7 @@ const listTools = async (): Promise<void> => {
     boot.unavailable().length === boot.declared.length &&
     !ProjectConfig.hasAtlasProject({ root: ModeArguments.readRoot({ argv }).value })
   ) {
-    const unavailableSources = boot.unavailable();
-
-    for (const { source, reason } of unavailableSources) {
-      console.error(
-        `${AtlasConstants.SERVER_NAME}: source '${source.name}' is not served - ${reason}`,
-      );
-    }
+    reportUnavailable({ boot });
 
     usageError('nothing to serve - every source is unavailable (above)');
   }
@@ -413,13 +418,7 @@ const main = async (): Promise<void> => {
     boot.settled
       .then(() => {
         if (boot.unavailable().length === boot.declared.length) {
-          const unavailableSources = boot.unavailable();
-
-          for (const { source, reason } of unavailableSources) {
-            console.error(
-              `${AtlasConstants.SERVER_NAME}: source '${source.name}' is not served - ${reason}`,
-            );
-          }
+          reportUnavailable({ boot });
 
           console.error(
             `${AtlasConstants.SERVER_NAME}: nothing to serve - every source is unavailable (above)`,

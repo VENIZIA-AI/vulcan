@@ -188,17 +188,6 @@ const refusalOf = (opts: { app: string }): string | undefined => {
     : undefined;
 };
 
-/** Whether the app is in a git work tree with nothing to commit: no unstaged, staged or untracked change that is not ignored. */
-const isCleanTree = (opts: { app: string }): boolean => {
-  const status = spawnSync('git', ['status', '--porcelain'], {
-    cwd: opts.app,
-    encoding: 'utf8',
-    env: AtlasGit.buildEnvironment(),
-  });
-
-  return status.status === 0 && status.stdout.trim().length === 0;
-};
-
 /** Stages what a codemod wrote, so the next codemod, which refuses unsaved files, reads it as saved. */
 const stageAll = (opts: { app: string }): boolean => {
   return (
@@ -534,7 +523,7 @@ export class MigrateApply {
     }
 
     // Only a tree that was clean at the start is staged: staging a tree with changes of its own would sweep them in.
-    const staging = isCleanTree({ app: result.app });
+    const staging = refusalOf({ app: result.app }) === undefined;
     let failed = false;
     let staged = false;
 

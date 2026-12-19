@@ -143,27 +143,19 @@ export class SourceReleases {
   }
 
   get emptyReason(): string {
-    const [only] = this.sources;
-
-    return this.sources.length === 1
-      ? only.releases.emptyReason
-      : this.sources
-          .map((source) => {
-            return `${source.name}: ${source.releases.emptyReason}`;
-          })
-          .join('; ');
+    return this.reasonOf({
+      read: (releases) => {
+        return releases.emptyReason;
+      },
+    });
   }
 
   get noEntriesReason(): string {
-    const [only] = this.sources;
-
-    return this.sources.length === 1
-      ? only.releases.noEntriesReason
-      : this.sources
-          .map((source) => {
-            return `${source.name}: ${source.releases.noEntriesReason}`;
-          })
-          .join('; ');
+    return this.reasonOf({
+      read: (releases) => {
+        return releases.noEntriesReason;
+      },
+    });
   }
 
   isEmpty(): boolean {
@@ -173,53 +165,35 @@ export class SourceReleases {
   }
 
   packages(): string[] {
-    return [
-      ...new Set(
-        this.sources.flatMap((source) => {
-          return source.releases.packages();
-        }),
-      ),
-    ].sort((left, right) => {
-      return TextValue.compare({ left, right });
+    return this.unionOf({
+      read: (releases) => {
+        return releases.packages();
+      },
     });
   }
 
   declaredPackages(): string[] {
-    return [
-      ...new Set(
-        this.sources.flatMap((source) => {
-          return source.releases.declaredPackages();
-        }),
-      ),
-    ].sort((left, right) => {
-      return TextValue.compare({ left, right });
+    return this.unionOf({
+      read: (releases) => {
+        return releases.declaredPackages();
+      },
     });
   }
 
   livePackages(): string[] {
-    return [
-      ...new Set(
-        this.sources.flatMap((source) => {
-          return source.releases.livePackages();
-        }),
-      ),
-    ].sort((left, right) => {
-      return TextValue.compare({ left, right });
+    return this.unionOf({
+      read: (releases) => {
+        return releases.livePackages();
+      },
     });
   }
 
   entryDates(): string[] {
-    return [
-      ...new Set(
-        this.sources.flatMap((source) => {
-          return source.releases.entryDates();
-        }),
-      ),
-    ]
-      .sort((left, right) => {
-        return TextValue.compare({ left, right });
-      })
-      .reverse();
+    return this.unionOf({
+      read: (releases) => {
+        return releases.entryDates();
+      },
+    }).reverse();
   }
 
   packageOf(opts: { package: string }): string {
@@ -292,6 +266,32 @@ export class SourceReleases {
         return store.entriesBetweenOrders(opts);
       },
     });
+  }
+
+  /** What every source says, sorted and without repeats. */
+  private unionOf(opts: { read: (releases: ReleaseStore) => string[] }): string[] {
+    return [
+      ...new Set(
+        this.sources.flatMap((source) => {
+          return opts.read(source.releases);
+        }),
+      ),
+    ].sort((left, right) => {
+      return TextValue.compare({ left, right });
+    });
+  }
+
+  /** The reason of the only source, or each source's reason under its name. */
+  private reasonOf(opts: { read: (releases: ReleaseStore) => string }): string {
+    const [only] = this.sources;
+
+    return this.sources.length === 1
+      ? opts.read(only.releases)
+      : this.sources
+          .map((source) => {
+            return `${source.name}: ${opts.read(source.releases)}`;
+          })
+          .join('; ');
   }
 
   /** The one source a package belongs to; with one source, that source, whatever it is asked. */

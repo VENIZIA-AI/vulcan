@@ -93,11 +93,9 @@ export class SourceBoot {
   private readonly staleAt = new Map<string, string>();
   private readonly refreshErrors = new Map<string, string>();
   private readonly expected = new Map<string, number | undefined>();
-  private readonly done: Promise<void>;
-  private readonly settledBy = new Map<string, { promise: Promise<void>; finish: () => void }>();
-  private finish!: () => void;
-  private readonly freshDone: Promise<void>;
-  private finishFresh!: () => void;
+  private readonly done = Promise.withResolvers<void>();
+  private readonly settledBy = new Map<string, PromiseWithResolvers<void>>();
+  private readonly freshDone = Promise.withResolvers<void>();
   private freshRemaining: number;
   private handlers: {
     /** `isReplacement`: the source was already served from its last good index and this is the fresh one. */
@@ -115,24 +113,12 @@ export class SourceBoot {
     this.freshRemaining = opts.sources.length;
 
     for (const source of opts.sources) {
-      let finish!: () => void;
-      const promise = new Promise<void>((resolve) => {
-        finish = resolve;
-      });
-
-      this.settledBy.set(source.name, { promise, finish });
+      this.settledBy.set(source.name, Promise.withResolvers<void>());
     }
 
-    this.done = new Promise((resolve) => {
-      this.finish = resolve;
-    });
-    this.freshDone = new Promise((resolve) => {
-      this.finishFresh = resolve;
-    });
-
     if (this.remaining === 0) {
-      this.finish();
-      this.finishFresh();
+      this.done.resolve();
+      this.freshDone.resolve();
     }
   }
 
@@ -393,12 +379,12 @@ export class SourceBoot {
 
   /** Resolves when every source is ready or failed, a source served from an older index counting as ready. */
   get settled(): Promise<void> {
-    return this.done;
+    return this.done.promise;
   }
 
   /** Resolves when every source's own build has finished, fresh or failed: what `migrate` and `tools` wait for, never an older index. */
   get fresh(): Promise<void> {
-    return this.freshDone;
+    return this.freshDone.promise;
   }
 
   /**
@@ -408,8 +394,8 @@ export class SourceBoot {
   async waitFor(opts: { ms: number; source?: string }): Promise<void> {
     const target =
       opts.source === undefined
-        ? this.done
-        : (this.settledBy.get(opts.source)?.promise ?? this.done);
+        ? this.done.promise
+        : (this.settledBy.get(opts.source)?.promise ?? this.done.promise);
 
     if (opts.source === undefined ? this.remaining === 0 : !this.settledBy.has(opts.source)) {
       return;
@@ -433,11 +419,11 @@ export class SourceBoot {
     }
 
     this.handedOver.add(opts.name);
-    this.settledBy.get(opts.name)?.finish();
+    this.settledBy.get(opts.name)?.resolve();
     this.remaining -= 1;
 
     if (this.remaining === 0) {
-      this.finish();
+      this.done.resolve();
     }
   }
 
@@ -521,7 +507,7 @@ export class SourceBoot {
       this.freshRemaining -= 1;
 
       if (this.freshRemaining === 0) {
-        this.finishFresh();
+        this.freshDone.resolve();
       }
     }
   }
