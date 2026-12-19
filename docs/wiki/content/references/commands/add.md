@@ -339,7 +339,7 @@ The package's entry in the `packages` list of the config then reads:
 | `--no-api` | A frontend only: proxy to nothing |
 | `--lib <name>` | Create a library other apps import, instead of an app (see below) |
 | `--shared <name>` | Create a side-neutral package, from the preset's shared kind (see below) |
-| `--dir <folder>` | A library or shared package only: the folder it goes in, from the root. Default: the `shared` folder |
+| `--dir <folder>` | A library or shared package only: the folder it goes in, from the root. Default: the one `shared` folder; with none, the one folder your libraries share; otherwise required |
 | `--scope <@scope>` | The npm scope of the package name (see below) |
 
 About the flags above:

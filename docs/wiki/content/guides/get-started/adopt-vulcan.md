@@ -92,6 +92,7 @@ $ cd my-product && find . -type f -not -path './.git/*' -not -path '*/node_modul
 ./.agents/rules/README.md
 ./.claude/settings.json
 ./.claude/vulcan-managed.json
+./.configs/formatters/fmt.toml
 ./.configs/vulcan.config.mts
 ./.configs/vulcan/agent.mts
 ./.configs/vulcan/board.mts
@@ -151,19 +152,19 @@ bun node_modules/.bin/vulcan package add --preset ignis --app api2
 bun node_modules/.bin/vulcan package add --preset ignis --lib billing
 ```
 
-In a terminal `add` asks what to create. Without one, give `--app`, `--lib` or `--shared` (a package any side imports, when the preset ships that kind). A library goes into the shared code folder. Without `--dir`, a terminal always asks for the library folder. It offers a default when there is one: the single shared folder, or, when none is configured, the one folder your libraries already share. With several shared folders there is no default. Without a terminal that default is used; when there is none, or the config names several shared folders, pass `--dir <folder>`. A frontend also needs `--api <backend app>` or `--no-api` when there is no terminal, for example:
+In a terminal `add` asks what to create. Without one, pass the flags; for example, a frontend that proxies `/api` to `core-api`:
 
 ```bash
 bun node_modules/.bin/vulcan package add --preset ardor --app web --frontend-dir apps --api core-api
 ```
 
-See the [add reference](/references/commands/add).
+Every flag and its default is in the [add reference](/references/commands/add#options).
 
 ## Adopt an existing project
 
 Add VULCAN to a repository you already have in one sitting. Five steps, in order: install, scaffold, describe the project, sync, check.
 
-## 1. Install dependencies
+### 1. Install dependencies
 
 Every lint configuration builds on `@venizia/dev-configs`, and the `style` check in `vulcan project doctor` requires `@venizia/dev-configs` in `package.json`. Install both packages as dev dependencies, pinned with `--exact` so an upgrade is a step you take:
 
@@ -173,7 +174,7 @@ bun add -d --exact @venizia/vulcan @venizia/dev-configs
 
 **Check:** Open `package.json` and confirm both packages appear under `devDependencies`.
 
-## 2. Scaffold with init
+### 2. Scaffold with init
 
 `init` writes the VULCAN files into your repository. Run it at the root:
 
@@ -191,7 +192,7 @@ For command options and file details, see the [init reference](/references/comma
 
 **Check:** The command exits with code 0.
 
-## 3. Fill in scaffolded files
+### 3. Fill in scaffolded files
 
 The scaffold holds placeholder text, and VULCAN checks that you replaced it. After initialization, `.agents/knowledge/index.md` always needs an edit. Describe your project there, and delete the `vulcan:scaffold` marker line. If you already have a `Makefile`, add the `-include` line `init` printed (see [If your project already has...](#if-your-project-already-has)).
 
@@ -213,7 +214,7 @@ For all configuration options, see the [configuration reference](/references/con
 
 **Check:** `.agents/knowledge/index.md` contains no `vulcan:scaffold` line.
 
-## 4. Synchronize adapters
+### 4. Synchronize adapters
 
 Adapters are the files `sync` writes so your coding agents can work with the project. Create them now:
 
@@ -233,6 +234,7 @@ $ bun node_modules/.bin/vulcan project sync
   created   .claude/skills/vulz-research
   created   .claude/skills/vulz-retro
   created   .claude/skills/vulz-review
+  created   .claude/skills/vulz-rules
   created   .claude/skills/vulz-ship
   created   .claude/skills/vulz-visualize
   created   .mcp.json
@@ -258,7 +260,7 @@ For details on adapter generation, see the [sync reference](/references/commands
 
 **Check:** `.agents/local/`, `CLAUDE.md` and `.claude/` remain gitignored.
 
-## 5. Verify with doctor
+### 5. Verify with doctor
 
 `doctor` checks your setup and reports anything that is not right. Run it until all violations resolve:
 
@@ -312,7 +314,12 @@ bun node_modules/.bin/vulcan project sync
 bun node_modules/.bin/vulcan project doctor
 ```
 
-With no terminal, `sync` does not ask. The stored choice lives in the gitignored `.agents/local/profile.json`, so a CI checkout never has it. There the config's `agent.list` decides which agents get files; the starter config written by `init` lists `claude`. When the config has no `agent.list`, `sync` takes `claude` and prints how to choose others. Pass `--agents <list>` to `sync` to override.
+Without a terminal, `sync` does not ask. It takes the agents from the first of these that is set:
+
+1. The `--agents <list>` flag of `sync`.
+2. The stored choice in `.agents/local/profile.json`. It is gitignored, so a CI checkout never has it.
+3. `agent.list` in the config. The starter config written by `init` lists `claude`; `init --preset` leaves it out.
+4. `claude`, with one line that says how to choose others.
 
 For CI details and output capture, see the [doctor reference](/references/commands/doctor).
 
