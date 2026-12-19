@@ -34,7 +34,8 @@ A command that is safe passes: the process prints `{"decision":"allow"}` (an emp
 | Infrastructure | `terraform`, `tofu`, `pulumi`, `ansible-playbook`, `cdk` |
 | Hosting | `wrangler`, `fly`, `vercel`, `netlify` |
 | Cloud | `aws`, `gcloud`, `gsutil`, `az` |
-| Database and migration | `redis-cli`, `dropdb`, `pg_restore`, `alembic`, `flyway`, `knex`, `typeorm`, `goose`, `dbmate`, `supabase db`, `drizzle-kit`, `prisma`, `rails db:`, `manage.py migrate`, `sqlite3` |
+| Database | `redis-cli`, `dropdb`, `pg_restore`, `sqlite3`, `supabase db`, `rails db:` |
+| Migration | `alembic`, `flyway`, `knex`, `typeorm`, `goose`, `dbmate`, `drizzle-kit`, `prisma`, `manage.py migrate` |
 | HTTP writers | `curl`, `wget --post-data`, `httpie`, `xh` |
 
 Reads of these tools pass: `kubectl get`, `kubectl rollout status`, `kubectl rollout history` and `psql -c "SELECT ..."` ask nothing. Some writes are named, so you are not surprised: `docker push`, `aws sqs send-message`, `aws iam attach-*-policy`, `aws ssm send-command`, `gcloud compute instances stop`, `az vm stop`, `gsutil rm`, `gsutil cp`, `kubectl exec` and a `SELECT` of a function that changes state (`pg_terminate_backend`, `setval`, `nextval`). `VACUUM`, `REINDEX`, `CLUSTER` and `LOCK` ask; `ANALYZE` and `SET` pass.
@@ -52,7 +53,7 @@ These are limits of the guard, not of your command:
 - A part of the line the parser cannot read (an unclosed quote, a line over its budget) is not read; the patterns still run on the text it did read.
 - A download in one tool call and the run in the next are two separate lines.
 - A fetch done by code (`python -c`, `bun -e`), `deno run <url>`, `uvx` and `pipx run` are not seen.
-- `npx`, `bunx` and `uv run` are read past to the program they run, so `npx prisma migrate dev` asks.
+- `npx`, `bunx` and `uv run` are read past to the program they run, so the table applies to that program.
 
 The guard is a guard against drift, not a sandbox ([What the guards do not stop](/references/hooks/#what-the-guards-are-and-are-not)).
 
