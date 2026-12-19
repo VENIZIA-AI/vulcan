@@ -136,6 +136,7 @@ export class DoctorRunner {
       ...SettingsChecks.checkBoardAutoStart(context),
       ...CloneChecks.checkPrepareScript(context),
       ...CloneChecks.checkAtlasBlock(context),
+      ...WorkspaceChecks.checkLayoutNotes(context),
       ...OwnerChecks.checkAcknowledgedValues(context),
       ...OwnerChecks.checkOwnerReplySwitch({ env: opts.env ?? process.env }),
       ...TransportChecks.checkNotes(context),

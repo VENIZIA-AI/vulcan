@@ -45,7 +45,7 @@ dist/presets/
     files/
       _env.example
       tsconfig.json
-      .configs/lints/oxlint.config.mts
+      .configs/linters/lint.toml
       src/index.ts
       src/__tests__/smoke.test.ts
 ```
@@ -63,7 +63,7 @@ Two things matter in a script:
 
 The app must pass `vulcan project doctor`, which `init` runs last.
 
-Its `style` check wants `@venizia/dev-configs` declared and a lint config that imports it. The example ships `.configs/lints/oxlint.config.mts` (`import { defineConfig } from 'oxlint'; import { oxlintConfigs } from '@venizia/dev-configs/linters'; export default defineConfig(oxlintConfigs);`) and lists `@venizia/dev-configs` in `devDependencies`.
+Its `style` check wants `@venizia/dev-configs` declared and a lint config that builds on it. The example ships `.configs/linters/lint.toml` (`[lint]` with `config = "node_modules/@venizia/dev-configs/linters/base/oxlint.config.ts"`) and lists `@venizia/dev-configs` in `devDependencies`.
 
 A preset without them ends `init` with `[style] package.json: add @venizia/dev-configs as a devDependency - here, or at the root`.
 

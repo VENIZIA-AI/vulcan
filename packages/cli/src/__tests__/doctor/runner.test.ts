@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { DoctorChecks, DoctorRunner, Makefile } from '../../doctor/index.ts';
 import { LocalChoice } from '../../agents/index.ts';
 import { Bunfig } from '../../create/bunfig.ts';
+import { ProjectScaffold } from '../../init/index.ts';
 import { isolateOwnerReplySwitch } from '../helpers/owner-reply-env.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -20,7 +21,26 @@ afterAll(removeProjects);
 isolateOwnerReplySwitch();
 
 const MAKE_INCLUDE = 'include node_modules/@venizia/vulcan/base/make/vulcan.mk\n';
+/** What `init` writes: `bun lint` and `bun fmt` read these two files. */
 const LINT_CONFIGS = {
+  '.configs/linters/lint.toml': ProjectScaffold.renderTemplate({
+    template: 'lint.toml',
+    name: 'demo',
+  }),
+};
+const FMT_CONFIG = ProjectScaffold.renderTemplate({ template: 'fmt.toml', name: 'demo' });
+/** The layout before `bun lint`: oxlint and ESLint configs, and `[fmt]` in bunfig.toml. */
+const OLD_BUNFIG = [
+  'telemetry = false',
+  '',
+  '[fmt]',
+  'printWidth = 100',
+  'singleQuote = true',
+  'arrowParens = "always"',
+  'flavor = "oxfmt"',
+  '',
+].join('\n');
+const OLD_LINT_CONFIGS = {
   '.configs/lints/oxlint.config.mts':
     "import { defineConfig } from 'oxlint';\nimport { oxlintConfigs } from '@venizia/dev-configs/linters';\n\nexport default defineConfig(oxlintConfigs);\n",
   '.configs/lints/eslint.config.mjs':
@@ -37,6 +57,7 @@ const CONFORMANT: Record<string, string> = {
   '.mcp.json':
     '{ "mcpServers": { "atlas": { "command": "bun", "args": ["node_modules/.bin/vulcan", "atlas", "mcp", "--root", "."] } } }\n',
   'bunfig.toml': Bunfig.render(),
+  '.configs/formatters/fmt.toml': FMT_CONFIG,
   ...LINT_CONFIGS,
 };
 
@@ -452,6 +473,26 @@ describe('doctor', () => {
     expect(result).toEqual([DoctorChecks.STYLE]);
   });
 
+  test('a lint.toml under linters/ is where the style check looks', async () => {
+    const root = createSyncedProject({
+      files: {
+        ...CONFORMANT,
+        '.configs/linters/lint.toml': '[lint]\nconfig = "oxlint.config.ts"\n',
+      },
+    });
+
+    const result = await findChecks({ root });
+    expect(result).toEqual([DoctorChecks.STYLE]);
+  });
+
+  test('a project still on the oxlint and ESLint configs under lints/ passes', async () => {
+    const { '.configs/linters/lint.toml': _lint, ...rest } = CONFORMANT;
+    const root = createSyncedProject({ files: { ...rest, ...OLD_LINT_CONFIGS } });
+
+    const result = await findChecks({ root });
+    expect(result).toEqual([]);
+  });
+
   test('a package lint config is checked too', async () => {
     const root = createSyncedProject({
       files: {
@@ -851,6 +892,8 @@ describe('doctor: bun fmt (warnings)', () => {
       files: Object.fromEntries(
         Object.entries({
           ...CONFORMANT,
+          'bunfig.toml': OLD_BUNFIG,
+          '.configs/formatters/fmt.toml': null,
           'package.json':
             '{ "name": "demo", "workspaces": ["services/*"], "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }',
           '.configs/vulcan.config.mts': `export default { project: { layout: { backend: 'services' }, packages: ${PACKAGES} }, agent: { rules: { 'V-W02-001': 'read-only' } } };\n`,
@@ -917,6 +960,73 @@ describe('doctor: bun fmt (warnings)', () => {
     expect(result2.length).toBe(1);
   });
 
+  test('the files init writes pass: [fmt] lives in .configs/formatters/fmt.toml, not in bunfig.toml', async () => {
+    const root = project({
+      files: { 'bunfig.toml': Bunfig.render(), '.configs/formatters/fmt.toml': FMT_CONFIG },
+    });
+
+    const result = await formatWarnings({ root });
+
+    expect(result).toEqual([]);
+  });
+
+  test('a fmt.toml without [fmt]: one warning naming it', async () => {
+    const root = project({
+      files: {
+        'bunfig.toml': Bunfig.render(),
+        '.configs/formatters/fmt.toml': 'printWidth = 100\n',
+      },
+    });
+
+    const result = await formatWarnings({ root });
+
+    expect(result).toEqual([
+      {
+        check: DoctorChecks.FORMAT,
+        file: '.configs/formatters/fmt.toml',
+        message: `no [fmt] section - ${ADD_SECTION}`,
+      },
+    ]);
+  });
+
+  test('a fmt.toml [fmt] section without the oxfmt flavor: one warning naming it', async () => {
+    const root = project({
+      files: {
+        'bunfig.toml': Bunfig.render(),
+        '.configs/formatters/fmt.toml': '[fmt]\nprintWidth = 100\n',
+      },
+    });
+
+    const result = await formatWarnings({ root });
+
+    expect(result).toEqual([
+      {
+        check: DoctorChecks.FORMAT,
+        file: '.configs/formatters/fmt.toml',
+        message: `[fmt] has no flavor = "oxfmt" - ${FLAVOR_ADVICE}`,
+      },
+    ]);
+  });
+
+  test('the fmt script that passes the config and --no-script is the standard one', async () => {
+    const root = project({
+      files: {
+        'bunfig.toml': Bunfig.render(),
+        '.configs/formatters/fmt.toml': FMT_CONFIG,
+        'package.json': JSON.stringify({
+          name: 'demo',
+          workspaces: ['services/*'],
+          scripts: { fmt: 'bun --config=.configs/formatters/fmt.toml fmt --no-script' },
+          devDependencies: { '@venizia/dev-configs': '0.3.1-0' },
+        }),
+      },
+    });
+
+    const result = await formatWarnings({ root });
+
+    expect(result).toEqual([]);
+  });
+
   test('a fmt script in the root package.json: one warning', async () => {
     const root = project({
       files: {
@@ -935,7 +1045,7 @@ describe('doctor: bun fmt (warnings)', () => {
         check: DoctorChecks.FORMAT,
         file: 'package.json',
         message:
-          'defines a "fmt" script: bun fmt runs it instead of formatting - rename it (the standard names are lint and lint:fix)',
+          'defines a "fmt" script without --no-script: bun fmt runs it instead of formatting - make it "bun --config=.configs/formatters/fmt.toml fmt --no-script", or rename it (the standard names are lint, lint:fix and fmt)',
       },
     ]);
   });
@@ -987,7 +1097,7 @@ describe('doctor: bun fmt (warnings)', () => {
 
   test('a [fmt] copy in an app folder: one warning, the root is the one decider', async () => {
     const root = project({
-      files: { 'services/api/bunfig.toml': Bunfig.render() },
+      files: { 'services/api/bunfig.toml': OLD_BUNFIG },
     });
 
     const result = await formatWarnings({ root });
@@ -1029,6 +1139,67 @@ describe('doctor: bun fmt (warnings)', () => {
 
     expect(result.code, result.stderr).toBe(0);
     expect(result.stderr).toContain('  warning [format] bunfig.toml: missing - ');
+  });
+});
+
+describe('doctor: the layout before bun lint (notes)', () => {
+  const layoutNotes = async (opts: { root: string }) => {
+    const notes = await DoctorRunner.runNotes({ root: opts.root, env: {} });
+
+    return notes.filter((note) => {
+      return note.check === DoctorChecks.STYLE || note.check === DoctorChecks.FORMAT;
+    });
+  };
+
+  const { '.configs/linters/lint.toml': _lint, ...WITHOUT_LINT_TOML } = CONFORMANT;
+
+  test('the layout init writes has no note', async () => {
+    const root = createSyncedProject({ files: CONFORMANT });
+
+    const result = await layoutNotes({ root });
+
+    expect(result).toEqual([]);
+  });
+
+  test('oxlint and ESLint configs under lints/ with no lint.toml: one note naming the new file', async () => {
+    const root = createSyncedProject({ files: { ...WITHOUT_LINT_TOML, ...OLD_LINT_CONFIGS } });
+    const notes = await layoutNotes({ root });
+
+    expect(notes).toHaveLength(1);
+    expect(notes[0].check).toBe(DoctorChecks.STYLE);
+    expect(notes[0].file).toBe('.configs/lints');
+    expect(notes[0].message).toContain('.configs/linters/lint.toml');
+    expect(notes[0].message).toContain('bun lint');
+  });
+
+  test('old configs left beside a lint.toml are not noted: the move is done', async () => {
+    const root = createSyncedProject({ files: { ...CONFORMANT, ...OLD_LINT_CONFIGS } });
+
+    const result = await layoutNotes({ root });
+
+    expect(result).toEqual([]);
+  });
+
+  test('[fmt] in bunfig.toml with no fmt.toml: one note naming the new file', async () => {
+    const { '.configs/formatters/fmt.toml': _fmt, ...rest } = CONFORMANT;
+    const root = createSyncedProject({ files: { ...rest, 'bunfig.toml': OLD_BUNFIG } });
+    const notes = await layoutNotes({ root });
+
+    expect(notes).toHaveLength(1);
+    expect(notes[0].check).toBe(DoctorChecks.FORMAT);
+    expect(notes[0].file).toBe('bunfig.toml');
+    expect(notes[0].message).toContain('.configs/formatters/fmt.toml');
+  });
+
+  test('doctor stays green on the old layout and prints the notes', () => {
+    const { '.configs/formatters/fmt.toml': _fmt, ...rest } = WITHOUT_LINT_TOML;
+    const root = createSyncedProject({
+      files: { ...rest, ...OLD_LINT_CONFIGS, 'bunfig.toml': OLD_BUNFIG },
+    });
+    const result = runCli({ args: ['project', 'doctor'], cwd: root });
+
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stderr).toContain('.configs/linters/lint.toml');
   });
 });
 

@@ -23,8 +23,8 @@ $ bun node_modules/.bin/vulcan project init
   created  AGENTS.md
   created  .agents/rules/README.md
   created  .agents/knowledge/index.md
-  created  .configs/lints/oxlint.config.mts
-  created  .configs/lints/eslint.config.mjs
+  created  .configs/formatters/fmt.toml
+  created  .configs/linters/lint.toml
   created  .configs/vulcan.config.mts
   created  .configs/vulcan/index.mts
   created  .configs/vulcan/project.mts
@@ -86,8 +86,8 @@ It fills the `{{name}}` token in `AGENTS.md`, `rules/README.md`, the knowledge i
 | `AGENTS.md`                        | Routing file that points coding agents to base rules, project rules and facts          | Usually nothing; it holds routing only                              |
 | `.agents/rules/README.md`          | The folder of the project's own rules, one file per rule                               | Add rule files under `.agents/rules/<group>/<topic>/` with bare IDs |
 | `.agents/knowledge/index.md`       | Entry point of the project knowledge bundle in okf v0.2 format                         | Describe the project                                                |
-| `.configs/lints/oxlint.config.mts` | Lint configuration for oxlint extending `@venizia/dev-configs`                         | Add project linter rule overrides when needed                       |
-| `.configs/lints/eslint.config.mjs` | Lint configuration for ESLint naming conventions extending `@venizia/dev-configs`      | Add project naming convention overrides when needed                 |
+| `.configs/linters/lint.toml`       | Lint settings that `bun lint` reads; `config` names a preset of `@venizia/dev-configs` | Add `[lint.rules]` and `[[lint.overrides]]` when the project needs them |
+| `.configs/formatters/fmt.toml`     | Format settings that `bun fmt` reads (`printWidth`, quotes, `flavor = "oxfmt"`)         | Nothing, unless the project formats differently                     |
 | `.dockerignore`                    | Keeps dependencies, build output, `.git` and agent files out of a Docker build context | Edit it freely; `init` never overwrites it                          |
 | `.configs/vulcan.config.mts`       | Main VULCAN configuration file                                                         | Nothing in this file; see the group modules in the next row         |
 | `.configs/vulcan/*.mts`            | `index.mts`, which the main file imports, and the seven modules it re-exports          | See [After init](#after-init)                                       |
@@ -122,8 +122,8 @@ $ bun node_modules/.bin/vulcan project init
   kept     AGENTS.md
   kept     .agents/rules/README.md
   kept     .agents/knowledge/index.md
-  kept     .configs/lints/oxlint.config.mts
-  kept     .configs/lints/eslint.config.mjs
+  kept     .configs/formatters/fmt.toml
+  kept     .configs/linters/lint.toml
   kept     .configs/vulcan.config.mts
   kept     .dockerignore
   kept     bunfig.toml
@@ -142,10 +142,10 @@ This section covers workspaces projects, the `prepare` script, the MCP file and 
 
 ### Workspaces projects
 
-If `package.json` declares `workspaces`, `vulcan project init` omits the two lint configs at the root. The command prints status `skipped` with the reason:
+If `package.json` declares `workspaces`, `vulcan project init` omits the lint config at the root (the format config stays at the root). The command prints status `skipped` with the reason:
 
 ```text
-  skipped  .configs/lints: a workspaces project keeps them per app (apps/<name>/.configs/lints/); the templates are in node_modules/@venizia/vulcan/base/templates/
+  skipped  .configs/linters: a workspaces project keeps its lint.toml per app (apps/<name>/.configs/linters/); the template is node_modules/@venizia/vulcan/base/templates/lint.toml
 ```
 
 ### The prepare script
@@ -193,11 +193,10 @@ Existing lines are kept in order, and the new lines follow them.
 
 | Project                              | Packages installed                                            |
 | ------------------------------------ | ------------------------------------------------------------- |
-| Single package                       | `oxlint`, `oxlint-tsgolint`, `eslint`, `@venizia/dev-configs` |
+| Single package                       | `@venizia/dev-configs`                                        |
 | `package.json` declares `workspaces` | `@venizia/dev-configs`                                        |
 
-The three lint tools are optional peers of `@venizia/dev-configs`, so `bun` never installs them on its own.
-A workspaces project keeps the lint configs, and so the lint tools, in each app.
+Bun lints and formats by itself, so no lint tool is installed. `init` never edits `package.json`: it lists the three scripts to add (`lint`, `lint:fix` and `fmt`, each passing its config to Bun with `--config` and `--no-script`) in what is left to do. A new workspaces root gets the `fmt` script itself.
 When packages need installing, `installing <packages>` appears between the file lines and `left to do:`, followed by the output of `bun add -d --exact`.
 If `bun add` fails, `vulcan project init` prints `vulcan project init: 'bun add ...' failed - run it yourself`, still prints `left to do:`, and exits with code 1.
 
@@ -294,8 +293,7 @@ Fetching preset @venizia/ignis@latest ...
   created  services/core-api/src/index.ts
   created  services/core-api/src/smoke.test.ts
   created  services/core-api/src/controllers/hello.controller.ts
-  created  services/core-api/.configs/lints/oxlint.config.mts
-  created  services/core-api/.configs/lints/eslint.config.mjs
+  created  services/core-api/.configs/linters/lint.toml
   created  services/core-api/.configs/formatters/.ignore
   created  services/core-api/.configs/builders/Dockerfile
   created  services/core-api/.configs/builders/compile.ts

@@ -260,8 +260,10 @@ Alternatively, add the directory to `aliases` on the package or add the pattern 
 
 ### style
 
-A missing `@venizia/dev-configs` dependency or a lint configuration file not importing the shared style triggers this check.
-Doctor examines `oxlint|eslint.config.(mts|ts|mjs|js|cjs)` in `.configs/lints/` of the root, `packages/*`, and configured package paths.
+A missing `@venizia/dev-configs` dependency or a lint configuration file not building on the shared style triggers this check.
+Doctor examines `lint.toml` in `.configs/linters/` (its `config` must name a preset of `@venizia/dev-configs`) and, for a project still on the older layout, `oxlint|eslint.config.(mts|ts|mjs|js|cjs)` in `.configs/lints/`, of the root, `packages/*`, and configured package paths.
+
+A project that still has the oxlint and ESLint configs and no `lint.toml` passes, with one note that names `.configs/linters/lint.toml`. A `[fmt]` table in the root `bunfig.toml` with no `.configs/formatters/fmt.toml` gets the same kind of note.
 
 ```text
 $ bun node_modules/.bin/vulcan project doctor
@@ -679,16 +681,16 @@ The findings `.configs/vulcan/layout/baseline.json` holds are one note (`info [f
 
 It is a warning, not a violation: it is printed as `warning [format]`, the exit code stays `0`, and the last line says `vulcan project doctor: OK with N warning(s)`.
 
-- `bun fmt` reads the `[fmt]` section of the root `bunfig.toml`.
+- `bun fmt` reads the `[fmt]` table of `.configs/formatters/fmt.toml` (the `fmt` script passes it with `--config`), or of the root `bunfig.toml` in a project on the older layout.
 - Without it, `bun fmt` formats with Bun's defaults (width 80, double quotes) and rewrites a tree the shared style formatted.
-- The warning fires when the root has no `bunfig.toml`, or has one without a `[fmt]` table.
-- It also fires for every `package.json` (the root's and each live package's) that defines a `fmt` script.
-- With a `fmt` script, `bun fmt` runs the script instead of formatting.
-- The standard script names are `lint` and `lint:fix`.
+- The warning fires when the file that holds the format settings is missing or has no `[fmt]` table.
+- It also fires for every `package.json` (the root's and each live package's) that defines a `fmt` script without `--no-script`.
+- With such a script, `bun fmt` runs the script instead of formatting.
+- The standard scripts are `lint`, `lint:fix` and `fmt`; the standard `fmt` is `bun --config=.configs/formatters/fmt.toml fmt --no-script`.
 
 ```text
   warning [format] bunfig.toml: no [fmt] section - add a [fmt] section (printWidth = 100, singleQuote = true, arrowParens = "always", flavor = "oxfmt"): without it bun fmt formats with Bun's defaults, not the shared style
-  warning [format] package.json: defines a "fmt" script: bun fmt runs it instead of formatting - rename it (the standard names are lint and lint:fix)
+  warning [format] package.json: defines a "fmt" script without --no-script: bun fmt runs it instead of formatting - make it "bun --config=.configs/formatters/fmt.toml fmt --no-script", or rename it (the standard names are lint, lint:fix and fmt)
 ```
 
 The `[fmt]` section should carry `flavor = "oxfmt"`. Without it, `bun fmt` uses its default style once oxfmt is not a dependency (a union type's first member moves to its own line, for one), and the output changes.

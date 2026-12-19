@@ -116,6 +116,11 @@ const writeMonorepo = (opts: {
   ProjectFile.write({ root, path: 'README.md', content: `# ${project}\n` });
   ProjectFile.write({ root, path: '.dockerignore', content: Dockerignore.render() });
   ProjectFile.write({ root, path: 'bunfig.toml', content: Bunfig.render() });
+  ProjectFile.write({
+    root,
+    path: ProjectLayout.FORMAT_CONFIG,
+    content: ProjectScaffold.renderTemplate({ template: 'fmt.toml', name: project }),
+  });
 
   if (shared !== '') {
     ProjectFile.write({ root, path: `${shared}/.gitkeep`, content: '' });

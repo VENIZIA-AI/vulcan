@@ -19,11 +19,16 @@ const SCAFFOLD_FILES: IScaffoldFile[] = [
   { path: '.agents/knowledge/index.md', template: 'knowledge-index.md' },
 ];
 
-/** The lint configs of a single-package project. A workspaces project keeps them in each app. */
+/** The lint config of a single-package project, read by `bun lint`. A workspaces project keeps one in each app. */
 const LINT_CONFIG_FILES: IScaffoldFile[] = [
-  { path: '.configs/lints/oxlint.config.mts', template: 'oxlint.config.mts' },
-  { path: '.configs/lints/eslint.config.mjs', template: 'eslint.config.mjs' },
+  { path: ProjectLayout.LINT_CONFIG, template: 'lint.toml' },
 ];
+
+/** The format config of every project, read by `bun fmt`: one for the whole tree. */
+const FORMAT_CONFIG_FILE: IScaffoldFile = {
+  path: ProjectLayout.FORMAT_CONFIG,
+  template: 'fmt.toml',
+};
 
 interface IScaffoldResult {
   entries: IInitEntry[];
@@ -132,7 +137,9 @@ export class ProjectScaffold {
     const name = resolveProjectName({ root });
     const isWorkspaces = ProjectScaffold.declaresWorkspaces({ root });
     const entries: IInitEntry[] = (
-      isWorkspaces ? SCAFFOLD_FILES : [...SCAFFOLD_FILES, ...LINT_CONFIG_FILES]
+      isWorkspaces
+        ? [...SCAFFOLD_FILES, FORMAT_CONFIG_FILE]
+        : [...SCAFFOLD_FILES, FORMAT_CONFIG_FILE, ...LINT_CONFIG_FILES]
     ).map((file) => {
       return writeIfAbsent({
         root,
@@ -144,7 +151,7 @@ export class ProjectScaffold {
     if (isWorkspaces) {
       entries.push({
         status: InitStatuses.SKIPPED,
-        subject: `.configs/lints: a workspaces project keeps them per app (apps/<name>/.configs/lints/); the templates are in node_modules/@venizia/vulcan/base/templates/`,
+        subject: `.configs/linters: a workspaces project keeps its lint.toml per app (apps/<name>/.configs/linters/); the template is node_modules/@venizia/vulcan/base/templates/lint.toml`,
       });
     }
 
@@ -210,10 +217,7 @@ export class ProjectScaffold {
 
     const manifest = readManifest({ root });
     const declared = { ...manifest?.dependencies, ...manifest?.devDependencies };
-    const needed = isWorkspaces
-      ? [ProjectLayout.STYLE_PACKAGE]
-      : [...ProjectLayout.LINT_TOOLS, ProjectLayout.STYLE_PACKAGE];
-    const install = needed.filter((packageName) => {
+    const install = [ProjectLayout.STYLE_PACKAGE].filter((packageName) => {
       return !(packageName in declared);
     });
     const todo = [
@@ -230,6 +234,7 @@ export class ProjectScaffold {
         .map((entry) => {
           return `add ${entry.subject}`;
         }),
+      `add the scripts that hand the configs to Bun, so bun lint and bun fmt use them: ${ProjectLayout.SCRIPTS_HINT}`,
       `${ProjectLayout.VULCAN_COMMAND} project sync && ${ProjectLayout.VULCAN_COMMAND} project doctor`,
     ];
 
