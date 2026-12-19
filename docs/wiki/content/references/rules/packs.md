@@ -35,7 +35,7 @@ An identifier is never reused: a rule that moves to a pack keeps its ID, and the
 
 ## The venizia pack
 
-The pack holds the rules that bind the Venizia stack (Bun, `devz`, the vite builders, the house lint rules, IGNIS, ARDOR). Five were base rules and keep their IDs; the others were never base rules. The rule file holds the text: `bun node_modules/.bin/vulcan rules get <id>`.
+The pack holds the rules that bind the Venizia stack (Bun, `devz`, the vite builders, the house lint rules, IGNIS, ARDOR). The rule file holds the text: `bun node_modules/.bin/vulcan rules get <id>`.
 
 | Rule | What it says | Enforced by |
 |---|---|---|

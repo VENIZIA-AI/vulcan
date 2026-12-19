@@ -67,7 +67,7 @@ Agents receive the rules through the rules block of `AGENTS.md`. The session dig
 
 `vulcan project sync` writes the block `vulcan:rules` into the committed `AGENTS.md`. It holds, one line each, the whole first sentence of the rule, and at most 6 KB: the slot choices, the write boundaries `V-W01-001`, `V-W01-002` and `V-W00-001`, where scratch files go (`V-B01-001`), and the rules of `agent.digest.oftenDropped` that fit, in order. A line is the first sentence of the rule, taken from the rule file, so it cannot drift from it; the full text stays in `node_modules/@venizia/vulcan/base/rules/` and `.agents/rules/`. `vulcan project doctor` notes a block that is out of date. To change which rules the block names, set `agent.digest.oftenDropped` and run `vulcan project sync` ([Hooks](/references/hooks/#session-digest)).
 
-Claude Code reads `AGENTS.md` through `CLAUDE.md` (`@AGENTS.md`) and omp reads it itself; both quoted the block in a real run, recorded in the changelog of 2026-11-08. For pi, Codex, Antigravity, Cursor and Copilot the block is where the rules would arrive, as they read `AGENTS.md`; that was not run for them.
+Claude Code reads `AGENTS.md` through `CLAUDE.md` (`@AGENTS.md`) and omp reads it itself; both quoted the block in a real run. For pi, Codex, Antigravity, Cursor and Copilot the block is where the rules would arrive, as they read `AGENTS.md`; that was not run for them.
 
 ### Manifest per-rule hashes
 
