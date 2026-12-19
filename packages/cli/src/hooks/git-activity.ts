@@ -11,8 +11,8 @@ import { ShellPrograms } from './shell-programs.ts';
 /** Words after a subcommand that mean the line only reads or tries: nothing was committed, opened or merged. */
 const READS = new Set(['--help', '-h', '--dry-run']);
 
-/** Options of `git` that point it at another repository than the folder the hook runs in. */
-const ELSEWHERE = new Set(['-C', '--git-dir', '--work-tree']);
+/** The option of `git` that points it at another repository than the folder the hook runs in; `PLACE_OPTION` holds the rest. */
+const ELSEWHERE = new Set(['-C']);
 
 /** Options of `gh` and `glab` that name another repository. */
 const REPOSITORY = new Set(['-R', '--repo']);
@@ -181,11 +181,7 @@ export class GitActivity {
             isElsewhere:
               hasCd ||
               program.args.some((word) => {
-                return (
-                  ELSEWHERE.has(word) ||
-                  word.startsWith('--git-dir=') ||
-                  word.startsWith('--work-tree=')
-                );
+                return ELSEWHERE.has(word) || PLACE_OPTION.test(word);
               }),
             isAmend: call.rest.includes('--amend'),
             ...GitActivity.placeOf({
