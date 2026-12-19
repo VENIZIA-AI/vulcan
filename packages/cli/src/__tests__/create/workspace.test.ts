@@ -599,6 +599,34 @@ describe('workspace planners', () => {
 
 afterAll(removeProjects);
 
+describe('a library package.json is built in the order bun fmt writes it', () => {
+  const lib = {
+    scripts: { typecheck: 'bun check', lint: 'x' },
+    dependencies: { zod: '^4' },
+    devDependencies: { typescript: '^6.0.3' },
+    peerDependencies: { react: '^19' },
+    imports: { '#/*': './src/*' },
+    exports: { '.': './src/index.ts' },
+    packageFields: {
+      type: 'module',
+      sideEffects: false,
+      browser: { fs: false },
+      engines: { bun: '>=1.5' },
+    },
+  };
+
+  test('the keys before the formatter run are the keys after it: nothing relies on the formatter to sort', () => {
+    const before = Object.keys(WorkspaceManifest.libValue({ name: '@acme/billing', lib }));
+    const after = Object.keys(
+      JSON.parse(WorkspaceManifest.renderLib({ name: '@acme/billing', lib })),
+    );
+
+    expect(before).toEqual(after);
+    expect(before.indexOf('imports')).toBeLessThan(before.indexOf('exports'));
+    expect(before.at(-1)).toBe('engines');
+  });
+});
+
 describe('rendered manifests are sorted the way bun fmt wants', () => {
   const LIB = {
     name: '@acme/billing',

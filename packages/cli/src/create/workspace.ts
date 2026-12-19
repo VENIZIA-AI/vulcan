@@ -194,8 +194,12 @@ export class WorkspaceManifest {
     });
   }
 
-  /** A library's package.json: generated fields first, then what the lib preset passes through. */
-  static renderLib(opts: {
+  /**
+   * A library's package.json value, its keys in the order `bun fmt` writes them, so a formatter that
+   * cannot run leaves the file as clean as one that does: name, version, private, the preset's fields
+   * (`engines` last, as the formatter puts it), imports, exports, scripts, then the dependency tables.
+   */
+  static libValue(opts: {
     name: string;
     lib: {
       scripts: Record<string, string>;
@@ -206,27 +210,32 @@ export class WorkspaceManifest {
       exports: Record<string, unknown>;
       packageFields: Record<string, unknown>;
     };
-  }): string {
+  }): Record<string, unknown> {
     const { lib } = opts;
+    const { engines, ...fields } = lib.packageFields;
 
     const section = (value: Record<string, unknown>, key: string): Record<string, unknown> => {
       return Object.keys(value).length === 0 ? {} : { [key]: value };
     };
 
-    return ManifestJSON.render({
-      value: {
-        name: opts.name,
-        version: '0.0.0',
-        private: true,
-        ...lib.packageFields,
-        ...section(lib.exports, 'exports'),
-        ...section(lib.imports, 'imports'),
-        ...section(lib.scripts, 'scripts'),
-        ...section(toCatalog({ dependencies: lib.dependencies }), 'dependencies'),
-        ...section(toCatalog({ dependencies: lib.devDependencies }), 'devDependencies'),
-        ...section(toCatalog({ dependencies: lib.peerDependencies }), 'peerDependencies'),
-      },
-    });
+    return {
+      name: opts.name,
+      version: '0.0.0',
+      private: true,
+      ...fields,
+      ...section(lib.imports, 'imports'),
+      ...section(lib.exports, 'exports'),
+      ...section(lib.scripts, 'scripts'),
+      ...section(toCatalog({ dependencies: lib.dependencies }), 'dependencies'),
+      ...section(toCatalog({ dependencies: lib.devDependencies }), 'devDependencies'),
+      ...section(toCatalog({ dependencies: lib.peerDependencies }), 'peerDependencies'),
+      ...(engines === undefined ? {} : { engines }),
+    };
+  }
+
+  /** A library's package.json as `bun fmt` wants it. */
+  static renderLib(opts: Parameters<typeof WorkspaceManifest.libValue>[0]): string {
+    return ManifestJSON.render({ value: WorkspaceManifest.libValue(opts) });
   }
 }
 
