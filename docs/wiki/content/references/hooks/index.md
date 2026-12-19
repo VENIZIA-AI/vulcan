@@ -165,6 +165,10 @@ On `SubagentStart` the hook prints a small fixed card as `additionalContext`, ab
 
 `guard-writes` asks before a cluster deploy, a database write or migration and a data-changing request, and before the commands a project lists itself. [guard-writes](/references/hooks/guard-writes) has the list, how to write a command line it can read, and how to add your own commands.
 
+### Your own commands
+
+A project lists its own deploy and migrate commands in `guard.writes.commands`; [guard-writes](/references/hooks/guard-writes#your-own-commands) has the format and a second layer through Claude Code's `permissions.ask`.
+
 ## Sessions whose reader is an agent
 
 `VULCAN_OWNER_REPLY=off` in the environment of a session takes the shape card and the profile card out of `session-start` for that session only. The value is read when the hook runs, only `off` counts, and everything else (the guards, the rules) stays on. Set it on the command that starts the session, never with `export`, and never in the `env` of a committed Claude Code settings file. The launcher of a session whose reader is an agent sets it (see "Starting another session" in the delegation brief of the shipped references); `vulcan project doctor` prints a note when it is set in the shell that runs it and a warning when a Claude Code settings file of the project sets it in `env`, so an owner who exported it by mistake sees why the rules carry no card. Subagents started through the tool's own mechanism never had the shape.

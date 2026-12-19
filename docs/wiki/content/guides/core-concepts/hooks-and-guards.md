@@ -73,7 +73,7 @@ The guards know a fixed list of commands (`kubectl apply`, `docker compose up`, 
 
 It also lists the branches a plain `git push` should ask about (`guard.git.askPush`). `vulcan project sync` writes both to the manifest and the guards ask on a match, inside compound commands too.
 
-How to write them, and a Claude Code only second layer through `permissions.ask`, are in the [hooks reference](/references/hooks/#your-own-commands).
+How to write them, and a Claude Code only second layer through `permissions.ask`, are in the [guard-writes reference](/references/hooks/guard-writes#your-own-commands).
 
 ## What the guards are not
 
