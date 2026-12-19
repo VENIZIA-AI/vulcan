@@ -397,23 +397,13 @@ export class ConfigFormat {
 
   /** The readable keys of the `board` object, shared by the codemod and the formatter's shape check. */
   static boardKeysOf(opts: { typescript: TTypeScript; object: TObjectLiteral }): string[] {
-    const property = opts.object.properties.find((entry) => {
-      return (
-        opts.typescript.isPropertyAssignment(entry) &&
-        (opts.typescript.isIdentifier(entry.name) || opts.typescript.isStringLiteral(entry.name)) &&
-        entry.name.text === 'board'
-      );
-    });
+    const board = ConfigFormat.groupObject({ ...opts, group: 'board' });
 
-    if (
-      property === undefined ||
-      !opts.typescript.isPropertyAssignment(property) ||
-      !opts.typescript.isObjectLiteralExpression(property.initializer)
-    ) {
+    if (board === undefined) {
       return [];
     }
 
-    return property.initializer.properties.flatMap((member) => {
+    return board.properties.flatMap((member) => {
       // A spread is not a key the conversion would move.
       const key = ConfigFormat.keyOf({ typescript: opts.typescript, property: member });
 

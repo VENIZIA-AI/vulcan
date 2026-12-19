@@ -89,11 +89,7 @@ export class McpChecks {
         const isCanonical =
           RecordValue.isRecord(entry.value) &&
           entry.value['command'] === 'bun' &&
-          Array.isArray(args) &&
-          args.length === CANONICAL_ATLAS_ARGS.length &&
-          args.every((arg, index) => {
-            return arg === CANONICAL_ATLAS_ARGS[index];
-          });
+          Bun.deepEquals(args, CANONICAL_ATLAS_ARGS);
 
         if (!RecordValue.isRecord(entry.value)) {
           warnings.push(
@@ -102,26 +98,14 @@ export class McpChecks {
               message: `no server named atlas (found: ${Object.keys(servers).join(', ') || 'none'}): a differently named server is not enabled automatically - use ${MCP_SERVER_HINT}`,
             }),
           );
-        } else if (
-          Array.isArray(args) &&
-          args.length === PREVIOUS_ATLAS_ARGS.length &&
-          args.every((arg, index) => {
-            return arg === PREVIOUS_ATLAS_ARGS[index];
-          })
-        ) {
+        } else if (Bun.deepEquals(args, PREVIOUS_ATLAS_ARGS)) {
           warnings.push(
             mcpWarning({
               file: MCP_FILE,
               message: `the atlas entry is out of date: it starts the server with the old \`x atlas\` form, which is \`atlas\` now (the old name still works in this release) - run '${ProjectLayout.VULCAN_COMMAND} project sync' to rewrite it as ${MCP_SERVER_HINT}`,
             }),
           );
-        } else if (
-          Array.isArray(args) &&
-          args.length === LEGACY_ATLAS_ARGS.length &&
-          args.every((arg, index) => {
-            return arg === LEGACY_ATLAS_ARGS[index];
-          })
-        ) {
+        } else if (Bun.deepEquals(args, LEGACY_ATLAS_ARGS)) {
           warnings.push(
             mcpWarning({
               file: MCP_FILE,
