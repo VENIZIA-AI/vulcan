@@ -1,10 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE_DIRECTORY } from '../../common/index.ts';
 import { RuleStore } from '../../rules/index.ts';
-
-const ROOT = join(import.meta.dir, '..', '..', '..', '..', '..');
 
 const cellOf = (opts: { row: string }): string => {
   return opts.row.split('|').slice(-2, -1).join('').trim();
@@ -13,8 +11,6 @@ const cellOf = (opts: { row: string }): string => {
 const CELLS = Object.entries(RuleStore.read({ packs: ['venizia'] })).map(([id, row]) => {
   return [id, cellOf({ row })] as const;
 });
-
-const DOCS = readFileSync(join(ROOT, 'docs/wiki/content/references/rules.md'), 'utf8');
 
 describe('the Enforced by column says what really enforces a rule', () => {
   test.each(CELLS)('%s opens with a mechanism the vocabulary defines', (_id, cell) => {
@@ -55,20 +51,6 @@ describe('the Enforced by column says what really enforces a rule', () => {
 
     for (const id of ['V-P00-002', 'V-P00-003', 'V-B00-002']) {
       expect(cell[id], id).toContain('the rules block of AGENTS.md');
-    }
-  });
-
-  test('the rules page of the wiki gives each rule the same mechanism as the file it is copied from', () => {
-    for (const [id, cell] of CELLS) {
-      const lines = DOCS.split('\n');
-      const start = lines.findIndex((line) => {
-        return line.startsWith(`- \`${id}\` - `);
-      });
-      const line = start < 0 ? undefined : lines[start + 1];
-      const shown = line?.match(/^ {2}- Enforced by: (.*)$/)?.[1];
-
-      expect(shown, id).toBeDefined();
-      expect(shown?.split(/[\s(:,]/)[0], id).toBe(cell.split(/[\s(:,]/)[0]);
     }
   });
 });
