@@ -54,6 +54,14 @@ Then run your tests, and run:
 bun node_modules/.bin/vulcan project doctor
 ```
 
+## Coming from before 0.5.0
+
+0.5.0 refuses the old flat config shape until you move it into the new groups. Run the codemod; without `--write` it only lists what it would write ([the config command](/references/commands/config)):
+
+```bash
+bun node_modules/.bin/vulcan config codemod config-groups . --write
+```
+
 ## Common errors and fixes
 
 | You see | Fix |
