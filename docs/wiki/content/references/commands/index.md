@@ -11,7 +11,7 @@ Use `vulcan` to scaffold a project or create a monorepo from a preset, write the
 $ bun node_modules/.bin/vulcan project doctor
 ```
 
-`--help` on any scope prints its commands and flags; this page names the scopes and what each command exits with. An unknown command prints `vulcan: unknown command 'foo' - run 'bun node_modules/.bin/vulcan help'` and exits 1.
+`--help` on any scope prints its commands and descriptions, except `okf` and `atlas`, which pass `--help` to the pinned tool. `vulcan help [<scope>]` does the same for a scope. An unknown top-level command prints `vulcan: unknown command 'foo' - run 'bun node_modules/.bin/vulcan help'` and exits 1; an unknown action on a known scope exits 2, and `event`, `flow` and `migrate` with no action print their usage and exit 2.
 
 ## The scopes
 
@@ -25,7 +25,7 @@ $ bun node_modules/.bin/vulcan project doctor
 | `rules` | The rules this project follows: `search`, `get`, `list` | [rules](/references/commands/rules) |
 | `check commit`, `check changelog` | Checks that fail a commit or CI | [commit](/references/commands/commit-check), [changelog](/references/commands/changelog) |
 | `check runners`, `check layout` | Checks that fail CI | [runners](/references/commands/runners), [layout](/references/commands/layout) |
-| `migrate` | Moving packages between releases: `plan`, `apply`, `notes` | [migrate](/references/commands/migrate) |
+| `migrate` | Moving packages between releases: `plan`, `apply`, `notes` | [migrate](/references/commands/migrate), [changelog](/references/commands/changelog) |
 | `flow` | The pieces of work on the board | [flow](/references/commands/flow) |
 | `event` | The agent event log | [event](/references/commands/event) |
 | `board` | The page made from the log | [board](/references/commands/board) |
@@ -37,33 +37,28 @@ The `make` targets that wrap these commands are on [make targets](/references/co
 
 ## Exit codes
 
-Every command exits `0` on success. A command that runs another program (an install, a sync, a codemod, a tool) returns that program's exit code when it fails: `vulcan okf` with no action exits 2 with its usage.
+- `0`: the command worked.
+- `1`: the command found a problem or failed.
+- `2`: the call itself is wrong (an unknown action, a missing or bad flag).
 
-| Command | Exits 1 | Exits 2 |
+Some commands give `1` for an unknown argument and others `2`, so a script should test for zero or not zero. A command that runs another program (an install, a sync, a tool) returns that program's exit code when it fails, except `project init` without `--preset`, which returns `1` when its install fails.
+
+The commands a CI job or a hook runs, with what fails them and what does not:
+
+| Command | Fails (exit 1) when | Does not fail when |
 |---|---|---|
-| `project init` | A refusal, a missing name flag, an unknown argument | A bad `--key` without `--preset` |
-| `package add` | A refusal, a missing name flag, an unknown argument | |
-| `package codemod` | An unknown argument | An unknown codemod, a folder that does not exist |
-| `package diff` | A refusal, an unknown argument, or with `--check` a file that differs or is missing | |
-| `project sync` | Invalid config, an unresolved agent choice, a `.claude/settings.json` that is not an object, an unknown argument | |
-| `agent` | An unknown agent or subcommand, a missing list, a failed write, `setup` without a terminal, invalid config | An unknown action |
-| `page new` | The spec is missing or not renderable, nothing is written, `.agents/local/` is missing or outside the project | |
-| `profile` | Cancelled, unreadable, not gitignored, an unknown argument | |
-| `config` | The config cannot be loaded, or `format --check` finds a key to move | Bad input, no config to format, a codemod that cannot be reversed |
-| `project clean` | An item cannot be removed, an unknown flag | |
-| `check commit` | A problem in the message | Bad input |
-| `board` | The file cannot be written, `serve` cannot start, `ingest` cannot use its config or data folder | Bad input |
-| `event` | The log cannot be written or read | Bad input |
-| `project doctor` | Any contract violation, an unknown argument | |
-| `project upgrade` | See [upgrade](/references/commands/upgrade#exit-codes) | |
-| `check changelog` | An entry does not conform, `notes` finds no version folder, invalid config | Arguments that match no form |
-| `migrate` | The plan cannot be made, `apply` is refused, a codemod fails | Another subcommand, a missing `--to`, an unknown flag |
-| `rules` | The config cannot be read | Bad arguments |
-| `check runners` | A file runs an unscoped package by name | Other arguments, git cannot list the files |
-| `check layout` | A new finding, or the check cannot run | Bad arguments |
-| `okf`, `atlas` | A missing or unknown tool, an unresolvable package, invalid config | |
+| `project doctor` | Any contract violation, or an unknown argument | The project follows VULCAN |
+| `package diff --check` | A file differs from the preset or is missing | You leave out `--check`: it reports and exits 0 |
+| `config format --check` | A key is out of the canonical order | The order is right (no config to format is exit 2) |
+| `check commit` | The message has an agent signature or breaks the subject shape | `check.commit.message` leaves the check off, or the project has no config |
+| `check changelog` | An entry does not conform, or the codemod names cannot be checked | Every entry conforms |
+| `check runners` | A tracked file runs an unscoped package by name | No file does; git unable to list the files is exit 2 |
+| `check layout` | A finding is not in the baseline | The finding is in the baseline, or is a `long-file` warning |
+| `okf check` | The bundle has an error | Only warnings print, with `--strict` too |
+| `migrate plan`, `migrate apply` | The plan cannot be made, `apply` is refused, or a codemod fails | A flag with no value or for the other action is exit 2 |
+| `event ship` | The transport is halted, or another shipper holds its lock | The transport is idle, done or not active (exit 0) |
 
-`check commit` checks nothing until `check.commit.message` turns a check on, and exits `0` then. `check layout` exits `0` when every finding is in the baseline; `--prune-baseline` exits as a plain run does. `help` and `version` (`--help`, `-h`, `--version`, `-v`) exit `0`.
+`check commit` with a config and no generated manifest yet refuses agent signatures, and exits 1 on one, until `vulcan project sync` writes the manifest. `vulcan help` and `vulcan version` exit 0; `vulcan help` with an unknown scope exits 2. The exit codes of the other commands are on their pages.
 
 ## See also
 
