@@ -203,8 +203,8 @@ describe('RuleStore.read', () => {
       expect(row).toContain(`\`${legacy}\``);
     }
 
-    expect(row).toContain('`devz lint`');
-    expect(row).toContain('`devz lint --fix`');
+    expect(row).toContain('`bun --config=.configs/linters/lint.toml lint --no-script`');
+    expect(row).toContain('`bun --config=.configs/linters/lint.toml lint --no-script --fix`');
     expect(row).toContain('`devz clean`');
     expect(row).toContain('bun .configs/builders/compile.ts');
     expect(row).toContain('vite build --config .configs/builders/vite.config.mts');
@@ -219,7 +219,7 @@ describe('RuleStore.read', () => {
       'An app root holds only `.configs/`, `src/`, `package.json`, `tsconfig.json` and `.env.example`',
     );
     expect(row).not.toContain('components.json');
-    expect(row).toContain('`.configs/{lints,formatters,builders}/`');
+    expect(row).toContain('`.configs/{builders,linters,formatters}/`');
   });
 });
 

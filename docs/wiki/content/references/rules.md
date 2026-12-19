@@ -238,7 +238,7 @@ Code and writing rules define TypeScript standards, parameter limits, naming pat
   - Enforced by: SOFT
   - A project lists its own exceptions in its rules (for example `tz` for a time zone).
 - `V-C03-001` - Log a caught error and act on it, return early, use a `switch` over a long if-else chain, and use no `any` where a type exists.
-  - Enforced by: LINT (oxlint preset of `@venizia/dev-configs`: braces `curly`, floating promises, a block per case `unicorn/switch-case-braces`, and after 0.5.0-8 a `default` in every `switch` `default-case`, tests exempt; `houseConfigs`: no silent catch `@venizia/no-silent-catch`) + SOFT
+  - Enforced by: LINT (the `bun lint` preset of `@venizia/dev-configs`: braces `curly`, floating promises, a block per case `unicorn/switch-case-braces`, and after 0.5.0-8 a `default` in every `switch` `default-case`, tests exempt; no silent catch `@venizia/no-silent-catch`) + SOFT
 - `V-C02-001` - A comment states a lasting fact the code cannot show (a constraint, an external contract, a non-obvious invariant) or is public-API TSDoc.
   - Enforced by: SOFT
   - One to three lines.
@@ -252,7 +252,7 @@ Code and writing rules define TypeScript standards, parameter limits, naming pat
   - A TSDoc that no longer matches the code is wrong and is fixed in the same change.
   - Machine directives and the `// SHORTCUT:` marker of V-B00-002 stay.
 - `V-C09-002` - No explicit cast in new code: `as X`, `as any`, `as unknown as X` and `as never` assert nothing; they silence the compiler where the type is wrong.
-  - Enforced by: SOFT - lint (`@typescript-eslint/consistent-type-assertions`, warn; shortened once it is an error) in a project that enables `houseConfigs` of `@venizia/dev-configs`
+  - Enforced by: SOFT - lint (`typescript/consistent-type-assertions` of the `bun lint` preset of `@venizia/dev-configs`, as a warning; shortened once it is an error)
   - Fix the type instead: a generic on the setter, a narrower parameter, a typed helper, `satisfies`.
   - A pre-existing cast is removed when the line is touched, never copied.
   - Generic parameters are full words (`ApplicationType`, `TDocument`), never `App` or `TDoc` (V-C08-001).
@@ -270,13 +270,13 @@ Code and writing rules define TypeScript standards, parameter limits, naming pat
   - The knowledge bundle is agent-facing; never conflate the two.
 - `V-C08-003` - Our types are camelCase.
   - Enforced by: LINT (naming convention) + SOFT
-  - A snake_case wire name exists only at the mapper boundary, through a string-literal key, never through an eslint-disable.
+  - A snake_case wire name exists only at the mapper boundary, through a string-literal key, never through a lint-disable.
 - `V-C09-003` - Prefer compile-time types derived from their definitions (`typeof schema`, `z.infer<typeof Schema>`, `ReturnType<typeof build>`) over hand-maintained copies.
   - Enforced by: SOFT
   - A copy drifts the day its source changes.
   - A project's stack (framework, ORM, validator) is a project rule, not a base rule.
 - `V-C05-004` - The options object (`V-C05-001`) is named `opts` and is destructured on the first line of the body. A type guard is the one single-parameter exception: it takes its value positionally, because a predicate `value is T` cannot narrow a property of `opts`.
-  - Enforced by: SOFT - review; grep `\\\\(options\\\\??: ` finds every deviation
+  - Enforced by: SOFT - review; `rg -e '\(options\??: ' -e '\(params\??: ' -e '\(args\??: '` lists every deviation
 - `V-C07-003` - Within one folder, a file `<stem>.ts` and a folder `<stem>/` never exist together (`metadata.ts` next to `metadata/`). Import paths drop the extension, so `@/metadata` names both, and the resolver picks the file. Give the file a role name, or move it into the folder as `index.ts` and let the barrel re-export it.
   - Enforced by: SOFT - review; `find` for a name that is both a file stem and a folder at the same level
 - `V-C06-003` - The head of a `for...of` or `for...in` loop holds a name, never a call: assign the call to a `const` first, then loop over the `const`.
@@ -305,8 +305,8 @@ The `venizia` pack holds the rules that bind the Venizia stack (Bun, `devz`, the
   - `server:dev` (`NODE_ENV=development bun run src/index.ts` for a backend, `vite --config .configs/builders/vite.config.mts` for a frontend)
   - `compile` (`bun .configs/builders/compile.ts` for a backend, `vite build --config .configs/builders/vite.config.mts` for a frontend)
   - `typecheck` (`bun check`)
-  - `lint` (`devz lint`)
-  - `lint:fix` (`devz lint --fix`)
+  - `lint` (`bun --config=.configs/linters/lint.toml lint --no-script`)
+  - `lint:fix` (`bun --config=.configs/linters/lint.toml lint --no-script --fix`)
   - `test` (`bun test`)
   - `clean` (`devz clean`)
   - The logic lives in `.configs/builders/` or in `devz`, never in the `package.json` string.
@@ -322,7 +322,7 @@ The `venizia` pack holds the rules that bind the Venizia stack (Bun, `devz`, the
 - `V-B03-004` - A downstream package's test suite loads the built output of the packages it imports, not their source. A source change in one package is invisible to another package's tests until the changed package is rebuilt.
   - Enforced by: SOFT
 - `V-C08-002` - A function name opens with its verb: `generate` `build` `to` `is` `has` `assert` `extract` `enrich` `get` `resolve`.
-  - Enforced by: LINT (arrow functions, not `function` declarations: `func-style` of the oxlint preset, tests exempt, after dev-configs 0.5.0-8; do not churn existing ones) + SOFT
+  - Enforced by: LINT (arrow functions, not `function` declarations: `func-style` of the `bun lint` preset of `@venizia/dev-configs`, tests exempt, after dev-configs 0.5.0-8; do not churn existing ones) + SOFT
   - `is*` returns a boolean and leaves the branch to the caller.
   - `assert*` throws and returns `void`.
   - `has*` is the ownership question (`hasBucket`, never `isBucketExists`).
