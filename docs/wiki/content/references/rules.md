@@ -401,7 +401,7 @@ The `venizia` pack holds the rules that bind the Venizia stack (Bun, `devz`, the
 - `V-C00-001` - Write async code with `async` and `await`. Calls that do not depend on each other run together with `Promise.all`. An `await` in a loop is for steps whose order matters; a loop of independent calls uses `Promise.all`, or `Execution.withLimit` when it needs a cap (V-C00-003).
   - Enforced by: LINT (`@venizia/prefer-promise-all`) in a project that uses the `bun lint` preset of `@venizia/dev-configs` 0.5.1-1, + SOFT
 - `V-C00-002` - Nothing inside a hook callback is `async` or uses `await`: not the callback, not a function declared in it. Start the call, chain `.then` and `.catch`, and return a cleanup that aborts it. Two or more dependent steps, or a `try`/`finally`, go in a plain `async` function declared outside the hook (V-C00-001); the hook calls it with `.then` and `.catch` and passes the signal.
-  - Enforced by: LINT (`@venizia/no-async-hook-callback`) in a project that enables `reactHouseConfigs` of `@venizia/dev-configs` 0.5.1-1
+  - Enforced by: LINT (`@venizia/no-async-hook-callback`) in a project that uses the React preset of `bun lint` from `@venizia/dev-configs` 0.5.1-1
 - `V-C00-003` - Use the `Execution` helpers of `@venizia/ignis-helpers/core`, never a hand-rolled one.
   - Enforced by: LINT (`@venizia/prefer-execution-sleep`; `@venizia/prefer-framework-api` row `promise-race-timeout`, only in a package that depends on `@venizia/ignis`) in a project that uses the `bun lint` preset of `@venizia/dev-configs` 0.5.1-1, + SOFT
 - `V-P00-004` - Use the Venizia frameworks fully (extends `V-P00-003`).
