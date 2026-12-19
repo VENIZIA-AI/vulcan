@@ -143,7 +143,7 @@ export class CommandTable {
         {
           command: 'project sync',
           args: '[--agents <list>|list] [--dry-run] [--quiet]',
-          text: 'Write the adapters of the agents you chose (--agents claude,omp or none, stored in .agents/local/profile.json; --agents list shows them), with their guards, the commit hook when a check is on and the ignore lines; move old profile keys and old event lines to the new names. --dry-run writes nothing; --quiet prints only changes and notes.',
+          text: 'Write the adapters of the agents you chose (--agents claude,omp or none, stored in .agents/local/profile.json; --agents list shows them), with their guards, the commit hook when a check is on and the ignore lines; move old profile keys to the new names and seed the flow counter from old event files. --dry-run writes nothing; --quiet prints only changes and notes.',
         },
       ],
       flags: {
