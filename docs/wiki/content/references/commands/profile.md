@@ -50,7 +50,7 @@ The keys are `language`, `address.you`, `address.self`, `address.formality`, `to
 | 9 | Anything about how you like to work, in your own words | none |
 | 10 | Taste in code that no formatter or lint rule enforces | none |
 
-Only English labels ship, and no label is a fixed word. If question 1 is a language other than English, the form asks whether to type the words for the report now (the three column headers, the six statuses and five labels, each defaulting to the English one) or let the agent write them in that language. Typed words are stored in the profile under that language and are held exactly. When you let the agent write them, the session digest tells it to write every label in your language and form of address (see [labels follow the reader](/references/configuration/#labels-follow-the-reader)).
+Only English labels ship, and no label is a fixed word. If question 1 is a language other than English, the form asks whether to type the words for the report now (the three column headers, the six statuses and five labels, each defaulting to the English one) or let the agent write them in that language. Typed words are stored in the profile under that language and are held exactly. When you let the agent write them, the session digest tells it to write every label in your language and form of address (see [labels follow the reader](/references/configuration/agent#labels-follow-the-reader)).
 
 The form runs as menus in a terminal that can draw them and as plain lines otherwise: an empty line takes the default, a value that does not fit is asked again with the reason, and the end of the input cancels with nothing written. When a question already has an answer, an empty line keeps it, and `-` clears an optional one. Spaces around an answer are dropped.
 
@@ -60,7 +60,7 @@ The form runs as menus in a terminal that can draw them and as plain lines other
 - A symlink at the file's place or at `.agents/local` is refused.
 - `vulcan project doctor` warns when the file cannot be read, when git would pick it up and when git tracks it.
 
-The fields, and how a profile combines with the project's [`owner` block](/references/configuration/#agent-owner), are in the [configuration reference](/references/configuration/#the-personal-profile).
+The fields, and how a profile combines with the project's [`owner` block](/references/configuration/agent#agent-owner), are in the [configuration reference](/references/configuration/agent#the-personal-profile).
 
 ## Exit codes
 

@@ -9,7 +9,7 @@ description: Fold the agent event log, and GitHub or GitLab when gh or glab can 
 
 It reads the [event log](/references/commands/event/) of the project. When `gh` can read the repository it adds the pull requests, their checks and their reviews.
 
-A project on GitLab sets [`provider`](/references/configuration/#board-provider) and gets merge requests, approvals, pipelines and commits through `glab`.
+A project on GitLab sets [`provider`](/references/configuration/board#board-provider) and gets merge requests, approvals, pipelines and commits through `glab`.
 
 The command writes the file and prints its path. Nothing is posted or changed anywhere else.
 
@@ -124,7 +124,7 @@ NOT VERIFIED (it cannot run here):
 
 ## Run an ingest server
 
-`vulcan board ingest` runs a server that receives the events of projects over `http`, `tcp` and `udp`, from the entries of [`board.events.transports`](/references/configuration/) that ship to it, and gives out their flow numbers. It is for the one who runs the server. It is part of `@venizia/vulcan-board`, and the board page does not read its database.
+`vulcan board ingest` runs a server that receives the events of projects over `http`, `tcp` and `udp`, from the entries of [`board.events.transports`](/references/configuration/board#board-events-transports) that ship to it, and gives out their flow numbers. It is for the one who runs the server. It is part of `@venizia/vulcan-board`, and the board page does not read its database.
 
 The server takes one JSON file, not a project's config:
 
@@ -170,7 +170,7 @@ vulcan board ingest token revoke <id> --config ingest.json                 # ref
 
 - **`tcp` speaks TLS 1.3 itself,** with no proxy. It takes 256 connections in all; the handshake and then the token have 5 seconds each, a connection lives 150 seconds at most, and a batch is a frame of 1 MiB at most, with 15 seconds to arrive once begun. A refused connection is cut a second after its answer. One token holds 8 connections; past that the answer is 503. A certificate is read at start: restart the server after you renew it. A client that resets its connection, as a shipper does when it halts on a revoked token, logs one `Socket Error … ECONNRESET` line; nothing is lost.
 
-- **`udp` needs no TLS and no proxy.** A client knows the server by the `serverKey` that `key new` printed, in its [`.agents/local/profile.json`](/references/configuration/), and sends its token inside the sealed session. A source gets 5 handshakes at once and then 1 a second, the server 128 a second in all; it holds 1000 sessions, 4 of one token, each until 5 minutes of silence. What came of a long event is dropped when no further part follows, in about 10 seconds, and the client sends it again. A datagram it cannot open gets no answer. An answer longer than what asked for it goes only to the address the handshake proved; a client whose address changed proves the new one with its next handshake. A revoked token ends its sessions at their next datagram. A new key is a new `serverKey` in every client.
+- **`udp` needs no TLS and no proxy.** A client knows the server by the `serverKey` that `key new` printed, in its [`.agents/local/profile.json`](/references/configuration/agent#the-personal-profile), and sends its token inside the sealed session. A source gets 5 handshakes at once and then 1 a second, the server 128 a second in all; it holds 1000 sessions, 4 of one token, each until 5 minutes of silence. What came of a long event is dropped when no further part follows, in about 10 seconds, and the client sends it again. A datagram it cannot open gets no answer. An answer longer than what asked for it goes only to the address the handshake proved; a client whose address changed proves the new one with its next handshake. A revoked token ends its sessions at their next datagram. A new key is a new `serverKey` in every client.
 
 The flow numbers are given over `http` only.
 

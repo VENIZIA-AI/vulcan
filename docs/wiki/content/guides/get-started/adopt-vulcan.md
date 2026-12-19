@@ -139,7 +139,7 @@ Done. Next:
   open http://localhost:3000/api/doc/explorer
 ```
 
-To save your working style (reply language, how to address you, tone), run [`vulcan profile`](/references/commands/profile). In a terminal, `init` does not offer this here, because `sync` already created `.agents/local/profile.json`. Without a terminal, `init` prints the command. The project's own `agent.owner.language` is not asked here: set `owner` in `.configs/vulcan/agent.mts` ([`agent.owner`](/references/configuration/#agent-owner)).
+To save your working style (reply language, how to address you, tone), run [`vulcan profile`](/references/commands/profile). In a terminal, `init` does not offer this here, because `sync` already created `.agents/local/profile.json`. Without a terminal, `init` prints the command. The project's own `agent.owner.language` is not asked here: set `owner` in `.configs/vulcan/agent.mts` ([`agent.owner`](/references/configuration/agent#agent-owner)).
 
 For every file and message, see the [init reference](/references/commands/init#create-a-monorepo-with-preset).
 
@@ -297,10 +297,10 @@ Existing repositories may trigger doctor checks during adoption. The table below
 
 | You already have                           | What to do                                                                                                       |
 | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| An existing Makefile                       | Include the shipped make file and do not reuse its target names. [Make check](/references/commands/doctor#make). |
-| A project skill with a shipped name        | Rename the directory under `.agents/skills/`. See the [skills check](/references/commands/doctor#skills).        |
-| Lint configs not built on the shared style | Add `@venizia/dev-configs` and import from it. See the [style check](/references/commands/doctor#style).         |
-| Git tags of another layout                 | Declare the package, add an alias, or ignore the tags. See the [tags check](/references/commands/doctor#tags).   |
+| An existing Makefile                       | Include the shipped make file and do not reuse its target names. [Make check](/references/commands/doctor/project-checks#make). |
+| A project skill with a shipped name        | Rename the directory under `.agents/skills/`. See the [skills check](/references/commands/doctor/project-checks#skills).        |
+| Lint configs not built on the shared style | Add `@venizia/dev-configs` and import from it. See the [style check](/references/commands/doctor/project-checks#style).         |
+| Git tags of another layout                 | Declare the package, add an alias, or ignore the tags. See the [tags check](/references/commands/doctor/project-checks#tags).   |
 
 For Git tags of another layout, ignore them by adding them to `knowledge.atlas.ignoreTags`.
 

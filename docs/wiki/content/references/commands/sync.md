@@ -414,7 +414,7 @@ Run `vulcan project sync` whenever the project environment or configuration chan
 - After updating dependencies: Upgrading packages or VULCAN may introduce new shipped skills, hooks or base rules.
 
 `vulcan project doctor` reports contract violations when adapters drift, such as `stale (<status>) - run 'bun node_modules/.bin/vulcan project sync'`.
-To review adapter verification rules, see the [doctor reference](/references/commands/doctor#adapters).
+To review adapter verification rules, see the [doctor reference](/references/commands/doctor/project-checks#adapters).
 
 ## The project manifest
 

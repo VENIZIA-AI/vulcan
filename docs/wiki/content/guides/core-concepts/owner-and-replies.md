@@ -102,5 +102,5 @@ An exported variable gets a note instead, printed as `info [local]`, and only wh
 
 ## See also
 
-- [Configuration: owner](/references/configuration/#agent-owner)
+- [Configuration: owner](/references/configuration/agent#agent-owner)
 - [vulcan profile](/references/commands/profile)

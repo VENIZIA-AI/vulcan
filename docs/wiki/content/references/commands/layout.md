@@ -136,5 +136,5 @@ mkdir -p .configs/vulcan/layout && mv .configs/layout-baseline.json .configs/vul
 
 ## See also
 
-- [`vulcan project doctor`](/references/commands/doctor#file-layout): the `file-layout` warning.
-- [Configuration](/references/configuration/): `check.layout`.
+- [`vulcan project doctor`](/references/commands/doctor/repo-hygiene-checks#file-layout): the `file-layout` warning.
+- [Configuration](/references/configuration/check#check-layout): `check.layout`.

@@ -208,7 +208,7 @@ The token `{{lib}}` is not replaced in a shared package, and `{{shared}}` is not
 
 The preset's package is not added as a dependency. So a project with only frontend apps can run `vulcan package add --preset <name> --shared common` and needs no app of that preset.
 
-The config records the preset with a `shared` summary and the package with `presetType: "shared"` ([Configuration](/references/configuration/#project-presets)). See [`vulcan package add`](/references/commands/add#add-a-shared-package).
+The config records the preset with a `shared` summary and the package with `presetType: "shared"` ([Configuration](/references/configuration/project#project-presets)). See [`vulcan package add`](/references/commands/add#add-a-shared-package).
 
 ## Tokens in files
 
@@ -337,4 +337,4 @@ vulcan project init: @acme/api@1.0.0: ./dist/presets/app/preset.json: side one o
 
 - [vulcan project init](/references/commands/init#create-a-monorepo-with-preset)
 - [vulcan package add](/references/commands/add)
-- [Configuration: `layout`](/references/configuration/)
+- [Configuration: `layout`](/references/configuration/project#project-layout)
