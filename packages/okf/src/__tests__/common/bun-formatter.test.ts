@@ -45,22 +45,22 @@ describe('BunFormatter.format', () => {
     expect(BunFormatter.format({ text, file: 'table.json', root })).toBe(text);
   });
 
-  // The repository's own bunfig.toml says singleQuote = true, so each project below says the opposite: a call that ignores the project's setting fails.
+  // Neither the repository's bunfig.toml nor Bun's defaults leave out semicolons, so each project below asks for that: a call that ignores the project's setting fails.
   test("formats with the project's fmt.toml, not with the settings found around it", () => {
     const withConfig = project({
-      files: { [BunFormatter.FORMAT_CONFIG]: '[fmt]\nsingleQuote = false\n' },
+      files: { [BunFormatter.FORMAT_CONFIG]: '[fmt]\nsemi = false\n' },
     });
 
-    expect(BunFormatter.format({ text: "const a = 'x';\n", file: 'a.ts', root: withConfig })).toBe(
-      'const a = "x";\n',
+    expect(BunFormatter.format({ text: 'const a = "x";\n', file: 'a.ts', root: withConfig })).toBe(
+      'const a = "x"\n',
     );
   });
 
   test('a project without fmt.toml is formatted by its own bunfig.toml, wherever the process runs', () => {
-    const withBunfig = project({ files: { 'bunfig.toml': '[fmt]\nsingleQuote = false\n' } });
+    const withBunfig = project({ files: { 'bunfig.toml': '[fmt]\nsemi = false\n' } });
 
-    expect(BunFormatter.format({ text: "const a = 'x';\n", file: 'a.ts', root: withBunfig })).toBe(
-      'const a = "x";\n',
+    expect(BunFormatter.format({ text: 'const a = "x";\n', file: 'a.ts', root: withBunfig })).toBe(
+      'const a = "x"\n',
     );
   });
 });
