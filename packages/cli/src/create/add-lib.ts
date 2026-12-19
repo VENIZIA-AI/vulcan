@@ -328,7 +328,7 @@ export class LibraryScaffold {
     ProjectFile.write({
       root: cwd,
       path: `${path}/package.json`,
-      content: WorkspaceManifest.renderLib({ name: named.name, lib }),
+      content: WorkspaceManifest.renderLib({ name: named.name, lib, root: cwd }),
     });
 
     const nextManifest = WorkspaceManifest.planRoot({

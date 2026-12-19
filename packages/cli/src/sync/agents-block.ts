@@ -1,9 +1,9 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ContentsList } from '@venizia/vulcan-okf';
+import { BunFormatter, ContentsList } from '@venizia/vulcan-okf';
 import { AtlasBlock, RulesBlock } from '../agents/index.ts';
 import { SkillsBlock } from './skills-block.ts';
-import { BunFormatter, ProjectLayout } from '../common/index.ts';
+import { ProjectLayout } from '../common/index.ts';
 import type { TVulcanConfigOutput } from '../config/index.ts';
 import { ProjectTmp } from '../hooks/project-tmp.ts';
 import { ProjectManifest } from '../manifest/index.ts';
@@ -15,8 +15,8 @@ const AGENTS_FILE = 'AGENTS.md';
 
 export class AgentsBlockPlan {
   /** A block as `bun fmt` formats it, so a project's formatter finds nothing to change in what sync wrote. */
-  private static formatted(block: string): string {
-    return BunFormatter.format({ text: block, file: AGENTS_FILE });
+  private static formatted(opts: { block: string; root: string }): string {
+    return BunFormatter.format({ text: opts.block, file: AGENTS_FILE, root: opts.root });
   }
 
   /** The rules block of this project: the base rules and the project's own, the slot choices and the config's often-dropped list. */
@@ -68,22 +68,26 @@ export class AgentsBlockPlan {
     const original = readFileSync(path, 'utf8');
     const atlas = AtlasBlock.merge({
       text: original,
-      block: AgentsBlockPlan.formatted(
-        AtlasBlock.render({
+      block: AgentsBlockPlan.formatted({
+        root: opts.root,
+        block: AtlasBlock.render({
           project: ProjectManifest.projectNameOf(opts),
           sources: opts.config.atlas.sources.map((source) => {
             return source.name;
           }),
         }),
-      ),
+      }),
     });
     const rules = RulesBlock.merge({
       text: atlas.text,
-      block: AgentsBlockPlan.formatted(AgentsBlockPlan.rulesBlockOf(opts)),
+      block: AgentsBlockPlan.formatted({
+        root: opts.root,
+        block: AgentsBlockPlan.rulesBlockOf(opts),
+      }),
     });
     const skills = SkillsBlock.merge({
       text: rules.text,
-      block: AgentsBlockPlan.formatted(SkillsBlock.render(opts)),
+      block: AgentsBlockPlan.formatted({ root: opts.root, block: SkillsBlock.render(opts) }),
     });
 
     // The blocks can make the file long, and a long agent-read file carries a contents list that `okf check --strict` wants fresh.

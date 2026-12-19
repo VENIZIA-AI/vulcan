@@ -44,7 +44,8 @@ const presetWithEveryField = (): string => {
 describe('what init and package add write', () => {
   test('is formatted the way bun fmt writes it, with the format settings init wrote', () => {
     const preset = `file:${presetWithEveryField()}`;
-    const parent = createProject({ files: {} });
+    // A [fmt] without a flavor in the folder above stands for Bun's own rules: bun fmt inherits it, and without the project's fmt.toml it formats a library the other way round.
+    const parent = createProject({ files: { 'bunfig.toml': '[fmt]\nprintWidth = 100\n' } });
 
     const run = (args: string[], cwd: string) => {
       return runCli({ args, cwd, env: ENV });

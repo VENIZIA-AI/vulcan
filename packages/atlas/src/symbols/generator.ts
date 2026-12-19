@@ -7,9 +7,8 @@
  */
 import { TypeScriptCompiler } from '#src/common/compiler';
 import { DeclarationProgram } from '#src/common/declaration-program';
-import { BunFormatter } from '#src/common/format';
 import { TextValue } from '#src/common/text';
-import { StderrLogger } from '@venizia/vulcan-okf';
+import { BunFormatter, StderrLogger } from '@venizia/vulcan-okf';
 import { PackageEntries } from '#src/common/package-entries';
 import type { IPackageEntries } from '#src/common/types';
 import { ProjectConfig } from '#src/common/project-config';
