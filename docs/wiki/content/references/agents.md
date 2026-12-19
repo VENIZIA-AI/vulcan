@@ -75,11 +75,11 @@ The guards reach four more agents, through a file `sync` writes for them. All fo
 - Antigravity reads a hook in `.agents/hooks.json`
 - Codex reads one in `.codex/hooks.json`
 
-See [omp and pi](/references/hooks/#the-guards-on-omp-and-pi), [Antigravity](/references/hooks/#the-guards-on-antigravity) and [Codex, Cursor and Copilot](/references/hooks/#the-guards-on-codex-cursor-and-copilot). The Codex hook was built from the documentation and not run.
+See [omp and pi](/references/hooks/other-agents#the-guards-on-omp-and-pi), [Antigravity](/references/hooks/other-agents#the-guards-on-antigravity) and [Codex, Cursor and Copilot](/references/hooks/other-agents#the-guards-on-codex-cursor-and-copilot). The Codex hook was built from the documentation and not run.
 
 ### Cursor and the Copilots
 
-Cursor and both Copilots read the Claude hooks of `.claude/settings.json` themselves, so `sync` writes nothing for them. For those the rules in `AGENTS.md` are still written, and the guards run only as far as the section on Cursor and Copilot says.
+Cursor and both Copilots are documented to read the Claude hooks of `.claude/settings.json` themselves (not verified), so `sync` writes nothing for them. For those the rules in `AGENTS.md` are still written, and the guards run only as far as the section on Cursor and Copilot says.
 
 ## Things only you can do
 

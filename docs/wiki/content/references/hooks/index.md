@@ -166,7 +166,7 @@ The wrapper denies, rather than lets a call through, because a line that crashes
 A locked session can run exactly these commands; anything added to them (a second command, a substitution, another flag) is denied:
 
 - `bun install` or `bun i`, with any of `--frozen-lockfile`, `--production`, `-p`, `--no-save`, `--ignore-scripts`, `--force`, `--verbose`, `--silent`.
-- With `agent.hooksFolder`, `bun install --cwd <folder>` in Tier 1. Tier 2 does not accept `--cwd`, so run it from the folder, or use `bun install`.
+- With `agent.hooksFolder`, `bun install --cwd <folder>` in Tier 1. Tier 2 does not accept `--cwd`: there the owner runs it in their own terminal.
 - `bun node_modules/.bin/vulcan project sync`, with its flags. The bare `vulcan project sync` is denied.
 
 With no install at all, `node_modules/.bin/vulcan` does not exist, so only `bun install` works.
@@ -238,7 +238,7 @@ None of this was run in these three hosts; it follows their documentation and is
 
 The guard takes the project from `CLAUDE_PROJECT_DIR` when the agent sets it (Claude Code, omp and pi do). Otherwise it takes the folder of the event: Antigravity's `workspacePaths[0]` or Codex's `cwd`. From there it walks up to the nearest folder that holds `.agents/local/vulcan.manifest.json`, and only when none does, to the nearest with `node_modules/@venizia/vulcan`. A folder with neither, inside another project, reads that project's manifest.
 
-The event hooks find the project differently: they follow links in the payload `cwd` and stop at the nearest manifest or `.git`, so an event lands in the repository where the files are. A `cwd` outside the session's project counts as the session's project. A session in a clone with a `.git` and no manifest has its events dropped.
+The event hooks find the project differently: they follow links in the payload `cwd` and stop at the nearest manifest or `.git`, so an event lands in the repository where the files are. A `cwd` outside the session's project counts as the session's project. A session in a clone inside the project, with a `.git` and no manifest, has its events dropped, unless the clone is under `.agents/local/worktrees/` or `.agents/local/clones/`, which count as the project.
 
 ## See also
 

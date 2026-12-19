@@ -15,8 +15,8 @@ omp and pi take extensions instead of hook commands, so `vulcan project sync` wr
 |---|---|
 | `deny` | the call is blocked with the guard's reason |
 | `ask` | the owner is asked; with no UI (a print-mode run) the call is blocked and says to hand it to the owner |
-| no output | the call runs |
-| the process cannot run: bun is missing, the package or `guard.ts` is missing, it crashes, it times out (30 s) or it prints nothing or anything that is not a known reply | blocked, bar a bare `bun install` or `vulcan project sync`, the way to repair the install |
+| `allow` (`{"decision":"allow"}`) | the call runs |
+| the process cannot run: bun is missing, the package or `guard.ts` is missing, it crashes, it times out (30 s) or it prints nothing or anything that is not a known reply | blocked, bar `bun install` or `bun node_modules/.bin/vulcan project sync`, the way to repair the install |
 | a guard inside the process throws | a shell call is blocked; a write or an edit asks, blocked where every ask is held |
 | a `bash`, `write` or `edit` call whose command, path or `cwd` cannot be read | asks, blocked where every ask is held |
 | any other tool | `read`, `glob`, `grep`, `find`, `web_search`, `wait`, `todo` and `goal` pass, and so do VULCAN's own atlas tools by their exact names (`mcp__atlas_search`, `mcp__atlas_get`, `mcp__atlas_symbol`, `mcp__atlas_version`, `mcp__atlas_changes`, `mcp__atlas_migrate`, `mcp__atlas_presets`); every other tool, one the host adds later and every other MCP tool included (`task`, `eval`, `github`, `ast_edit`, `lsp` and the rest), asks, blocked where every ask is held and where there is no UI |
