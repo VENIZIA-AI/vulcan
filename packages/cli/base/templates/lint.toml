@@ -1,4 +1,6 @@
 # The lint settings of this project, read by `bun lint` through `--config` (the `lint` script in package.json).
 # `config` and the paths below are relative to the project folder.
 [lint]
+# `bun lint` ignores the ignorePatterns of a preset: only the ones here count.
+ignorePatterns = ["**/*.d.ts"]
 config = "node_modules/@venizia/dev-configs/linters/base/oxlint.config.ts"

@@ -62,6 +62,7 @@ describe('vulcan project init', () => {
     const lint = readFileSync(join(root, '.configs/linters/lint.toml'), 'utf8').split('\n');
 
     expect(lint).toContain('[lint]');
+    expect(lint).toContain('ignorePatterns = ["**/*.d.ts"]');
     expect(
       lint.some((line) => {
         return line.startsWith('config = ') && line.includes('@venizia/dev-configs');
