@@ -22,17 +22,17 @@ New project: read [Start a new project](#start-a-new-project). Repository you al
 A framework ships its app template as a preset (a ready-made template). One command turns it into a monorepo (one repository holding several packages) with its first app, already checked. Run it where the project folder should go. The project does not exist yet, so call the package by its full name:
 
 ```bash
-bun x @venizia/vulcan project init --preset ignis
+bun x @venizia/vulcan@next project init --preset ignis@next
 ```
 
 > In a terminal that can draw menus, the questions are menus, except the project key, which you type; see [Interactive prompts](/references/prompts). The samples below show what a plain terminal (`TERM=dumb`) asks.
 
-`ignis` means the package `@venizia/ignis`. In a terminal, `init` asks for the names. It never picks one for you:
+`ignis` means the package `@venizia/ignis`. A preset name without a version or tag uses `latest` (the last stable release, `0.5.0` today). While `0.5.1` is in prerelease, pass `@next` on `@venizia/vulcan` and the preset names to get the `0.5.1` prerelease instead of `latest`. In a terminal, `init` asks for the names. It never picks one for you:
 
 ```text
 ? Project name (the monorepo folder) > my-product
 ? Project key for flow ids, as VULZ-<key>-<number> (uppercase letters and digits, 2 to 8 of them) (MYPRODUC) > MYPROD
-Fetching preset @venizia/ignis@latest ...
+Fetching preset @venizia/ignis@next ...
 ? Backend folder (holds every backend app) > services
 ? Name of this backend app > core-api
 ? Shared code folder (empty to skip) > libs
@@ -65,7 +65,7 @@ The answer is stored in `.agents/local/profile.json`, which stays on your machin
 Without a terminal (CI, scripts), pass each answer as a flag:
 
 ```bash
-bun x @venizia/vulcan project init --preset ignis --project my-product --backend-dir services --app core-api --shared-dir libs
+bun x @venizia/vulcan@next project init --preset ignis@next --project my-product --backend-dir services --app core-api --shared-dir libs
 ```
 
 | Question                                                     | Flag                                                                 |
@@ -148,14 +148,14 @@ For every file and message, see the [init reference](/references/commands/init#c
 Run `vulcan package add` at the monorepo root. `--app` adds another backend, or a frontend that proxies `/api` to a backend; `--lib` adds a library other apps import:
 
 ```bash
-bun node_modules/.bin/vulcan package add --preset ignis --app api2
-bun node_modules/.bin/vulcan package add --preset ignis --lib billing
+bun node_modules/.bin/vulcan package add --preset ignis@next --app api2
+bun node_modules/.bin/vulcan package add --preset ignis@next --lib billing
 ```
 
 In a terminal `add` asks what to create. Without one, pass the flags; for example, a frontend that proxies `/api` to `core-api`:
 
 ```bash
-bun node_modules/.bin/vulcan package add --preset ardor --app web --frontend-dir apps --api core-api
+bun node_modules/.bin/vulcan package add --preset ardor@next --app web --frontend-dir apps --api core-api
 ```
 
 Every flag and its default is in the [add reference](/references/commands/add#options).
@@ -169,7 +169,7 @@ Add VULCAN to a repository you already have in one sitting. Five steps, in order
 Every lint configuration builds on `@venizia/dev-configs`, and the `style` check in `vulcan project doctor` requires `@venizia/dev-configs` in `package.json`. Install both packages as dev dependencies, pinned with `--exact` so an upgrade is a step you take:
 
 ```bash
-bun add -d --exact @venizia/vulcan @venizia/dev-configs
+bun add -d --exact @venizia/vulcan@next @venizia/dev-configs
 ```
 
 **Check:** Open `package.json` and confirm both packages appear under `devDependencies`.
@@ -246,7 +246,7 @@ $ bun node_modules/.bin/vulcan project sync
   replaced  .git/info/exclude
 ```
 
-In a repository that publishes, and in a folder where git cannot answer (not a git repository), `sync` also creates `.agents/atlas.manifest.json` and its copy `.agents/vulcan.manifest.json`, and skips `.git/info/exclude` when there is no repository. If you filled in the profile when `init` offered it, the `.agents/local/profile.json` line reads `replaced`.
+In a repository that publishes, and in a folder where git cannot report file tracking (not a git repository), `sync` also creates `.agents/atlas.manifest.json` and its copy `.agents/vulcan.manifest.json`, and skips `.git/info/exclude` when there is no repository. If you filled in the profile when `init` offered it, the `.agents/local/profile.json` line reads `replaced`.
 
 The starter config suggests `claude` (`agent.list: ['claude']`), so `sync` takes that, in a terminal or not, and stores it in `.agents/local/profile.json` without asking. A project made with `init --preset` has no suggestion, so `sync` asks when you run it in a terminal before any choice is stored ([Start a new project](#start-a-new-project)). Change the choice later with [`vulcan agent`](/references/commands/agents).
 
@@ -254,7 +254,9 @@ A `CLAUDE.md` that already exists, one `bun init` wrote included, is left alone 
 
 `init` already added `CLAUDE.md`, `CLAUDE.*.md`, `.claude/`, `.agents/plans` and `.agents/local/` to `.gitignore`, and `sync` lists the files it wrote for your agents in `.git/info/exclude`. These adapter files stay local on each machine.
 
-Commit the Atlas, rules and skills blocks `sync` wrote into `AGENTS.md`. A repository that publishes (other projects read it through atlas) also commits `.agents/atlas.manifest.json` and its temporary copy `.agents/vulcan.manifest.json`. `sync` treats a repository as publishing when `knowledge.atlas.index.keys` lists at least one key, when git already tracks `.agents/atlas.manifest.json`, or when git cannot answer; it then keeps both files up to date, so commit their changes. Any other app in a git repository gets neither file. In such an app, a tracked old `.agents/vulcan.manifest.json` is left as it is, and `sync` does not create the new one. `.agents/local/vulcan.manifest.json` stays on your machine.
+Commit the Atlas, rules and skills blocks `sync` wrote into `AGENTS.md`. A repository that publishes (other projects read it through atlas) also commits `.agents/atlas.manifest.json` and its temporary copy `.agents/vulcan.manifest.json`. `sync` treats a repository as publishing when `knowledge.atlas.index.keys` lists at least one key, when git already tracks `.agents/atlas.manifest.json`, or when git cannot report whether it is tracked; it then keeps both files up to date, so commit their changes.
+
+Any other app in a git repository gets neither file. In such an app, a tracked old `.agents/vulcan.manifest.json` is left as it is, and `sync` does not create the new one. `.agents/local/vulcan.manifest.json` stays on your machine.
 
 For details on adapter generation, see the [sync reference](/references/commands/sync).
 
@@ -339,7 +341,7 @@ bun node_modules/.bin/vulcan project upgrade --nightly
 
 One exception: if a prerelease is installed and `latest` is older or cannot be read, a plain `upgrade` installs nothing and fails with `nothing was installed`. `--stable` installs `latest` even then. When `latest` is older, that is a downgrade, and a release from before the grouped config, such as 0.4.7, cannot read the config this page describes. `--nightly` keeps the prerelease line.
 
-The command installs the target release and runs `vulcan project sync` with the newly installed CLI. For a publishing repository, commit `.agents/atlas.manifest.json` and `.agents/vulcan.manifest.json` if they changed. A repository counts as publishing when `knowledge.atlas.index.keys` lists at least one key, git tracks `.agents/atlas.manifest.json`, or git cannot answer.
+The command installs the target release and runs `vulcan project sync` with the newly installed CLI. For a publishing repository, commit `.agents/atlas.manifest.json` and `.agents/vulcan.manifest.json` if they changed. A repository counts as publishing when `knowledge.atlas.index.keys` lists at least one key, git tracks `.agents/atlas.manifest.json`, or git cannot report whether it is tracked.
 
 For all available commands, see the [commands reference](/references/commands/).
 
