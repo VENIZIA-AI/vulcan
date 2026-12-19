@@ -76,13 +76,13 @@ Read this before you write a helper, a type alias or a raw platform call (`V-P00
 | a concrete class producing `T` | `TClass<T>` | `@venizia/ignis-inversion` | `type TClass<T> = new (...args: never[]) => T` | same file |
 | what a package exports | only what a user writes (rule `V-C04-006`); delete an export with no use outside its file and tests | - | the package entry lists the symbols the docs show | `packages/cli/base/rules/code/framework/V-C04-006.md` |
 | flatten an intersection for display | `TPrettify<T>` | `@venizia/ignis-helpers/common` | - | `ignis/packages/helpers/src/common/types/utility.ts` |
-| an on/off option with its own options | `TToggle<Options>` (`/common`), `Toggle` (`/core`) | `@venizia/ignis-helpers/...` | `search?: TToggle<ISearchRouteOptions>`; `Toggle.isUsed(options.includeCheck, { name: '[AuthorizeComponent] includeCheck' })`; `Toggle.pick(toggle, { name })` | `ignis/packages/helpers/src/utilities/toggle.ts` |
-| a quantity with a unit | time: `IDuration`, `DurationUnits`, `DurationMultipliers`; size: `ISize`, `SizeUnits`, `SizeMultipliers` | `@venizia/ignis-helpers/common` | `{ value: 5, unit: DurationUnits.MINUTE }`; `DurationMultipliers.toMilliseconds(duration)`; `DurationMultipliers.parse('2 hours')` (also `'30d'`, `'1500 ms'`); `{ value: 10, unit: SizeUnits.MEGABYTE }`; `SizeMultipliers.toBytes(size)` | `ignis/packages/helpers/src/common/constants/duration.ts`, `size.ts` |
+| an on/off option with its own options | `TToggle<Options>` (`/common`), `Toggle` (`/core`) | `@venizia/ignis-helpers/...` | `search?: TToggle<ISearchRouteOptions>`; `Toggle.isUsed(options.includeCheck, { name: '[AuthorizeComponent] includeCheck' })`; `Toggle.pick(toggle, { name })` | `ignis/packages/helpers/src/modules/parser/toggle.ts` |
+| a quantity with a unit | time: `IDuration`, `DurationUnits`, `DurationMultipliers`; size: `ISize`, `SizeUnits`, `SizeMultipliers` | `@venizia/ignis-helpers/common` | `{ value: 5, unit: DurationUnits.MINUTE }`; `DurationMultipliers.toMilliseconds(duration)`; `{ value: 10, unit: SizeUnits.MEGABYTE }`; `SizeMultipliers.toBytes(size)` | `ignis/packages/helpers/src/common/constants/duration.ts`, `size.ts` |
 | an object with a scoped logger | `BaseHelper` | `@venizia/ignis-helpers/core` | `class XHelper extends BaseHelper { constructor() { super({ scope: XHelper.name }); } }` | `ignis/packages/inversion` (re-exported) |
 | a logger outside a class | `LoggerFactory` | `@venizia/ignis-helpers/core` | `const logger = LoggerFactory.getLogger(['useAutosave'])` | `ignis/packages/helpers/src/modules/logger/factory/factory.ts` |
 | an error | `getError`, `ApplicationError` | `@venizia/ignis-helpers/core` | `throw getError({ statusCode: HTTP.ResultCodes.RS_4.NotFound, message: '[NoteService][findOne] Note not found \| id: ...' })`; `ApplicationError.isApplicationError(error)`; `ApplicationError.fromUnknown({ error })` | `ignis/packages/inversion/src/modules/error/app-error.ts` |
 | an error catalog | `TErrorDefinition`, `ErrorScopes`, `MessageCode` | `@venizia/ignis-helpers/core` | `export const MailErrors = { ... } as const satisfies Record<string, TErrorDefinition>` | `ignis/packages/core-server/src/components/mail/common/errors.ts` |
-| lifecycle statuses of a record | `Statuses`, `CommonStatuses`, `UserStatuses` | `@venizia/ignis-kernel/statuses` | `Statuses.isValid(...)` (own check; does not extend `ConstClass`) | `ignis/packages/kernel/src/common/statuses/` |
+| lifecycle statuses of a record | `Statuses`, `CommonStatuses`, `UserStatuses` | `@venizia/ignis-kernel/statuses` (`Statuses`, `CommonStatuses`); `@venizia/ignis-kernel` (`UserStatuses`) | `Statuses.isValid(...)` (own check; does not extend `ConstClass`) | `ignis/packages/kernel/src/common/statuses/` |
 
 ## 3. Dependency injection
 
@@ -125,7 +125,7 @@ Read this before you write a helper, a type alias or a raw platform call (`V-P00
 | response and parameter schemas | `OpenAPIResponse`, `OpenAPISchema` | `@venizia/ignis` | `OpenAPIResponse.jsonContent({ description, schema })`; `OpenAPISchema.idParams({ idType })`; `OpenAPIResponse.errors()` | `ignis/packages/kernel/src/models/common/schemas.ts` |
 | application | `BaseApplication` | `@venizia/ignis` | `class Application extends BaseApplication { override preConfigure() { this.component(HealthCheckComponent); } }` | `ignis/packages/core-server/src/applications/base.ts` |
 | ready-made components | `HealthCheckComponent`, `APIReferenceComponent`, `AuthenticateComponent`, `AuthorizeComponent` (`@venizia/ignis`); `MailComponent` (`/mail`); `StaticAssetComponent` (`/static-asset`); `SocketIOComponent` (`/socket-io`); `WebSocketComponent` (`/websocket`) | as listed | `this.component(APIReferenceComponent)` | `ignis/packages/core-server/src/components/` |
-| gRPC controller | `BaseGRPCController` | `@venizia/ignis` | `ignis/examples/grpc-test` | `ignis/packages/core-server/src/controllers/grpc/` |
+| gRPC controller | `BaseGRPCController` | `@venizia/ignis` | `ignis/examples/grpc-test` | `ignis/packages/core-server/src/controllers/grpc/base.ts` |
 | in-process events | `EventBus` | `@venizia/ignis` | see file | `ignis/packages/kernel/src/events/event-bus.ts` |
 
 ## 6. Infrastructure helpers (IGNIS, each a `BaseHelper`)
@@ -196,7 +196,7 @@ The complete, generated list of ARDOR exports is `ardor/.agents/knowledge/refere
 
 `@venizia/prefer-framework-api` reads two tables in `ignis/packages/dev-configs/src/linters/house/`:
 
-- `FrameworkAPIPatterns.TABLE` (`framework-api-patterns.ts`): `instanceof ApplicationError`, `process.env`, env boolean comparison, env read conversion, web storage, localhost URL.
+- `FrameworkAPIPatterns.TABLE` (`framework-api-patterns.ts`): `instanceof ApplicationError`, `process.env`, env boolean comparison, env read conversion, web storage, localhost URL, `setTimeout` + `Promise.race` (`promise-race-timeout`), `parseInt` and `parseFloat` (`parse-number`), raw `fetch` (`raw-fetch`), `AbortSignal.any` (`abort-signal-any`), a numeric status literal (`http-status-literal`).
 - `BrowserAPIPatterns.TABLE` (`browser-api-patterns.ts`): `matchMedia`, window size, `ResizeObserver`, `IntersectionObserver`, online status, document visibility, before-unload, clipboard write, `confirm`.
 
-Other house rules that enforce a row above: `@venizia/prefer-execution-sleep`, `@venizia/prefer-tnullable`, `@venizia/prefer-http-method`, `@venizia/no-new-error`, `no-restricted-properties` (`crypto.randomUUID`). Rows above with no lint yet: `setTimeout` + `Promise.race`, `parseInt`, raw `fetch`, `AbortSignal.any`, numeric status literals, `X | Promise<X>`.
+Other house rules that enforce a row above: `@venizia/prefer-execution-sleep`, `@venizia/prefer-tnullable`, `@venizia/prefer-shared-value-types` (`X | Promise<X>`), `@venizia/prefer-http-method`, `@venizia/no-new-error`, `no-restricted-properties` (`crypto.randomUUID`).

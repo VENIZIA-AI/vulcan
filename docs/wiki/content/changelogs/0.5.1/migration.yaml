@@ -92,14 +92,13 @@ bun-1-5-0:
       - 'Pin the earlier `@venizia/vulcan` packages; they run on Bun 1.4.4 or newer. Read `TLS_FLOOR.NUMBER` (772) again where you used it.'
   data: 'None.'
 
-bun-formatter-root:
+quantities-transport-limits:
   symbols:
-    - BunFormatter
+    - TransportLimits
   upgrade:
     steps:
-      - 'Find each call: `rg -n "BunFormatter.format" .`. Add `root`, the folder that holds `.configs/formatters/fmt.toml`, to each: `BunFormatter.format({ text, file, root })`.'
-      - "A call that left `root` out ran `bun fmt` in the process folder with Bun's own settings; with `root` it runs there and reads the project's `fmt.toml`, so the text can come back formatted differently. Run your own `bun fmt --check` once."
+      - 'The step of `quantities` that says the limits of `TransportLimits` are `{ value, unit }` objects named `TIMEOUT`, `TIMEOUT_MIN`, `TIMEOUT_MAX`, `ROTATE` and `ROTATE_MIN` is wrong: `@venizia/vulcan/ingest` exports no such constants. `TIMEOUT_MS`, `TIMEOUT_MS_MIN`, `TIMEOUT_MS_MAX` and `ROTATE_MS` are gone with no replacement: write your own value where you used one, for example `{ value: 10, unit: DurationUnits.SECOND }`.'
   downgrade:
     steps:
-      - 'Pin the earlier `@venizia/vulcan-okf`. It takes `root` too, so the calls need no change.'
+      - 'Pin the earlier `@venizia/vulcan`; it still exports the four constants.'
   data: 'None.'
