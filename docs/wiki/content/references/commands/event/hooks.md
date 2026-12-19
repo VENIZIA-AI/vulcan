@@ -156,7 +156,7 @@ Not asked about:
 
 - any other command (`gh pr merge`, `git push` and every read are never held by this rule)
 - a commit that goes to another repository, judged by the repository it goes to, as git picks it: the folder the commit runs in (after `cd`, in a subshell or a pipe), moved by each `-C`, or the folder of `--git-dir`; only options before `commit` count, and `--work-tree` does not choose the repository. A commit in a folder of this project's repository is judged like a plain `git commit`; one in a nested repository, in another repository, or in a folder the line does not show (a variable, `~`, `-`) is not asked about
-- a `gh` or `glab` pull request line with `-R` or `--repo`, because the branch and the rule here are not that repository's
+- a `gh` or `glab` pull request line with `-R` or `--repo`, or one that follows a `cd`, because the branch and the rule here are not that repository's
 - a `git commit --amend`, which adds no new work
 - a commit that concludes a merge (`MERGE_HEAD` exists)
 - a session whose name is not known, and a project with no `project.key` ([event add](/references/commands/event/commands#vulcan-event-add) says why: it cannot make a flow, so the rule asks for nothing it could not give)
