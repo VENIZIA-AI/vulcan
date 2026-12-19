@@ -150,6 +150,7 @@ describe('EventInput maps the events of omp 19.0.1 onto the Claude record', () =
 
     expect(parsed).toEqual({
       actor: ACTOR,
+      source: 'omp-hook',
       root: '/work/project',
       input: WireRecord.of({
         hookEventName: 'SessionStart',
@@ -492,6 +493,7 @@ describe('EventInput maps omp tool_call records before a write or an edit', () =
 
       expect(parsed).toEqual({
         actor: ACTOR,
+        source: 'omp-hook',
         root: '/work/project',
         input: WireRecord.of({
           hookEventName: 'PreToolUse',

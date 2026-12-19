@@ -43,6 +43,7 @@ export interface IFlowView {
   context?: string;
   next?: string;
   steps: IFlowStep[];
+  checks: IFlowStep[];
   position?: number;
   links: string[];
   events: IFlowEventLine[];
@@ -199,6 +200,9 @@ export class FlowShow {
     const steps = view.steps.map((step) => {
       return `  [${step.isDone ? 'x' : ' '}] ${step.n ?? '-'} ${step.text}`;
     });
+    const checks = view.checks.map((check) => {
+      return `  [${check.isDone ? 'x' : ' '}] ${check.n ?? '-'} ${check.text}`;
+    });
     const lines = view.events.map((event) => {
       return `  ${event.at} ${event.type.padEnd(8)} ${event.actor} ${event.summary}`;
     });
@@ -207,6 +211,7 @@ export class FlowShow {
       `${view.id}  ${view.title}`,
       ...fields,
       ...(steps.length === 0 ? [] : ['steps:', ...steps]),
+      ...(checks.length === 0 ? [] : ['checks:', ...checks]),
       ...(view.links.length === 0 ? [] : [`links: ${view.links.join(', ')}`]),
       ...(lines.length === 0 ? [] : [`last ${lines.length} events:`, ...lines]),
     ].join('\n')}\n`;
@@ -238,6 +243,13 @@ export class FlowShow {
           text: step.text,
           isDone: step.done,
           ...(step.n === undefined ? {} : { n: step.n }),
+        };
+      }),
+      checks: (flow.checks ?? []).map((check) => {
+        return {
+          text: check.text,
+          isDone: check.done,
+          ...(check.n === undefined ? {} : { n: check.n }),
         };
       }),
       ...(flow.place === undefined ? {} : { position: flow.place + 1 }),

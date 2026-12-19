@@ -1,4 +1,5 @@
 import { ClaudeHookEvents, EventConstants, EventTypes } from '../events/common/index.ts';
+import type { TEventSource } from '../events/common/index.ts';
 import { EventActor } from '../events/actor.ts';
 import { EventHook } from '../events/hook.ts';
 import { RecordValue } from '../common/record.ts';
@@ -20,6 +21,8 @@ export class RulesBeforeEdit {
     /** Who is writing, as `EventActor.resolve` reads it; the process environment when not given. */
     env?: Record<string, string | undefined>;
     now?: number;
+    /** The hook that asked: Claude Code when not given. */
+    source?: TEventSource;
   }): Record<string, unknown> | undefined {
     const { input } = opts;
 
@@ -62,6 +65,7 @@ export class RulesBeforeEdit {
       session,
       env: opts.env ?? process.env,
       now: opts.now,
+      source: opts.source,
     });
 
     return {
@@ -79,6 +83,7 @@ export class RulesBeforeEdit {
     session: string;
     env: Record<string, string | undefined>;
     now: number | undefined;
+    source: TEventSource | undefined;
   }): void {
     const actor = EventActor.resolve({ sessionId: opts.session, env: opts.env });
 
@@ -93,6 +98,7 @@ export class RulesBeforeEdit {
         summary: opts.kind,
         actor,
         ...(opts.now === undefined ? {} : { now: opts.now }),
+        ...(opts.source === undefined ? {} : { source: opts.source }),
       });
     } catch (error) {
       process.stderr.write(

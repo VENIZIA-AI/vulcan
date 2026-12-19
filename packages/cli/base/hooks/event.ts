@@ -116,6 +116,7 @@ try {
     ...(activity === undefined ? {} : { activity }),
     ...(isHeadMoved === undefined ? {} : { isHeadMoved }),
     ...(lookup === undefined ? {} : { lookup }),
+    ...(parsed.source === undefined ? {} : { source: parsed.source }),
   });
 
   // A subagent that stopped: its tokens go to the log, on the flow of its branch, else its parent session's. A meter that fails is its own note
