@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ProjectLayout, VULCAN_VERSION } from '../../common/index.ts';
 import { createFakeCommand } from '../helpers/fake-command.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -12,6 +13,9 @@ const STYLED_PACKAGE =
 
 /** Tests never run a real install. */
 const NO_INSTALL = { VULCAN_NO_INSTALL: '1' };
+
+/** What init asks `bun add` for here: the tag follows the version of this CLI. */
+const STYLE_SPEC = ProjectLayout.styleSpecOf({ version: VULCAN_VERSION });
 
 const SCAFFOLD = [
   'AGENTS.md',
@@ -283,14 +287,14 @@ describe('vulcan project init', () => {
     const root = createProject({ files: { 'package.json': '{ "name": "demo" }' } });
     const result = runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
 
-    expect(result.stderr).toContain('skipped  bun add -d --exact @venizia/dev-configs');
+    expect(result.stderr).toContain(`skipped  bun add -d --exact ${STYLE_SPEC}`);
     expect(readFileSync(join(root, 'package.json'), 'utf8')).toBe('{ "name": "demo" }');
   });
 
   test('the packages to install are listed before the install runs', () => {
     const root = createProject({ files: { 'package.json': '{ "name": "demo" }' } });
     const { stderr } = runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
-    const listed = stderr.indexOf('installing @venizia/dev-configs\n');
+    const listed = stderr.indexOf(`installing ${STYLE_SPEC}\n`);
 
     expect(listed).toBeGreaterThan(-1);
     expect(listed).toBeLessThan(stderr.indexOf('skipped  bun add'));
@@ -306,7 +310,7 @@ describe('vulcan project init', () => {
 
     expect(result.code).toBe(1);
     expect(result.stderr).toContain(
-      "vulcan project init: 'bun add -d --exact @venizia/dev-configs' failed - run it yourself",
+      `vulcan project init: 'bun add -d --exact ${STYLE_SPEC}' failed - run it yourself`,
     );
     expect(result.stderr).toContain('left to do:');
     expect(existsSync(join(root, 'AGENTS.md'))).toBe(true);
@@ -342,7 +346,7 @@ describe('vulcan project init', () => {
     const result = runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
 
     expect(result.stderr).toContain(
-      'skipped  bun add -d --exact @venizia/dev-configs (VULCAN_NO_INSTALL)',
+      `skipped  bun add -d --exact ${STYLE_SPEC} (VULCAN_NO_INSTALL)`,
     );
   });
 

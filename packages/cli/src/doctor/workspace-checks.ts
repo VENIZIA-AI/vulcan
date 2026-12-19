@@ -1,7 +1,7 @@
 import { StderrLogger } from '@venizia/vulcan-okf';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { ProjectFileReader, ProjectLayout, TextValue } from '../common/index.ts';
+import { ProjectFileReader, ProjectLayout, TextValue, VULCAN_VERSION } from '../common/index.ts';
 import { LayoutKeys, LayoutFolder } from '../common/layout-folder.ts';
 import { ProjectScaffold } from '../init/index.ts';
 import { ProjectPackages, WorkspacePackages, pathKeyOf } from '../config/index.ts';
@@ -275,7 +275,7 @@ export class WorkspaceChecks {
           Violations.createViolation({
             check: DoctorChecks.STYLE,
             file: join(owner, 'package.json'),
-            message: `add ${ProjectLayout.STYLE_PACKAGE} as a devDependency - here, or at the root`,
+            message: `add ${ProjectLayout.styleSpecOf({ version: VULCAN_VERSION })} as a devDependency - here, or at the root`,
           }),
         );
       }
@@ -300,7 +300,7 @@ export class WorkspaceChecks {
         Violations.createViolation({
           check: DoctorChecks.STYLE,
           file: 'package.json',
-          message: `add ${ProjectLayout.STYLE_PACKAGE} as a devDependency`,
+          message: `add ${ProjectLayout.styleSpecOf({ version: VULCAN_VERSION })} as a devDependency`,
         }),
       );
     }

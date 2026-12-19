@@ -1,7 +1,12 @@
 import { Glob } from 'bun';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
-import { BASE_DIRECTORY, ProjectFileReader, ProjectLayout } from '../common/index.ts';
+import {
+  BASE_DIRECTORY,
+  ProjectFileReader,
+  ProjectLayout,
+  VULCAN_VERSION,
+} from '../common/index.ts';
 import { ConfigConstants, ConfigLoader, WorkspaceGlobs } from '../config/index.ts';
 import { InitConstants, InitStatuses } from './common/index.ts';
 import { Bunfig } from '../create/bunfig.ts';
@@ -249,9 +254,10 @@ export class ProjectScaffold {
     const manifest = readManifest({ root });
     const declared = { ...manifest?.dependencies, ...manifest?.devDependencies };
     const scripts = ProjectScaffold.missingScripts({ declared: manifest?.scripts, isWorkspaces });
-    const install = [ProjectLayout.STYLE_PACKAGE].filter((packageName) => {
-      return !(packageName in declared);
-    });
+    const install =
+      ProjectLayout.STYLE_PACKAGE in declared
+        ? []
+        : [ProjectLayout.styleSpecOf({ version: VULCAN_VERSION })];
     const todo = [
       `describe the project in ${ConfigConstants.DEFAULT_KNOWLEDGE_BUNDLE}/index.md, then delete the ${ProjectLayout.SCAFFOLD_MARKER} line`,
       ...(hasEnvRule

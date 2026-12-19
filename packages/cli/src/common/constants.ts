@@ -62,6 +62,17 @@ export class ProjectLayout {
   /** `-include`: a fresh clone runs `make install` before node_modules exists. */
   static readonly MAKE_INCLUDE_LINE = '-include node_modules/@venizia/vulcan/base/make/vulcan.mk';
   static readonly STYLE_PACKAGE = '@venizia/dev-configs';
+
+  /**
+   * What `bun add` is given for the style package: a prerelease CLI (a `-` in its version) asks for `@next`, because the bare name is the
+   * stable line, which lacks the files a prerelease scaffold names (`linters/base/oxlint.config.ts` in `lint.toml`).
+   */
+  static styleSpecOf(opts: { version: string }): string {
+    return opts.version.includes('-')
+      ? `${ProjectLayout.STYLE_PACKAGE}@next`
+      : ProjectLayout.STYLE_PACKAGE;
+  }
+
   /** The one list of secret files, for `.gitignore` and for `.dockerignore`: the `.env` files stay out of git and out of every image, the example stays in. */
   static readonly SECRET_PATTERNS = ['**/.env', '**/.env.*', '!**/.env.example'];
   /**
