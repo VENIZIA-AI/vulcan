@@ -24,7 +24,7 @@ Each item in `privateValues.acknowledged`:
 | `path` | `string` | required | Relative glob without `..` |
 | `types` | `string[]` | all kinds | Subset of private value kinds; at least 1 entry |
 | `reason` | `string` | required | Trimmed explanation, at least 1 character |
-| `standing` | `boolean` | `undefined` | Skip unmatched warnings and summary counts |
+| `standing` | `boolean` | `undefined` | When `true`, skips unmatched-entry warnings and does not start the summary scan on its own |
 
 - Allowed `types`: `private-key`, `token`, `url-credentials`, `ipv4`, `machine-path`.
 - Acknowledged files appear in one summary line, never dropped silently.
@@ -39,8 +39,8 @@ Each item in `privateValues.acknowledged`:
 | --- | --- | --- | --- |
 | `maxLines` | `number` | `600` | Positive integer; triggers `long-file` (tests excluded) |
 | `minSubfolders` | `number` | `3` | Positive integer; triggers `mixed-folder` |
-| `pluralAllow` | `string[]` | `[]` | Non-empty role words skipped by `plural-suffix` |
-| `generated` | `string[]` | `[]` | Non-empty relative globs skipped by `long-file` |
+| `pluralAllow` | `string[]` | `[]` | Role words skipped by `plural-suffix` (each entry non-empty; array may be empty) |
+| `generated` | `string[]` | `[]` | Globs skipped by `long-file` (each entry non-empty; array may be empty; relativeness is not validated) |
 
 Files whose header says generated or do not edit are also skipped by `long-file`.
 

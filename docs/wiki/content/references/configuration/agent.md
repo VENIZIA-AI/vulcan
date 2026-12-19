@@ -54,7 +54,7 @@ Keep `.agents/guard` as a separate folder rather than a root dependency so it do
 Add `bun install --cwd .agents/guard --frozen-lockfile` to your `prepare` script; the shipped `prepare` script does not install it.
 
 The pinned release must include `base/hooks/guard.ts` and recognize `agent.hooksFolder`.
-When the pin is missing `guard.ts` or is not installed yet, `vulcan project sync` warns and `vulcan project doctor` reports `guards-pin`.
+When the pin is installed without `guard.ts` — or is not installed yet while `.claude/settings.json` still holds the `guard.ts` entry — `vulcan project doctor` reports `guards-pin` (an absent pin is otherwise silent in doctor; see [`guards-pin`](/references/commands/doctor/runtime-checks#guards-pin)).
 When `guard.ts` is missing after sync, the guard denies every call except repair commands:
 
 - `bun install` (or `bun i`)
@@ -275,14 +275,14 @@ The profile adjusts style and defaults only; it cannot alter the project's shape
 | `enforce` | `string` | unset | `off`, `advise`, or `block`; only applies when stricter |
 | `labels` | `Record<string, LabelSet>` | `{}` | Label sets keyed by language code |
 
-Labels and forms of address must be one line of at most 80 characters with no backtick, pipe, or quote.
+Labels and forms of address must be one line of at most 80 characters with no backtick, pipe, or double quote.
 The file also holds machine-local overrides (no team default changes when edited):
 
 - `agent.list`: this machine's coding agents.
 - `board.page.agents`: roster override for this checkout.
 - `board.events.transports`: machine-local transport settings keyed by transport name.
 - `board.serve.autoStart`: auto-start board server at session start on this machine.
-- `common.local.tmp`: replaces `common.local.tmp` from the project config.
+- `common.local.tmp`: replaces the project config's `common.local.tmp`.
 
 Removed keys refused in `profile.json`: `agents`, `events`, `local`, `board.agents`, `board.events.dir`, and `shortReplyWords`.
 

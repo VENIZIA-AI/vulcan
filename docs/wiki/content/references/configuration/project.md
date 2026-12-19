@@ -69,12 +69,12 @@ The `layout` object records the folders that hold your apps.
 | `shared` | `string` or `string[]` | unset | Folder or folders for code shared between apps |
 | `other` | `string` or `string[]` | unset | Folders the layout does not manage (docs, third-party code, tests) |
 
-Each value is a folder path or list of paths. The object is strict, so unknown keys fail validation.
+Each value is a folder path or a non-empty list of paths. The object is strict, so unknown keys fail validation.
 Every folder path follows one rule across both the schema and `vulcan package add`:
 
 - 1 to 4 segments joined by `/`, each matching `/^[a-z0-9][a-z0-9-]*$/` (for example `frontends/apps`).
 - No `..`, no `.`, no leading or trailing `/`, no backslash, no empty segment, and no `node_modules`.
-- Unique across all four keys, with no folder nested inside another (`frontends` and `frontends/apps` cannot both appear).
+- Unique within each key and across all four keys, with no folder nested inside another (`frontends` and `frontends/apps` cannot both appear). Overlap checks run only on folders that pass the segment rules above.
 
 A package inside `other` passes [`doctor`](/references/commands/doctor/project-checks#apps) and is never targeted by `vulcan package add`.
 A package outside every listed folder is still reported.
@@ -103,7 +103,7 @@ Each preset is recorded once regardless of how many apps it creates.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `spec` | `string` | required | Exact value passed to `--preset` (name, scoped spec, or relative `file:` path) |
+| `spec` | `string` | required | Exact value passed to `--preset` (non-empty; format and uniqueness are not enforced by the schema) |
 | `side` | `'backend'` or `'frontend'` | required | Side of the preset's app kind |
 | `summary` | `string` | required | One-sentence summary of the app kind |
 | `lib` | `string` | unset | Summary of the lib kind, when the preset supports libraries |

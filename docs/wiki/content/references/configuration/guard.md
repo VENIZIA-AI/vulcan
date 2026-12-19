@@ -21,7 +21,7 @@ Return to the [Configuration overview](/references/configuration/) for loading r
 | `runners.allow` | `string[]` | `[]` | Unscoped package names allowed for runner commands |
 | `antigravity.runWorkflow` | `{ use: boolean }` | `{ use: false }` | Allows Antigravity's `run_workflow` tool when `true` |
 
-`writes.trustedScripts` was removed because `guard-writes` no longer reads scripts; delete the key if a config still sets it.
+`writes.trustedScripts` is refused; delete it if a config still sets it.
 
 `vulcan project sync` writes these settings into `.agents/local/vulcan.manifest.json`, which the hooks read at runtime.
 Run `vulcan project sync` after any change.
@@ -59,7 +59,7 @@ Protected policy files are always denied even if matched by `toolOwnedPaths`.
 Controls how `guard-outside` handles writes outside the project root (`V-B01-001`).
 
 - `ask` prompts the owner.
-- `deny` refuses the write and suggests `.agents/tmp/`.
+- `deny` refuses the write and suggests the project tmp folder (`<tmp>/<task>/`, where `<tmp>` is `common.local.tmp` from `.agents/local/profile.json`, else the manifest's `tmp` entry rendered from config, else `.agents/tmp`), plus `.agents/local/worktrees/` for worktrees and `.agents/local/clones/` for clones.
 - Unparseable shell lines (such as a variable target that cannot be resolved) are denied in both modes, never asked.
   Literal same-line assignments (`S=dir; ... > $S/a`, `export X=dir`, `for i in 1 2`) are resolved first.
 - Set `deny` when running an agent in auto mode, because asks can be approved without human review.
@@ -90,15 +90,15 @@ Extra project commands that `guard-writes` asks about alongside its built-in tab
 | `pattern` | `string` | required | JavaScript regex, 1 to 500 chars; invalid regex fails config |
 | `ignoreCase` | `boolean` | `false` | Match `pattern` case-insensitively when `true` |
 
-The legacy rule IDs `V-W-02` (maps to `V-W01-001`) and `V-W-03` (maps to `V-W01-002`) are still accepted.
+The legacy rule IDs `V-W-02` (maps to `V-W01-001`) and `V-W-03` (maps to `V-W01-002`) are accepted until `0.6.0`.
 
 ### guard.runners.allow
 
-Unscoped package names that `bunx`, `bun x`, `npx`, `pnpx`, and `pnpm dlx` may run in this project, such as `shadcn`.
+Unscoped package names that package runners (`bunx`, `bun x`, `bun create`, `bun add -g`, `npx`, `npm exec`, `npm x`, `npm init`, `npm create`, `pnpx`, `pnpm dlx`, `pnpm create`, `yarn dlx`, `yarn create`, also behind `corepack`) may run in this project, such as `shadcn`.
 
 - Names use lowercase letters, digits, `.`, `_`, and `-` (or `@scope/name`, though scoped packages need no entry).
 - A version or tag suffix (`shadcn@latest`) is allowed; package aliasing (`shadcn@npm:ardor`) is refused.
-- Unlisted unscoped packages are refused by `vulcan check runners` and by `guard-git` (`V-S01-002`).
+- Unlisted unscoped packages (and scoped packages with disallowed version specs such as `npm:` or `github:` aliases) are refused by `vulcan check runners` and by the runner guard (`RunnerGuard`, run in the `git` guard stage under `V-S01-002`). Any scoped package `@scope/name` with a plain version or tag passes.
 
 ### guard.antigravity.runWorkflow
 

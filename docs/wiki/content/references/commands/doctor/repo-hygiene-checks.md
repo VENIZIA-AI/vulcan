@@ -20,16 +20,19 @@ Without it, `bun fmt` applies Bun defaults (width 80, double quotes) and rewrite
   warning [format] package.json: defines a "fmt" script without --no-script: bun fmt runs it instead of formatting - make it "bun --config=.configs/formatters/fmt.toml fmt --no-script", or rename it (the standard names are lint, lint:fix and fmt)
 ```
 
-Doctor checks the root, `packages/*`, and every configured package path for:
+At the repository root only, doctor checks:
 
 - Missing `.configs/formatters/fmt.toml` or missing `[fmt]` table (`warning [format]`).
 - Missing `flavor = "oxfmt"` in `[fmt]` (`warning [format]`). Without it, `bun fmt` falls back to its default style when `oxfmt` is not installed.
+- A root `bunfig.toml` still containing `[fmt]` beside `.configs/formatters/fmt.toml` (`warning [format]`). Delete the duplicate table.
+- A `[fmt]` table in root `bunfig.toml` without `.configs/formatters/fmt.toml` emits `info [format]`, naming `.configs/formatters/fmt.toml`.
+
+Across the root, `packages/*`, and every non-retired configured package path, doctor checks:
+
 - A `fmt` script without `--no-script`, or a folder with `fmt.toml` whose `fmt` script lacks `--config=.configs/formatters/fmt.toml` and `--no-script` (`warning [format]`). The standard script is `bun --config=.configs/formatters/fmt.toml fmt --no-script`.
 - Unused `oxfmt.config.(mts|ts|mjs|js|cjs)` files under `.configs/formatters/` (`warning [format]`). Delete them.
 - Autoloaded `.oxfmtrc.json`, `.oxfmtrc.jsonc`, and `oxfmt.config.ts` in the root or a package folder (`warning [format]`). `bun fmt` loads these automatically and they override `[fmt]`.
 - A package `bunfig.toml` containing its own `[fmt]` table (`warning [format]`). The root configuration is the single source of truth.
-- A root `bunfig.toml` still containing `[fmt]` beside `.configs/formatters/fmt.toml` (`warning [format]`). Delete the duplicate table.
-- A `[fmt]` table in root `bunfig.toml` without `.configs/formatters/fmt.toml` emits `info [format]`, naming `.configs/formatters/fmt.toml`.
 
 ```text
   warning [format] .configs/formatters/fmt.toml: [fmt] has no flavor = "oxfmt" - without it bun fmt uses its default style when oxfmt is not a dependency, and the output changes
@@ -101,10 +104,11 @@ export default {
 | `path` | required | Glob relative to the repository root |
 | `types` | all types | Optional subset of `private-key`, `token`, `url-credentials`, `ipv4`, `machine-path` |
 | `reason` | required | Explanation for keeping the values |
-| `standing` | `false` | When `true`, skips unmatched-entry warnings and excludes the entry from the ack scan and note count |
+| `standing` | `undefined` | Skips unmatched-entry warnings; see note below and [`check.doctor`](/references/configuration/check#check-doctor) |
 
 Doctor prints the acknowledged file count as a single `info [private-values]` note.
 Any acknowledgment entry with `standing` not set to `true` that matches no value emits a warning so stale entries do not quietly mask future files.
+The acknowledged-file scan is skipped only when every entry has `standing: true`; otherwise standing entries still suppress findings and count in the note.
 
 ### file-layout
 
@@ -135,7 +139,7 @@ Built-in non-plural role words: `access`, `alias`, `analysis`, `canvas`, `class`
 Baseline file `.configs/vulcan/layout/baseline.json`:
 
 - Accepted findings appear as one `info [file-layout]` note.
-- Stale baseline entries appear as one `info [file-layout]` note (`1 baseline entry matches` or `N baseline entries match nothing any more: run \`bun node_modules/.bin/vulcan check layout --prune-baseline\``).
+- Stale baseline entries appear as one `info [file-layout]` note (`` 1 baseline entry matches nothing any more: run `bun node_modules/.bin/vulcan check layout --prune-baseline` `` or `` N baseline entries match nothing any more: run `bun node_modules/.bin/vulcan check layout --prune-baseline` ``).
 - If the old file `.configs/layout-baseline.json` exists, doctor stops the check with a warning: `.configs/layout-baseline.json is not read: the baseline is .configs/vulcan/layout/baseline.json. Move it: mkdir -p .configs/vulcan/layout && mv .configs/layout-baseline.json .configs/vulcan/layout/baseline.json`.
 - A git listing failure or invalid baseline JSON emits one warning explaining why.
 

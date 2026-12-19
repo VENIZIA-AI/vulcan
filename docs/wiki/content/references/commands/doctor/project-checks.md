@@ -30,7 +30,7 @@ Other failure cases:
 ### layout
 
 Error.
-Triggers when required project files are missing, rule files are gitignored, `AGENTS.md` references `base/rules.md`, or the legacy single-file `.agents/rules.md` exists without a rules folder.
+Triggers when required project files are missing, rule files are gitignored, `AGENTS.md` references `base/rules.md`, or the legacy single-file `.agents/rules.md` exists.
 
 ```text
 $ bun node_modules/.bin/vulcan project doctor
@@ -40,8 +40,8 @@ vulcan project doctor: 1 violation(s)
 
 Checked conditions:
 
-- Required paths: `AGENTS.md`, `.agents/rules/`, and the configured knowledge bundle root.
-- Legacy file: `.agents/rules.md` without `.agents/rules/` fails. Run `bun node_modules/.bin/vulcan config codemod rules-tree --write`.
+- Required paths: `AGENTS.md`, `.agents/rules/` (required only when neither `.agents/rules/` nor legacy `.agents/rules.md` exists; `.agents/rules.md` still fails the legacy-file check below), and the configured knowledge bundle root.
+- Legacy file: `.agents/rules.md` fails whenever it exists (even alongside `.agents/rules/`). Run `bun node_modules/.bin/vulcan config codemod rules-tree --write`.
 - Gitignored rule files: any file under `.agents/rules/` matched by `.gitignore` fails. The message suggests adding `!/<path-prefix>/` (for example, a `build/` ignore rule catches the `build` rule group).
 - Stale `AGENTS.md` reference: if `AGENTS.md` contains `base/rules.md`, doctor fails and tells you to point it at `node_modules/@venizia/vulcan/base/rules/` (using the `rules-tree` codemod for table rows and `project sync` for generated blocks).
 
@@ -97,12 +97,13 @@ Skill linting checks `.agents/skills/` entries and reports missing or broken `SK
 | Description length | 1 to 1024 characters with no XML tags | Update `description` in frontmatter |
 | Body line limit | `SKILL.md` body under 500 lines | Move detail into reference files |
 | Contents list | Markdown files over 100 lines need a list in lines 1 to 30 | Add a contents list in the first 30 lines |
-| Reference depth | Reference markdown files link only from `SKILL.md` | Link every reference directly from `SKILL.md` |
+| Reference depth | Non-`SKILL.md` files must not link other `.md` files in the same skill | Link every reference directly from `SKILL.md` |
 | Flat layout | Skills live directly under `.agents/skills/<name>` | Move nested skill directories up one level |
-| Script requirements | Skills with scripts need a requirements section | Add `## Requirements` (regex also accepts `## Prerequisites`) |
+| Script requirements | Skills with scripts need a requirements section | Add `## Requirements` (or `## Prerequisites`) |
 
 The contents-list check accepts `**Contents**`, `## Contents`, `### Contents`, or an okf generated-contents comment.
-The script requirements message names `## Requirements` only, though the underlying matcher also accepts `## Prerequisites`.
+The script requirements message names `## Requirements` only, though `## Prerequisites` is also accepted.
+The reference-depth message prints `links <target> - link every reference from SKILL.md, one level deep`.
 
 ```text
 $ bun node_modules/.bin/vulcan project doctor
@@ -149,7 +150,7 @@ Triggers when `.agents/local/vulcan.manifest.json`, `.agents/atlas.manifest.json
 The temporary copy `.agents/vulcan.manifest.json` exists for older atlas readers that read a source manifest only at that path.
 Run `vulcan project sync` and commit it alongside `.agents/atlas.manifest.json`.
 
-- Non-publishing repo (no `knowledge.atlas.index.keys` and no tracked descriptor): checks only the local manifest. An untracked descriptor left by an earlier sync fails until `vulcan project sync` deletes it.
+- Non-publishing repo (no `knowledge.atlas.index.keys` and no tracked descriptor): checks only the local manifest. An untracked `.agents/atlas.manifest.json` or `.agents/vulcan.manifest.json` left by an earlier sync fails with `left from an earlier sync: a repository that publishes no package has no descriptor - run 'bun node_modules/.bin/vulcan project sync', which deletes it`.
 - Tracked descriptor: makes the repository a source and checks the committed files without asking to untrack them.
 - Git status unavailable (not a repo or broken index): treats the descriptor as tracked.
 
@@ -163,6 +164,7 @@ Missing file messages:
 
 - Committed file: `missing - run 'bun node_modules/.bin/vulcan project sync' and commit it`.
 - Local manifest: `missing - run 'bun node_modules/.bin/vulcan project sync'`.
+- Temporary copy (`.agents/vulcan.manifest.json`, `CREATED`/`REPLACED` only): appends ` (a temporary copy of the descriptor for atlas of 0.5.0-6 and before, removed in a later release)`.
 
 ### changelog-folders
 
@@ -176,7 +178,7 @@ The check is skipped when:
 - `node_modules/@venizia/vulcan/package.json` has no string `version`;
 - `@venizia/vulcan` resolves inside the repository outside `node_modules` (a local workspace link).
 
-Version comparison is prerelease-aware (`Bun.semver.order(installed, '0.4.10-16') >= 0`).
+Version comparison is prerelease-aware; the check fails when `Bun.semver.order(installed, '0.4.10-16') < 0`.
 
 ```text
   [changelog-folders] changelogs: holds version folders, but the installed @venizia/vulcan is 0.4.9: its atlas ignores them. Install 0.4.10-16 or later

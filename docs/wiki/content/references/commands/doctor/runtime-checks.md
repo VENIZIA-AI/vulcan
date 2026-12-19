@@ -97,6 +97,13 @@ Doctor expects:
 
 To serve another project's knowledge, add it under `knowledge.atlas.sources` in `.configs/vulcan.config.mts` and keep `--root .`.
 
+Other `.mcp.json` warnings emitted by `mcp`:
+
+- Invalid JSON: `not valid JSON - it must hold <expected entry> under mcpServers`.
+- Missing `atlas` server: `no server named atlas (found: <names|none>): a differently named server is not enabled automatically - use <expected entry>`.
+- Previous `x atlas` args: ``the atlas entry is out of date: it starts the server with the old `x atlas` form, which is `atlas` now (the old name still works in this release) - run 'bun node_modules/.bin/vulcan project sync' to rewrite it as <expected entry>``.
+- Legacy `bunx` args: `the atlas entry is out of date: it starts the server through bunx, which can run a copy it cached when the bin is not linked there - run 'bun node_modules/.bin/vulcan project sync' to rewrite it as <expected entry>`.
+
 ### local
 
 Error, warning, and note.
@@ -104,13 +111,13 @@ Seven checks share the `local` name (1 error, 5 warnings, 1 note):
 
 1. **tmp too deep (warning):** when `common.local.tmp` is unset, checks the default `.agents/tmp` path. Chrome and Chromium create `org.chromium.Chromium.XXXXXX/SingletonSocket` under the temp folder. Unix socket paths allow at most 107 characters on Linux (104 on macOS, not counted by this check). Set `common.local.tmp` to a short folder and run `vulcan project sync`, or use a shorter checkout path.
 2. **tmp invalid or still too deep (error):** validates `common.local.tmp`. The reported file is `.agents/local/profile.json` when set in the profile, or the config file when set there. Fails if the folder is or overlaps a layout folder, contains git-tracked files, or still produces a browser socket path over 107 characters.
-3. **layout (warning):** `.agents/local/` must exist with its subfolders, be gitignored, and not contain the old `claude.launch.settings.json` (which `sync` removes).
-4. **leftovers (warning):** warns once for entries that `vulcan project clean` removes:
+3. **layout (warning):** checks `LocalPlan.planWorkspace`: `.agents/local/`, `/.claude/settings.json`, and the configured `tmp` folder are gitignored (when `.gitignore` exists), required non-`onDemand` subfolders (excluding `tmp`) exist under `.agents/local/`, the effective `tmp` folder exists, no legacy `.agents/vulcan.local.json` remains unmigrated, and no old `claude.launch.settings.json` remains (which `sync` removes only when untracked).
+4. **leftovers (warning):** warns once for entries that `vulcan project clean` removes in `STALE`, `MERGED`, `ORPHAN`, or `SHIPPED` state across all clean scopes (`GONE` is excluded):
    - `tmp/` files older than 1 day;
    - non-repository folders under `clones/` older than 14 days (git clones are kept);
-   - worktrees in `STALE`, `MERGED`, `ORPHAN`, or `SHIPPED` state (`GONE` is excluded);
+   - worktrees;
    - release candidates whose version is already tagged;
-   - browser `com.google.Chrome.*` folders older than 1 hour.
+   - browser `com.google.Chrome.*` and `org.chromium.Chromium.*` folders (with optional leading dot) older than 1 hour.
 5. **stray entries (warning):** entries directly under `.agents/local/` that are not part of [the layout](/guides/core-concepts/the-agents-folder), files written by VULCAN, or browser scratch folders. Reports count, total size, and the first ten names. Nothing removes them automatically; move scratch to `tmp/`, kept files to `reports/`, agent state to `agents/<name>/`, and shared scripts to tracked `scripts/`.
 6. **owner reply off in settings (warning):** `.claude/settings.json` or `.claude/settings.local.json` sets `VULCAN_OWNER_REPLY=off` in `env`. Every session loses its owner shape and profile cards. Remove it from `env`.
 7. **owner reply off in shell (note):** `VULCAN_OWNER_REPLY=off` is set in the shell running doctor. Sessions started from that shell lose their owner shape and profile cards. Unset it in an owner shell.
@@ -143,7 +150,7 @@ For `post-commit`, the missing-hook message says `your own commits are not logge
 | `is not installed` | Hook file is missing in this clone | Run `vulcan project sync` |
 | `is out of date` | Old template or missing execute bit | Run `vulcan project sync` |
 | `does not run the commit check` / `commit log` | Custom hook or `core.hooksPath` hook lacks command | Add `bun node_modules/.bin/vulcan check commit "$1"` or event hook |
-| `this project's commit check` / `commit log is not installed: ...` | Shared hook belongs to another project | Keep the owner or remove it and run `vulcan project sync` |
+| `this project's commit check is not installed: ...` / `this project's commit log is not installed: ...` | Shared hook belongs to another project | Keep the owner or remove it and run `vulcan project sync` |
 
 ### events-size
 
@@ -151,13 +158,13 @@ Warning.
 Runs when the event log or a size limit is active and `.agents/local/vulz.db` exists.
 Triggers when any of these holds:
 
-- Live data minus kept rows (flow state, work order, moved IDs) exceeds twice `board.events.maxSize`. Run `vulcan project clean --events --yes` or raise `maxSize`.
-- Kept rows alone exceed `board.events.maxSize`. Raise `maxSize`.
-- `board.events.maxSize` is smaller than an empty database (about 180 KB, `184,320` bytes). Raise `maxSize`.
+- Live data minus kept rows exceeds twice `board.events.maxSize`. Run `vulcan project clean --events --yes` or raise `maxSize`.
+- Kept rows alone (what retention never removes: where each flow is, the work order, moved ids) exceed `board.events.maxSize`. Raise `maxSize`.
+- `board.events.maxSize` is smaller than an empty database (`180.0 KB`, `184,320` bytes) and the event database has live data (`liveBytes > 0`). Raise `maxSize`.
 - The `-wal` log file exceeds 128 MB. Close processes holding the database open so the log checkpoints.
 
 ```text
-  warning [events-size] .configs/vulcan.config.mts: the event database /path/.agents/local/vulz.db holds 121.4 MB, more than twice board.events.maxSize (50MB) - run `vulcan project clean --events --yes` or raise maxSize
+  warning [events-size] .configs/vulcan.config.mts: .agents/local/vulz.db holds 121.4 MB, more than twice board.events.maxSize (50.0 MB): run vulcan project clean --events --yes, or raise maxSize
 ```
 
 ### events-store
@@ -219,7 +226,7 @@ New flows cannot be created without a key (`VULZ-<key>-<number>`), though existi
 ### atlas-source
 
 Warning.
-Reads `.agents/local/cache/atlas/status.json` from the last atlas server run.
+Reads `<cacheBase>/atlas/status.json` (default `.agents/local/cache/atlas/status.json`, or the custom cache base remembered in `.agents/local/atlas-cache-base`) from the last atlas server run.
 Warns when a declared source is `failed`, failed its last refresh (serving an older index), or has been `building` for over ten minutes in a live server.
 
 Not warnings:
@@ -250,7 +257,7 @@ The guarded script to add to `package.json` `scripts`:
 
 Distinct note cases:
 
-- The retired form of the sync command, without `project`: tells you to replace it with the guarded script above.
+- The old `sync` form without `project`: prints ``the install script still uses the old `sync` name (no `project` before it), which still works in this release and goes in the next: set "prepare": "..." in scripts``.
 - `make <target>` reaches no sync recipe: tells you to add `bun node_modules/.bin/vulcan project sync` to one of those recipes and keep the rest of the script.
 - No install script runs sync: tells you to add the guarded `prepare` script.
 

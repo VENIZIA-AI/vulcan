@@ -29,7 +29,7 @@ Return to the [Configuration overview](/references/configuration/) for loading r
 - `venizia` uses bronze (`#8a5a20` light, `#dead6a` dark). `slate` keeps the same neutrals and states with slate (`#3f5266` light, `#9fb4cc` dark).
 - `accentDark` and `accentText` are refused unless `accent` is also set.
 - When `accentDark` is omitted, `accent` is mixed toward white (up to 60%) until contrast passes. On dark grounds, `accent-text` always matches the resolved dark accent.
-- `font`, `mono`, and `radius` (`'4px'`) fall back to global defaults, not per-preset values. The schema describes `font` as applying to the board, the wiki, and the pages (the board renderer was not verified separately).
+- `font`, `mono`, and `radius` (`'4px'`) fall back to class-level global defaults, not per-preset values (the table above already notes this; the schema comments describe them as preset defaults).
 
 ### Tokens and contrast checks
 
@@ -91,7 +91,7 @@ Uses the same rules as a [`project.layout`](/references/configuration/project#pr
 
 `vulcan project sync` creates the folder, adds it to `.gitignore` when outside `.agents/local/`, and writes it to the manifest. The guard, digest, session-start export, `vulcan project clean`, and `vulcan package add` then use it. Export `CLAUDE_CODE_TMPDIR` in your shell to redirect Claude Code's own temp files (see [Agents](/references/agents#temporary-files)).
 
-Browsers create a socket under `tmp`, so deep checkouts should pick a short path. `vulcan project doctor` fails when the path is too deep.
+Browsers create a socket under `tmp`, so deep checkouts should pick a short path. `vulcan project doctor` emits an error when an explicitly set `common.local.tmp` (in the config or `.agents/local/profile.json`) is too deep, and a warning when the default `.agents/tmp` is too deep.
 
 ## common.remove
 

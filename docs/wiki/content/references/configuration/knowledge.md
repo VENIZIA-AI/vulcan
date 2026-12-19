@@ -25,9 +25,9 @@ Return to the [Configuration overview](/references/configuration/) for loading r
 | `datedUntil` | `string` (`YYYY-MM-DD`) | `undefined` | Last allowed date on a dated changelog file |
 | `siteUrl` | `string` | `undefined` | Project wiki URL for `vulcan migrate plan` links |
 
-- `migrationFrom`: with a version (`X.Y.Z`), version folders from that version onward are the changelog and dated files are history. `vulcan check changelog` skips entries earlier than `migrationFrom`.
+- `migrationFrom`: with a version (`X.Y.Z`), all dated files are skipped as history (except `datedUntil` checks) and version folders are checked by `vulcan check changelog`. With a date (`YYYY-MM-DD`), dated entries earlier than `migrationFrom` are skipped (except `datedUntil` checks).
 - `codemodCommand`: requires at least 1 entry. Each entry must match `/^[a-z0-9][a-z0-9._-]*$/i`.
-- `siteUrl`: must use `https://` (`http://` is allowed only on `localhost`). Credentials, query strings, fragments, and control characters are refused, and a trailing `/` is stripped.
+- `siteUrl`: must use `https://` (`http://` is allowed on loopback hosts: `localhost`, `*.localhost`, `127.0.0.1`, and `[::1]`). Credentials, query strings, fragments, whitespace, control characters, soft hyphens, zero-width marks, and bidirectional marks are refused, and trailing `/` characters are stripped.
 
 Example `.configs/vulcan.config.mts`:
 
@@ -74,7 +74,7 @@ Each region binds a generated markdown block to a renderer:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `id` | `string` | required | Unique region identifier |
+| `id` | `string` | required | Region identifier (uniqueness is not enforced; `'contents'` is reserved) |
 | `file` | `string` | required | Target file path relative to repo root |
 | `renderer` | `string` | required | Renderer identifier that generates the block |
 
@@ -84,7 +84,7 @@ Each entry defines a directory axis checked for concept coverage:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `name` | `string` | required | Unique name for the coverage axis |
+| `name` | `string` | required | Name for the coverage axis (uniqueness is not enforced) |
 | `path` | `string` | required | Directory path or pattern to scan |
 | `exclude` | `string[]` | `[]` | Root-relative globs excluded from this axis |
 | `denylist` | `string[]` | `[]` | Directory names excluded from this axis only |
@@ -97,7 +97,7 @@ Each entry defines a directory axis checked for concept coverage:
 
 ### knowledge.okf.brand
 
-When `brand` is all capitals of 2 or more letters (for example `VULCAN`), `okf check --strict` flags its title-case spelling (`Vulcan`). When unset, it derives from the root `package.json` name without scope and `-workspace`, upper-cased, or falls back to the directory name.
+When `brand` is 2 or more ASCII uppercase letters (`/^[A-Z]{2,}$/`, for example `VULCAN`), `okf check --strict` flags its title-case spelling (`Vulcan`) in prose (code spans and blocks are stripped). When unset, it derives from the root `package.json` name (or the root directory name if absent or unnamed), strips any leading `@scope/` and trailing `-workspace`, and upper-cases the result.
 
 Example `.configs/vulcan.config.mts`:
 
@@ -162,7 +162,7 @@ export default {
 
 ### knowledge.atlas.index and prebuilt
 
-`index.keys`, `prebuilt`, and `limits.download` are written to the manifest as `atlas: { index: { keys }, prebuilt, limits: { download } }`, and only when set. Atlas reads `limits.download` from that block.
+`index.keys`, `prebuilt`, and `limits.download` are written to the manifest under `atlas: { index: { keys }, prebuilt, limits: { download } }` only when set — for `prebuilt`, only `prebuilt: false` is written (explicit `true` is omitted, and Atlas allows downloads by default unless `prebuilt === false`). Atlas reads `limits.download` from that block.
 
 An invalid base64 key fails when the config loads. Listing keys lets consumers trust the signed prebuilt index published by CI; replace the list to rotate keys. See [the prebuilt index](/references/atlas/prebuilt-index).
 

@@ -17,7 +17,7 @@ description: Tell VULCAN how you like to work - reply language, how to address y
 
 `reset` with `--yes`:
 
-- It removes your answers from `.agents/local/profile.json` and keeps this machine's valid keys (`agent`, `board`, `common`).
+- It removes your answers from `.agents/local/profile.json` and keeps this machine's valid keys (`agent`, `board`, `common`). Valid legacy keys (`agents`, `events`, `local`, `board.agents`) are mapped to their new paths first and kept there.
 - A key of those that is not valid is dropped and named.
 - The file is deleted only when no key is left.
 - When the file cannot be read as JSON, no key can be kept, and `reset --yes` deletes the whole file.

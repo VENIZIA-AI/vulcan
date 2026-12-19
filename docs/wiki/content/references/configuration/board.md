@@ -21,7 +21,7 @@ Return to the [Configuration overview](/references/configuration/) for loading r
 | `hostname` | `string` | `'vulz-board.venizia.ai.localhost'` | Hostname for `vulcan board serve` |
 | `agents` | `Record<string, Face \| { shape?, lane?, role? }>` | `{}` | Agents listed on the board |
 
-- `logo` cannot start with `/` or contain `..`. The board also refuses a symlink whose target lies outside the project.
+- `logo` must end in `.svg` (case-insensitive), cannot start with `/`, and cannot contain a `..` path segment. The board refuses a symlink whose target lies outside the project, a non-regular file, a file over 100 KiB (`102,400` bytes), or a file that does not match `/<svg[\s>]/i` in its first 2,000 bytes.
 - `hostname` must be lowercase and end in `.localhost`. See [vulcan board show](/references/commands/board).
 - `agents`: each record key must be at least 1 character. `Face` is `'bun' | 'flame' | 'ember' | 'rock' | 'banana'`, and `shape` is a `Face`.
 - `lane` must be at least 1 character and name another listed agent that has no `lane` of its own. It cannot name itself.
@@ -76,14 +76,14 @@ export default {
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `hooks.use` | `boolean` | `false` | Install Claude Code hooks that write the log |
+| `hooks.use` | `boolean` | `false` | Install event-log hooks for Claude Code, Antigravity, and omp |
 | `maxSize` | `{ value, unit }` | `{ value: 50, unit: 'megabyte' }` | Maximum event database size |
 | `maxAge` | `{ value, unit }` | `{ value: 30, unit: 'day' }` | Maximum row age (at least 1 day) |
 | `postCommit.use` | `boolean` | `false` | Install git `post-commit` hook for shell commits |
 
 - `maxSize`: `value` is zero or more; `unit` is `byte`, `kilobyte`, `megabyte`, `gigabyte`, or `terabyte`. Strings such as `'50MB'` are refused.
 - `maxAge`: `unit` is `millisecond`, `second`, `minute`, `hour`, or `day`.
-- `postCommit.use`: requires `hooks.use: true`. See [vulcan event commit-hook](/references/commands/event/commands#vulcan-event-commit-hook).
+- `postCommit.use`: not enforced by the schema, and `vulcan project sync` still installs the hook, but it logs nothing unless `hooks.use` is `true` (synced as `log` in the manifest). See [vulcan event commit-hook](/references/commands/event/commands#vulcan-event-commit-hook).
 
 `vulcan event add` and `vulcan event tail` work regardless of `hooks.use`. The size and age limits apply when `hooks.use` is `true` or when you set either limit.
 
@@ -92,7 +92,7 @@ Past either limit, rows are pruned oldest first:
 - First rows older than `maxAge`.
 - Then oldest rows until the database fits within `maxSize`.
 
-`flow-alias` rows, the newest `queue` row, and the newest `flow` row of each open flow are kept. `vulcan project doctor` warns when the database exceeds twice `maxSize`.
+Every `flow-alias` row, the newest `queue` row per project, and for each flow the `flow` row that states where it is (a closing `done` or `dropped` statement stays forever) plus the newest `flow` row of each open flow are kept. "Newest" is ordered by the timestamp in the row (`ts` then `id`), and aliases are grouped under one flow ID. `vulcan project doctor` warns when live data minus kept rows exceeds twice `maxSize`.
 
 `vulcan project sync` writes the block to the manifest only when `hooks.use` is `true` or a limit is set. The manifest stores `hooks.use` under its own `log` key; `log` is not valid in the config file.
 
