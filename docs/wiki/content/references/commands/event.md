@@ -9,20 +9,20 @@ The agent event log is an append-only record of what the coding agents of a proj
 
 ```text
 $ bun node_modules/.bin/vulcan event add --type commit --summary "fixed the lock age" --ref 28592dd
-0y4k2m9xqa1b2c3d4
+01a28ea0-cf81-739f-9c3e-8fdb1c8b468a
 $ bun node_modules/.bin/vulcan event tail --since 2026-11-03
-2026-11-03T09:30:12.431Z commit        pnt-vulcan-1 VULZ-ACME-12 fixed the lock age
+2026-11-03T09:30:12.431Z commit        pnt-vulcan-1 - fixed the lock age
 ```
 
 | Page | Holds |
 |---|---|
 | This page | The log, the fields of a line, how much is kept, the old day files |
 | [Event commands](/references/commands/event/commands) | `event add`, `flow set`, `event tail`, `event commit-hook`, `event ship`, and how a line finds its flow |
-| [Event hooks](/references/commands/event/hooks) | What the Claude Code hooks log, the prompt line, the Stop hook, token usage, the commit guard, what is never stored |
+| [Event hooks](/references/commands/event/hooks) | What the hooks log, the prompt line, the Stop hook, token usage, the commit guard, what is never stored |
 
 ## Turn the hooks on
 
-`vulcan event` always works. Only the Claude Code hooks need a switch. Add the key to `.configs/vulcan.config.mts`, then run `vulcan project sync`:
+`vulcan event` needs a `project.key` in the config (2 to 8 uppercase letters or digits) and a `vulcan project sync` after it; without one every `event add` fails (see [Event commands](/references/commands/event/commands#vulcan-event-add)). Only the hooks need a switch. Add the key to `.configs/vulcan.config.mts`, then run `vulcan project sync`:
 
 ```ts
 export default {
@@ -32,40 +32,65 @@ export default {
 };
 ```
 
-Without the key nothing is installed and nothing is written by itself. The [config reference](/references/configuration/#board-events) lists every key.
+Without the key nothing is installed and nothing is written by itself. `sync` installs the hooks for Claude Code, and for omp and Antigravity when you chose them. The [config reference](/references/configuration/#board-events) lists every key.
 
 ## The log
 
 One row per event, each row one JSON object, in the SQLite database `.agents/local/vulz.db` (WAL mode). The file is under `.agents/local/`, which git ignores. Older versions wrote one file per day in `.agents/local/events/`; nothing reads or writes those files now, and `vulcan project clean` never removes them (see [Old day files](#old-day-files)).
 
 ```json
-{"id":"0y4k2m9xqa1b2c3d4","ts":"2026-11-03T09:30:12.431Z","flowId":"VULZ-ACME-12","actor":"pnt-vulcan-1","type":"commit","summary":"fixed the lock age","ref":"28592dd","source":"cli"}
+{"id":"01a28ea0-cf81-739f-9c3e-8fdb1c8b468a","ts":"2026-11-03T09:30:12.431Z","project":"ACME","flowId":"VULZ-ACME-12","actor":"pnt-vulcan-1","type":"commit","summary":"fixed the lock age","ref":"28592dd","source":"cli"}
 ```
 
-- `id`: 17 characters; sorts by time and does not repeat across sessions.
-- `ts`: ISO 8601, UTC.
-- `flowId`: `VULZ-<key>-<number>` (or the older `F-<number>`), when the line belongs to a flow; absent otherwise.
-- `actor`: the session that wrote it, as other sessions address it.
-- `session`: only on a `flow`: the id of the session that wrote it.
-- `type`: one of `session-start`, `session-stop`, `msg-sent`, `msg-received`, `needs-owner`, `subagent-start`, `subagent-stop`, `commit`, `pr`, `decision`, `flow`, `queue`, `deploy`, `tool-tick`, `usage`, `rules-shown`, `rules-read`. Only `flow set` writes `queue`. The hooks write `rules-shown` and `rules-read` (see [Event hooks](/references/commands/event/hooks)); `event add` refuses them. The hooks do not write `session-stop` and `tool-tick`; they stay valid so a log that holds them is read.
-- `status`: only on a `decision`: `approve`, `park` or `reject`.
-- `summary`: one line, at most 200 characters. On a `flow` line it is the flow's title.
-- `notification`: only on a `needs-owner` the Claude Code hook wrote: the notification type that raised it (`permission_prompt`, `idle_prompt` or `elicitation_dialog`). A board uses it to tell the harness waiting from a question someone wrote, whatever the `summary` says; anything else is not written and is dropped on read.
-- `why`: only on a `flow`: one line, at most 200 characters, why the flow exists.
-- `context`: only on a `flow`: what the flow is, what is done and what is left, a few sentences on one line, at most 600 characters.
-- `next`: only on a `flow`: the next step and who does it, one line, at most 200 characters.
-- `steps`, `checks`: only on a `flow`: a list of `{ "text": ..., "done": true|false }`, at most 30 items of 200 characters: what is to be done, and what must hold (acceptance). A line that carries steps restates the whole list; a line with none (the field is left out) keeps the list of the newest line before it that has them, so a title-only line never empties it.
-- `used`: only on a `flow`: the highest step or check number given.
-- `apps`: only on a `flow`: the apps or modules it touches, at most 12 names of 40 characters.
-- `due`: only on a `flow`: the day it is due, `YYYY-MM-DD`.
-- `said`: only on a `flow`: the stated state, with who stated it and when. The newest `at` among the flow's lines holds.
-- `removed`: only on a `flow`: the steps and checks this line removed.
-- `order`: only on a `flow` of an earlier release: its place in the work order. It orders the flows until the first `queue` line.
-- `queue`: only on a `queue` line: the flow ids in their work order. The newest one holds.
-- `model`: only on a `session-start` the Claude Code hook wrote: the model of the session.
-- `usage`, `mark`: only on a `usage` line the Claude Code hooks wrote: the tokens (`model`, `input`, `output`, `cacheRead`, `cacheWrite`, and `agent` for a subagent), and where the transcript was read to. See [Token usage](/references/commands/event/hooks#token-usage).
-- `ref`: a commit, a PR, `to:<recipient>` for a message sent or `from:<sender>` for one received; absent when there is none. A recipient that is an address keeps its scheme and the last part of its path (`to:uds:3326301.sock`), never the folders.
-- `source`: `claude-hook` or `cli`.
+| Field | On | Holds |
+|---|---|---|
+| `id` | every line | A UUID (version 7, 36 characters): it sorts by time and does not repeat across sessions |
+| `ts` | every line | ISO 8601, UTC |
+| `project` | every line | The project key (`project.key`) |
+| `flowId` | a line of a flow | `VULZ-<key>-<number>`, or the older `F-<number>`; absent otherwise |
+| `actor` | every line | The session that wrote it, as other sessions address it (at most 80 characters) |
+| `type` | every line | The kind of line, see [the types](#the-types) |
+| `summary` | every line | One line, at most 200 characters; on a `flow` line the title |
+| `ref` | optional | A commit, a PR, or `to:<recipient>`; an address keeps its scheme and the end of its path (`to:uds:3326301.sock`) |
+| `source` | every line | Who wrote it: `claude-hook`, `antigravity-hook`, `omp-hook`, `git-hook`, `cli` or `shipper` |
+| `status` | a `decision` | `approve`, `park` or `reject` |
+| `model` | a `session-start` of a hook | The model of the session |
+| `notification` | a `needs-owner` of an earlier hook | `permission_prompt`, `idle_prompt` or `elicitation_dialog`; a board tells the harness waiting from a question by it |
+| `usage`, `mark` | a `usage` line | The token counts, and where the transcript was read to: [Token usage](/references/commands/event/hooks#token-usage) |
+| `queue` | a `queue` line | The flow ids in their work order; the newest line holds |
+
+A `flow` line has more fields:
+
+| Field | Holds |
+|---|---|
+| `why` | Why the flow exists; one line, at most 200 characters |
+| `context` | What it is, what is done and what is left; one line, at most 600 characters |
+| `next` | The next step and who does it; at most 200 characters |
+| `steps`, `checks` | Lists of `{ "text", "done", "n" }`, at most 30 items of 200 characters each: what is to be done, and what must hold |
+| `used` | The highest step or check number given |
+| `apps` | The apps or modules it touches; at most 12 names of 40 characters |
+| `due` | The day it is due, `YYYY-MM-DD` |
+| `said` | The stated state, with who stated it and when; the newest `at` among the flow's lines holds |
+| `removed` | The steps and checks this line removed |
+| `session` | The id of the session that wrote it |
+| `order` | Only a flow of an earlier release: its place in the work order, until the first `queue` line |
+
+A line that carries `steps` restates the whole list. A line with none keeps the list of the newest line before it that has them, so a title-only line never empties it.
+
+### The types
+
+| Type | Written by |
+|---|---|
+| `session-start`, `subagent-start`, `subagent-stop`, `msg-sent`, `commit`, `pr`, `usage` | The hooks, and `event add` for the first six |
+| `msg-received` | `event add` only: no hook writes it |
+| `needs-owner`, `decision`, `deploy` | `event add` |
+| `flow` | `flow add` and `flow set` |
+| `queue` | `flow set` only |
+| `flow-alias` | The store only, when a flow is given another id |
+| `rules-shown`, `rules-read` | The hooks only; `event add` refuses them (see [Event hooks](/references/commands/event/hooks)) |
+| `session-stop`, `tool-tick` | Nothing now; they stay valid so a log that holds them is read |
+
+`event add` takes fourteen types: all but `queue`, `flow-alias`, `rules-shown` and `rules-read`.
 
 A reader cleans the free text of every line it reads the way the writer does. The fields are `summary`, `why`, `context`, `next` and `ref`. The cleaning is the same three rules:
 

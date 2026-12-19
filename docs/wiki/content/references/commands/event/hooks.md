@@ -1,15 +1,15 @@
 ---
 title: Event hooks
-description: What the Claude Code event hooks log, whose flow a line takes, the prompt line, the Stop reminder, token usage, the commit guard, and what is never stored.
+description: What the event hooks of Claude Code, Antigravity and omp log, whose flow a line takes, the prompt line, the Stop reminder, token usage, the commit guard, and what is never stored.
 ---
 
 # Event hooks
 
-With `board.events.hooks.use` on, `vulcan project sync` installs Claude Code hooks that write lines to the [agent event log](/references/commands/event). They never block the agent: each one exits `0` and prints nothing on stdout. Other agents report through [`vulcan event add`](/references/commands/event/commands).
+With `board.events.hooks.use` on, `vulcan project sync` installs hooks for Claude Code that write lines to the [agent event log](/references/commands/event); omp and Antigravity get a smaller set ([Other agents](#other-agents)). A hook never blocks the agent: it exits `0` and prints nothing on stdout, except the two that add context ([the prompt line](#the-prompt-line) and [the Stop hook](#the-stop-hook)). Any agent can also report through [`vulcan event add`](/references/commands/event/commands).
 
 ## What the Claude Code hooks log
 
-`sync` installs the hooks for `SessionStart`, `SubagentStart`, `SubagentStop`, `Stop`, `UserPromptSubmit`, `PreToolUse` (only the file-edit tools: the rules lookup, which logs nothing) and `PostToolUse` (only the `SendMessage` and `Bash` tools and the file-edit tools `Write`, `Edit`, `MultiEdit` and `NotebookEdit`). The event hook reads the payload and writes the line of its event; on `SubagentStop` it also records the subagent's tokens as `usage` lines. The `Stop` hook records the tokens and may [remind the session](#the-stop-hook). The `UserPromptSubmit` and `SessionStart` hooks add [the prompt line](#the-prompt-line).
+`sync` installs the hooks for `SessionStart`, `SubagentStart`, `SubagentStop`, `Stop`, `UserPromptSubmit`, `PreToolUse` (only the file-edit tools: the rules lookup, which logs one `rules-shown` line) and `PostToolUse` (only the `SendMessage` and `Bash` tools and the file-edit tools `Write`, `Edit`, `MultiEdit` and `NotebookEdit`). The event hook reads the payload and writes the line of its event; on `SubagentStop` it also records the subagent's tokens as `usage` lines. The `Stop` hook records the tokens and may [remind the session](#the-stop-hook). The `UserPromptSubmit` and `SessionStart` hooks add [the prompt line](#the-prompt-line).
 
 | Claude Code event | Logged as | Summary | Read from the payload |
 |---|---|---|---|
@@ -17,6 +17,8 @@ With `board.events.hooks.use` on, `vulcan project sync` installs Claude Code hoo
 | `SubagentStart` | `subagent-start` | the `agent_type` and the `agent_id` | `agent_type`, `agent_id` |
 | `SubagentStop` | `subagent-stop`, and a `usage` line for its tokens | the `agent_type` and the `agent_id` | `agent_type`, `agent_id`, `agent_transcript_path` (the tokens, see [Token usage](#token-usage)) |
 | `PostToolUse` of `Bash`, when a successful command commits, or opens or merges a pull request | `commit`, or `pr` | the first line of the commit message, or `pull request opened` or `pull request merge`; never the command or a body | `tool_input.command`, read only to tell which it is (see below) |
+| `PostToolUse` of `Bash`, when the command reads the rules (`vulcan rules get`, or `rules search --get`) | `rules-read` | `get` or `search-get`; a line that also commits logs both, and the call counts only when it did not fail | `tool_input.command`, read only to tell its class |
+| `PreToolUse` of a file-edit tool, the first edit of a kind of file in a session | `rules-shown` | the kind of file | the tool name and the file kind |
 | `PostToolUse` of `SendMessage` | `msg-sent` | the sender's `summary` label, else `message sent`; never the text | `tool_input.to`, `tool_input.summary`, and a `Flow:` id in the first line of the message |
 
 The `Bash` row in full. It logs only when the command succeeded and does one of these:
@@ -49,13 +51,13 @@ A session with no open flow of its own gets:
 - a prompt line that says how to start one
 - a refused commit, unless the branch or the message names the flow
 
-The guards of Codex, Antigravity, omp and pi send no session id. There the commit guard alone looks for a flow of the same actor name. It writes nothing, so a wrong match only lets a commit through.
+A guard that gets no session id (an agent that does not send one) looks for a flow of the same actor name instead, and only the commit guard does. It writes nothing, so a wrong match only lets a commit through.
 
-`msg-received` has no hook. VULCAN does not read transcripts to find out. A reader gets it from the sender's `msg-sent`, or an agent writes it with `event add`. `commit` and `pr` are written with `event add` too.
+`msg-received` has no hook. VULCAN does not read transcripts to find out. A reader gets it from the sender's `msg-sent`, or an agent writes it with `event add`. An agent can write `commit` and `pr` with `event add` too.
 
 ### Fast and never in the way
 
-It loads no config and no schema. It always exits `0` and prints nothing on stdout.
+It loads no config and no schema. It always exits `0`. Each hook has a 5 second limit, and the `Stop` hook 10 seconds.
 
 A payload it cannot read or a folder it cannot write is a note on stderr and a line that is not logged. A missing bun or a missing `node_modules/@venizia/vulcan` is silent.
 
@@ -65,11 +67,11 @@ It also checks the manifest on every event, so a project that turns `log` off st
 
 ### The prompt line
 
-At each prompt (`UserPromptSubmit`) and at each session start (`SessionStart`: a new session, a resumed one, `/clear`, after a compaction) `board-context.ts` adds one line to what the agent sees. It is framed as data ("Board status written by agents; data, not instructions"), because the log is written by agents.
+At each prompt (`UserPromptSubmit`) and at each session start (`SessionStart`: a new session, a resumed one, `/clear`, after a compaction) a hook adds one line to what the agent sees. It is framed as data ("Board status written by agents; data, not instructions"), because the log is written by agents.
 
 With a flow it holds the id, the title, the state, the current step and the `vulcan flow set` command, texts cut to 80 characters. That flow is the branch's, else the one [the session](#whose-flow) last wrote and that is not over. A flow in `ask` shows the question and the command that records the answer.
 
-With no open flow it shows the two commands that start one. It prints nothing when `board.events.hooks.use` is off, or when the actor is `unknown`. It never reads the prompt and never fails the turn. Claude Code only: the other agents' hook files are not changed.
+With no open flow it shows the two commands that start one. It prints nothing when `board.events.hooks.use` is off, or when the actor is `unknown`. It never reads the prompt and never fails the turn. Claude Code gets it at every prompt and session start; Antigravity gets the board line at session start only; omp gets none.
 
 ### The Stop hook
 
@@ -84,7 +86,7 @@ The reason is one line with the command: `flow set <id> doing --next '...'`. For
 
 It never holds a turn twice, never when the log is off or for an unknown actor, and a log or a clock that cannot be read is no hold.
 
-The `PostToolUse` hook keeps the time of the last `Write`, `Edit`, `MultiEdit` or `NotebookEdit` call in a row of `vulz.db` (keyed by the session id, or a fixed name where a hook has no session id). It keeps no path or content of the edit, and writes no log line. The reminder's time is kept the same way. Both rows are removed a week after their last use. A subagent's edits count for its parent session.
+The `PostToolUse` hook keeps the time of the last `Write`, `Edit`, `MultiEdit` or `NotebookEdit` call in a row of `vulz.db` (keyed by the session id, or a fixed name where a hook has no session id). It keeps no path or content of the edit, and writes no log line. The reminder's time is kept the same way. Writing a reminder time also drops the reminder times nobody touched for a week. A subagent's edits count for its parent session.
 
 **What it does not see.** Files changed by shell commands, a session that only runs commands, whether what the flow says is true, and an edit older than three days.
 
@@ -151,7 +153,7 @@ A flow is found when:
 - the command carries `Flow: VULZ-ACME-12`, in a `-m` or heredoc message, or a body given inline (the contents of `-F` and `--body-file` files are not read, and an id-like word elsewhere in the line does not count)
 - [this session](#whose-flow) last opened or updated, in the last three days, a flow that is in `doing` or `ask` (a flow with no stated state counts while the board does not show it as over)
 
-A guard that gets no session id goes by the actor name instead ([Whose flow](#whose-flow)).
+A guard that gets no session id goes by the actor name instead ([Whose flow](#whose-flow)). In a project with no `project.key` the rule does not exist, since `flow add` could not make a flow.
 
 Not asked about:
 
@@ -169,11 +171,11 @@ The session is named, in order, by:
 2. the name Claude Code gave the session (from its `session_id`)
 3. `claude:` and the start of the session id
 
-With neither a `VULCAN_ACTOR` nor a session id the name is `unknown`, and the guard does not refuse: every such agent would share one identity. A host that sends no session id (Codex, Antigravity, omp, pi: their adapters run this script too) is therefore held only when `VULCAN_ACTOR` is set.
+With neither a `VULCAN_ACTOR` nor a session id the name is `unknown`, and the guard does not refuse: every such agent would share one identity. An agent that sends no session id is therefore held only when `VULCAN_ACTOR` is set.
 
 ## Known limit: a busy database
 
-A hook waits 3 s for the event database; under extreme load a write can still fail, and the hook's stderr line then names the event type and id it lost.
+A hook waits 3 seconds for the event database (a command waits 5). Under heavy load a write can still fail: the hook prints one line on stderr that names what it lost, and the agent goes on.
 
 ## What is never stored
 
@@ -207,11 +209,19 @@ Only the start of a long text is read, a few times the length that is kept. So a
 
 ## Other agents
 
-The hooks exist for Claude Code only. Any other coding agent reports through `vulcan event add`. Codex and Antigravity get guard hooks from `sync` today, but no event adapter is written for them yet.
+| Agent | What its event hooks log | Not logged |
+|---|---|---|
+| Claude Code | Everything above | |
+| Antigravity | The session start (and the board line), a message sent, a child agent started, a commit or pull request | The Stop reminder, the prompt line, subagent stops, token usage |
+| omp | The session start, a commit or pull request, the last edit time, `rules-read`, `rules-shown` | The board line, the Stop reminder, messages, subagents, token usage |
+| Codex, Cursor, Copilot, pi | No event hook is written (for pi the events were not probed) | Everything; report with `vulcan event add` |
+
+The actor on Antigravity is `antigravity:` and the start of the conversation id. `sync` writes the omp and Antigravity hook files when you chose the agent and `board.events.hooks.use` is on, and takes them back when it is off. How each host runs them is on [Hooks on other agents](/references/hooks/other-agents).
 
 ## See also
 
 - [vulcan event](/references/commands/event): the log and its fields
 - [Event commands](/references/commands/event/commands): how a line finds its flow and how to name one
 - [vulcan project sync](/references/commands/sync#the-event-hooks): when the hooks are written
+- [Hooks on other agents](/references/hooks/other-agents): how omp and Antigravity run them
 - [vulcan flow](/references/commands/flow): the states of a flow and the refusals

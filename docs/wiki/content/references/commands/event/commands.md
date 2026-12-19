@@ -15,51 +15,51 @@ vulcan flow add --title <text> [--why <text>] [--context <text>] [--next <text>]
          [--step <text>]... [--check <text>]... [--app <name>]... [--actor <name>]
 ```
 
-It prints the id of the line. For a `flow` line it prints the flow id instead. The steps and checks of a `flow` line are also listed on stderr. 
+It prints the id of the line (a UUID). For a `flow` line it prints the flow id instead, and lists the numbered steps and checks on stderr. `vulcan help event` and `vulcan help flow` print the usage of each command; the table holds what they leave out.
 
-- `--type`: one of the types (`queue` is written only by `flow set`). `deploy` says something went live (`--summary "block 10" --flow <id>`); a board shows it as a milestone of its flow and, like a merge, counts a flow with no stated state as Done until later work reopens it. A `decision` or a `needs-owner` line must carry no flow: one that has a flow, from `--flow` or from the branch, is refused with exit `2`, and the refusal points to [`flow set`](#vulcan-flow-set).
-- `--summary`: a short label (not on a `flow` line: it takes `--title`). It is cut to one line of 200 characters, and anything shaped like a secret is replaced by `[redacted]`.
-- `--flow`: not for a `flow` line. The id of a flow that the log already has: `VULZ-<key>-<number>`, as the command printed it when the flow was made, or an older `F-<number>`. An id no line carries is refused, with the recent flows listed. Without it, a line that is not a `flow` line takes the flow its branch names. This needs a flow id segment in the branch name, such as `feature/VULZ-ACME-12-events-log`, and the log must have that flow. One the log does not have is not taken: the line carries no flow and the command says so. A `flow` line is always a new flow, whatever the branch; [`flow set`](#vulcan-flow-set) changes one that exists.
-- `--ref`: a commit, a PR number, a recipient; on a `flow` line, the id of the flow in a tracker (`TICKET-12`). On a `pr` line, `merged:12` says pull request 12 was merged. At most 120 characters: it is cut on an ordinary line, and refused on a `flow` line.
-- `--status`: `approve`, `park` or `reject`. Required on a `decision`, refused on any other type. The owner's answer to a flow, written by whoever relays it.
-- `--title`: only for `--type flow`, where it is required: the title of the flow, in the language of the owner. At most 200 characters (longer is refused).
-- `--why`: only for `--type flow`, optional: one line on why the flow exists. At most 200 characters (longer is refused), with the same secret removal.
-- `--context`: only for `--type flow`, optional: two to four sentences, in the language of the owner, on what the flow is, what is done and what is left. At most 600 characters (longer is refused), with the same secret removal.
-- `--next`: only for `--type flow`, optional: the next step and who does it. At most 200 characters (longer is refused), with the same secret removal.
-- `--step`: only for `--type flow`, optional, repeatable: a step to do. The list is the flags in the order given. Each text is 1 to 200 characters (longer is refused, not cut), at most 30 steps.
-- `--check`: as the steps, for the acceptance checks.
-- `--app`: only for `--type flow`, optional, repeatable: an app or module the flow touches, 1 to 40 characters, at most 12.
-- `--due`: only for `--type flow`, optional: the day it is due, `YYYY-MM-DD`, a day that exists.
-- `--actor`: who. Without it, the name comes from, in order:
-  - `VULCAN_ACTOR` in the environment
-  - the name Claude Code gave the session, when a person or a peer gave it (a name Claude Code made up from the folder, a counter or a clash does not count; when several of its session files hold the session id, the one of a live process, then the newest)
-  - `claude:` and the start of the session id
-  - `unknown`
+Both commands need `project.key` in the config and a `vulcan project sync` after it. Without a key in the manifest, `event add` exits `1` with `the project has no flow key`, and `flow add` (or `event add --type flow`) exits `2` with `the project has no key for its flows`.
 
-  A name that starts with `claude:` is reserved for unnamed sessions: the board shows no agent for it.
-- `--dir`: gone. It exits 2 and says so; the log is the database `.agents/local/vulz.db` of the project.
+| Flag | Rule | Limit |
+|---|---|---|
+| `--type` | One of the 14 addable [types](/references/commands/event#the-types); `flow` makes a new flow | |
+| `--summary` | Required, except on a `flow` line, which takes `--title` | 200 characters, cut; a secret becomes `[redacted]` |
+| `--flow` | A flow the log has (`VULZ-<key>-<number>`, or an older `F-<number>`); not for a `flow` line | An unknown id is refused and the recent flows are listed |
+| `--ref` | A commit, a PR number or a recipient; on a `flow` line, the id in a tracker; `merged:12` on a `pr` line | 120 characters: cut, but refused on a `flow` line |
+| `--status` | `approve`, `park` or `reject`: required on a `decision`, refused on any other type | |
+| `--title` | Required on a `flow` line, never cleared | 200 characters, refused when longer |
+| `--why`, `--next` | A `flow` line only | 200 characters, refused when longer |
+| `--context` | A `flow` line only: what the flow is, what is done and what is left | 600 characters, refused when longer |
+| `--step`, `--check` | A `flow` line only, repeatable; the list is the flags in the order given | 30 items of 1 to 200 characters |
+| `--app` | A `flow` line only, repeatable: an app or module the flow touches | 12 names of 1 to 40 characters |
+| `--due` | A `flow` line only: a day that exists, `YYYY-MM-DD` | |
+| `--actor` | Who wrote it | 80 characters |
 
-Run from a subfolder, the command uses the project of that folder. That is the nearest folder above it with `.agents/local/vulcan.manifest.json` or `.git`. It reads the same `events` block there as at the top.
+A `deploy` line says something went live (`--summary "block 10" --flow <id>`); a board shows it as a milestone of its flow and, like a merge, counts a flow with no stated state as Done until later work reopens it.
+
+Without `--flow`, a line that is not a `flow` line takes the flow its branch names, when the branch has a flow id segment (`feature/VULZ-ACME-12-events-log`) and the log has that flow. A branch that names an unknown flow gives a line with no flow, and the command says so. A `flow` line is always a new flow, whatever the branch.
+
+A `decision` or `needs-owner` line must carry no flow: it is refused, from `--flow` or from the branch, and the refusal prints the two [`flow set`](#vulcan-flow-set) commands that state a question or an answer on a flow.
+
+Without `--actor`, the name comes from, in order:
+
+- `VULCAN_ACTOR` in the environment
+- the name Claude Code gave the session, when a person or a peer gave it (a name Claude Code made up from the folder, a counter or a clash does not count; when several of its session files hold the session id, the one of a live process, then the newest), found by `CLAUDE_CODE_SESSION_ID`
+- `claude:` and the start of the session id
+- `unknown`, also for an empty `--actor`
+
+A name that starts with `claude:` is reserved for unnamed sessions: the board shows no agent for it.
+
+`--dir` is gone: it exits `2` and says so. Run from a subfolder, the command uses the project of that folder: the nearest folder above it with `.agents/local/vulcan.manifest.json` or `.git`.
 
 Exit codes:
 
-- `0`: written.
-- `1`: the log cannot be written or read.
-- `2`: bad input. This covers:
-  - an unknown type
-  - a missing or empty `--summary`
-  - a `--flow` that is not a flow id, or that no line of the log carries
-  - a `decision` without a `--status`, or another kind with one
-  - a `decision` or `needs-owner` line that has a flow
-  - a `--status` value that is not one of the three
-  - a `flow` line without a `--title`, or one that makes a new flow when the project has no `project.key`
-  - a `flow` line with an empty or blank `--context` or `--next`
-  - a `--summary`, a `--title`, `--why`, `--context` or `--next` on any other kind
-  - `--step`, `--check`, `--app` or `--due` on a line that is not a `flow` line
-  - a flow value that is too long, or too many values
-  - a bad `--due`
-  - an unknown flag
-  - a flag given twice
+| Exit | Meaning |
+|---|---|
+| `0` | Written |
+| `1` | The log cannot be written or read, or the project has no flow key (`event add`) |
+| `2` | Bad input, nothing written |
+
+Every exit `2` prints one line that says what to change, for example `--summary needs a short text`, `a decision needs --status <approve|park|reject>`, `--status belongs to a decision only`, `--flow must look like VULZ-ACME-12`, `--title is 201 characters, at most 200: shorten it and run the command again`, `--due must be a day such as 2026-11-08`, and `unknown argument '--bogus'`. A flag given twice, `--title`, `--why`, `--context` or `--next` on another type, and `--step`, `--check`, `--app` or `--due` on a line that is not a `flow` line are refused the same way. An empty `--context` or `--next` on `flow add` is refused too.
 
 ## vulcan flow set
 
@@ -74,13 +74,34 @@ States where a flow is and changes it, as one `flow` line. The line copies the f
 
 The states, one example for each task and the refusals are in [vulcan flow](/references/commands/flow).
 
+A flow line takes the same limits as `flow add` ([above](#vulcan-event-add)); `--why`, `--context`, `--next` and `--ref` with an empty text clear the field, and `--title` with an empty text is refused. The command prints the id of the line it wrote, and for `--done`, `--drop`, `--step`, `--check` and the moves it first prints what changed (`done: step 1 one`, `removed: check 2 two`, `added: step 1 s`, `order: 1 VULZ-ACME-2, 2 VULZ-ACME-3`).
+
+| Refused with exit `2`, nothing written | What it prints |
+|---|---|
+| No state and no change | `nothing to change: give a state (todo, doing, waiting, ask, done, dropped) or a change`, and a `doing` example |
+| A word that is not a state | `'bogus' is not a state: use one of todo, doing, waiting, ask, done, dropped` |
+| `ask` without `--next` | `ask needs the question for the owner`, and the command with `--next` |
+| `done` while a step or check is open | `done is refused while 1 step(s) are open: 1 one`, with the `--done` and `--drop` commands |
+| `--open` on a flow that is done | The same refusal, with `flow set <id> doing --open <number>` |
+| `--done 9`, a number the flow has not | `VULZ-ACME-1 has no step or check with that number. It has: 1 one (done), 2 two` |
+| An unknown flow id | `no flow <id> in the log. Recent flows: ...`, and the `flow add` command |
+| More than one of `--top`, `--after`, `--end` | `give one of --top, --after, --end` |
+
 Exit codes:
 
 - `0`: done.
 - `1`: the log cannot be written or read.
-- `2`: refused with nothing written; or, when the message says so, written but another change may have met this one, or a move did not settle.
+- `2`: refused with nothing written (the table); or, when the message says so, written but another change may have met this one, or a move did not settle.
 
 `flow step`, `event step`, `flow add --flow`, `--order`, `--step-done` and `--check-done` are gone: each is refused with the command that replaces it.
+
+## vulcan flow show
+
+```text
+vulcan flow show [<flow id>] [--json] [--events <n>]
+```
+
+Prints one flow: its title, state and since when, owner, the next step, why, context, the place in the work order, the steps and checks with `[x]` or `[ ]`, the links, and its newest events (`--events <n>`, default 10). `--json` prints the same as one JSON object. Without an id it takes, in order, the flow of this Claude Code session, the flow the branch names, or the only flow being worked on. It exits `1` when there is no log, and `2` for an unknown flow (it lists the nearest ids) or when it cannot pick one.
 
 ## vulcan event tail
 
@@ -88,7 +109,7 @@ Exit codes:
 vulcan event tail [--since <time>] [--json]
 ```
 
-It prints the events at or after `--since`, oldest first. `--since` takes anything `Date.parse` reads, such as `2026-11-03` or `2026-11-03T09:00:00Z`. The default is the last 24 hours. `--json` prints each event as JSON after reading it, so it can differ from the line stored in the database. A line that is not an event is skipped, and the count goes to stderr. With no database yet there is nothing to print.
+It prints the events at or after `--since`, oldest first. `--since` takes anything `Date.parse` reads, such as `2026-11-03` or `2026-11-03T09:00:00Z`. The default is the last 24 hours. `--json` prints each event as JSON after reading it, so it can differ from the line stored in the database. A line that is not an event is skipped, and the count goes to stderr. Each plain line is `<time> <type> <actor> <flow id or -> <summary>`. With no database yet, or no event since the time, nothing is printed and the exit is `0`. A `--since` it cannot read exits `2`: `--since needs a time such as 2026-11-03 or 2026-11-03T09:00:00Z`.
 
 ## vulcan event commit-hook
 
@@ -96,7 +117,7 @@ It prints the events at or after `--since`, oldest first. `--since` takes anythi
 vulcan event commit-hook --repo <folder> --sha <sha> --branch <name>
 ```
 
-The git `post-commit` hook runs it; you do not. `vulcan project sync` writes `.git/hooks/post-commit` when `board.events.postCommit` is `{ use: true }` (default `{ use: false }`) and takes it back when the key is off again. It needs `board.events.hooks.use` on, as the Claude Code hooks do: with the log off, nothing is written.
+The git `post-commit` hook runs it; you do not. `vulcan project sync` writes `.git/hooks/post-commit` when `board.events.postCommit` is `{ use: true }` (default `{ use: false }`) and takes it back when the key is off again. It needs the event log on (`board.events.hooks.use`), as the hooks do: with the log off, nothing is written.
 
 The hook itself decides which commits count, before it starts anything: only a commit whose reflog line is `commit:`, `commit (initial):` or `commit (merge):`. An amend, and what a rebase, a cherry-pick or a clean merge make on their own, have another line or run no `post-commit` hook, so they log nothing. (A conflicted merge, a conflicted revert, or a stopped rebase finished with a plain `git commit` is a commit and is logged.) It then reads the sha and the branch, starts the command in the background with every stream closed, and exits `0` at once, so a commit never waits for it and never fails by it. Because the hook passes the sha and the branch it saw, a later commit or a branch switch cannot take their place. With no `bun`, or no installed `@venizia/vulcan` from the project up to the repository, the hook does nothing and prints nothing.
 
@@ -125,7 +146,7 @@ Runs the shipper of one transport of `board.events.transports`: it sends the eve
 | `--forget` | Deletes the cursor, lock and dead letters of a name that is not active | Off |
 | `--wake` | Starts the shippers of every active transport that has rows to send; a child project runs it in its parent after a relay | Off |
 
-The owner runs the three flags, never an agent: the guards refuse them. The exit code is `0` when the transport is idle, done or not active, `1` when it is halted or another shipper holds the lock, and `2` for an unknown name, `--forget` on an active transport, or bad input.
+The owner runs the three flags, never an agent: the guards refuse them. An unknown name exits `2` with `unknown transport "x"; the names are: ...`, and a call with no name prints the usage and exits `2`. `--wake` prints nothing. The exit code is `0` when the transport is idle, done or not active, `1` when it is halted or another shipper holds the lock, and `2` for an unknown name, a missing name, `--forget` on an active transport, or bad input.
 
 ## Name a flow
 
@@ -167,6 +188,6 @@ A flow id is `VULZ-<key>-<number>`: the key is the project's `project.key`, and 
 ## See also
 
 - [vulcan event](/references/commands/event): the log and its fields
-- [Event hooks](/references/commands/event/hooks): what the Claude Code hooks log
+- [Event hooks](/references/commands/event/hooks): what the hooks log
 - [vulcan flow](/references/commands/flow): the states, one example for each task and the refusals
 - [vulcan project sync](/references/commands/sync#the-event-hooks): when the hooks are written
