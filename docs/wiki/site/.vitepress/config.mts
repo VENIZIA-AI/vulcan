@@ -88,7 +88,16 @@ const referencesSidebar: DefaultTheme.SidebarItem[] = [
       { text: 'visualize', link: '/references/commands/visualize' },
     ],
   },
-  { text: 'Rules', items: [{ text: 'Base rules and slots', link: '/references/rules' }] },
+  {
+    text: 'Rules',
+    items: [
+      { text: 'Overview', link: '/references/rules' },
+      { text: 'Write boundaries and security', link: '/references/rules/write-and-security' },
+      { text: 'Process, build and code', link: '/references/rules/process-build-code' },
+      { text: 'Rule packs', link: '/references/rules/packs' },
+      { text: 'Rule slots', link: '/references/rules/slots' },
+    ],
+  },
   {
     text: 'Hooks',
     items: [
