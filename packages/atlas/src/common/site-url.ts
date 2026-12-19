@@ -48,11 +48,9 @@ export class SiteURL {
       return refuse('it must have no query or fragment');
     }
 
-    let url: URL;
+    const url = URL.parse(opts.value);
 
-    try {
-      url = new URL(opts.value);
-    } catch {
+    if (url === null) {
       return refuse('it does not parse as an address');
     }
 

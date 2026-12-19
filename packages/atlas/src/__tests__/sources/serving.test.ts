@@ -288,6 +288,32 @@ describe('SourceReleases', () => {
     expect(releases.packageOf({ package: '@venizia/ignis-kernel' })).toBe('@venizia/ignis-kernel');
   });
 
+  test('the lists of every source are one list: no repeats, sorted, the dates newest first, the reasons under each name', () => {
+    const merged = new SourceReleases({
+      sources: [
+        {
+          name: 'ignis',
+          releases: releasesOf({ dir: 'kernel', name: '@venizia/ignis-kernel', version: '0.2.0' }),
+        },
+        {
+          name: 'ardor',
+          releases: releasesOf({ dir: 'boot', name: '@venizia/ardor-boot', version: '0.1.0' }),
+        },
+      ],
+    });
+
+    const names = ['@venizia/ardor-boot', '@venizia/ignis-kernel'];
+
+    expect(merged.livePackages()).toEqual(names);
+    expect(merged.declaredPackages()).toEqual(names);
+    expect(merged.packages()).toEqual(names);
+    expect(merged.entryDates()).toEqual(['2026-01-02']);
+    expect(merged.emptyReason).toBe('ignis: no releases; ardor: no releases');
+    expect(merged.noEntriesReason).toBe(
+      'ignis: no dated changelog entries; ardor: no dated changelog entries',
+    );
+  });
+
   test('a directory two sources share is ambiguous, and the error names the npm names', () => {
     expect(() => {
       return releases.versionsOf({ package: 'kernel' });
