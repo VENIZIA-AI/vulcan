@@ -1,10 +1,13 @@
 import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test';
+import { randomBytes } from 'node:crypto';
 import { createSocket, Socket } from 'node:dgram';
 import { join } from 'node:path';
 import {
   createProject,
   removeProjects,
 } from '../../../cli/src/__tests__/helpers/project.helper.ts';
+import { UdpConstants } from '../../../cli/src/transports/constants.ts';
+import { UdpWire } from '../../../cli/src/transports/udp-wire.ts';
 import { IngestBatches } from '../ingest/batches.ts';
 import { IngestDatabase } from '../ingest/database.ts';
 import { IngestNumbers } from '../ingest/numbers.ts';
@@ -259,5 +262,92 @@ describe('the socket of a udp server', () => {
     const sent = await sender(server).send({ rows: [row(1)] });
 
     expect(sent).toMatchObject({ status: 'sent' });
+  });
+});
+
+describe('a client that has gone', () => {
+  const refused = (opts: { calls: unknown[][] }): boolean => {
+    return opts.calls.some(([event, payload]) => {
+      return (
+        event === 'error' &&
+        payload instanceof Error &&
+        'code' in payload &&
+        payload.code === 'ECONNREFUSED'
+      );
+    });
+  };
+
+  /** A client that sends a handshake datagram and closes in the send callback, so the server answers a port that is closed. */
+  const leave = async (opts: { port: number }): Promise<void> => {
+    const client = createSocket('udp4');
+    const gone = Promise.withResolvers<void>();
+
+    client.send(
+      UdpWire.hello0({ random: randomBytes(UdpConstants.RANDOM_BYTES) }),
+      opts.port,
+      '127.0.0.1',
+      () => {
+        client.close();
+        gone.resolve();
+      },
+    );
+    await gone.promise;
+  };
+
+  const errorLines = (opts: { lines: unknown[][] }): string[] => {
+    return opts.lines.map((args) => {
+      return args.join(' ');
+    });
+  };
+
+  test('is no error: a reply to a closed port comes back as ECONNREFUSED and is said at debug level only', async () => {
+    const server = await listen();
+    const emitted = spyOn(Socket.prototype, 'emit');
+    const said = spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      const deadline = Date.now() + 4000;
+
+      // A fresh client each round, until the system reports the refused reply: neither a fast nor a slow runner decides.
+      while (!refused({ calls: emitted.mock.calls }) && Date.now() < deadline) {
+        // oxlint-disable-next-line no-await-in-loop -- one client after the other, until the refused reply is reported
+        await leave({ port: server.port });
+        // oxlint-disable-next-line no-await-in-loop -- gives the server the time to answer
+        await Bun.sleep(50);
+      }
+
+      expect(refused({ calls: emitted.mock.calls }), 'the refused reply was forced').toBe(true);
+      expect(
+        errorLines({ lines: said.mock.calls }).filter((text) => {
+          return text.includes('ECONNREFUSED');
+        }),
+      ).toEqual([]);
+    } finally {
+      emitted.mockRestore();
+      said.mockRestore();
+    }
+  });
+
+  test('any other error of the listener socket is still said at error level', async () => {
+    const server = await listen();
+    const said = spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      const socket: unknown = Reflect.get(server.udp, 'socket');
+
+      expect(socket).toBeInstanceOf(Socket);
+
+      if (socket instanceof Socket) {
+        socket.emit('error', Object.assign(new Error('boom'), { code: 'EACCES' }));
+      }
+
+      expect(
+        errorLines({ lines: said.mock.calls }).filter((text) => {
+          return text.includes('udp: boom');
+        }),
+      ).toHaveLength(1);
+    } finally {
+      said.mockRestore();
+    }
   });
 });
