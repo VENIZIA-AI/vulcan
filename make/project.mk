@@ -19,7 +19,7 @@ export NODE_COMPILE_CACHE ?= $(abspath $(CURDIR)/../../.agents/local/cache/node-
 TSC := $(BIN)/tsc
 
 # Type-checking and formatting run through Bun (>= 1.5.0): `bun check` reports what tsc reports (tsc
-# stays only where it emits), `bun fmt` formats with the [fmt] section of the root bunfig.toml.
+# stays only where it emits), `bun fmt` formats with .configs/formatters/fmt.toml.
 TYPECHECK := bun check --no-pretty
 
 FORMATS ?= esm
@@ -31,12 +31,6 @@ ESM_OUT ?= dist/esm
 EMIT_TSCONFIGS := $(if $(filter esm,$(FORMATS)),$(ESM_TSCONFIG))
 
 include $(dir $(lastword $(MAKEFILE_LIST)))fmt.mk
-
-# Paths a package keeps out of lint, one pattern per line (blank lines and # comments are skipped):
-# .configs/lints/.ignore feeds oxlint and ESLint (.configs/formatters/.ignore feeds bun fmt, see
-# fmt.mk). It lives beside the configs because oxlint resolves ignore patterns from the config's own
-# folder and refuses '..': a config in .configs/ cannot ignore package paths itself.
-LINT_IGNORE := $(foreach pattern,$(call IGNORE_LINES,.configs/lints/.ignore),--ignore-pattern $(pattern))
 
 .PHONY: build typecheck clean rebuild lint lint-fix
 
@@ -61,7 +55,7 @@ endif
 # A stale .tsbuildinfo next to a .configs/ tsconfig makes tsc think it is up to date and emit
 # nothing - a "DONE" build with an empty dist.
 clean:
-	@rm -rf dist *.tsbuildinfo .configs/*/*.tsbuildinfo .eslintcache artifact.zip
+	@rm -rf dist *.tsbuildinfo .configs/*/*.tsbuildinfo artifact.zip
 
 # Type-check before cleaning: a failure after clean leaves an empty dist, which looks like a hundred
 # unrelated import failures downstream.
@@ -69,12 +63,10 @@ rebuild: typecheck clean
 	@$(MAKE) --no-print-directory build
 
 lint:
-	@$(BIN)/oxlint -c .configs/lints/oxlint.config.mts --type-aware --deny-warnings $(LINT_IGNORE) .
-	@$(BIN)/eslint -c .configs/lints/eslint.config.mjs $(LINT_IGNORE) .
-	@bun fmt $(BUN_FMT_FLAGS) --check $(FMT_GLOB) $(FMT_IGNORE)
+	@$(BUN_LINT) --max-warnings=0 $(LINT_IGNORE_FLAGS) .
+	@$(BUN_FMT) --check $(FMT_GLOB) $(LINT_IGNORE_FLAGS)
 
 # The library target set is build, typecheck, lint, lint-fix, test, clean.
 lint-fix:
-	@$(BIN)/oxlint -c .configs/lints/oxlint.config.mts --fix $(LINT_IGNORE) .
-	@$(BIN)/eslint -c .configs/lints/eslint.config.mjs --fix $(LINT_IGNORE) .
-	@bun fmt $(BUN_FMT_FLAGS) $(FMT_GLOB) $(FMT_IGNORE)
+	@$(BUN_LINT) --fix $(LINT_IGNORE_FLAGS) .
+	@$(BUN_FMT) $(FMT_GLOB) $(LINT_IGNORE_FLAGS)

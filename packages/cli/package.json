@@ -54,10 +54,7 @@
   },
   "devDependencies": {
     "@types/bun": "catalog:",
-    "@venizia/dev-configs": "catalog:",
-    "eslint": "catalog:",
-    "oxlint": "catalog:",
-    "oxlint-tsgolint": "catalog:"
+    "@venizia/dev-configs": "catalog:"
   },
   "engines": {
     "bun": ">=1.5"

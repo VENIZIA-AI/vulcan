@@ -1,0 +1,19 @@
+# The lint settings of packages/atlas, read by `bun lint` through `--config` (make/lint-names.mk).
+# `config` and the paths below are relative to the folder of the project; `bun lint` ignores the ignorePatterns of a preset, so the ones here count.
+[lint]
+config = "node_modules/@venizia/dev-configs/linters/base/oxlint.config.ts"
+ignorePatterns = ["**/*.d.ts"]
+
+[lint.rules]
+"typescript/no-deprecated" = "error"
+# The names of this package carry their unit (TIMEOUT_MS, MAX_BYTES). The rule asks for IDuration and ISize in exported types, a rename of public names: off until that is decided.
+"@venizia/no-unit-suffixed-quantity" = "off"
+# atlas imports nothing of IGNIS (it runs as a plain MCP server), so TValueOrResolver is not available to it.
+"@venizia/prefer-shared-value-types" = "off"
+
+# Printing is the job of these files: the commands and the entry.
+[[lint.overrides]]
+files = ["**/src/cli/main.ts", "**/src/*/command.ts"]
+
+[lint.overrides.rules]
+"no-console" = "off"

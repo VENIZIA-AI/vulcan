@@ -1,2 +1,0 @@
-# The board page is built from packages/board/src/ui by `make board-ui`: its script is minified, and a test holds it to its source.
-board.html

@@ -1,0 +1,17 @@
+# The lint settings of packages/cli, read by `bun lint` through `--config` (make/lint-names.mk).
+# `config` and the paths below are relative to the folder of the project; `bun lint` ignores the ignorePatterns of a preset, so the ones here count.
+[lint]
+config = "node_modules/@venizia/dev-configs/linters/base/oxlint.config.ts"
+ignorePatterns = ["**/*.d.ts"]
+
+[lint.rules]
+"typescript/no-deprecated" = "error"
+# The names of this package carry their unit (TIMEOUT_MS, MAX_BYTES). The rule asks for IDuration and ISize in exported types, a rename of public names: off until that is decided.
+"@venizia/no-unit-suffixed-quantity" = "off"
+
+# Printing is the job of these files: a command, the checks and the hooks. The files under src/hooks that print are blocking guards, which load with no other package.
+[[lint.overrides]]
+files = ["**/src/wiki/command.ts", "**/base/checks/wiki-source-links.ts", "**/base/hooks/*.ts", "**/src/hooks/guard-writes.ts", "**/src/hooks/project-guards.ts"]
+
+[lint.overrides.rules]
+"no-console" = "off"

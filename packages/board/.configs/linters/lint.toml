@@ -1,0 +1,10 @@
+# The lint settings of packages/board, read by `bun lint` through `--config` (make/lint-names.mk).
+# `config` and the paths below are relative to the folder of the project; `bun lint` ignores the ignorePatterns of a preset, so the ones here count.
+[lint]
+config = "node_modules/@venizia/dev-configs/linters/base/oxlint.config.ts"
+ignorePatterns = ["**/*.d.ts"]
+
+[lint.rules]
+"typescript/no-deprecated" = "error"
+# The names of this package carry their unit (TIMEOUT_MS, MAX_BYTES). The rule asks for IDuration and ISize in exported types, a rename of public names: off until that is decided.
+"@venizia/no-unit-suffixed-quantity" = "off"
