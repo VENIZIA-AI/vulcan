@@ -50,4 +50,5 @@ The rules every VULCAN project follows are now one file each, in folders by grou
 
 ## Fixed
 
+- **`vulcan check changelog` no longer fails a released folder for a codemod its runner dropped** `released-folder-codemods` (`@venizia/vulcan-atlas`): a released version folder keeps the codemod names it had, so the check reads the names only in the folder in progress. A project whose runner no longer offers a codemod, or has no runner at all, passes when only its released folders name codemods. What to do: nothing.
 - **The outside-the-project guard lets `rsync` copy to or from a machine** `guard-outside-rsync-host` (`@venizia/vulcan`): a `[user@]host:path` operand of `rsync` is no longer read as a path under the working folder, so `rsync -a src/ host:dir/` passes. A local destination outside the project, `./host:path`, an absolute path with a colon and a Windows `C:\...` path are judged as before.
