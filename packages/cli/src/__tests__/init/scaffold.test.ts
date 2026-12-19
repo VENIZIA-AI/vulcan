@@ -70,6 +70,30 @@ describe('vulcan project init', () => {
     expect(existsSync(join(root, '.configs/lints'))).toBe(false);
   });
 
+  test('a workspaces root is told the fmt script only: it has no lint.toml', () => {
+    const root = createProject({
+      files: { 'package.json': '{ "name": "demo", "workspaces": ["apps/*"] }' },
+    });
+    const { stderr } = runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
+
+    expect(stderr).toContain('"fmt": "bun --config=.configs/formatters/fmt.toml fmt --no-script"');
+    expect(stderr).not.toContain('"lint"');
+    expect(stderr).not.toContain('lint:fix');
+  });
+
+  test('a script the project already has is not listed again', () => {
+    const root = createProject({
+      files: {
+        'package.json': JSON.stringify({ name: 'demo', scripts: { fmt: 'x', 'lint:fix': 'x' } }),
+      },
+    });
+    const { stderr } = runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
+
+    expect(stderr).toContain('"lint": "bun --config=.configs/linters/lint.toml lint --no-script"');
+    expect(stderr).not.toContain('"fmt"');
+    expect(stderr).not.toContain('"lint:fix"');
+  });
+
   test('the scripts to add are listed in what is left to do: init never edits package.json', () => {
     const root = createProject({ files: { 'package.json': STYLED_PACKAGE } });
     const { stderr } = runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });

@@ -131,9 +131,6 @@ export class DoctorConstants {
   static readonly LINT_CONFIG_FILE = /^(oxlint|eslint)\.config\.(mts|ts|mjs|js|cjs)$/;
   /** Where the oxlint and ESLint configs live under `.configs/`: the layout before `bun lint`. */
   static readonly LINT_CONFIG_FOLDER = 'lints';
-  /** Where `lint.toml` lives under `.configs/`: `bun lint` reads it through `--config`. */
-  static readonly LINT_TOML_FOLDER = 'linters';
-  static readonly LINT_TOML_FILE = 'lint.toml';
-  /** A `fmt` script that hands `bun fmt` its config and stops it from running the script again. */
+  /** The flag that stops `bun fmt` and `bun lint` from running the script that calls them again. */
   static readonly FMT_SCRIPT_FLAG = '--no-script';
 }

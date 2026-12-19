@@ -117,8 +117,6 @@ export class ProjectLayout {
   static readonly FORMAT_CONFIG = '.configs/formatters/fmt.toml';
   /** The lint config of a project: `bun lint` reads it through `--config`. */
   static readonly LINT_CONFIG = '.configs/linters/lint.toml';
-  /** The scripts that hand the two configs to Bun; `--no-script` stops `bun lint` and `bun fmt` from running the script again. */
-  static readonly SCRIPTS_HINT = `"lint": "bun --config=${ProjectLayout.LINT_CONFIG} lint --no-script", "lint:fix": "bun --config=${ProjectLayout.LINT_CONFIG} lint --no-script --fix", "fmt": "bun --config=${ProjectLayout.FORMAT_CONFIG} fmt --no-script"`;
   /** Written into a scaffolded file the project must fill in; doctor fails the file while it holds this. */
   static readonly SCAFFOLD_MARKER = 'vulcan:scaffold';
 }

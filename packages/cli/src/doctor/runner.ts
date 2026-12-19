@@ -166,6 +166,7 @@ export class DoctorRunner {
       }),
       ...RuleChecks.checkSkillTriggers(context),
       ...WorkspaceChecks.checkFormat(context),
+      ...WorkspaceChecks.checkDuplicates(context),
       ...LocalChecks.checkLocalWorkspace(context),
       ...OwnerChecks.checkProfile(context),
       ...OwnerChecks.checkOwnerReplySettings(context),

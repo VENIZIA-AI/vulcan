@@ -6,7 +6,7 @@ import { LayoutKeys, LayoutFolder } from '../common/layout-folder.ts';
 import { ProjectScaffold } from '../init/index.ts';
 import { ProjectPackages, WorkspacePackages, pathKeyOf } from '../config/index.ts';
 import { DoctorChecks, DoctorConstants } from './common/index.ts';
-import type { ICheckContext, IViolation } from './common/index.ts';
+import type { ICheckContext, IViolation, TDoctorCheck } from './common/index.ts';
 import { Violations } from './violations.ts';
 
 const hasStylePackage = (opts: { directory: string }): boolean => {
@@ -42,14 +42,12 @@ const readScripts = (opts: { file: string }): Record<string, unknown> | undefine
   }
 };
 
-const FMT_SECTION_ADVICE =
-  'add a [fmt] section (printWidth = 100, singleQuote = true, arrowParens = "always", flavor = "oxfmt"): without it bun fmt formats with Bun\'s defaults, not the shared style';
+const FMT_SECTION_ADVICE = `add a [fmt] table to ${ProjectLayout.FORMAT_CONFIG} (printWidth = 100, singleQuote = true, arrowParens = "always", flavor = "oxfmt"): without it bun fmt formats with Bun's defaults, not the shared style`;
 
 const FMT_FLAVOR_ADVICE =
   'without it bun fmt uses its default style when oxfmt is not a dependency, and the output changes';
 
-const OXFMT_LOADED_ADVICE =
-  'bun fmt loads it and it overrides the [fmt] section of bunfig.toml - delete it, or move its settings to [fmt]';
+const OXFMT_LOADED_ADVICE = `bun fmt loads it and it overrides the [fmt] table of ${ProjectLayout.FORMAT_CONFIG} - delete it, or move its settings to [fmt]`;
 
 /** The folders that can hold a package.json and an oxfmt config: the root, `packages/*` and every configured package. */
 const formatOwners = (opts: ICheckContext): string[] => {
@@ -72,28 +70,41 @@ const formatOwners = (opts: ICheckContext): string[] => {
 
 /** The checks of the packages of a project: the shared style, the scaffold, the layout folders, the workspace members and the format setup. */
 export class WorkspaceChecks {
-  /** The lint configs of one `.configs/` folder: `linters/lint.toml`, and the oxlint and ESLint configs of `lints/` before it. */
-  static lintConfigsOf(opts: { root: string; configs: string }): string[] {
-    const named = (folder: string, accepts: (file: string) => boolean): string[] => {
-      const directory = join(opts.configs, folder);
+  /** The lint configs of one folder: `.configs/linters/lint.toml`, and the oxlint and ESLint configs of `.configs/lints/` before it. */
+  private static lintConfigsOf(opts: { root: string; owner: string }): string[] {
+    const toml = join(opts.owner, ProjectLayout.LINT_CONFIG);
+    const directory = join(opts.owner, '.configs', DoctorConstants.LINT_CONFIG_FOLDER);
+    const old = existsSync(join(opts.root, directory))
+      ? readdirSync(join(opts.root, directory))
+          .filter((file) => {
+            return DoctorConstants.LINT_CONFIG_FILE.test(file);
+          })
+          .map((file) => {
+            return join(directory, file);
+          })
+      : [];
 
-      return existsSync(join(opts.root, directory))
-        ? readdirSync(join(opts.root, directory))
-            .filter(accepts)
-            .map((file) => {
-              return join(directory, file);
-            })
-        : [];
-    };
+    return [...(existsSync(join(opts.root, toml)) ? [toml] : []), ...old];
+  }
 
-    return [
-      ...named(DoctorConstants.LINT_TOML_FOLDER, (file) => {
-        return file === DoctorConstants.LINT_TOML_FILE;
-      }),
-      ...named(DoctorConstants.LINT_CONFIG_FOLDER, (file) => {
-        return DoctorConstants.LINT_CONFIG_FILE.test(file);
-      }),
-    ];
+  /** A lint config builds on the shared style when it names it, or, for a `lint.toml`, when the project file its `config` points at does. */
+  private static buildsOnStyle(opts: { root: string; owner: string; file: string }): boolean {
+    const text = ProjectFileReader.text({ file: join(opts.root, opts.file) });
+
+    if (text.includes(ProjectLayout.STYLE_PACKAGE)) {
+      return true;
+    }
+
+    const target = opts.file.endsWith('.toml')
+      ? /^\s*config\s*=\s*["']([^"']+)["']/m.exec(text)?.[1]
+      : undefined;
+
+    return (
+      target !== undefined &&
+      ProjectFileReader.text({ file: join(opts.root, opts.owner, target) }).includes(
+        ProjectLayout.STYLE_PACKAGE,
+      )
+    );
   }
 
   /**
@@ -103,22 +114,17 @@ export class WorkspaceChecks {
    */
   static checkLayoutNotes(opts: ICheckContext): IViolation[] {
     const notes: IViolation[] = [];
-
     const owners = formatOwners(opts);
 
     for (const owner of owners) {
-      const configs = join(owner, '.configs');
-      const found = WorkspaceChecks.lintConfigsOf({ root: opts.root, configs });
-      const isMoved = found.some((file) => {
-        return file.endsWith(DoctorConstants.LINT_TOML_FILE);
-      });
+      const found = WorkspaceChecks.lintConfigsOf({ root: opts.root, owner });
 
-      if (found.length > 0 && !isMoved) {
+      if (found.length > 0 && !found.includes(join(owner, ProjectLayout.LINT_CONFIG))) {
         notes.push(
           Violations.createViolation({
             check: DoctorChecks.STYLE,
-            file: join(configs, DoctorConstants.LINT_CONFIG_FOLDER),
-            message: `oxlint and ESLint configs: Bun lints now (bun lint) with ${join(configs, DoctorConstants.LINT_TOML_FOLDER, DoctorConstants.LINT_TOML_FILE)}, whose config names a preset of ${ProjectLayout.STYLE_PACKAGE}`,
+            file: join(owner, '.configs', DoctorConstants.LINT_CONFIG_FOLDER),
+            message: `oxlint and ESLint configs: Bun lints now (bun lint) with ${join(owner, ProjectLayout.LINT_CONFIG)}, whose config names a preset of ${ProjectLayout.STYLE_PACKAGE}`,
           }),
         );
       }
@@ -140,6 +146,108 @@ export class WorkspaceChecks {
     }
 
     return notes;
+  }
+
+  /** The old copy of a setting that sits beside its new file: one of the two is read, so the other is a copy that can drift. */
+  static checkDuplicates(opts: ICheckContext): IViolation[] {
+    const warnings: IViolation[] = [];
+    const owners = formatOwners(opts);
+
+    if (
+      existsSync(join(opts.root, ProjectLayout.FORMAT_CONFIG)) &&
+      DoctorConstants.BUNFIG_FMT_SECTION.test(
+        ProjectFileReader.text({ file: join(opts.root, 'bunfig.toml') }),
+      )
+    ) {
+      warnings.push(
+        Violations.createViolation({
+          check: DoctorChecks.FORMAT,
+          file: 'bunfig.toml',
+          message: `[fmt] is also in ${ProjectLayout.FORMAT_CONFIG}, which the fmt script hands to Bun: delete the [fmt] table here`,
+        }),
+      );
+    }
+
+    for (const owner of owners) {
+      const found = WorkspaceChecks.lintConfigsOf({ root: opts.root, owner });
+
+      const toml = join(owner, ProjectLayout.LINT_CONFIG);
+      const copies = found.filter((file) => {
+        return file !== toml;
+      });
+
+      if (found.includes(toml)) {
+        for (const file of copies) {
+          warnings.push(
+            Violations.createViolation({
+              check: DoctorChecks.STYLE,
+              file,
+              message: `bun lint reads ${toml} only: delete this file`,
+            }),
+          );
+        }
+      }
+    }
+
+    return warnings;
+  }
+
+  /**
+   * A folder with a `fmt.toml` or a `lint.toml` needs the script that hands it to Bun: without
+   * `--config=<file>` a bare `bun fmt` or `bun lint` uses Bun's defaults and says nothing, and without
+   * `--no-script` it runs the script again.
+   */
+  private static scriptWarnings(opts: ICheckContext): IViolation[] {
+    const warnings: IViolation[] = [];
+    const owners = formatOwners(opts);
+    const kinds: { script: string; config: string; check: TDoctorCheck }[] = [
+      { script: 'fmt', config: ProjectLayout.FORMAT_CONFIG, check: DoctorChecks.FORMAT },
+      { script: 'lint', config: ProjectLayout.LINT_CONFIG, check: DoctorChecks.STYLE },
+    ];
+
+    for (const owner of owners) {
+      const manifest = join(owner, 'package.json');
+      const scripts = readScripts({ file: join(opts.root, manifest) });
+
+      if (scripts === undefined) {
+        continue;
+      }
+
+      for (const kind of kinds) {
+        const text = scripts[kind.script];
+        const command = `bun --config=${kind.config} ${kind.script} --no-script`;
+        const hasConfig = existsSync(join(opts.root, owner, kind.config));
+        const isStandard =
+          typeof text === 'string' &&
+          text.includes(`--config=${kind.config}`) &&
+          text.includes(DoctorConstants.FMT_SCRIPT_FLAG);
+
+        if (hasConfig && !isStandard) {
+          warnings.push(
+            Violations.createViolation({
+              check: kind.check,
+              file: manifest,
+              message: `${kind.config} is here, but ${text === undefined ? `no "${kind.script}" script hands it to Bun` : `the "${kind.script}" script does not`}: a bare bun ${kind.script} uses Bun's defaults and says nothing - add "${kind.script}": "${command}"`,
+            }),
+          );
+        } else if (
+          !hasConfig &&
+          kind.script === 'fmt' &&
+          text !== undefined &&
+          !(typeof text === 'string' && text.includes(DoctorConstants.FMT_SCRIPT_FLAG))
+        ) {
+          warnings.push(
+            Violations.createViolation({
+              check: kind.check,
+              file: manifest,
+              message: `defines a "fmt" script without ${DoctorConstants.FMT_SCRIPT_FLAG}: bun fmt runs it instead of formatting - make it "${command}", or rename it (the standard names are lint, lint:fix and fmt)`,
+            }),
+          );
+        }
+      }
+    }
+
+    return warnings;
   }
 
   /**
@@ -164,8 +272,7 @@ export class WorkspaceChecks {
     let lintConfigs = 0;
 
     for (const owner of owners) {
-      const configs = join(owner, '.configs');
-      const found = WorkspaceChecks.lintConfigsOf({ root: opts.root, configs });
+      const found = WorkspaceChecks.lintConfigsOf({ root: opts.root, owner });
 
       lintConfigs += found.length;
 
@@ -184,17 +291,13 @@ export class WorkspaceChecks {
       }
 
       for (const file of found) {
-        if (
-          !ProjectFileReader.text({ file: join(opts.root, file) }).includes(
-            ProjectLayout.STYLE_PACKAGE,
-          )
-        ) {
+        if (!WorkspaceChecks.buildsOnStyle({ root: opts.root, owner, file })) {
           violations.push(
             Violations.createViolation({
               check: DoctorChecks.STYLE,
               file,
               message: file.endsWith('.toml')
-                ? `build on the shared style: name a preset of ${ProjectLayout.STYLE_PACKAGE} in config`
+                ? `build on the shared style: name a preset of ${ProjectLayout.STYLE_PACKAGE} in config, or point config at a project file that imports it`
                 : `build on the shared style: import from ${ProjectLayout.STYLE_PACKAGE}`,
             }),
           );
@@ -388,12 +491,14 @@ export class WorkspaceChecks {
   }
 
   /**
-   * `bun fmt` reads the `[fmt]` section of `bunfig.toml`; without it, it formats with Bun's defaults
-   * (width 80, double quotes) and rewrites a tree the shared style formatted, and without
-   * `flavor = "oxfmt"` it formats like Prettier once oxfmt is not a dependency. A `fmt` script in a
-   * `package.json` runs instead of the formatter, and an oxfmt config `bun fmt` finds by itself
-   * overrides `[fmt]`; the `oxfmt.config.*` init used to write in `.configs/formatters/` is read by
-   * nothing. Warnings, never failures: a project made before `bun fmt` does not start failing.
+   * `bun fmt` reads the `[fmt]` table of `.configs/formatters/fmt.toml` when the `fmt` script passes it with
+   * `--config` (and `--no-script`), and of the root `bunfig.toml` in a project made before it; without a
+   * table it formats with Bun's defaults (width 80, double quotes) and rewrites a tree the shared style
+   * formatted, and without `flavor = "oxfmt"` it formats like Prettier once oxfmt is not a dependency.
+   * A `fmt` script that does not pass the config runs instead of the formatter, and an oxfmt config
+   * `bun fmt` finds by itself overrides `[fmt]`; the `oxfmt.config.*` init used to write in
+   * `.configs/formatters/` is read by nothing. Warnings, never failures: a project made before
+   * `bun fmt` does not start failing.
    */
   static checkFormat(opts: ICheckContext): IViolation[] {
     const warnings: IViolation[] = [];
@@ -432,23 +537,7 @@ export class WorkspaceChecks {
     const owners = formatOwners(opts);
 
     for (const owner of owners) {
-      const manifest = join(owner, 'package.json');
       const formatters = join(owner, '.configs', 'formatters');
-
-      const fmtScript = readScripts({ file: join(opts.root, manifest) })?.fmt;
-
-      if (
-        fmtScript !== undefined &&
-        !(typeof fmtScript === 'string' && fmtScript.includes(DoctorConstants.FMT_SCRIPT_FLAG))
-      ) {
-        warnings.push(
-          Violations.createViolation({
-            check: DoctorChecks.FORMAT,
-            file: manifest,
-            message: `defines a "fmt" script without ${DoctorConstants.FMT_SCRIPT_FLAG}: bun fmt runs it instead of formatting - make it "bun --config=${ProjectLayout.FORMAT_CONFIG} fmt --no-script", or rename it (the standard names are lint, lint:fix and fmt)`,
-          }),
-        );
-      }
 
       const copy = join(owner, 'bunfig.toml');
 
@@ -463,7 +552,7 @@ export class WorkspaceChecks {
             check: DoctorChecks.FORMAT,
             file: copy,
             message:
-              'a [fmt] copy: bun fmt inherits the root bunfig.toml, and a copy here can drift from it - delete the section',
+              'a [fmt] copy: the settings of the root decide, and a copy here can drift from them - delete the table',
           }),
         );
       }
@@ -490,13 +579,14 @@ export class WorkspaceChecks {
             Violations.createViolation({
               check: DoctorChecks.FORMAT,
               file: join(formatters, file),
-              message:
-                'not used any more: bun fmt formats with the [fmt] section of bunfig.toml - delete it',
+              message: `not used any more: bun fmt formats with the [fmt] table of ${ProjectLayout.FORMAT_CONFIG} - delete it`,
             }),
           );
         }
       }
     }
+
+    warnings.push(...WorkspaceChecks.scriptWarnings(opts));
 
     return warnings;
   }
