@@ -35,7 +35,7 @@ export class WorkspaceManifest {
     catalog: Record<string, string>;
     vulcanVersion: string;
     /** The project root: its `fmt.toml` sets the format of the file. */
-    root?: string;
+    root: string;
   }): string {
     return ManifestJSON.render({
       root: opts.root,
@@ -176,7 +176,7 @@ export class WorkspaceManifest {
     preset: IPreset;
     presetPackage: { name: string; version: string };
     /** The project root: its `fmt.toml` sets the format of the file. */
-    root?: string;
+    root: string;
   }): string {
     return ManifestJSON.render({
       root: opts.root,
@@ -204,7 +204,7 @@ export class WorkspaceManifest {
   static renderLib(opts: {
     name: string;
     /** The project root: its `fmt.toml` sets the format of the file. */
-    root?: string;
+    root: string;
     lib: {
       scripts: Record<string, string>;
       dependencies: Record<string, string>;

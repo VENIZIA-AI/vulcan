@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { StderrLogger } from './stderr-logger.ts';
 
+/** Formats text the way `bun fmt` does, with the project's own format settings when it has them. */
 export class BunFormatter {
   /** The format settings of a project, which its `fmt` script hands to Bun with `--config`. */
   static readonly FORMAT_CONFIG = '.configs/formatters/fmt.toml';

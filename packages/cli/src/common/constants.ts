@@ -1,3 +1,4 @@
+import { BunFormatter } from '@venizia/vulcan-okf';
 import { EnvVariables } from './env-variables.ts';
 import { ConstClass } from './types.ts';
 
@@ -114,7 +115,7 @@ export class ProjectLayout {
   ] as const;
 
   /** The format config of a project: `bun fmt` reads it through `--config`. */
-  static readonly FORMAT_CONFIG = '.configs/formatters/fmt.toml';
+  static readonly FORMAT_CONFIG = BunFormatter.FORMAT_CONFIG;
   /** The lint config of a project: `bun lint` reads it through `--config`. */
   static readonly LINT_CONFIG = '.configs/linters/lint.toml';
   /** Written into a scaffolded file the project must fill in; doctor fails the file while it holds this. */
