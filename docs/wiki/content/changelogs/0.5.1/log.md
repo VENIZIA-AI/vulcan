@@ -38,6 +38,11 @@ The rules every VULCAN project follows are now one file each, in folders by grou
 
 ## Changed
 
+- **`guard-git` no longer limits the number of files in a stage or commit** `no-stage-limit` (`@venizia/vulcan`): removes the 50-path blanket-stage denial (`git add -A`, `git add --all`, `git add .`, `git add -u`, `git commit -a`) and `HookConstants.BLANKET_STAGE_PATHS`.
+  - Staging commands now pass regardless of file count and no longer trigger a `git status` query from `guard-git`.
+  - Every other `guard-git` answer (protected branches, force-push, `reset --hard`, `push --mirror`, unmerged `branch -D`, `gh pr create` without `--base`, runner checks) and the flow rule (`V-P02-002`) are unchanged.
+  - What to do: nothing. Projects running hooks from `.agents/guard` keep the old limit until they raise that pin (staging by name or with `--pathspec-from-file` already passes with any count).
+
 - **`vulcan project init` no longer writes a `bunfig.toml`** `no-bunfig` (`@venizia/vulcan`): both single-package `init` and `init --preset` stop creating `bunfig.toml`, and the generated `Makefile` exports `DO_NOT_TRACK := 1` instead.
   - Existing projects keep their `bunfig.toml` untouched (no `kept bunfig.toml` line, no warning, no migration step).
   - `vulcan project doctor` keeps its legacy `[fmt]` check for projects that still configure formatting in `bunfig.toml`.

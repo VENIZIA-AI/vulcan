@@ -9,13 +9,11 @@ tags: [architecture, guards, guard-git, guard-outside]
 
 The wiki page [guard-git](/references/hooks/guard-git) holds what a user needs: what it refuses and asks, and how to write a line it reads. This page holds the full reading rules of the parser and of the git checks, for a change to them. The checks on `.git` writes, aliases, hidden programs, written scripts and shell startup are in [What guard-writes reads, in full](/architecture/guard-writes-reading). The bypasses that were found and their tests are in [The bypasses found in guard-git](/architecture/guard-bypasses).
 
-## Counting and answering
+## Answering
 
-The force-push row also covers `-f`, `+develop`, `--force-with-lease` to `develop` or `main`, and no refspec while on one of them. The blanket stage row applies when the command would stage more than 50 changed paths (`-u` and `-a` count tracked files only). With `git add`, the changed paths under all the pathspecs are counted together, so `git add -A api web` counts both folders.
+The force-push row also covers `-f`, `+develop`, `--force-with-lease` to `develop` or `main`, and no refspec while on one of them.
 
-A denial the agent can repair itself carries its fix (`pass --base`, `name the files`, a literal path), and the hook prints it as `Write it again: ...` instead of handing the command to the owner; a denial only the owner can lift (a protected branch, a force-push of `develop`) still says to hand it over. Only what needs a person asks: a plain force-push, `git reset --hard`, a force-delete of an unmerged branch, a push to a branch the project lists in `guard.git.askPush`, `git push --mirror`. A hook input that cannot be read asks too, and a guard that fails denies a shell call (see Branch checks and failure).
-
-The blanket stage denial exists because a formatter run followed by `git add -A` can stage files nobody meant to stage. It reads `git status --porcelain --untracked-files=all`, one line per file (the default status prints a new folder as one line, which would undercount what `git add -A` takes), and refuses only past 50 paths, so a small change is never asked about. A stage of named paths with none of those flags (`git add src/a.ts`), `git add -p` and a status that cannot be read pass; a command that changes directory first (`cd x && git add -A`) is checked in the folder the session started in.
+A denial the agent can repair itself carries its fix (`pass --base`, a literal path), and the hook prints it as `Write it again: ...` instead of handing the command to the owner; a denial only the owner can lift (a protected branch, a force-push of `develop`) still says to hand it over. Only what needs a person asks: a plain force-push, `git reset --hard`, a force-delete of an unmerged branch, a push to a branch the project lists in `guard.git.askPush`, `git push --mirror`. A hook input that cannot be read asks too, and a guard that fails denies a shell call (see Branch checks and failure).
 
 `git push -fu`, `git branch -m develop x`, `git update-ref -d refs/heads/develop` and `git push --mirror` are read too. A heredoc body (a commit message passed with `<<'EOF'`) is data and is not read as commands; a body fed to a shell (`bash <<EOF`) is a script and is read as commands.
 
