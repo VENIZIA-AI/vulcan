@@ -1,4 +1,4 @@
-import { TypeScriptApi } from '#src/common/compiler';
+import { TypeScriptAPI } from '#src/common/compiler';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -98,7 +98,7 @@ const writePackage = async (opts: { root: string; dir: string }): Promise<void> 
     }),
   });
 
-  await TypeScriptApi.scoped({
+  await TypeScriptAPI.scoped({
     task: async (api) => {
       const program = await api.createProgram(
         Object.keys(sources).map((file) => {

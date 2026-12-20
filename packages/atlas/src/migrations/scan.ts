@@ -1,4 +1,4 @@
-import { TypeScriptApi } from '#src/common/compiler';
+import { TypeScriptAPI } from '#src/common/compiler';
 import { AtlasGit, AtlasTimeouts } from '#src/common/constants';
 import type { TConstValue } from '#src/common/types';
 import { spawnSync } from 'node:child_process';
@@ -237,7 +237,7 @@ export interface IScanResult {
 export class AppScan {
   /** One compiler process for the whole app: a file is parsed in it and released at once. */
   static scan(opts: { app: string; targets: IScanTarget[] }): Promise<IScanResult> {
-    return TypeScriptApi.scoped({
+    return TypeScriptAPI.scoped({
       task: () => {
         return AppScan.scanFiles(opts);
       },
@@ -308,7 +308,7 @@ export class AppScan {
         continue;
       }
 
-      const facts = await TypeScriptApi.parse({
+      const facts = await TypeScriptAPI.parse({
         fileName: path,
         text,
         use: (source) => {

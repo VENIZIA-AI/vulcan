@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
 import { APICommand } from '../api/index.ts';
-import { TypeScriptApi } from '../common/compiler.ts';
+import { TypeScriptAPI } from '../common/compiler.ts';
 import { AtlasCommands, AtlasConstants } from '../common/index.ts';
 import { AtlasLimits } from '../common/limits.ts';
 import { ProjectConfig } from '../common/project-config.ts';
@@ -439,7 +439,7 @@ const main = async (): Promise<void> => {
 
   // No compiler process is shared: each indexing task starts its own and closes it when the last one ends, so none idles.
   await server.run();
-  await TypeScriptApi.close();
+  await TypeScriptAPI.close();
   // The client closed the input: let the last reply reach the pipe, then leave and take the indexing children along.
   await new Promise<void>((done) => {
     process.stdout.write('', () => {

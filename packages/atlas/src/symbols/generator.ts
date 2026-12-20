@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { TypeScriptApi } from '#src/common/compiler';
+import { TypeScriptAPI } from '#src/common/compiler';
 import { DeclarationProgram } from '#src/common/declaration-program';
 import { PackageEntries } from '#src/common/package-entries';
 import { PROJECT_ROOT } from '#src/common/project';
@@ -210,7 +210,7 @@ export class AtlasSymbols {
     repoRoot: string;
     packages: IPackageEntries[];
   }): Promise<ISymbolRecord[]> {
-    return TypeScriptApi.scoped({
+    return TypeScriptAPI.scoped({
       task: () => {
         return AtlasSymbols.readRecords(opts);
       },
@@ -635,7 +635,7 @@ export class AtlasSymbols {
       return retained.sourceFile;
     }
 
-    const api = await TypeScriptApi.open();
+    const api = await TypeScriptAPI.open();
     const parsed = api.createSourceFile(opts.path, readFileSync(opts.path, 'utf8'), {});
 
     AtlasSymbols.parsedSources.set(opts.path, parsed);

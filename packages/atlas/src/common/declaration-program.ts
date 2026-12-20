@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import type { Declaration, SourceFile } from 'typescript/ast';
 import type { Checker, Program, Symbol as TsSymbol } from 'typescript/async';
 import { ModuleKind, ModuleResolutionKind, SymbolFlags } from 'typescript/async';
-import { TypeScriptApi } from './compiler.ts';
+import { TypeScriptAPI } from './compiler.ts';
 
 /** An entry's module symbol and the checker that resolves it. */
 interface IDeclarationModule {
@@ -32,7 +32,7 @@ export class DeclarationProgram {
     private readonly scope: string,
   ) {}
 
-  /** Opens the compiler process when none is open: the caller closes it (`TypeScriptApi.scoped`), or its server does. */
+  /** Opens the compiler process when none is open: the caller closes it (`TypeScriptAPI.scoped`), or its server does. */
   static async create(opts: { files: string[]; scope: string }): Promise<DeclarationProgram> {
     const missing = opts.files.find((file) => {
       return !existsSync(file);
@@ -44,7 +44,7 @@ export class DeclarationProgram {
       });
     }
 
-    const api = await TypeScriptApi.open();
+    const api = await TypeScriptAPI.open();
     const program = await api.createProgram(opts.files, {
       skipLibCheck: true,
       module: ModuleKind.ESNext,

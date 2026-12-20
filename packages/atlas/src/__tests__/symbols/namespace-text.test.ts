@@ -1,5 +1,5 @@
 import { APIReference } from '#src/api/index';
-import { TypeScriptApi } from '#src/common/compiler';
+import { TypeScriptAPI } from '#src/common/compiler';
 import { PackageEntries } from '#src/common/package-entries';
 import { DeclarationText } from '#src/symbols/declaration-text';
 import { AtlasSymbols } from '#src/symbols/generator';
@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path';
 const roots: string[] = [];
 
 afterAll(async () => {
-  await TypeScriptApi.close();
+  await TypeScriptAPI.close();
 
   for (const root of roots) {
     rmSync(root, { recursive: true, force: true });

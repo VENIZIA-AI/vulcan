@@ -1,39 +1,39 @@
-import { TypeScriptApi } from '#src/common/compiler';
+import { TypeScriptAPI } from '#src/common/compiler';
 import { afterEach, expect, test } from 'bun:test';
 
 afterEach(async () => {
-  await TypeScriptApi.close();
+  await TypeScriptAPI.close();
 });
 
 test('two callers of open share one compiler process', async () => {
-  const first = await TypeScriptApi.open();
-  const second = await TypeScriptApi.open();
+  const first = await TypeScriptAPI.open();
+  const second = await TypeScriptAPI.open();
 
   expect(second).toBe(first);
 });
 
 test('close then open starts a new process', async () => {
-  const first = await TypeScriptApi.open();
+  const first = await TypeScriptAPI.open();
 
-  await TypeScriptApi.close();
+  await TypeScriptAPI.close();
 
-  const second = await TypeScriptApi.open();
+  const second = await TypeScriptAPI.open();
 
   expect(second).not.toBe(first);
 });
 
 test('close with no process open does nothing', async () => {
-  await TypeScriptApi.close();
-  await TypeScriptApi.close();
+  await TypeScriptAPI.close();
+  await TypeScriptAPI.close();
 
-  const actual1 = await TypeScriptApi.open();
+  const actual1 = await TypeScriptAPI.open();
   expect(actual1).toBeDefined();
 });
 
 test('scoped closes a process it opened', async () => {
   const seen: unknown[] = [];
 
-  await TypeScriptApi.scoped({
+  await TypeScriptAPI.scoped({
     task: async (api) => {
       seen.push(api);
 
@@ -41,7 +41,7 @@ test('scoped closes a process it opened', async () => {
     },
   });
 
-  const next = await TypeScriptApi.open();
+  const next = await TypeScriptAPI.open();
 
   expect(next).not.toBe(seen[0]);
 });
@@ -49,15 +49,15 @@ test('scoped closes a process it opened', async () => {
 test('scoped tasks that overlap use one process, closed when the last one ends', async () => {
   const seen: unknown[] = [];
 
-  const task = async (api: Parameters<Parameters<typeof TypeScriptApi.scoped>[0]['task']>[0]) => {
+  const task = async (api: Parameters<Parameters<typeof TypeScriptAPI.scoped>[0]['task']>[0]) => {
     seen.push(api);
 
     await api.getDefaultFormatCodeSettings();
   };
 
-  await Promise.all([TypeScriptApi.scoped({ task }), TypeScriptApi.scoped({ task })]);
+  await Promise.all([TypeScriptAPI.scoped({ task }), TypeScriptAPI.scoped({ task })]);
 
-  const next = await TypeScriptApi.open();
+  const next = await TypeScriptAPI.open();
 
   expect(seen[0]).toBe(seen[1]);
   expect(next).not.toBe(seen[0]);
@@ -67,7 +67,7 @@ test('scoped closes the process when its task throws', async () => {
   const seen: unknown[] = [];
 
   await expect(
-    TypeScriptApi.scoped({
+    TypeScriptAPI.scoped({
       task: async (api) => {
         seen.push(api);
         await api.getDefaultFormatCodeSettings();
@@ -77,26 +77,26 @@ test('scoped closes the process when its task throws', async () => {
     }),
   ).rejects.toThrow('task failed');
 
-  const next = await TypeScriptApi.open();
+  const next = await TypeScriptAPI.open();
 
   expect(next).not.toBe(seen[0]);
 });
 
 test('scoped leaves a process open when the run called share', async () => {
-  TypeScriptApi.share();
+  TypeScriptAPI.share();
 
-  const opened = await TypeScriptApi.scoped({
+  const opened = await TypeScriptAPI.scoped({
     task: async (api) => {
       return api;
     },
   });
 
-  const actual3 = await TypeScriptApi.open();
+  const actual3 = await TypeScriptAPI.open();
   expect(actual3).toBe(opened);
 });
 
 test('parse hands a tree with the statements of the text and releases it', async () => {
-  const kinds = await TypeScriptApi.parse({
+  const kinds = await TypeScriptAPI.parse({
     fileName: 'sample.ts',
     text: 'export const a = 1;\nexport function b(): void {}\n',
     use: (source) => {

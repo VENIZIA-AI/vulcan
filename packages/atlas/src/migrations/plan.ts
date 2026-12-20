@@ -1,6 +1,6 @@
 import { VersionFolders } from '#src/changelogs/version-folder';
 import { CodemodRunner } from '#src/common/codemod-runner';
-import { TypeScriptApi } from '#src/common/compiler';
+import { TypeScriptAPI } from '#src/common/compiler';
 import { RpcError } from '#src/protocol/common/index';
 import type { IChangelogRecord, IFolderHistory, IReleaseIndex } from '#src/releases/index';
 import { InstalledVersions, ToolErrors } from '#src/tools/common/index';
@@ -46,7 +46,7 @@ export class MigratePlan {
     to: string;
   }): Promise<IMigrationResult> {
     // One compiler process for every package of the app, not one per package.
-    return TypeScriptApi.scoped({
+    return TypeScriptAPI.scoped({
       task: () => {
         return MigratePlan.planAll(opts);
       },

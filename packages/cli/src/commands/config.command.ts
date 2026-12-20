@@ -1,4 +1,4 @@
-import { TypeScriptApi } from '@venizia/vulcan-atlas';
+import { TypeScriptAPI } from '@venizia/vulcan-atlas';
 import {
   existsSync,
   mkdirSync,
@@ -103,14 +103,14 @@ const removeEmptyFolders = (opts: { root: string; from: string }): void => {
 
 /** Runs a one-shot task with one compiler process for all its parses, closed when the task ends, on an error too. */
 const withCompiler = async (opts: { task: () => Promise<number> }): Promise<number> => {
-  TypeScriptApi.share();
+  TypeScriptAPI.share();
 
   try {
     const code = await opts.task();
 
     return code;
   } finally {
-    await TypeScriptApi.close();
+    await TypeScriptAPI.close();
   }
 };
 

@@ -1,4 +1,4 @@
-import { TypeScriptApi } from '@venizia/vulcan-atlas';
+import { TypeScriptAPI } from '@venizia/vulcan-atlas';
 import {
   getTrailingCommentRanges,
   isAsExpression,
@@ -84,7 +84,7 @@ const findIncreasingRun = (opts: { sequence: number[] }): Set<number> => {
 export class ConfigFormat {
   /** The text of the config with the keys of its default-export object in the order of `ConfigKeyOrder`; the same text when they are in order already. */
   static format(opts: { text: string; root: string }): Promise<TConfigFormatResult> {
-    return TypeScriptApi.scoped({
+    return TypeScriptAPI.scoped({
       task: () => {
         return ConfigFormat.orderKeys({ text: opts.text });
       },
@@ -100,7 +100,7 @@ export class ConfigFormat {
     text: string;
     use: (source: SourceFile) => TResult;
   }): Promise<TResult> {
-    return TypeScriptApi.parse<TResult>({
+    return TypeScriptAPI.parse<TResult>({
       fileName: `/${opts.path}`,
       text: opts.text,
       use: opts.use,
@@ -268,7 +268,7 @@ export class ConfigFormat {
     text: string;
     fileName: string;
   }): Promise<{ line: number } | undefined> {
-    const { diagnostics = [] } = await TypeScriptApi.scoped({
+    const { diagnostics = [] } = await TypeScriptAPI.scoped({
       task: (api) => {
         return api.transpileModule(opts.text, {
           reportDiagnostics: true,

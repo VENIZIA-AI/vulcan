@@ -1,4 +1,4 @@
-import { TypeScriptApi } from '#src/common/compiler';
+import { TypeScriptAPI } from '#src/common/compiler';
 import { DeclarationProgram } from '#src/common/declaration-program';
 import { PackageEntries } from '#src/common/package-entries';
 import { DeclarationText } from '#src/symbols/declaration-text';
@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 const roots: string[] = [];
 
 afterAll(async () => {
-  await TypeScriptApi.close();
+  await TypeScriptAPI.close();
 
   for (const root of roots) {
     rmSync(root, { recursive: true, force: true });

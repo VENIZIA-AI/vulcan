@@ -1,4 +1,4 @@
-import { TypeScriptApi } from '#src/common/compiler';
+import { TypeScriptAPI } from '#src/common/compiler';
 import { DeclarationProgram } from '#src/common/declaration-program';
 import { afterAll, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { join } from 'node:path';
 const root = mkdtempSync(join(tmpdir(), 'atlas-program-'));
 
 afterAll(async () => {
-  await TypeScriptApi.close();
+  await TypeScriptAPI.close();
   rmSync(root, { recursive: true, force: true });
 });
 

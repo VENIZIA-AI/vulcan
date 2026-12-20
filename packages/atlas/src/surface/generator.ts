@@ -1,4 +1,4 @@
-import { TypeScriptApi } from '#src/common/compiler';
+import { TypeScriptAPI } from '#src/common/compiler';
 import { DeclarationProgram } from '#src/common/declaration-program';
 import { PackageEntries } from '#src/common/package-entries';
 import { PROJECT_ROOT } from '#src/common/project';
@@ -37,7 +37,7 @@ export class PublicSurface {
   static readonly OUTPUT = resolve(PROJECT_ROOT, '.agents/knowledge/reference/public-surface.md');
 
   static render(opts: { repoRoot?: string; packages?: string[] } = {}): Promise<string> {
-    return TypeScriptApi.scoped({
+    return TypeScriptAPI.scoped({
       task: () => {
         return PublicSurface.renderSurface(opts);
       },
