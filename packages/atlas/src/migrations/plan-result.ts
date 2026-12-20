@@ -66,6 +66,8 @@ export interface IMigrationPlan {
   unstructured: IUnstructuredEntry[];
   /** Files of the app that could not be read; the scan covered the rest. */
   unreadable: string[];
+  /** Set when the scan was not the plain git listing: it walked every folder (git could not list, or the app folder is ignored) or left nested repositories out; absent otherwise. */
+  scanNote?: string;
 }
 
 /** A package left out of a run over every installed package, with why. */

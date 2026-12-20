@@ -1,5 +1,6 @@
 import { AppScan } from '#src/migrations/index';
 import { afterAll, describe, expect, test } from 'bun:test';
+import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -282,5 +283,313 @@ describe('AppScan.scan', () => {
 
     expect(found.touches.one).toHaveLength(1);
     expect(found.touches.two).toEqual([]);
+  });
+});
+
+const IMPORTS = "import { Thing } from '@a/kernel';\n\nThing.make();\n";
+
+const gitIn = (opts: { cwd: string; args: string[] }): void => {
+  const result = spawnSync(
+    'git',
+    ['-c', 'user.name=t', '-c', 'user.email=t@example.test', ...opts.args],
+    {
+      cwd: opts.cwd,
+      encoding: 'utf8',
+    },
+  );
+
+  if (result.status !== 0) {
+    throw new Error(`git ${opts.args.join(' ')}: ${result.stderr}`);
+  }
+};
+
+const repoWith = (opts: {
+  files: Record<string, string>;
+  ignore?: string;
+  stage?: string[];
+}): string => {
+  const root = appWith({ files: { ...opts.files, '.gitignore': opts.ignore ?? '' } });
+
+  gitIn({ cwd: root, args: ['init', '-q'] });
+  gitIn({ cwd: root, args: ['add', '--', '.gitignore', ...(opts.stage ?? [])] });
+
+  return root;
+};
+
+const filesOfScan = (opts: { app: string }): string[] => {
+  return [
+    ...new Set(
+      AppScan.scan({
+        app: opts.app,
+        targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
+      }).touches.t.map((touch) => {
+        return touch.file;
+      }),
+    ),
+  ].sort();
+};
+
+describe('AppScan.scan in a git work tree', () => {
+  test('a git-ignored folder is not scanned, a tracked file and a file not yet added are', () => {
+    const root = repoWith({
+      files: { 'src/a.ts': IMPORTS, 'src/new.ts': IMPORTS, 'tmp/old/src/a.ts': IMPORTS },
+      ignore: 'tmp/\n',
+      stage: ['src/a.ts'],
+    });
+
+    expect(filesOfScan({ app: root })).toEqual(['src/a.ts', 'src/new.ts']);
+    expect(AppScan.scan({ app: root, targets: [] }).note).toBeUndefined();
+  });
+
+  test('a tracked file that is deleted on disk is neither scanned nor reported as unreadable', () => {
+    const root = repoWith({
+      files: { 'src/a.ts': IMPORTS, 'src/gone.ts': IMPORTS },
+      stage: ['src/a.ts', 'src/gone.ts'],
+    });
+
+    rmSync(join(root, 'src/gone.ts'));
+
+    const scanned = AppScan.scan({
+      app: root,
+      targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
+    });
+
+    expect(scanned.unreadable).toEqual([]);
+    expect(filesOfScan({ app: root })).toEqual(['src/a.ts']);
+  });
+
+  test('names with spaces and Vietnamese letters are listed whole', () => {
+    const root = repoWith({
+      files: { 'src/tên file.ts': IMPORTS, 'src/Đơn hàng/bán.ts': IMPORTS },
+      stage: ['src/tên file.ts', 'src/Đơn hàng/bán.ts'],
+    });
+
+    expect(filesOfScan({ app: root })).toEqual(['src/tên file.ts', 'src/Đơn hàng/bán.ts']);
+  });
+
+  test('an app folder below the repository root sees only its own files', () => {
+    const root = repoWith({
+      files: { 'apps/web/src/a.ts': IMPORTS, 'libs/b.ts': IMPORTS, 'apps/web/tmp/c.ts': IMPORTS },
+      ignore: 'tmp/\n',
+      stage: ['apps/web/src/a.ts', 'libs/b.ts'],
+    });
+
+    expect(filesOfScan({ app: join(root, 'apps/web') })).toEqual(['src/a.ts']);
+  });
+
+  test('a linked worktree is scanned like a checkout', () => {
+    const root = repoWith({
+      files: { 'src/a.ts': IMPORTS, 'tmp/c.ts': IMPORTS },
+      ignore: 'tmp/\n',
+      stage: ['src/a.ts'],
+    });
+
+    gitIn({ cwd: root, args: ['commit', '-q', '-m', 'one'] });
+
+    const linked = join(root, 'linked');
+
+    gitIn({ cwd: root, args: ['worktree', 'add', '-q', linked, '-b', 'side'] });
+    mkdirSync(join(linked, 'tmp'), { recursive: true });
+    writeFileSync(join(linked, 'tmp/d.ts'), IMPORTS);
+
+    expect(filesOfScan({ app: linked })).toEqual(['src/a.ts']);
+  });
+
+  test('a folder skipped by name stays skipped even when git tracks it', () => {
+    const root = repoWith({
+      files: { 'src/a.ts': IMPORTS, 'dist/b.ts': IMPORTS, '.hidden/c.ts': IMPORTS },
+      stage: ['src/a.ts', 'dist/b.ts', '.hidden/c.ts'],
+    });
+
+    expect(filesOfScan({ app: root })).toEqual(['src/a.ts']);
+  });
+
+  test('an app inside a git-ignored folder with one force-added file is still scanned whole', () => {
+    const root = repoWith({
+      files: { 'tmp/app/src/forced.ts': IMPORTS, 'tmp/app/src/other.ts': IMPORTS },
+      ignore: 'tmp/\n',
+    });
+
+    gitIn({ cwd: root, args: ['add', '-f', '--', 'tmp/app/src/forced.ts'] });
+
+    expect(filesOfScan({ app: join(root, 'tmp/app') })).toEqual(['src/forced.ts', 'src/other.ts']);
+  });
+
+  test('an app inside a git-ignored folder is scanned whole, with a note', () => {
+    const root = repoWith({ files: { 'tmp/app/src/a.ts': IMPORTS }, ignore: 'tmp/\n' });
+    const app = join(root, 'tmp/app');
+    const scanned = AppScan.scan({
+      app,
+      targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
+    });
+
+    expect(
+      scanned.touches.t.map((touch) => {
+        return touch.file;
+      }),
+    ).toEqual(['src/a.ts', 'src/a.ts']);
+    expect(scanned.note).toContain('git-ignored');
+  });
+});
+
+describe('AppScan.scan with a nested repository', () => {
+  test('an untracked repository inside the app is not scanned and the note names it', () => {
+    const root = repoWith({ files: { 'src/a.ts': IMPORTS }, stage: ['src/a.ts'] });
+    const nested = join(root, 'vendor/lib');
+
+    mkdirSync(nested, { recursive: true });
+    writeFileSync(join(nested, 'b.ts'), IMPORTS);
+    gitIn({ cwd: nested, args: ['init', '-q'] });
+
+    const scanned = AppScan.scan({
+      app: root,
+      targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
+    });
+
+    expect(
+      scanned.touches.t.map((touch) => {
+        return touch.file;
+      }),
+    ).toEqual(['src/a.ts', 'src/a.ts']);
+    expect(scanned.note).toBe('Not scanned, nested git repositories: vendor/lib/');
+  });
+});
+
+describe('AppScan.scan names at most ten nested repositories and none in a skipped folder', () => {
+  const nestedRepo = (opts: { root: string; path: string }): void => {
+    mkdirSync(join(opts.root, opts.path), { recursive: true });
+    writeFileSync(join(opts.root, opts.path, 'b.ts'), IMPORTS);
+    gitIn({ cwd: join(opts.root, opts.path), args: ['init', '-q'] });
+  };
+
+  test('past ten the note says how many more', () => {
+    const root = repoWith({ files: { 'src/a.ts': IMPORTS }, stage: ['src/a.ts'] });
+
+    for (let index = 0; index < 12; index += 1) {
+      nestedRepo({ root, path: `vendor/n${String(index).padStart(2, '0')}` });
+    }
+
+    const note =
+      AppScan.scan({
+        app: root,
+        targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
+      }).note ?? '';
+
+    expect(note.startsWith('Not scanned, nested git repositories: vendor/n00/, vendor/n01/')).toBe(
+      true,
+    );
+    expect(note).toContain('vendor/n09/');
+    expect(note).not.toContain('vendor/n10/');
+    expect(note.endsWith(' and 2 more')).toBe(true);
+  });
+
+  test('a nested repository inside a folder skipped by name is not named', () => {
+    const root = repoWith({ files: { 'src/a.ts': IMPORTS }, stage: ['src/a.ts'] });
+
+    nestedRepo({ root, path: 'dist/lib' });
+    nestedRepo({ root, path: '.hidden/lib' });
+
+    expect(
+      AppScan.scan({
+        app: root,
+        targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
+      }).note,
+    ).toBeUndefined();
+  });
+});
+
+describe('AppScan.scan without git', () => {
+  test('every folder is walked and the note says so', () => {
+    const app = appWith({ files: { 'src/a.ts': IMPORTS, 'tmp/old/a.ts': IMPORTS } });
+    const scanned = AppScan.scan({
+      app,
+      targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
+    });
+
+    expect(
+      scanned.touches.t
+        .map((touch) => {
+          return touch.file;
+        })
+        .sort(),
+    ).toEqual(['src/a.ts', 'src/a.ts', 'tmp/old/a.ts', 'tmp/old/a.ts']);
+    expect(scanned.note).toContain('Git could not list the files');
+  });
+
+  test('git missing on the machine gives the same walk and note', () => {
+    const app = appWith({ files: { 'src/a.ts': IMPORTS } });
+    const path = process.env.PATH;
+
+    process.env.PATH = '';
+
+    try {
+      const scanned = AppScan.scan({
+        app,
+        targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
+      });
+
+      expect(scanned.touches.t.length).toBe(2);
+      expect(scanned.note).toContain('Git could not list the files');
+    } finally {
+      process.env.PATH = path;
+    }
+  });
+});
+
+describe('AppScan.scan skips and lookups that do not change the answer', () => {
+  test('a file that names a symbol word but imports nothing from the package has no touch', () => {
+    const app = appWith({
+      files: { 'a.ts': "import { Other } from '@b/other';\n\nThing.make();\nOther.make();\n" },
+    });
+
+    expect(lines({ app, symbols: ['Thing'] })).toEqual([]);
+  });
+
+  test('a module specifier symbol is found without the package text', () => {
+    const app = appWith({ files: { 'a.ts': "import x from '@c/sub/path';\n\nx();\n" } });
+
+    expect(lines({ app, symbols: ['@c/sub/path'], packages: ['@a/kernel'] })).toEqual([
+      'a.ts:1:@c/sub/path',
+    ]);
+  });
+
+  test('a local name bound from another package and then from the package is read through the package', () => {
+    const app = appWith({
+      files: {
+        'a.ts':
+          "import { Other as Thing } from '@b/other';\nimport { Thing } from '@a/kernel';\n\nThing.make();\n",
+      },
+    });
+
+    expect(lines({ app, symbols: ['Thing'] })).toEqual(['a.ts:2:Thing', 'a.ts:4:Thing']);
+  });
+
+  test('a local name bound twice from the package is read through the first import', () => {
+    const app = appWith({
+      files: {
+        'a.ts':
+          "import { Thing } from '@a/kernel';\nimport { Other as Thing } from '@a/kernel';\n\nThing.make();\n",
+      },
+    });
+
+    expect(lines({ app, symbols: ['Thing', 'Other'] })).toEqual([
+      'a.ts:1:Thing',
+      'a.ts:4:Thing',
+      'a.ts:2:Other',
+    ]);
+  });
+
+  test('export * from the package in a file with no symbol word is a re-export place', () => {
+    const app = appWith({ files: { 'a.ts': "export * from '@a/kernel';\n" } });
+
+    expect(lines({ app, symbols: ['Thing'] })).toEqual(['a.ts:1:Thing']);
+  });
+
+  test('a namespace import reads the symbol and its member', () => {
+    const app = appWith({
+      files: { 'a.ts': "import * as k from '@a/kernel';\n\nk.Thing.make();\nk.Other.make();\n" },
+    });
+
+    expect(lines({ app, symbols: ['Thing.make'] })).toEqual(['a.ts:3:Thing.make']);
   });
 });

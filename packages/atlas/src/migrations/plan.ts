@@ -375,6 +375,7 @@ export class MigratePlan {
       direction: isUpgrade ? MigrateDirections.UPGRADE : MigrateDirections.DOWNGRADE,
       entries: window.length + read.considered,
       unreadable: scanned.unreadable,
+      ...(scanned.note === undefined ? {} : { scanNote: scanned.note }),
       steps,
       unstructured: [
         ...ordered

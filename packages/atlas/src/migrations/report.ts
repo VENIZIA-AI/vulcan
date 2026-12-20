@@ -279,6 +279,10 @@ const planOf = (opts: { plan: IMigrationPlan; verbose: boolean }): string[] => {
     lines.push(`Not read (${plan.unreadable.length}): ${plan.unreadable.join(', ')}`, '');
   }
 
+  if (plan.scanNote !== undefined) {
+    lines.push(plan.scanNote, '');
+  }
+
   return lines;
 };
 

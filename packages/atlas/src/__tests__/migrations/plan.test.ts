@@ -1,4 +1,4 @@
-import { MigratePlan } from '#src/migrations/index';
+import { MigratePlan, MigrateReport } from '#src/migrations/index';
 import type { TMigrationItem } from '#src/migrations/index';
 import { ReleaseStore } from '#src/releases/index';
 import type { IChangelogRecord, IReleaseTable } from '#src/releases/index';
@@ -544,6 +544,17 @@ describe('MigratePlan.plans', () => {
 
     expect(result.unreadable).toEqual(['src/locked.ts']);
     expect(result.steps[0].touches).toHaveLength(1);
+  });
+
+  test('a scan that had to walk puts its note on the plan and in the printed report', () => {
+    const app = appWith({ files: USES });
+    const result = plan({ app, from: '1.0.0', to: '1.2.0' });
+    const [first] = result.plans;
+
+    const note = first.scanNote ?? '';
+
+    expect(note).toContain('every source file under');
+    expect(MigrateReport.markdown({ result })).toContain(note);
   });
 
   test('C14: planning writes nothing in the app', () => {
