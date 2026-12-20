@@ -82,19 +82,6 @@ test('scoped closes the process when its task throws', async () => {
   expect(next).not.toBe(seen[0]);
 });
 
-test('scoped leaves a process open when the run called share', async () => {
-  TypeScriptAPI.share();
-
-  const opened = await TypeScriptAPI.scoped({
-    task: async (api) => {
-      return api;
-    },
-  });
-
-  const actual3 = await TypeScriptAPI.open();
-  expect(actual3).toBe(opened);
-});
-
 test('parse hands a tree with the statements of the text and releases it', async () => {
   const kinds = await TypeScriptAPI.parse({
     fileName: 'sample.ts',

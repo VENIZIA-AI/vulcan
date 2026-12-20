@@ -102,16 +102,8 @@ const removeEmptyFolders = (opts: { root: string; from: string }): void => {
 };
 
 /** Runs a one-shot task with one compiler process for all its parses, closed when the task ends, on an error too. */
-const withCompiler = async (opts: { task: () => Promise<number> }): Promise<number> => {
-  TypeScriptAPI.share();
-
-  try {
-    const code = await opts.task();
-
-    return code;
-  } finally {
-    await TypeScriptAPI.close();
-  }
+const withCompiler = (opts: { task: () => Promise<number> }): Promise<number> => {
+  return TypeScriptAPI.scoped({ task: opts.task });
 };
 
 /**

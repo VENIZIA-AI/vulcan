@@ -1,4 +1,10 @@
 #!/usr/bin/env bun
+/**
+ * Symbol table for the Atlas `symbol` tool: every exported symbol of every package `exports`
+ * entry, with the kind the public surface records plus a one-line signature and the `file:line`
+ * of the declaration in `src/`. Read from the built `.d.ts`, so the packages must be built first.
+ * Usage: vulcan atlas symbols
+ */
 import { TypeScriptAPI } from '#src/common/compiler';
 import { DeclarationProgram } from '#src/common/declaration-program';
 import { PackageEntries } from '#src/common/package-entries';
@@ -10,12 +16,6 @@ import { PublicSurface } from '#src/surface/index';
 import { BunFormatter, StderrLogger } from '@venizia/vulcan-okf';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
-/**
- * Symbol table for the Atlas `symbol` tool: every exported symbol of every package `exports`
- * entry, with the kind the public surface records plus a one-line signature and the `file:line`
- * of the declaration in `src/`. Read from the built `.d.ts`, so the packages must be built first.
- * Usage: vulcan atlas symbols
- */
 import {
   getNameOfDeclaration,
   isClassDeclaration,
@@ -60,6 +60,12 @@ interface IMappingSegment {
   sourceIndex: number;
   sourceLine: number;
   sourceColumn: number;
+}
+
+/** What one run reads once and shares: decoded declaration maps and parsed source files. */
+interface IRunCaches {
+  maps: Map<string, IDeclarationMap | undefined>;
+  sources: Map<string, Promise<RetainedSourceFile>>;
 }
 
 interface IDeclarationMap {
@@ -160,8 +166,8 @@ const namedNodeOf = (declaration: Declaration): Node => {
 };
 
 export class AtlasSymbols {
-  private static readonly maps = new Map<string, IDeclarationMap | undefined>();
-  private static readonly parsedSources = new Map<string, Promise<RetainedSourceFile>>();
+  /** What one run keeps: runs that overlap each read their own, so none clears what another still uses. */
+  private static readonly runs = new WeakMap<DeclarationProgram, IRunCaches>();
   /** Every missing entry already named: an unbuilt package is read again on every question. */
   private static readonly warnedMissing = new Set<string>();
 
@@ -252,16 +258,43 @@ export class AtlasSymbols {
       return records.sort(AtlasSymbols.compare);
     } finally {
       // What is read here is read for this call: a rebuilt map or an edited source must show on the next one.
-      AtlasSymbols.maps.clear();
-      await Promise.all(
-        [...AtlasSymbols.parsedSources.values()].map((lease) => {
-          return lease.then((retained) => {
-            return retained.dispose();
-          });
-        }),
-      );
-      AtlasSymbols.parsedSources.clear();
+      await AtlasSymbols.releaseCaches({ program });
     }
+  }
+
+  private static cachesOf(opts: { program: DeclarationProgram }): IRunCaches {
+    const known = AtlasSymbols.runs.get(opts.program);
+
+    if (known !== undefined) {
+      return known;
+    }
+
+    const created: IRunCaches = { maps: new Map(), sources: new Map() };
+
+    AtlasSymbols.runs.set(opts.program, created);
+
+    return created;
+  }
+
+  /** Releases the parsed sources of a run, one by one: a parse that failed is named in the log, it never hides the error of the run. */
+  private static async releaseCaches(opts: { program: DeclarationProgram }): Promise<void> {
+    const { sources } = AtlasSymbols.cachesOf({ program: opts.program });
+    const leases = [...sources.values()];
+
+    AtlasSymbols.runs.delete(opts.program);
+    await Promise.all(
+      leases.map(async (lease) => {
+        try {
+          const retained = await lease;
+
+          await retained.dispose();
+        } catch (error) {
+          StderrLogger.get(AtlasSymbols.name)
+            .for('releaseCaches')
+            .debug('a parsed source did not release cleanly | error: %s', error);
+        }
+      }),
+    );
   }
 
   /** `packages/x/dist/cjs/y.d.ts` (or `dist/esm`, or a flat `dist`) as `packages/x/src/y.ts`; `undefined` when the path has no `dist` segment at all. */
@@ -370,6 +403,7 @@ export class AtlasSymbols {
 
   /** Where an export is declared; an export with no declaration is filed at the start of its entry. */
   private static async locationOrEntry(opts: {
+    program: DeclarationProgram;
     repoRoot: string;
     declaration: Declaration | undefined;
     file: string;
@@ -378,7 +412,11 @@ export class AtlasSymbols {
       return { file: repoRelative({ repoRoot: opts.repoRoot, path: opts.file }), line: 1 };
     }
 
-    return AtlasSymbols.locationOf({ repoRoot: opts.repoRoot, declaration: opts.declaration });
+    return AtlasSymbols.locationOf({
+      program: opts.program,
+      repoRoot: opts.repoRoot,
+      declaration: opts.declaration,
+    });
   }
 
   private static async entrySymbolsOf(opts: {
@@ -397,7 +435,12 @@ export class AtlasSymbols {
     return Promise.all(
       exported.map(async (symbol) => {
         const { symbol: resolved, declaration } = await program.targetOf({ symbol });
-        const location = await AtlasSymbols.locationOrEntry({ repoRoot, declaration, file });
+        const location = await AtlasSymbols.locationOrEntry({
+          program,
+          repoRoot,
+          declaration,
+          file,
+        });
 
         const isExternal = ThirdParty.isThirdParty({ repoRoot, path: location.file });
         const isQuoted = declaration !== undefined && !isExternal && !isSourceFile(declaration);
@@ -498,15 +541,17 @@ export class AtlasSymbols {
    * even that source file is missing, the `dist`-relative path stays, never a guessed source.
    */
   private static async locationOf(opts: {
+    program: DeclarationProgram;
     repoRoot: string;
     declaration: Declaration;
   }): Promise<ILocation> {
-    const { repoRoot, declaration } = opts;
+    const { program, repoRoot, declaration } = opts;
     const sourceFile = declaration.getSourceFile();
     const start = namedNodeOf(declaration).getStart(sourceFile);
     const { line, character } = sourceFile.getLineAndCharacterOfPosition(start);
 
     const mapped = AtlasSymbols.mappedLocationOf({
+      program,
       repoRoot,
       declarationPath: sourceFile.fileName,
       line,
@@ -521,7 +566,12 @@ export class AtlasSymbols {
     const sourcePath = AtlasSymbols.existingSourceOf({ repoRoot, distPath });
 
     if (sourcePath) {
-      const declared = await AtlasSymbols.declaredLineOf({ repoRoot, sourcePath, declaration });
+      const declared = await AtlasSymbols.declaredLineOf({
+        program,
+        repoRoot,
+        sourcePath,
+        declaration,
+      });
 
       return {
         file: sourcePath,
@@ -558,6 +608,7 @@ export class AtlasSymbols {
    * top-level declaration of both files; the caller then starts the source file, it never keeps a line of the `.d.ts`.
    */
   private static async declaredLineOf(opts: {
+    program: DeclarationProgram;
     repoRoot: string;
     sourcePath: string;
     declaration: Declaration;
@@ -579,6 +630,7 @@ export class AtlasSymbols {
     }
 
     const source = await AtlasSymbols.parsedSourceOf({
+      program: opts.program,
       path: resolve(opts.repoRoot, opts.sourcePath),
     });
     const found = AtlasSymbols.declarationsNamed({
@@ -626,8 +678,12 @@ export class AtlasSymbols {
   }
 
   /** A source file parsed once: a package's entry asks it for hundreds of names. Released with the maps, after the run. */
-  private static async parsedSourceOf(opts: { path: string }): Promise<SourceFile> {
-    const cached = AtlasSymbols.parsedSources.get(opts.path);
+  private static async parsedSourceOf(opts: {
+    program: DeclarationProgram;
+    path: string;
+  }): Promise<SourceFile> {
+    const { sources } = AtlasSymbols.cachesOf({ program: opts.program });
+    const cached = sources.get(opts.path);
 
     if (cached) {
       const retained = await cached;
@@ -638,7 +694,7 @@ export class AtlasSymbols {
     const api = await TypeScriptAPI.open();
     const parsed = api.createSourceFile(opts.path, readFileSync(opts.path, 'utf8'), {});
 
-    AtlasSymbols.parsedSources.set(opts.path, parsed);
+    sources.set(opts.path, parsed);
 
     const retained = await parsed;
 
@@ -646,12 +702,16 @@ export class AtlasSymbols {
   }
 
   private static mappedLocationOf(opts: {
+    program: DeclarationProgram;
     repoRoot: string;
     declarationPath: string;
     line: number;
     character: number;
   }): ILocation | undefined {
-    const map = AtlasSymbols.declarationMapOf({ path: `${opts.declarationPath}.map` });
+    const map = AtlasSymbols.declarationMapOf({
+      program: opts.program,
+      path: `${opts.declarationPath}.map`,
+    });
     const segments = map?.lines[opts.line];
 
     if (!map || !segments || segments.length === 0) {
@@ -681,17 +741,22 @@ export class AtlasSymbols {
     };
   }
 
-  /** Decoded once per `.d.map`: one package's entry re-reads the same map for hundreds of symbols. */
-  private static declarationMapOf(opts: { path: string }): IDeclarationMap | undefined {
-    if (AtlasSymbols.maps.has(opts.path)) {
-      return AtlasSymbols.maps.get(opts.path);
+  /** Decoded once per `.d.ts.map` in a run: one package's entry re-reads the same map for hundreds of symbols. */
+  private static declarationMapOf(opts: {
+    program: DeclarationProgram;
+    path: string;
+  }): IDeclarationMap | undefined {
+    const { maps } = AtlasSymbols.cachesOf({ program: opts.program });
+
+    if (maps.has(opts.path)) {
+      return maps.get(opts.path);
     }
 
     const decoded = existsSync(opts.path)
       ? AtlasSymbols.decodeDeclarationMap({ path: opts.path })
       : undefined;
 
-    AtlasSymbols.maps.set(opts.path, decoded);
+    maps.set(opts.path, decoded);
 
     return decoded;
   }

@@ -44,6 +44,20 @@ describe('ConfigImports.localModules', () => {
     ]);
   });
 
+  test('a JSON module of the config is a module with no imports, not a file that cannot be read', () => {
+    const root = createProject({
+      files: {
+        '.configs/vulcan.config.mts':
+          "import data from './data.json' with { type: 'json' };\nexport default { data };\n",
+        '.configs/data.json': '{ "a": 1, "b": [2] }\n',
+      },
+    });
+    const scanned = ConfigImports.scan({ root });
+
+    expect(scanned.modules).toEqual(['.configs/data.json']);
+    expect(scanned.problems).toEqual([]);
+  });
+
   test('a single-file config, and a project with no config, have none', () => {
     expect(
       ConfigImports.localModules({

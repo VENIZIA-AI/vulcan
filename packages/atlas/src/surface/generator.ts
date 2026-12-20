@@ -1,3 +1,10 @@
+/**
+ * Snapshot of every exported symbol (values and types) of every package `exports` entry, read
+ * from the built `.d.ts` with the TypeScript compiler API. Records name and kind only - never a
+ * signature, generics, class members or a type body - so a fresh snapshot does not prove a
+ * signature is unchanged. `check` fails when a symbol appears, disappears or changes kind. Usage:
+ * vulcan atlas surface gen|check
+ */
 import { TypeScriptAPI } from '#src/common/compiler';
 import { DeclarationProgram } from '#src/common/declaration-program';
 import { PackageEntries } from '#src/common/package-entries';
@@ -6,13 +13,6 @@ import { ProjectConfig } from '#src/common/project-config';
 import type { IPackageEntries } from '#src/common/types';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-/**
- * Snapshot of every exported symbol (values and types) of every package `exports` entry, read
- * from the built `.d.ts` with the TypeScript compiler API. Records name and kind only - never a
- * signature, generics, class members or a type body - so a fresh snapshot does not prove a
- * signature is unchanged. `check` fails when a symbol appears, disappears or changes kind. Usage:
- * vulcan atlas surface gen|check
- */
 import { SymbolFlags } from 'typescript/async';
 import type { Symbol as TsSymbol } from 'typescript/async';
 

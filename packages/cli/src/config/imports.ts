@@ -189,6 +189,11 @@ export class ConfigImports {
     const pending = [config];
 
     for (let current = pending.pop(); current !== undefined; current = pending.pop()) {
+      // A JSON file imports nothing, and is no module the transpiler can read.
+      if (current.endsWith('.json')) {
+        continue;
+      }
+
       let specifiers: string[];
 
       try {

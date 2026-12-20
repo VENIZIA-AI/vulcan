@@ -127,6 +127,18 @@ describe('source lines without declaration maps', async () => {
   });
 });
 
+describe('two reads that overlap', () => {
+  test('each keeps its own parsed sources: the first to end does not release what the other uses', async () => {
+    const first = newRoot({ files: FILES });
+    const second = newRoot({ files: FILES });
+    const [one, two] = await Promise.all([recordsOf({ root: first }), recordsOf({ root: second })]);
+
+    expect(one.get('Widget')).toEqual({ file: 'packages/kit/src/index.ts', line: 5 });
+    expect(two.get('make')).toEqual({ file: 'packages/kit/src/index.ts', line: 11 });
+    expect([...one.entries()]).toEqual([...two.entries()]);
+  });
+});
+
 describe('a second read sees what changed on disk', () => {
   test('a source edited between two reads gives the new line', async () => {
     const root = newRoot({ files: FILES });
