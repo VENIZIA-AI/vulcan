@@ -179,80 +179,6 @@ const inspectPush = (opts: {
   return hits;
 };
 
-/**
- * `git add -A`, `--all`, `.`, `-u` and `git commit -a` stage every change under their pathspecs (all of them with none). Past
- * `HookConstants.BLANKET_STAGE_PATHS` changed paths the guard refuses. Named paths with none of these, `-p` and a status that
- * cannot be read pass.
- */
-const inspectStage = (opts: {
-  sub: string;
-  rest: string[];
-  cwd: string | undefined;
-  run: TGitRunner;
-}): IGitHit[] => {
-  const flags = opts.rest.filter((word) => {
-    return word.startsWith('-') && word !== '--';
-  });
-  const paths = opts.rest.filter((word) => {
-    return !word.startsWith('-');
-  });
-  const everything =
-    opts.sub === 'add' &&
-    (flags.some((flag) => {
-      return flag === '--all' || /^-[a-zA-Z]*A[a-zA-Z]*$/.test(flag);
-    }) ||
-      paths.includes('.'));
-  const tracked =
-    (opts.sub === 'add' &&
-      flags.some((flag) => {
-        return flag === '-u' || flag === '--update';
-      })) ||
-    (opts.sub === 'commit' &&
-      flags.some((flag) => {
-        return flag === '--all' || /^-[a-zA-Z]*a[a-zA-Z]*$/.test(flag);
-      }));
-
-  if (!everything && !tracked) {
-    return [];
-  }
-
-  // The words of `git commit` that are not flags are its message, not pathspecs.
-  const pathspecs = opts.sub === 'add' ? paths : [];
-
-  // One line per file: the default status prints a new folder as one line, which would undercount what `git add -A` takes.
-  const status = opts.run({
-    program: 'git',
-    args: ['status', '--porcelain', '-uall', '--', ...pathspecs],
-    cwd: opts.cwd,
-  });
-
-  if (status === undefined) {
-    return [];
-  }
-
-  const lines = status.split('\n').filter((line) => {
-    return line.length > 0;
-  });
-  const count = (
-    everything
-      ? lines
-      : lines.filter((line) => {
-          return !line.startsWith('??');
-        })
-  ).length;
-
-  return count > HookConstants.BLANKET_STAGE_PATHS
-    ? [
-        {
-          decision: GuardDecisions.DENY,
-          rule: 'V-W00-001',
-          message: `this stages ${count} changed paths at once (more than ${HookConstants.BLANKET_STAGE_PATHS}), a formatter's or a generator's included`,
-          fix: 'name the files you mean (git add <path> ...), or stage a folder you own',
-        },
-      ]
-    : [];
-};
-
 const inspectBranch = (opts: {
   rest: string[];
   cwd: string | undefined;
@@ -583,10 +509,6 @@ const inspectOne = (opts: {
 
   if (call.sub === 'branch') {
     return inspectBranch({ rest: call.rest, cwd, run: opts.run });
-  }
-
-  if (call.sub === 'add' || call.sub === 'commit') {
-    return inspectStage({ sub: call.sub, rest: call.rest, cwd, run: opts.run });
   }
 
   if (
