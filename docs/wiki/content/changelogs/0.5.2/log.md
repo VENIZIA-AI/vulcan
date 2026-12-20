@@ -1,0 +1,27 @@
+---
+title: 0.5.2
+version: 0.5.2
+packages: ['@venizia/vulcan', '@venizia/vulcan-atlas', '@venizia/vulcan-board', '@venizia/vulcan-okf']
+summary: 'VULCAN 0.5.2 runs on TypeScript 7, handles retired codemod runners cleanly, and keeps non-git folders free of manifests.'
+highlights:
+  - 'VULCAN reads TypeScript through its own TypeScript 7 compiler process'
+  - 'vulcan check changelog stays green with a note when a default codemod runner is retired'
+  - 'vulcan project sync writes no repo manifests in a folder without git'
+  - 'Generated knowledge pages pass bun fmt --check out of the box'
+---
+
+VULCAN 0.5.2 moves TypeScript reading to TypeScript 7, handles retired codemod runners cleanly, skips repo manifests outside git, and formats generated knowledge pages for `bun fmt`. An app on 0.5.0 goes to 0.5.1 first and runs the IGNIS and ARDOR codemods there; their 0.5.2 has none.
+
+## Breaking
+
+- **`TypeScriptCompiler` is renamed to `TypeScriptAPI`** `typescript-api-renamed` (`@venizia/vulcan-atlas`): `TypeScriptCompiler` is removed from `@venizia/vulcan-atlas` with no alias and replaced by `TypeScriptAPI`, whose methods are async (`parse` returns a promise, and its `use` callback may return a value or a promise). Rename imports from `TypeScriptCompiler` to `TypeScriptAPI` and await its calls.
+
+## Changed
+
+- **VULCAN reads TypeScript with a TypeScript 7 compiler process** `typescript-7-compiler` (`@venizia/vulcan`, `@venizia/vulcan-atlas`): `vulcan atlas`, `vulcan config format`, `vulcan config codemod`, and `vulcan project doctor` now run on TypeScript 7 (`^7.1.2`). `@venizia/vulcan` depends on `typescript` (`^7.1.2`), so `bun add` installs TypeScript 7 and its native platform package. VULCAN always uses its own compiler copy, starting the child process on first use and closing it when idle. No command or flag changes.
+- **Retired codemod runners stay a note unless actively required** `retired-codemod-runner` (`@venizia/vulcan`): when a default codemod runner exits 1 (for example after `@venizia/dev-configs` 0.5.2 removes `devz codemod`), `vulcan check changelog` prints a note and exits 0. It fails only when `knowledge.codemodCommand` is configured and declared by a project package, or when an in-progress changelog item names a codemod. `vulcan migrate apply` prints `Nothing was rewritten: the codemods this plan links were not run.` when the runner cannot run, and `vulcan migrate plan` is unchanged. If your config sets `knowledge.codemodCommand` to a retired runner, remove the setting or point it at an available runner.
+- **`vulcan project sync` writes no repo manifests outside a git repository** `sync-no-git-manifests` (`@venizia/vulcan`): in a folder without git, `vulcan project sync` no longer writes `.agents/atlas.manifest.json` and `.agents/vulcan.manifest.json` unless `atlas.index.keys` is set. If those two files already exist in a non-git folder, sync leaves them with one note and `vulcan project doctor` stays silent; delete them by hand if you do not publish. A folder with an unreadable `.git` still counts as a repository, so its descriptor is kept.
+
+## Fixed
+
+- **Generated knowledge pages match `bun fmt --check`** `scaffold-knowledge-fmt` (`@venizia/vulcan`): knowledge pages written by `vulcan project init` and `vulcan package add` now use single-quoted front matter and padded Markdown tables, so `bun fmt --check` passes on `.agents/knowledge/**/*.md` of a fresh scaffold.
