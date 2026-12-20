@@ -11,6 +11,7 @@ import { API } from 'typescript/async';
 export class TypeScriptApi {
   private static running: Promise<API> | undefined;
   private static shared = false;
+  private static active = 0;
 
   /** The compiler process of this run, started by the first caller and shared by every other. */
   static open(): Promise<API> {
@@ -50,11 +51,11 @@ export class TypeScriptApi {
   }
 
   /**
-   * One task with the compiler. Unless the run shares its process (`share`), the process is closed when the task
-   * ends, on an error too.
+   * One task with the compiler. Unless the run shares its process (`share`), the process is closed when the last
+   * task running ends, on an error too: tasks that overlap use one process, and none is left while nothing runs.
    */
   static async scoped<TResult>(opts: { task: (api: API) => Promise<TResult> }): Promise<TResult> {
-    const owned = !TypeScriptApi.shared && TypeScriptApi.running === undefined;
+    TypeScriptApi.active += 1;
 
     try {
       const api = await TypeScriptApi.open();
@@ -62,7 +63,9 @@ export class TypeScriptApi {
 
       return result;
     } finally {
-      if (owned) {
+      TypeScriptApi.active -= 1;
+
+      if (!TypeScriptApi.shared && TypeScriptApi.active === 0) {
         await TypeScriptApi.close();
       }
     }

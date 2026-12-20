@@ -46,19 +46,40 @@ test('scoped closes a process it opened', async () => {
   expect(next).not.toBe(seen[0]);
 });
 
-test('scoped leaves a shared process open', async () => {
-  const shared = await TypeScriptApi.open();
+test('scoped tasks that overlap use one process, closed when the last one ends', async () => {
+  const seen: unknown[] = [];
 
-  await TypeScriptApi.scoped({
-    task: async (api) => {
-      expect(api).toBe(shared);
+  const task = async (api: Parameters<Parameters<typeof TypeScriptApi.scoped>[0]['task']>[0]) => {
+    seen.push(api);
 
-      return api.getDefaultFormatCodeSettings();
-    },
-  });
+    await api.getDefaultFormatCodeSettings();
+  };
 
-  const actual2 = await TypeScriptApi.open();
-  expect(actual2).toBe(shared);
+  await Promise.all([TypeScriptApi.scoped({ task }), TypeScriptApi.scoped({ task })]);
+
+  const next = await TypeScriptApi.open();
+
+  expect(seen[0]).toBe(seen[1]);
+  expect(next).not.toBe(seen[0]);
+});
+
+test('scoped closes the process when its task throws', async () => {
+  const seen: unknown[] = [];
+
+  await expect(
+    TypeScriptApi.scoped({
+      task: async (api) => {
+        seen.push(api);
+        await api.getDefaultFormatCodeSettings();
+
+        throw new Error('task failed');
+      },
+    }),
+  ).rejects.toThrow('task failed');
+
+  const next = await TypeScriptApi.open();
+
+  expect(next).not.toBe(seen[0]);
 });
 
 test('scoped leaves a process open when the run called share', async () => {

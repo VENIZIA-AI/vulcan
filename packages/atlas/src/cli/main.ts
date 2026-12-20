@@ -437,9 +437,7 @@ const main = async (): Promise<void> => {
       });
   }
 
-  // One compiler process for the whole run, started by the first question that needs it and closed with the server.
-  TypeScriptApi.share();
-
+  // No compiler process is shared: each indexing task starts its own and closes it when the last one ends, so none idles.
   await server.run();
   await TypeScriptApi.close();
   // The client closed the input: let the last reply reach the pipe, then leave and take the indexing children along.
