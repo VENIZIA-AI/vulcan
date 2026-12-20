@@ -1,6 +1,6 @@
 import 'reflect-metadata';
-import { ArdorApplication } from '@venizia/ardor';
 import { createRoot } from 'react-dom/client';
+import { ArdorApplication } from '@venizia/ardor';
 import { HashRouter } from 'react-router-dom';
 import '../styles/base.css';
 import '../styles/panes.css';

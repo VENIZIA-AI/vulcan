@@ -1,5 +1,5 @@
-import { ListBase, useListContext } from 'ra-core';
 import type { KeyboardEvent, SyntheticEvent } from 'react';
+import { ListBase, useListContext } from 'ra-core';
 import { BOARD_LIST, BoardResources } from '../app/data.provider.ts';
 import { BoardURL } from '../app/url.ts';
 import { useUi } from '../i18n/context.ts';

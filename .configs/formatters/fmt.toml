@@ -12,6 +12,7 @@ ignorePatterns = ["**/*.md", "**/board.html", "packages/**"]
 [fmt.sortImports]
 newlinesBetween = false
 groups = [
+  "react",
   [
     "subpath",
     "internal",
@@ -27,3 +28,7 @@ groups = [
   ],
   "unknown",
 ]
+
+[[fmt.sortImports.customGroups]]
+groupName = "react"
+elementNamePattern = ["react", "react-dom", "react-dom/**", "react/**"]
