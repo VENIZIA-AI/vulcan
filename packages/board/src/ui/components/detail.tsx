@@ -1,5 +1,5 @@
-import type { IBoardData } from '@venizia/vulcan/board/shared';
 import { useState } from 'react';
+import type { IBoardData } from '@venizia/vulcan/board/shared';
 import { BoardURL } from '../app/url.ts';
 import { BoardTables } from '../common/constants.ts';
 import type { IFlowView, TAgentStatus } from '../common/types.ts';
