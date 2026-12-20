@@ -1,3 +1,4 @@
+import { posix } from 'node:path';
 import { OkfFrontmatter } from '@venizia/vulcan-okf';
 import type { IFileChange, TCodemodResult } from '../config/common/index.ts';
 import { RuleConstants } from './common/constants.ts';
@@ -13,6 +14,8 @@ const DEFAULT_TOPIC = 'general';
 
 const README_FILE = `${ProjectRules.FOLDER}/README.md`;
 
+const README_FOLDER = ProjectRules.FOLDER;
+
 const STALE_BASE_FILE = 'base/rules.md';
 
 /** The three lines `project init` wrote under the title of `.agents/rules.md` before the tree: VULCAN's own text, not the owner's. */
@@ -27,6 +30,17 @@ const ABBREVIATIONS = ['e.g.', 'i.e.', 'etc.', 'vs.'];
 const CONTENTS_START = '<!-- okf:generated:contents start -->';
 
 const CONTENTS_END = '<!-- okf:generated:contents end -->';
+
+const FENCE = /^\s{0,3}(?:```|~~~)/;
+
+const HEADING = /^(\s*)(#{1,5})(?=\s)/;
+
+/** A link target that is not a path of the project: a URL or any scheme, an absolute path, a pure anchor, an angle-bracket target. */
+const NOT_RELATIVE = /^(?:[a-z][a-z0-9+.-]*:|\/|#|<)/i;
+
+const INLINE_LINK = /\]\(([^)\s]+)((?:\s+(?:"[^"]*"|'[^']*'))?\s*)\)/g;
+
+const REFERENCE_LINK = /^(\s{0,3}\[[^\]]+\]:\s*)(\S+)/;
 
 const ROW = new RegExp(`^\\|\\s*(?:\\*\\*)?(${RuleConstants.PROJECT_ID_SOURCE})(?:\\*\\*)?\\s*\\|`);
 
@@ -128,10 +142,15 @@ const tableKindsOf = (opts: { lines: string[] }): ('rules' | 'group' | 'other' |
 
   const indexedLines = opts.lines.entries();
 
+  let isFenced = false;
+
   for (const [index, line] of indexedLines) {
     const trimmed = line.trim();
 
-    if (!trimmed.startsWith('|')) {
+    if (FENCE.test(line) || isFenced) {
+      isFenced = FENCE.test(line) ? !isFenced : isFenced;
+      kind = 'none';
+    } else if (!trimmed.startsWith('|')) {
       kind = 'none';
     } else if (kind === 'none') {
       const first = (cellsOf({ line })[0] ?? '').replaceAll('**', '').toLowerCase();
@@ -146,40 +165,161 @@ const tableKindsOf = (opts: { lines: string[] }): ('rules' | 'group' | 'other' |
   return kinds;
 };
 
-/** The lines of the old file that are no rule row and not what the codemod drops: the prose it moves into README.md. */
-const proseOf = (opts: { lines: string[] }): { line: number; text: string }[] => {
-  let inContents = false;
-  const kinds = tableKindsOf({ lines: opts.lines });
+/**
+ * Where a relative link of the old file points from the folder the text moved to: the file it names, written again relative to
+ * `opts.folder`. A URL, an absolute path and a pure anchor are not paths of the project, so they come back as `undefined`.
+ */
+const movedTarget = (opts: { target: string; folder: string }): string | undefined => {
+  if (NOT_RELATIVE.test(opts.target)) {
+    return undefined;
+  }
 
-  return opts.lines.flatMap((text, index) => {
+  const cut = opts.target.search(/[?#]/);
+  const path = cut === -1 ? opts.target : opts.target.slice(0, cut);
+
+  if (path === '') {
+    return undefined;
+  }
+
+  const moved = posix.relative(opts.folder, posix.join(posix.dirname(ProjectRules.FILE), path));
+
+  return `${moved}${path.endsWith('/') ? '/' : ''}${cut === -1 ? '' : opts.target.slice(cut)}`;
+};
+
+/** One line of prose with its relative links (inline and reference-style, outside code spans) written for `opts.folder`. */
+const linksMoved = (opts: { text: string; folder: string }): { text: string; count: number } => {
+  const reference = REFERENCE_LINK.exec(opts.text);
+
+  if (reference !== null) {
+    const moved = movedTarget({ target: reference[2] ?? '', folder: opts.folder });
+
+    return moved === undefined
+      ? { text: opts.text, count: 0 }
+      : { text: `${reference[1]}${moved}${opts.text.slice(reference[0].length)}`, count: 1 };
+  }
+
+  let count = 0;
+  const text = opts.text
+    .split(/(`+[^`]*`+)/)
+    .map((part, index) => {
+      if (index % 2 === 1) {
+        return part;
+      }
+
+      return part.replace(INLINE_LINK, (match: string, target: string, tail: string) => {
+        const moved = movedTarget({ target, folder: opts.folder });
+
+        if (moved === undefined) {
+          return match;
+        }
+
+        count += 1;
+
+        return `](${moved}${tail})`;
+      });
+    })
+    .join('');
+
+  return { text, count };
+};
+
+/**
+ * The lines of the old file that are no rule row and not what the codemod drops: the prose it moves into README.md. Dropped are the
+ * title, the headings of the rule tables and of the group index (they are generated), the template intro and the contents block;
+ * every other heading stays, one level deeper, and so do the blank lines between blocks. A fenced block stays as written. The
+ * relative links are written for the folder of the README.
+ */
+const proseOf = (opts: { lines: string[] }): { lines: string[]; count: number; links: number } => {
+  const kinds = tableKindsOf({ lines: opts.lines });
+  const first = opts.lines.findIndex((line) => {
+    return line.trim() !== '';
+  });
+  const out: string[] = [];
+  let count = 0;
+  let links = 0;
+  let inContents = false;
+  let isFenced = false;
+  let isBlankPending = false;
+
+  const nextIsGenerated = (opts2: { index: number }): boolean => {
+    const next = opts.lines.findIndex((line, position) => {
+      return position > opts2.index && line.trim() !== '';
+    });
+
+    return (
+      next !== -1 &&
+      (opts.lines[next]?.trim() === CONTENTS_START ||
+        kinds[next] === 'rules' ||
+        kinds[next] === 'group')
+    );
+  };
+
+  const keep = (text: string): void => {
+    if (isBlankPending && out.length > 0) {
+      out.push('');
+    }
+
+    isBlankPending = false;
+    out.push(text);
+    count += 1;
+  };
+
+  const indexedLines = opts.lines.entries();
+
+  for (const [index, text] of indexedLines) {
     const trimmed = text.trim();
     const kind = kinds[index];
 
-    if (trimmed === CONTENTS_START) {
-      inContents = true;
+    if (inContents || trimmed === CONTENTS_START) {
+      inContents = trimmed !== CONTENTS_END;
 
-      return [];
+      continue;
     }
 
-    if (trimmed === CONTENTS_END) {
-      inContents = false;
+    if (FENCE.test(text)) {
+      isFenced = !isFenced;
+      keep(text);
 
-      return [];
+      continue;
     }
 
+    if (isFenced) {
+      out.push(text);
+      count += trimmed === '' ? 0 : 1;
+
+      continue;
+    }
+
+    if (trimmed === '') {
+      isBlankPending = true;
+
+      continue;
+    }
+
+    const isHeading = HEADING.test(text);
     const isDropped =
-      inContents ||
       kind === 'group' ||
       TEMPLATE_INTRO.has(trimmed) ||
-      trimmed === '' ||
-      trimmed.startsWith('#') ||
+      (isHeading && (index === first || nextIsGenerated({ index }))) ||
       (kind === 'rules' &&
         (/^\|[\s:|-]+\|?$/.test(trimmed) ||
           /^\|\s*(?:ID|Rule)\s*\|/i.test(trimmed) ||
           ANY_ROW.test(trimmed)));
 
-    return isDropped ? [] : [{ line: index + 1, text }];
-  });
+    if (isDropped) {
+      continue;
+    }
+
+    const moved = linksMoved({
+      text: isHeading ? text.replace(HEADING, '$1$2#') : text,
+      folder: README_FOLDER,
+    });
+
+    links += moved.count;
+    keep(moved.text);
+  }
+
+  return { lines: out, count, links };
 };
 
 /** The "Must read first" row of AGENTS.md that names the rules file, pointed at the other layout. */
@@ -243,6 +383,7 @@ export class RulesTreeCodemod {
 
     const rules: IProjectRule[] = [];
     const kinds = tableKindsOf({ lines });
+    let ruleLinks = 0;
 
     const indexedLines = lines.entries();
 
@@ -292,7 +433,13 @@ export class RulesTreeCodemod {
         };
       }
 
-      rules.push({ id, text: cells[1] ?? '', enforcement: cells.slice(2).join(' | ') });
+      const moved = linksMoved({
+        text: cells[1] ?? '',
+        folder: posix.dirname(treePathOf({ id })),
+      });
+
+      ruleLinks += moved.count;
+      rules.push({ id, text: moved.text, enforcement: cells.slice(2).join(' | ') });
     }
 
     const taken = rules.find((rule) => {
@@ -312,9 +459,7 @@ export class RulesTreeCodemod {
     const readme = RulesTreeCodemod.readmeOf({
       existing: opts.read(README_FILE),
       template: opts.readme,
-      prose: prose.map((entry) => {
-        return entry.text;
-      }),
+      prose: prose.lines,
     });
     const changes: IFileChange[] = [
       ...rules.map((rule) => {
@@ -332,9 +477,12 @@ export class RulesTreeCodemod {
         rules.length === 0
           ? `no rule in ${ProjectRules.FILE}: it is deleted`
           : `${rules.length} rule(s) from ${ProjectRules.FILE} into ${ProjectRules.FOLDER}/`,
-        ...(prose.length === 0
+        ...(prose.count === 0
           ? []
-          : [`${prose.length} line(s) of prose from ${ProjectRules.FILE} into ${README_FILE}`]),
+          : [`${prose.count} line(s) of prose from ${ProjectRules.FILE} into ${README_FILE}`]),
+        ...(prose.links + ruleLinks === 0
+          ? []
+          : [`${prose.links + ruleLinks} relative link(s) rewritten for their new folder`]),
       ],
     };
   }

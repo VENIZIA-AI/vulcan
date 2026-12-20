@@ -267,6 +267,122 @@ so the two never collide; never give a project rule a \`V-\` ID.
   });
 });
 
+const readmeOf = (opts: { rules: string }): string => {
+  const result = run({ read: files({ rules: opts.rules }), readme: '# Rules - x\n' });
+  const changes = result.ok ? result.changes : [];
+
+  return (
+    changes.find((change) => {
+      return change.path === '.agents/rules/README.md';
+    })?.text ?? ''
+  );
+};
+
+describe('the rules-tree codemod keeps the headings of the prose', () => {
+  test('the heading of a table that is not a rules table stays, one level deeper', () => {
+    const readme = readmeOf({
+      rules: `${RULES}\n## Old IDs\n\n| Old | Now |\n|---|---|\n| H-01 | W-01 |\n`,
+    });
+
+    expect(readme).toContain('### Old IDs');
+    expect(readme).toContain('| H-01 | W-01 |');
+  });
+
+  test('a heading followed by plain prose stays, one level deeper', () => {
+    const readme = readmeOf({ rules: `${RULES}\n## Notes\n\nRead the guide first.\n` });
+
+    expect(readme).toContain('### Notes\n\nRead the guide first.');
+  });
+
+  test('the title and the headings of the rules and the group tables go', () => {
+    const readme = readmeOf({
+      rules: `# Agent rules\n\n## Groups\n\n| Group | Rules |\n|---|---|\n| W | W-01 |\n\n${RULES}\nProse.\n`,
+    });
+
+    expect(readme).toContain('Prose.');
+    expect(readme).not.toContain('Agent rules');
+    expect(readme).not.toContain('## Groups');
+    expect(readme).not.toContain('W - Write');
+    expect(readme).not.toContain('C - Code');
+  });
+
+  test('a blank line between a table and the prose after it stays, or the prose becomes a row', () => {
+    const readme = readmeOf({
+      rules: `${RULES}\n## Old IDs\n\n| Old | Now |\n|---|---|\n| H-01 | W-01 |\n\nAfter the table.\n`,
+    });
+
+    expect(readme).toContain('| H-01 | W-01 |\n\nAfter the table.');
+  });
+});
+
+describe('the rules-tree codemod rewrites the relative links it moves', () => {
+  const linkOf = (opts: { line: string }): string => {
+    return readmeOf({ rules: `${RULES}\n${opts.line}\n` });
+  };
+
+  test('a link is rewritten for the folder the prose moved to', () => {
+    expect(linkOf({ line: 'See [the index](knowledge/index.md).' })).toContain(
+      '[the index](../knowledge/index.md)',
+    );
+    expect(linkOf({ line: 'See [the guide](../docs/guide.md).' })).toContain(
+      '[the guide](../../docs/guide.md)',
+    );
+  });
+
+  test('the anchor and the title after the path stay', () => {
+    expect(linkOf({ line: '[a](knowledge/index.md#top) [b](knowledge/x.md "the x")' })).toContain(
+      '[a](../knowledge/index.md#top) [b](../knowledge/x.md "the x")',
+    );
+  });
+
+  test('a link into the tree is relative to the tree now', () => {
+    expect(linkOf({ line: '[a rule](rules/write/general/W-01.md)' })).toContain(
+      '[a rule](write/general/W-01.md)',
+    );
+  });
+
+  test('a URL, an absolute path and a pure anchor stay as written', () => {
+    const line = '[u](https://example.com/a.md) [m](mailto:a@b.c) [r](/docs/a.md) [h](#top)';
+
+    expect(linkOf({ line })).toContain(line);
+  });
+
+  test('a link in a code span or a fenced block stays as written', () => {
+    const fenced = '```md\n# not a heading\n\n[a](knowledge/index.md)\n```';
+    const readme = linkOf({ line: `Write \`[a](knowledge/index.md)\` as is.\n\n${fenced}` });
+
+    expect(readme).toContain('Write `[a](knowledge/index.md)` as is.');
+    expect(readme).toContain(fenced);
+  });
+
+  test('a reference-style definition is rewritten, and one to a URL is not', () => {
+    const readme = linkOf({ line: '[x]: knowledge/index.md\n[y]: https://example.com/' });
+
+    expect(readme).toContain('[x]: ../knowledge/index.md');
+    expect(readme).toContain('[y]: https://example.com/');
+  });
+
+  test('the link in the text of a rule is rewritten for the folder of its file', () => {
+    const result = run({ read: files({ rules: '| **W-00** | See [doc](knowledge/x.md). |\n' }) });
+    const text = result.ok ? (result.changes[0]?.text ?? '') : '';
+
+    expect(text).toContain('[doc](../../../knowledge/x.md)');
+  });
+
+  test('the note says how many links were rewritten', () => {
+    const result = run({
+      read: files({
+        rules: `${RULES}\n[a](knowledge/a.md) [b](knowledge/b.md) [c](https://example.com)\n[x]: knowledge/c.md\n`,
+      }),
+      readme: '# Rules - x\n',
+    });
+
+    expect(result.ok ? result.notes : []).toContain(
+      '3 relative link(s) rewritten for their new folder',
+    );
+  });
+});
+
 describe('the rules-tree codemod, reverse', () => {
   test('the tree becomes the file of tables again, with the rows and the AGENTS.md row as they were', () => {
     const forward = run({ read: files() });
@@ -315,6 +431,11 @@ describe('the rules-tree codemod, reverse', () => {
       })?.text,
     ).toBe(AGENTS);
     expect(
+      result.some((change) => {
+        return change.path === '.agents/rules/README.md';
+      }),
+    ).toBe(false);
+    expect(
       result
         .filter((change) => {
           return change.text === undefined;
@@ -339,7 +460,12 @@ describe('the rules-tree codemod through the command (A10, A13)', () => {
     expect(existsSync(join(root, '.agents/rules.md'))).toBe(false);
     expect(existsSync(join(root, '.agents/rules/write/general/W-00.md'))).toBe(true);
     expect(ProjectRules.rowsOf({ root })).toHaveLength(3);
-    expect(runCodemod({ root }).stdout).toContain('nothing to do');
+
+    const readme = readFileSync(join(root, '.agents/rules/README.md'), 'utf8');
+    const again = runCodemod({ root });
+
+    expect(again.stdout).toContain('nothing to do');
+    expect(readFileSync(join(root, '.agents/rules/README.md'), 'utf8')).toBe(readme);
 
     const synced = runCli({ args: ['project', 'sync'], cwd: root });
     const after = JSON.parse(readFileSync(join(root, ManifestConstants.FILE), 'utf8')).rules;
