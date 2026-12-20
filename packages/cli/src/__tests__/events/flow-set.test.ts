@@ -15,13 +15,15 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
+
 setDefaultTimeout(30_000);
 
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
+
 const ACTOR = 'pnt-vulcan-1';
 
-const project = (): string =>
-  createProject({
+const project = (): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify({
         project: { key: 'ACME' },
@@ -29,16 +31,26 @@ const project = (): string =>
       }),
     },
   });
-const linesOf = (root: string) => EventStore.readAll({ root }).events;
-const lastOf = (root: string) => linesOf(root).at(-1);
-const run = (opts: { root: string; args: string[] }) =>
-  runCli({
+};
+
+const linesOf = (root: string) => {
+  return EventStore.readAll({ root }).events;
+};
+
+const lastOf = (root: string) => {
+  return linesOf(root).at(-1);
+};
+
+const run = (opts: { root: string; args: string[] }) => {
+  return runCli({
     args: opts.args,
     cwd: opts.root,
     env: { ...hermeticEnv(), VULCAN_ACTOR: ACTOR, CLAUDE_CODE_SESSION_ID: SESSION },
   });
-const open = (root: string, ...more: string[]): string =>
-  run({
+};
+
+const open = (root: string, ...more: string[]): string => {
+  return run({
     root,
     args: [
       'flow',
@@ -52,11 +64,19 @@ const open = (root: string, ...more: string[]): string =>
       ...more,
     ],
   }).stdout.trim();
-const set = (root: string, ...args: string[]) => run({ root, args: ['flow', 'set', ...args] });
-const closed = (root: string, id: string) =>
-  FlowState.isClosed({ events: linesOf(root), flowId: id, key: 'ACME' });
-const refused = (root: string, id: string) =>
-  FlowState.isOver({ events: linesOf(root), flowId: id, key: 'ACME' });
+};
+
+const set = (root: string, ...args: string[]) => {
+  return run({ root, args: ['flow', 'set', ...args] });
+};
+
+const closed = (root: string, id: string) => {
+  return FlowState.isClosed({ events: linesOf(root), flowId: id, key: 'ACME' });
+};
+
+const refused = (root: string, id: string) => {
+  return FlowState.isOver({ events: linesOf(root), flowId: id, key: 'ACME' });
+};
 
 describe('one list of states', () => {
   test('the board, the rules and the command hold the same states', () => {
@@ -71,7 +91,9 @@ describe('one list of states', () => {
   test('help names every state with its meaning', () => {
     const help = run({ root: project(), args: ['help', 'flow'] }).stdout.replace(/\s+/g, ' ');
 
-    for (const [state, rule] of Object.entries(FlowStateRules.OF)) {
+    const stateRuleEntries = Object.entries(FlowStateRules.OF);
+
+    for (const [state, rule] of stateRuleEntries) {
       expect(help).toContain(`${state} (${rule.meaning}`);
     }
   });
@@ -220,7 +242,11 @@ describe('vulcan flow set: steps, checks and fields', () => {
     set(root, id, '--drop', '1');
     set(root, id, '--next', 'later');
     expect(FlowSteps.lastLine({ events: linesOf(root), flowId: id })?.steps).toEqual([]);
-    expect(linesOf(root).some((line) => line.steps?.length === 2)).toBe(true);
+    expect(
+      linesOf(root).some((line) => {
+        return line.steps?.length === 2;
+      }),
+    ).toBe(true);
   });
 
   test('only what is given changes, and an empty value clears a field', () => {

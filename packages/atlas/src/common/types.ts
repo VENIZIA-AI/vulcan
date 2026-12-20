@@ -5,7 +5,7 @@ import type {
   PackageTypes,
   SkillSources,
   SourcePins,
-} from './constants';
+} from './constants.ts';
 
 /** The values of a const class's static fields: `TConstValue<typeof Colors>` is `'red' | 'blue'`. */
 export type TConstValue<TClass> = Extract<TClass[keyof TClass], string | number> & {};
@@ -14,10 +14,15 @@ export type TConstValue<TClass> = Extract<TClass[keyof TClass], string | number>
 export { ConstClass } from '@venizia/vulcan-okf';
 
 export type TCorpus = TConstValue<typeof Corpora>;
+
 export type TSkillSource = TConstValue<typeof SkillSources>;
+
 export type TPackageType = TConstValue<typeof PackageTypes>;
+
 export type TLibraryType = TConstValue<typeof LibraryTypes>;
+
 export type TAppSide = TConstValue<typeof AppSides>;
+
 export type TSourcePin = TConstValue<typeof SourcePins>;
 
 export type { ILogger, TLogLevel } from '@venizia/vulcan-okf';

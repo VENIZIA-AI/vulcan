@@ -1,21 +1,21 @@
 import { relative } from 'node:path';
-import { LocalSettings } from '../common/local-settings.ts';
 import { GitHooks } from '../commit/index.ts';
+import { LocalSettings } from '../common/local-settings.ts';
 import { ConfigLoader } from '../config/index.ts';
-import { RuleChecks } from './rule-checks.ts';
 import { CloneChecks } from './clone-checks.ts';
-import { WorkspaceChecks } from './workspace-checks.ts';
-import { LocalChecks } from './local-checks.ts';
-import { SettingsChecks } from './settings-checks.ts';
-import { OwnerChecks } from './owner-checks.ts';
-import { TransportChecks } from './transport-checks.ts';
-import { McpChecks } from './mcp-checks.ts';
-import { ConfigOrderCheck } from './config-order.ts';
-import { FileLayoutCheck } from './file-layout.ts';
-import { SkillLint } from './skills.ts';
-import { TagCheck } from './tags.ts';
 import { DoctorChecks } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
+import { ConfigOrderCheck } from './config-order.ts';
+import { FileLayoutCheck } from './file-layout.ts';
+import { LocalChecks } from './local-checks.ts';
+import { McpChecks } from './mcp-checks.ts';
+import { OwnerChecks } from './owner-checks.ts';
+import { RuleChecks } from './rule-checks.ts';
+import { SettingsChecks } from './settings-checks.ts';
+import { SkillLint } from './skills.ts';
+import { TagCheck } from './tags.ts';
+import { TransportChecks } from './transport-checks.ts';
+import { WorkspaceChecks } from './workspace-checks.ts';
 
 /** Runs the doctor checks and sorts their findings into violations, notes and warnings; used by `vulcan project doctor`. */
 export class DoctorRunner {
@@ -81,8 +81,10 @@ export class DoctorRunner {
     /** The environment of the shell running doctor; defaults to the process environment. */
     env?: Record<string, string | undefined>;
   }): Promise<{ violations: IViolation[]; warnings: IViolation[]; notes: IViolation[] }> {
-    const violations = await DoctorRunner.runChecks({ root: opts.root });
-    const context = await DoctorRunner.contextOf({ root: opts.root });
+    const [violations, context] = await Promise.all([
+      DoctorRunner.runChecks({ root: opts.root }),
+      DoctorRunner.contextOf({ root: opts.root }),
+    ]);
 
     if (context === undefined) {
       return { violations, warnings: [], notes: [] };
@@ -134,6 +136,7 @@ export class DoctorRunner {
       ...SettingsChecks.checkBoardAutoStart(context),
       ...CloneChecks.checkPrepareScript(context),
       ...CloneChecks.checkAtlasBlock(context),
+      ...WorkspaceChecks.checkLayoutNotes(context),
       ...OwnerChecks.checkAcknowledgedValues(context),
       ...OwnerChecks.checkOwnerReplySwitch({ env: opts.env ?? process.env }),
       ...TransportChecks.checkNotes(context),
@@ -144,6 +147,7 @@ export class DoctorRunner {
     const { context } = opts;
 
     return [
+      ...RuleChecks.checkConfigRuleAliases(context),
       ...CloneChecks.checkGuardsPin(context),
       ...CloneChecks.checkRunWorkflow(context),
       ...SettingsChecks.checkStaleRemove(context),
@@ -162,6 +166,7 @@ export class DoctorRunner {
       }),
       ...RuleChecks.checkSkillTriggers(context),
       ...WorkspaceChecks.checkFormat(context),
+      ...WorkspaceChecks.checkDuplicates(context),
       ...LocalChecks.checkLocalWorkspace(context),
       ...OwnerChecks.checkProfile(context),
       ...OwnerChecks.checkOwnerReplySettings(context),

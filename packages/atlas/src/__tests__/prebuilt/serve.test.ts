@@ -1,24 +1,24 @@
+import { PrebuiltKeys } from '#src/prebuilt/index';
+import { SourcesServer } from '#src/server/index';
+import { SourceResolver } from '#src/sources/index';
+import type { IResolvedSource } from '#src/sources/index';
 import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { PrebuiltKeys } from '@/prebuilt';
-import { SourcesServer } from '@/server/index';
-import { SourceResolver } from '@/sources';
-import type { IResolvedSource } from '@/sources';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import {
   git,
   makeSourceRepository,
   makeTempDirectory,
   NO_REGISTRY,
   TEMP_DIRECTORIES,
-} from '../sources/source-repo.helper';
-import { startFakeGithub } from './fake-github.helper';
-import type { IFakeGithub } from './fake-github.helper';
-import { makePrebuiltSource, resigned, rowsOf } from './pair.helper';
-import type { IFixturePair } from './pair.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
-import { SymbolFetches } from '../sources/symbol-fetches.helper';
+} from '../sources/source-repo.helper.ts';
+import { SymbolFetches } from '../sources/symbol-fetches.helper.ts';
+import { startFakeGithub } from './fake-github.helper.ts';
+import type { IFakeGithub } from './fake-github.helper.ts';
+import { makePrebuiltSource, resigned, rowsOf } from './pair.helper.ts';
+import type { IFixturePair } from './pair.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -35,6 +35,7 @@ afterAll(() => {
 });
 
 let fake: IFakeGithub;
+
 const touched = [
   'VULCAN_GITHUB_API_URL',
   'GITHUB_TOKEN',
@@ -88,10 +89,15 @@ const resolve = async (opts: {
   return resolved;
 };
 
-const newCache = (): string => makeTempDirectory({ prefix: 'atlas-cache-' });
+const newCache = (): string => {
+  return makeTempDirectory({ prefix: 'atlas-cache-' });
+};
 
-const stderrLines = (opts: { spy: ReturnType<typeof spyOn> }): string[] =>
-  opts.spy.mock.calls.map((call: unknown[]) => String(call[0]));
+const stderrLines = (opts: { spy: ReturnType<typeof spyOn> }): string[] => {
+  return opts.spy.mock.calls.map((call: unknown[]) => {
+    return String(call[0]);
+  });
+};
 
 let fetches: SymbolFetches;
 
@@ -181,8 +187,10 @@ describe('a source with keys is served from its prebuilt index (C10, C17)', () =
 
     const downloaded = await resolve({ cacheDir: newCache() });
     const built = await resolve({ cacheDir: newCache(), prebuilt: false });
-    const files = (opts: { resolved: IResolvedSource }) =>
-      readdirSync(dirname(opts.resolved.indexFile ?? '')).sort();
+
+    const files = (opts: { resolved: IResolvedSource }) => {
+      return readdirSync(dirname(opts.resolved.indexFile ?? '')).sort();
+    };
 
     expect(files({ resolved: downloaded })).toEqual(
       [...files({ resolved: built }), 'prebuilt'].sort(),
@@ -224,8 +232,11 @@ describe("the answers equal a local build's (C11)", () => {
     putOnRelease({ pair: source.pair });
 
     const cwd = makeTempDirectory({ prefix: 'atlas-consumer-' });
-    const served = (opts: { resolved: IResolvedSource }) =>
-      SourcesServer.build({ sources: [opts.resolved], cwd, version: '0.0.0' });
+
+    const served = (opts: { resolved: IResolvedSource }) => {
+      return SourcesServer.build({ sources: [opts.resolved], cwd, version: '0.0.0' });
+    };
+
     const result = await resolve({ cwd, cacheDir: newCache() });
     const downloaded = served({ resolved: result });
     const result2 = await resolve({ cwd, cacheDir: newCache(), prebuilt: false });
@@ -272,10 +283,11 @@ describe('when the tags moved since the pair was built (C18)', () => {
     const table = JSON.parse(readFileSync(resolved.releasesFile ?? '', 'utf8'));
 
     expect(resolved.prebuiltBy).toBe('9.9.9');
-    expect(table.releases.kernel.map((release: { version: string }) => release.version)).toEqual([
-      '1.0.1',
-      '1.0.0',
-    ]);
+    expect(
+      table.releases.kernel.map((release: { version: string }) => {
+        return release.version;
+      }),
+    ).toEqual(['1.0.1', '1.0.0']);
     expect(existsSync(join(resolved.root, 'docs/changelogs'))).toBe(true);
     expect(existsSync(join(resolved.root, 'packages'))).toBe(false);
 
@@ -318,7 +330,9 @@ describe('every failure ends in a local build, with one line saying why (C12, C1
 
   test('a signature from an unlisted key', async () => {
     const source = makePrebuiltSource();
-    const spy = spyOn(console, 'error').mockImplementation(() => undefined);
+    const spy = spyOn(console, 'error').mockImplementation(() => {
+      return undefined;
+    });
 
     answerFrom({ bare: source.bare });
     putOnRelease({
@@ -326,15 +340,17 @@ describe('every failure ends in a local build, with one line saying why (C12, C1
         ...source.pair,
         envelope: resigned({
           pair: { ...source.pair, keys: PrebuiltKeys.generatePair() },
-          edit: () => undefined,
+          edit: () => {
+            return undefined;
+          },
         }),
       },
     });
 
     const resolved = await resolve({ cacheDir: newCache() });
-    const lines = stderrLines({ spy }).filter((line) =>
-      line.includes('the prebuilt index is not used'),
-    );
+    const lines = stderrLines({ spy }).filter((line) => {
+      return line.includes('the prebuilt index is not used');
+    });
 
     spy.mockRestore();
     expect(resolved.prebuiltBy).toBeUndefined();
@@ -350,16 +366,18 @@ describe('every failure ends in a local build, with one line saying why (C12, C1
 
   test('a storage host that is down', async () => {
     const source = makePrebuiltSource();
-    const spy = spyOn(console, 'error').mockImplementation(() => undefined);
+    const spy = spyOn(console, 'error').mockImplementation(() => {
+      return undefined;
+    });
 
     answerFrom({ bare: source.bare });
     putOnRelease({ pair: source.pair });
     await fake.stopStorage();
 
     const resolved = await resolve({ cacheDir: newCache() });
-    const lines = stderrLines({ spy }).filter((line) =>
-      line.includes('the prebuilt index is not used'),
-    );
+    const lines = stderrLines({ spy }).filter((line) => {
+      return line.includes('the prebuilt index is not used');
+    });
 
     spy.mockRestore();
     expect(resolved.mode).toBe('fresh');
@@ -376,13 +394,19 @@ describe('every failure ends in a local build, with one line saying why (C12, C1
 
   test('a commit with no pair on the release', async () => {
     const source = makePrebuiltSource();
-    const spy = spyOn(console, 'error').mockImplementation(() => undefined);
+    const spy = spyOn(console, 'error').mockImplementation(() => {
+      return undefined;
+    });
 
     answerFrom({ bare: source.bare });
 
     const resolved = await resolve({ cacheDir: newCache() });
 
-    expect(stderrLines({ spy }).filter((line) => line.includes('reason: no-pair'))).toHaveLength(1);
+    expect(
+      stderrLines({ spy }).filter((line) => {
+        return line.includes('reason: no-pair');
+      }),
+    ).toHaveLength(1);
     spy.mockRestore();
     expect(resolved.prebuiltBy).toBeUndefined();
   });

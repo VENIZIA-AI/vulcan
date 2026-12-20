@@ -1,18 +1,18 @@
-import { setTimeout as delay } from 'node:timers/promises';
 import {
-  BaseRestController,
+  BaseRESTController,
   controller,
   CoreBindings,
   get,
   inject,
-  OpenApiResponses,
+  OpenAPIResponse,
   post,
 } from '@venizia/ignis';
 import type { BaseApplication, TRouteContext } from '@venizia/ignis';
-import { HTTP, LoggerFactory } from '@venizia/ignis-helpers';
+import { Cancellation, HTTP, LoggerFactory } from '@venizia/ignis-helpers';
 import { BoardServe, TextValue } from '@venizia/vulcan/board';
 import type { Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
+import { setTimeout as delay } from 'node:timers/promises';
 import { BoardPage } from '../page/page.ts';
 import { BoardBindings } from './run.ts';
 import type { IBoardRun } from './run.ts';
@@ -30,7 +30,7 @@ const PAGE_HEADERS = {
 
 /** The page, the stream of snapshots and the stop route; the gate in front of them has already let the request in. */
 @controller({ path: '/' })
-export class BoardController extends BaseRestController {
+export class BoardController extends BaseRESTController {
   constructor(
     @inject({ key: BoardBindings.RUN }) private readonly run: IBoardRun,
     @inject({ key: BoardWatchService.KEY }) private readonly watch: BoardWatchService,
@@ -47,7 +47,7 @@ export class BoardController extends BaseRestController {
     configs: {
       path: BoardServe.PAGE_PATH,
       responses: {
-        [HTTP.ResultCodes.RS_2.Ok]: OpenApiResponses.htmlResponse({
+        [HTTP.ResultCodes.RS_2.Ok]: OpenAPIResponse.htmlContent({
           description: 'The board page',
         }),
       },
@@ -57,7 +57,7 @@ export class BoardController extends BaseRestController {
     const data = this.watch.snapshot();
 
     if (data === undefined) {
-      return context.body(null, 503);
+      return context.body(null, HTTP.ResultCodes.RS_5.ServiceUnavailable);
     }
 
     const live = {
@@ -86,12 +86,14 @@ export class BoardController extends BaseRestController {
   })
   stream(context: Context): Response {
     if (this.watch.streams >= BoardServe.MAX_STREAMS) {
-      return context.body(null, 503);
+      return context.body(null, HTTP.ResultCodes.RS_5.ServiceUnavailable);
     }
 
     const response = streamSSE(context, async (stream) => {
       const gone = new AbortController();
-      const done = AbortSignal.any([this.stopping, context.req.raw.signal, gone.signal]);
+      const done = Cancellation.any({
+        signals: [this.stopping, context.req.raw.signal, gone.signal],
+      });
       let writing = false;
 
       const send = async (write: () => Promise<unknown>): Promise<void> => {
@@ -105,25 +107,28 @@ export class BoardController extends BaseRestController {
       };
 
       // A write never rejects: the helper takes a closed stream's error itself.
-      const unsubscribe = this.watch.subscribe((data) => send(() => stream.writeSSE({ data })));
+      const unsubscribe = this.watch.subscribe((data) => {
+        return send(() => {
+          return stream.writeSSE({ data });
+        });
+      });
 
-      stream.onAbort(() => gone.abort());
+      stream.onAbort(() => {
+        return gone.abort();
+      });
 
       try {
-        await send(() => stream.writeSSE({ data: this.watch.latest, retry: 3000 }));
+        await send(() => {
+          return stream.writeSSE({ data: this.watch.latest, retry: 3000 });
+        });
 
         while (!done.aborted) {
-          // Rejects when `done` aborts, and removes its listener either way.
-          try {
-            await delay(BoardServe.HEARTBEAT_MS, undefined, { signal: done });
-          } catch (error) {
-            if (!done.aborted) {
-              throw error;
-            }
-          }
+          await BoardController.waitBeat({ done });
 
           if (!done.aborted) {
-            await send(() => stream.write(': ping\n\n'));
+            await send(() => {
+              return stream.write(': ping\n\n');
+            });
           }
         }
       } finally {
@@ -152,6 +157,17 @@ export class BoardController extends BaseRestController {
       });
     }, 0);
 
-    return context.body(null, 200);
+    return context.body(null, HTTP.ResultCodes.RS_2.Ok);
+  }
+
+  /** Waits one heartbeat, or until `done` aborts: the delay rejects then, and removes its listener either way. */
+  private static async waitBeat(opts: { done: AbortSignal }): Promise<void> {
+    try {
+      await delay(BoardServe.HEARTBEAT_MS, undefined, { signal: opts.done });
+    } catch (error) {
+      if (!opts.done.aborted) {
+        throw error;
+      }
+    }
   }
 }

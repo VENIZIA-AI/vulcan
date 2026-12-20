@@ -55,8 +55,13 @@ export class FlowAgentStates {
 
 /** What the fold and the page share: the names it gives a line that has no flow or no agent, and the spans it counts in. */
 export class FlowFoldConstants {
-  /** What the Claude Code hook is called on a card. */
-  static readonly HARNESS_CLAUDE = 'Claude Code';
+  /** What the hook that wrote a session line is called on a card, by the source of the line. */
+  static readonly HARNESSES = new Map<string, string>([
+    ['claude-hook', 'Claude Code'],
+    ['omp-hook', 'omp'],
+    ['antigravity-hook', 'Antigravity'],
+  ]);
+
   static readonly CI_ACTOR = 'CI';
   /** A quiet spell this long ends a stretch of work: the next line starts a new one. */
   static readonly ACTIVE_GAP_MS = 30 * 60 * 1000;

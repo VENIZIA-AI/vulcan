@@ -1,9 +1,9 @@
+import { VulcanError } from '@venizia/vulcan-okf';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { VulcanError } from '@venizia/vulcan-okf';
+import { Fallback } from '../common/fallback.ts';
 import { ProjectGuards } from '../hooks/project-guards.ts';
 import { RunnerScan } from '../hooks/runner-scan.ts';
-import { Fallback } from '../common/fallback.ts';
 
 /** One command in a tracked file that runs a package fetched by name. */
 export interface IRunnerFinding {
@@ -23,15 +23,20 @@ export interface IRunnersScan {
 }
 
 const MAX_BYTES = 1024 * 1024;
+
 /** Not instructions: a lockfile, a build output, a vendored folder, a test, a fixture. */
 const SKIPPED_PATH =
   /(^|\/)(node_modules|dist|build|coverage|__tests__|__fixtures__|fixtures)\/|\.(test|spec)\.[cm]?[jt]sx?$|(^|\/)(bun\.lockb?|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/;
+
 /** A dated changelog file: history, frozen once written. */
 const DATED_ENTRY = /(^|\/)changelogs?\/\d{4}-\d{2}-\d{2}-[^/]*\.md$/;
+
 /** A file of a version folder, whose `log.md` says `released:` once the stable is out. */
 const VERSION_FILE = /^(.*\/)?(\d+\.\d+\.\d+)\/(log\.md|migration\.yaml)$/;
+
 /** The only files that may set a command apart as an example: prose. A script, a workflow or a Makefile never can. */
 const MARKDOWN = /\.mdx?$/i;
+
 const BINARY_EXTENSION = /\.(png|jpe?g|gif|webp|ico|pdf|woff2?|ttf|eot|zip|gz|tgz|wasm|mp4|mov)$/i;
 
 /**
@@ -57,7 +62,9 @@ export class RunnersCheck {
     return listed.stdout
       .toString()
       .split('\0')
-      .filter((file) => file !== '');
+      .filter((file) => {
+        return file !== '';
+      });
   }
 
   /** Whether the history of the project owns `file`: a dated entry, or a file of a version folder already released. */
@@ -73,10 +80,11 @@ export class RunnersCheck {
     }
 
     return Fallback.of({
-      read: () =>
-        /^released:/m.test(
+      read: () => {
+        return /^released:/m.test(
           readFileSync(join(opts.root, `${version[1] ?? ''}${version[2]}`, 'log.md'), 'utf8'),
-        ),
+        );
+      },
       orElse: false,
     });
   }
@@ -88,7 +96,9 @@ export class RunnersCheck {
     const findings: IRunnerFinding[] = [];
     let examples = 0;
 
-    for (const file of RunnersCheck.trackedFiles({ root: opts.root })) {
+    const trackedFiles = RunnersCheck.trackedFiles({ root: opts.root });
+
+    for (const file of trackedFiles) {
       if (
         SKIPPED_PATH.test(file) ||
         BINARY_EXTENSION.test(file) ||
@@ -111,7 +121,9 @@ export class RunnersCheck {
         continue;
       }
 
-      for (const use of RunnerScan.find({ text, isMarkdown: MARKDOWN.test(file) })) {
+      const uses = RunnerScan.find({ text, isMarkdown: MARKDOWN.test(file) });
+
+      for (const use of uses) {
         const name = RunnerScan.refusedName({ use, allow: runnersAllow, isFile: true });
 
         if (name === undefined) {

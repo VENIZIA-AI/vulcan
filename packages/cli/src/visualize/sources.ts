@@ -37,6 +37,7 @@ export const TermsSchema = z
   .max(SourceLimits.MAX_TERMS);
 
 export type TSource = z.output<typeof SourceSchema>;
+
 export type TTerms = z.output<typeof TermsSchema>;
 
 /** A source and every place on the page that points at it. */
@@ -56,7 +57,9 @@ interface ISourceUse {
 }
 
 const REPO = /^[A-Za-z0-9][A-Za-z0-9._-]*(\/[A-Za-z0-9][A-Za-z0-9._-]*)*$/;
+
 const COMMIT = /^[0-9a-f]{40}$/;
+
 const LINES = /^([1-9]\d{0,6})(?:-([1-9]\d{0,6}))?$/;
 
 /** Sources: how one is written, checked and listed. */
@@ -132,7 +135,9 @@ export class SourceRefs {
     const { flow, compare } = opts.spec;
     const found: ISourceUse[] = [];
 
-    for (const [index, node] of (flow?.nodes ?? []).entries()) {
+    const indexedFlowNodes = (flow?.nodes ?? []).entries();
+
+    for (const [index, node] of indexedFlowNodes) {
       if (node.source !== undefined) {
         found.push({
           place: `flow.nodes[${index}].source`,
@@ -143,7 +148,9 @@ export class SourceRefs {
       }
     }
 
-    for (const [index, step] of (flow?.steps ?? []).entries()) {
+    const indexedSteps = (flow?.steps ?? []).entries();
+
+    for (const [index, step] of indexedSteps) {
       if (step.source !== undefined) {
         found.push({
           place: `flow.steps[${index}].source`,
@@ -154,7 +161,9 @@ export class SourceRefs {
       }
     }
 
-    for (const [index, node] of (compare?.nodes ?? []).entries()) {
+    const indexedCompareNodes = (compare?.nodes ?? []).entries();
+
+    for (const [index, node] of indexedCompareNodes) {
       if (node.source !== undefined) {
         found.push({
           place: `compare.nodes[${index}].source`,
@@ -170,9 +179,9 @@ export class SourceRefs {
 
   /** What a schema cannot say about the sources and the terms. */
   static check(opts: { spec: TVisualizeSpec }): string[] {
-    const problems = SourceRefs.uses(opts).flatMap((use) =>
-      SourceRefs.problemsOf({ place: use.place, source: use.source }),
-    );
+    const problems = SourceRefs.uses(opts).flatMap((use) => {
+      return SourceRefs.problemsOf({ place: use.place, source: use.source });
+    });
     const seen = new Set<string>();
 
     for (const item of opts.spec.terms ?? []) {
@@ -198,7 +207,9 @@ export class SourceRefs {
     };
     const byText = new Map<string, ISourceEntry>();
 
-    for (const use of SourceRefs.uses(opts)) {
+    const uses = SourceRefs.uses(opts);
+
+    for (const use of uses) {
       const key = SourceRefs.textOf({ source: use.source });
       const entry = byText.get(key) ?? { text: key, by: [] };
       const by = `${word[use.holder]}: ${use.label}`;
@@ -216,10 +227,13 @@ export class SourceRefs {
   /** The body of the `sources` part: a list, each source once with what points at it. */
   static listHtml(opts: { entries: ISourceEntry[] }): string {
     return `<ol class="srcs">${opts.entries
-      .map(
-        (entry) =>
-          `<li><code class="src">${FigureLayout.escapeText({ value: entry.text })}</code><span class="by">${entry.by.map((value: string) => FigureLayout.escapeText({ value })).join(', ')}</span></li>`,
-      )
+      .map((entry) => {
+        return `<li><code class="src">${FigureLayout.escapeText({ value: entry.text })}</code><span class="by">${entry.by
+          .map((value: string) => {
+            return FigureLayout.escapeText({ value });
+          })
+          .join(', ')}</span></li>`;
+      })
       .join('')}</ol>`;
   }
 }
@@ -229,10 +243,9 @@ export class PageTerms {
   /** The body of the `terms` part: a definition list. */
   static listHtml(opts: { terms: TTerms }): string {
     return `<dl class="terms">${opts.terms
-      .map(
-        (item) =>
-          `<div><dt>${FigureLayout.escapeText({ value: item.term })}</dt><dd>${FigureLayout.escapeText({ value: item.meaning })}</dd></div>`,
-      )
+      .map((item) => {
+        return `<div><dt>${FigureLayout.escapeText({ value: item.term })}</dt><dd>${FigureLayout.escapeText({ value: item.meaning })}</dd></div>`;
+      })
       .join('')}</dl>`;
   }
 
@@ -261,7 +274,11 @@ export class PageTerms {
     const page = PageTerms.textOf({ html: opts.html });
 
     return opts.terms
-      .filter((item) => !page.includes(item.term.toLowerCase()))
-      .map((item) => `terms: '${item.term}' never appears in the page text`);
+      .filter((item) => {
+        return !page.includes(item.term.toLowerCase());
+      })
+      .map((item) => {
+        return `terms: '${item.term}' never appears in the page text`;
+      });
   }
 }

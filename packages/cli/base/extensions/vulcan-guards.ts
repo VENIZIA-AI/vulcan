@@ -42,7 +42,9 @@ class SafeTools {
     'changes',
     'migrate',
     'presets',
-  ].map((tool) => `mcp__atlas_${tool}`);
+  ].map((tool) => {
+    return `mcp__atlas_${tool}`;
+  });
 }
 
 class Answers {
@@ -81,8 +83,11 @@ interface IAnswer {
 
 // One literal, so `agent.hooksFolder` can switch it when sync copies this file (`HooksFolder.rewrite`).
 const PACKAGE_DIRECTORY = 'node_modules/@venizia/vulcan';
+
 const HOOKS_DIRECTORY = join(PACKAGE_DIRECTORY, 'base', 'hooks');
+
 const CAP_MS = 30_000;
+
 /** The deadline of the guard process; `VULCAN_GUARD_DEADLINE_MS`, a positive integer, may only shorten it (a timeout denies the call). */
 const TIMEOUT_MS = /^[1-9][0-9]*$/.test(process.env.VULCAN_GUARD_DEADLINE_MS ?? '')
   ? Math.min(Number(process.env.VULCAN_GUARD_DEADLINE_MS), CAP_MS)
@@ -96,23 +101,31 @@ class LoaderNames {
 
 const withoutLoaderNames = (opts: {
   env: Record<string, string | undefined>;
-}): Record<string, string | undefined> =>
-  Object.fromEntries(
-    Object.entries(opts.env).filter(
-      ([name]) =>
+}): Record<string, string | undefined> => {
+  return Object.fromEntries(
+    Object.entries(opts.env).filter(([name]) => {
+      return (
         !LoaderNames.WHOLE.includes(name) &&
-        !LoaderNames.PREFIXES.some((prefix) => name.startsWith(prefix)),
-    ),
+        !LoaderNames.PREFIXES.some((prefix) => {
+          return name.startsWith(prefix);
+        })
+      );
+    }),
   );
+};
+
 /** The commands that pass while the install is missing or out of step: they are how it is repaired (`bun install`, `vulcan project sync`). */
 const REPAIR =
   /^\s*(bun (install|i)( (--frozen-lockfile|--production|-p|--no-save|--ignore-scripts|--force|--verbose|--silent))*|bun node_modules\/\.bin\/vulcan project sync( --?[a-z][a-z-]*( [\w./@-]+)?)*)\s*$/;
+
 const MANIFEST_FILE = join('.agents', 'local', 'vulcan.manifest.json');
+
 const HELD_ASK =
   'Every call that would need a human to confirm it is denied here (guard.asks: deny, VULCAN_GUARD_ASKS=deny, or a manifest that cannot be read). Nothing was run: hand this to the owner.';
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isRecord = (value: unknown): value is Record<string, unknown> => {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+};
 
 /** The project root: the nearest folder at or above `cwd` that has the package installed, else `cwd`. */
 const rootOf = (opts: { cwd: string }): string => {
@@ -147,9 +160,9 @@ const isHeldIn = (opts: { root: string }): boolean => {
   if (!existsSync(file)) {
     // A project with a config and no local manifest is a clone that did not sync: held like an unreadable manifest.
     try {
-      return readdirSync(join(opts.root, '.configs')).some((name) =>
-        name.startsWith('vulcan.config.'),
-      );
+      return readdirSync(join(opts.root, '.configs')).some((name) => {
+        return name.startsWith('vulcan.config.');
+      });
       // eslint-disable-next-line @venizia/no-silent-catch -- no .configs folder means no config; a guard speaks only its protocol
     } catch {
       return false;
@@ -172,12 +185,13 @@ const wireEventOf = (opts: {
   tool: string;
   input: Record<string, unknown>;
   cwd: string;
-}): Record<string, unknown> =>
-  Object.fromEntries([
+}): Record<string, unknown> => {
+  return Object.fromEntries([
     ['tool_name', opts.tool],
     ['tool_input', opts.input],
     ['cwd', opts.cwd],
   ]);
+};
 
 /**
  * The event as Claude Code would send it, or `undefined` when a covered tool's command or path is missing or not text, or a bash `cwd` is not text.

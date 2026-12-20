@@ -1,3 +1,7 @@
+import { MigratePlan, MigrateReport } from '#src/migrations/index';
+import type { TMigrationItem } from '#src/migrations/index';
+import { ReleaseStore } from '#src/releases/index';
+import type { IChangelogRecord, IReleaseTable } from '#src/releases/index';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import {
@@ -11,10 +15,6 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { MigratePlan } from '@/migrations';
-import type { TMigrationItem } from '@/migrations';
-import { ReleaseStore } from '@/releases';
-import type { IChangelogRecord, IReleaseTable } from '@/releases';
 
 const roots: string[] = [];
 
@@ -29,14 +29,16 @@ const item = (opts: {
   symbols: string[];
   data?: string;
   codemod?: string;
-}): TMigrationItem => ({
-  id: opts.id,
-  symbols: opts.symbols,
-  upgrade: { steps: [`up ${opts.id}`] },
-  downgrade: { steps: [`down ${opts.id}`] },
-  data: opts.data,
-  codemod: opts.codemod,
-});
+}): TMigrationItem => {
+  return {
+    id: opts.id,
+    symbols: opts.symbols,
+    upgrade: { steps: [`up ${opts.id}`] },
+    downgrade: { steps: [`down ${opts.id}`] },
+    data: opts.data,
+    codemod: opts.codemod,
+  };
+};
 
 const entry = (opts: {
   slug: string;
@@ -45,16 +47,18 @@ const entry = (opts: {
   badge?: string | null;
   packages?: string[];
   migration?: TMigrationItem[];
-}): IChangelogRecord => ({
-  id: `changelog:${opts.date}-${opts.slug}`,
-  file: `${opts.date}-${opts.slug}.md`,
-  date: opts.date,
-  title: opts.slug,
-  packages: opts.packages ?? ['@venizia/kernel'],
-  badge: opts.badge ?? null,
-  order: opts.order,
-  migration: opts.migration,
-});
+}): IChangelogRecord => {
+  return {
+    id: `changelog:${opts.date}-${opts.slug}`,
+    file: `${opts.date}-${opts.slug}.md`,
+    date: opts.date,
+    title: opts.slug,
+    packages: opts.packages ?? ['@venizia/kernel'],
+    badge: opts.badge ?? null,
+    order: opts.order,
+    migration: opts.migration,
+  };
+};
 
 const TABLE: IReleaseTable = {
   livePackages: ['kernel', 'web'],
@@ -124,7 +128,9 @@ const appWith = (opts: {
     JSON.stringify({ name: 'app', dependencies: opts.dependencies ?? {} }),
   );
 
-  for (const [path, text] of Object.entries(opts.files ?? {})) {
+  const projectFiles = Object.entries(opts.files ?? {});
+
+  for (const [path, text] of projectFiles) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   }
@@ -140,12 +146,16 @@ const treeHash = (opts: { root: string }): string => {
   const hash = createHash('sha256');
 
   const walk = (directory: string): void => {
-    for (const name of readdirSync(directory).sort()) {
+    const names = readdirSync(directory).sort();
+
+    for (const name of names) {
       const path = join(directory, name);
 
       if (
         readdirSync(directory, { withFileTypes: true })
-          .find((e) => e.name === name)
+          .find((e) => {
+            return e.name === name;
+          })
           ?.isDirectory()
       ) {
         walk(path);
@@ -160,14 +170,15 @@ const treeHash = (opts: { root: string }): string => {
   return hash.digest('hex');
 };
 
-const plan = (opts: { app: string; from?: string; to: string; package?: string }) =>
-  MigratePlan.plans({
+const plan = (opts: { app: string; from?: string; to: string; package?: string }) => {
+  return MigratePlan.plans({
     releases,
     app: opts.app,
     package: opts.package ?? '@venizia/kernel',
     from: opts.from,
     to: opts.to,
   });
+};
 
 describe('MigratePlan.plans', () => {
   test('C7: an upgrade lists the window oldest first, each item with its upgrade steps', () => {
@@ -175,12 +186,16 @@ describe('MigratePlan.plans', () => {
     const [result] = plan({ app, from: '1.0.0', to: '1.2.0' }).plans;
 
     expect(result.direction).toBe('upgrade');
-    expect(result.steps.map((step) => step.id)).toEqual(['rename-thing', 'drop-a', 'move-b']);
-    expect(result.steps.map((step) => step.change)).toEqual([
-      { steps: ['up rename-thing'] },
-      { steps: ['up drop-a'] },
-      { steps: ['up move-b'] },
-    ]);
+    expect(
+      result.steps.map((step) => {
+        return step.id;
+      }),
+    ).toEqual(['rename-thing', 'drop-a', 'move-b']);
+    expect(
+      result.steps.map((step) => {
+        return step.change;
+      }),
+    ).toEqual([{ steps: ['up rename-thing'] }, { steps: ['up drop-a'] }, { steps: ['up move-b'] }]);
     expect(result.steps[0].entry).toBe('changelog:2026-02-01-rename');
   });
 
@@ -189,8 +204,16 @@ describe('MigratePlan.plans', () => {
     const [result] = plan({ app, from: '1.2.0', to: '1.0.0' }).plans;
 
     expect(result.direction).toBe('downgrade');
-    expect(result.steps.map((step) => step.id)).toEqual(['move-b', 'drop-a', 'rename-thing']);
-    expect(result.steps.map((step) => step.change)).toEqual([
+    expect(
+      result.steps.map((step) => {
+        return step.id;
+      }),
+    ).toEqual(['move-b', 'drop-a', 'rename-thing']);
+    expect(
+      result.steps.map((step) => {
+        return step.change;
+      }),
+    ).toEqual([
       { steps: ['down move-b'] },
       { steps: ['down drop-a'] },
       { steps: ['down rename-thing'] },
@@ -200,15 +223,21 @@ describe('MigratePlan.plans', () => {
   test('C9.1: every entry between the releases appears once, none outside, two releases of one day included', () => {
     const app = appWith({});
 
-    expect(plan({ app, from: '1.1.0', to: '1.2.0' }).plans[0].steps.map((step) => step.id)).toEqual(
-      ['drop-a', 'move-b'],
-    );
-    expect(plan({ app, from: '1.2.0', to: '1.2.1' }).plans[0].steps.map((step) => step.id)).toEqual(
-      ['between-two'],
-    );
-    expect(plan({ app, from: '1.0.0', to: '1.2.1' }).plans[0].steps.map((step) => step.id)).toEqual(
-      ['rename-thing', 'drop-a', 'move-b', 'between-two'],
-    );
+    expect(
+      plan({ app, from: '1.1.0', to: '1.2.0' }).plans[0].steps.map((step) => {
+        return step.id;
+      }),
+    ).toEqual(['drop-a', 'move-b']);
+    expect(
+      plan({ app, from: '1.2.0', to: '1.2.1' }).plans[0].steps.map((step) => {
+        return step.id;
+      }),
+    ).toEqual(['between-two']);
+    expect(
+      plan({ app, from: '1.0.0', to: '1.2.1' }).plans[0].steps.map((step) => {
+        return step.id;
+      }),
+    ).toEqual(['rename-thing', 'drop-a', 'move-b', 'between-two']);
   });
 
   test('C9.2: an entry placed at a release (a backfill) belongs to the window that ends there', () => {
@@ -236,7 +265,11 @@ describe('MigratePlan.plans', () => {
       to: '1.1.0',
     });
 
-    expect(result.plans[0].steps.map((step) => step.id)).toEqual(['backfilled']);
+    expect(
+      result.plans[0].steps.map((step) => {
+        return step.id;
+      }),
+    ).toEqual(['backfilled']);
   });
 
   test('C10/C11: an item with touches lists them; one the app does not use has none and keeps its data', () => {
@@ -255,16 +288,22 @@ describe('MigratePlan.plans', () => {
     const app = appWith({});
     const [result] = plan({ app, from: '1.1.0', to: '1.2.0' }).plans;
 
-    expect(result.steps.find((step) => step.id === 'move-b')?.codemod).toBe('connector-imports');
+    expect(
+      result.steps.find((step) => {
+        return step.id === 'move-b';
+      })?.codemod,
+    ).toBe('connector-imports');
   });
 
   test('a breaking entry with no migration block is listed apart; other entries are not', () => {
     const app = appWith({});
     const [result] = plan({ app, from: '1.1.0', to: '1.2.0' }).plans;
 
-    expect(result.unstructured.map((entryOf) => entryOf.id)).toEqual([
-      'changelog:2026-03-05-old-breaking',
-    ]);
+    expect(
+      result.unstructured.map((entryOf) => {
+        return entryOf.id;
+      }),
+    ).toEqual(['changelog:2026-03-05-old-breaking']);
   });
 
   test('C20: a breaking entry whose first badge is another one is listed as unstructured, as is an old table with only kind', () => {
@@ -288,9 +327,11 @@ describe('MigratePlan.plans', () => {
       to: '1.2.0',
     }).plans;
 
-    expect(result.unstructured.map((entryOf) => entryOf.id)).toEqual([
-      'changelog:2026-02-05-badge-second',
-    ]);
+    expect(
+      result.unstructured.map((entryOf) => {
+        return entryOf.id;
+      }),
+    ).toEqual(['changelog:2026-02-05-badge-second']);
   });
 
   test('the plan counts every entry of the window, structured or not, and an empty window counts 0', () => {
@@ -306,16 +347,22 @@ describe('MigratePlan.plans', () => {
     const [result] = plan({ app, to: '1.2.0' }).plans;
 
     expect(result.from).toBe('1.1.0');
-    expect(result.steps.map((step) => step.id)).toEqual(['drop-a', 'move-b']);
+    expect(
+      result.steps.map((step) => {
+        return step.id;
+      }),
+    ).toEqual(['drop-a', 'move-b']);
   });
 
   test('C12.2: a package the app does not install is an error naming the app and the package', () => {
     const app = appWith({});
 
-    expect(() => plan({ app, to: '1.2.0' })).toThrow(
-      /@venizia\/kernel.*not installed|not installed.*@venizia\/kernel/,
-    );
-    expect(() => plan({ app, to: '1.2.0' })).toThrow(app);
+    expect(() => {
+      return plan({ app, to: '1.2.0' });
+    }).toThrow(/@venizia\/kernel.*not installed|not installed.*@venizia\/kernel/);
+    expect(() => {
+      return plan({ app, to: '1.2.0' });
+    }).toThrow(app);
   });
 
   test('C13: latest is the newest stable of the table, next the newest release, and the plan says where it came from', () => {
@@ -339,24 +386,29 @@ describe('MigratePlan.plans', () => {
   });
 
   test('an unknown version is an error that lists the known ones', () => {
-    expect(() => plan({ app: appWith({}), from: '9.9.9', to: '1.2.0' })).toThrow(
-      /unknown version '9.9.9'/,
-    );
-    expect(() => plan({ app: appWith({}), from: '1.0.0', to: '9.9.9' })).toThrow(/known versions/);
+    expect(() => {
+      return plan({ app: appWith({}), from: '9.9.9', to: '1.2.0' });
+    }).toThrow(/unknown version '9.9.9'/);
+    expect(() => {
+      return plan({ app: appWith({}), from: '1.0.0', to: '9.9.9' });
+    }).toThrow(/known versions/);
   });
 
   test('with no package, one plan per installed package the sources know; a version needs a package', () => {
     const app = appWith({ dependencies: { '@venizia/kernel': '1.0.0', '@venizia/web': '2.0.0' } });
     const result = MigratePlan.plans({ releases, app, to: 'latest' });
 
-    expect(result.plans.map((entryOf) => entryOf.package)).toEqual([
-      '@venizia/kernel',
-      '@venizia/web',
-    ]);
-    expect(() => MigratePlan.plans({ releases, app, to: '1.2.0' })).toThrow(/pass package/);
-    expect(() => MigratePlan.plans({ releases, app, from: '1.0.0', to: 'latest' })).toThrow(
-      /pass package/,
-    );
+    expect(
+      result.plans.map((entryOf) => {
+        return entryOf.package;
+      }),
+    ).toEqual(['@venizia/kernel', '@venizia/web']);
+    expect(() => {
+      return MigratePlan.plans({ releases, app, to: '1.2.0' });
+    }).toThrow(/pass package/);
+    expect(() => {
+      return MigratePlan.plans({ releases, app, from: '1.0.0', to: 'latest' });
+    }).toThrow(/pass package/);
   });
 
   test('an entry naming several packages appears in the plan of each', () => {
@@ -383,7 +435,9 @@ describe('MigratePlan.plans', () => {
         package: '@venizia/kernel',
         from: '1.1.0',
         to: '1.2.0',
-      }).plans[0].steps.map((step) => step.id),
+      }).plans[0].steps.map((step) => {
+        return step.id;
+      }),
     ).toEqual(['shared-item']);
   });
 
@@ -391,7 +445,9 @@ describe('MigratePlan.plans', () => {
     const dated = new ReleaseStore({
       table: {
         ...TABLE,
-        changelogs: TABLE.changelogs.map(({ order: _order, ...rest }) => rest),
+        changelogs: TABLE.changelogs.map(({ order: _order, ...rest }) => {
+          return rest;
+        }),
       },
     });
     const result = MigratePlan.plans({
@@ -402,7 +458,11 @@ describe('MigratePlan.plans', () => {
       to: '1.1.0',
     });
 
-    expect(result.plans[0].steps.map((step) => step.id)).toEqual(['rename-thing']);
+    expect(
+      result.plans[0].steps.map((step) => {
+        return step.id;
+      }),
+    ).toEqual(['rename-thing']);
   });
 
   test('a served package whose installed version is not in the table is skipped with the reason; the others are planned', () => {
@@ -411,7 +471,11 @@ describe('MigratePlan.plans', () => {
     });
     const result = MigratePlan.plans({ releases, app, to: 'latest' });
 
-    expect(result.plans.map((entryOf) => entryOf.package)).toEqual(['@venizia/web']);
+    expect(
+      result.plans.map((entryOf) => {
+        return entryOf.package;
+      }),
+    ).toEqual(['@venizia/web']);
     expect(result.skipped).toHaveLength(1);
     expect(result.skipped[0].package).toBe('@venizia/kernel');
     expect(result.skipped[0].reason).toContain("unknown version '1.1.0+local'");
@@ -423,11 +487,17 @@ describe('MigratePlan.plans', () => {
     });
     const result = MigratePlan.plans({ releases, app, to: 'latest' });
 
-    expect(result.plans.map((entryOf) => entryOf.package)).toEqual(['@venizia/kernel']);
+    expect(
+      result.plans.map((entryOf) => {
+        return entryOf.package;
+      }),
+    ).toEqual(['@venizia/kernel']);
     // An installed package no source serves is one short line, not an error-like skip: every project installs VULCAN itself.
     expect(result.unserved).toEqual(['@venizia/ghost']);
     expect(result.skipped).toEqual([]);
-    expect(() => plan({ app, package: '@venizia/ghost', to: 'latest' })).toThrow(
+    expect(() => {
+      return plan({ app, package: '@venizia/ghost', to: 'latest' });
+    }).toThrow(
       /@venizia\/ghost is not served by any atlas source.*atlas\.sources.*vulcan atlas pull/s,
     );
   });
@@ -435,7 +505,9 @@ describe('MigratePlan.plans', () => {
   test('a package named by the caller keeps the hard error', () => {
     const app = appWith({ dependencies: { '@venizia/kernel': '1.1.0+local' } });
 
-    expect(() => plan({ app, to: 'latest' })).toThrow(/unknown version '1.1.0\+local'/);
+    expect(() => {
+      return plan({ app, to: 'latest' });
+    }).toThrow(/unknown version '1.1.0\+local'/);
   });
 
   test('latest from a prerelease newer than the newest stable is a downgrade with a note; the semantics stay', () => {
@@ -454,9 +526,9 @@ describe('MigratePlan.plans', () => {
   test('a missing app directory is invalid params naming it, never a raw ENOENT', () => {
     const missing = join(tmpdir(), 'atlas-plan-does-not-exist');
 
-    expect(() => plan({ app: missing, from: '1.0.0', to: '1.2.0' })).toThrow(
-      `app directory not found: ${missing}`,
-    );
+    expect(() => {
+      return plan({ app: missing, from: '1.0.0', to: '1.2.0' });
+    }).toThrow(`app directory not found: ${missing}`);
   });
 
   test('an unreadable file is counted on the plan, not an abort', () => {
@@ -472,6 +544,17 @@ describe('MigratePlan.plans', () => {
 
     expect(result.unreadable).toEqual(['src/locked.ts']);
     expect(result.steps[0].touches).toHaveLength(1);
+  });
+
+  test('a scan that had to walk puts its note on the plan and in the printed report', () => {
+    const app = appWith({ files: USES });
+    const result = plan({ app, from: '1.0.0', to: '1.2.0' });
+    const [first] = result.plans;
+
+    const note = first.scanNote ?? '';
+
+    expect(note).toContain('every source file under');
+    expect(MigrateReport.markdown({ result })).toContain(note);
   });
 
   test('C14: planning writes nothing in the app', () => {

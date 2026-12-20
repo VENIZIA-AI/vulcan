@@ -2,11 +2,11 @@ import { StderrLogger } from '@venizia/vulcan-okf';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RecordValue } from '../common/record.ts';
+import { TextValue } from '../common/text.ts';
 import { ProjectGuards } from '../hooks/project-guards.ts';
 import { CommitAgents } from './agents.ts';
 import { AgentSignaturePolicies } from './common/index.ts';
 import type { ICommitPolicy, ICommitSubject, TAgentSignaturePolicy } from './common/index.ts';
-import { TextValue } from '../common/text.ts';
 
 const MANIFEST_FILE = '.agents/local/vulcan.manifest.json';
 
@@ -102,7 +102,9 @@ export class CommitPolicy {
     }
 
     return Array.isArray(opts.value) &&
-      opts.value.every((name) => typeof name === 'string' && /[\p{L}\p{N}]/u.test(name))
+      opts.value.every((name) => {
+        return typeof name === 'string' && /[\p{L}\p{N}]/u.test(name);
+      })
       ? opts.value
       : undefined;
   }

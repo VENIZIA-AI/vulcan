@@ -68,7 +68,9 @@ export class UdpBatchLedger {
 
       const rejected = this.store({
         origin,
-        entries: unit.events.map(({ seq, event }) => ({ seq, line: JSON.stringify(event) })),
+        entries: unit.events.map(({ seq, event }) => {
+          return { seq, line: JSON.stringify(event) };
+        }),
       });
 
       if (!Array.isArray(rejected)) {
@@ -236,13 +238,18 @@ export class UdpBatchLedger {
       got: [],
       flagged: [],
       rejected: [],
-      retryMs: opts.retryMs ?? 0,
+      ...(opts.retry === undefined ? {} : { retry: opts.retry }),
     };
   }
 
   /** Whether a long line is the event its parts named, which is what is remembered of it. */
   private static isEvent(opts: { line: string; project: string; id: string }): boolean {
-    const event: unknown = Fallback.of({ read: () => JSON.parse(opts.line), orElse: undefined });
+    const event: unknown = Fallback.of({
+      read: () => {
+        return JSON.parse(opts.line);
+      },
+      orElse: undefined,
+    });
 
     return (
       RecordValue.isRecord(event) && event['project'] === opts.project && event['id'] === opts.id
@@ -288,10 +295,13 @@ export class UdpBatchLedger {
         status: 200,
         batch: opts.batch,
         base: Math.min(this.base, top),
-        got: [...this.counted].filter((one) => one <= top),
-        flagged: [...this.flagged].filter((one) => one <= top),
+        got: [...this.counted].filter((one) => {
+          return one <= top;
+        }),
+        flagged: [...this.flagged].filter((one) => {
+          return one <= top;
+        }),
         rejected: opts.rejected,
-        retryMs: 0,
       };
 
       if (top <= floor || Buffer.byteLength(JSON.stringify(ack)) <= ACK_BYTES) {

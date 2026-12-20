@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+import type { IFlowEvent } from '../../../../cli/src/events/fold/types.ts';
 import { BoardAgentInfo } from '../../ui/state/agent-info.ts';
 import { BoardCards } from '../../ui/state/cards.ts';
-import type { IFlowEvent } from '../../../../cli/src/events/fold/types.ts';
 import { BoardView } from '../../ui/state/view.ts';
 import { sampleData } from '../sample-data.helper.ts';
 
@@ -100,10 +100,17 @@ describe('BoardCards.agentOf', () => {
       data,
       flows,
       events,
-      translate: (key) => key,
+      translate: (key) => {
+        return key;
+      },
       now: Date.now(),
     });
-    const row = opts.name === undefined ? rows[0] : rows.find((one) => one.n === opts.name);
+    const row =
+      opts.name === undefined
+        ? rows[0]
+        : rows.find((one) => {
+            return one.n === opts.name;
+          });
 
     if (row === undefined) {
       throw new Error('no such agent row');
@@ -191,7 +198,11 @@ describe('BoardAgentInfo.prsOf', () => {
     });
 
     expect(list).toHaveLength(2);
-    expect(list.find((one) => one.flow === 'F-2')?.merged).toBe(false);
+    expect(
+      list.find((one) => {
+        return one.flow === 'F-2';
+      })?.merged,
+    ).toBe(false);
   });
 
   test('an agent that holds the Unsorted bucket does not own the pull requests in it', () => {

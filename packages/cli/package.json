@@ -1,6 +1,6 @@
 {
   "name": "@venizia/vulcan",
-  "version": "0.5.0",
+  "version": "0.5.1-8",
   "description": "VULCAN - one setup, one workflow for every project: init, sync, doctor, upgrade, and `vulcan atlas` or `vulcan okf` for the shipped tools. Bun-only.",
   "homepage": "https://github.com/VENIZIA-AI/vulcan/tree/main/packages/cli",
   "bugs": {
@@ -42,8 +42,10 @@
     "access": "public"
   },
   "scripts": {
+    "lint": "bun --config=.configs/linters/lint.toml lint --no-script --max-warnings=0",
+    "lint:fix": "bun --config=.configs/linters/lint.toml lint --no-script --fix --rule=arrow-body-style:off",
     "force-update": "sh ../../scripts/build/force-update.sh",
-    "test": "bun test"
+    "test": "bun test --preload @venizia/dev-configs/testing/tmpdir-preload --preload ./src/__tests__/helpers/guard-env.preload.ts"
   },
   "dependencies": {
     "@clack/prompts": "catalog:",
@@ -54,12 +56,9 @@
   },
   "devDependencies": {
     "@types/bun": "catalog:",
-    "@venizia/dev-configs": "catalog:",
-    "eslint": "catalog:",
-    "oxlint": "catalog:",
-    "oxlint-tsgolint": "catalog:"
+    "@venizia/dev-configs": "catalog:"
   },
   "engines": {
-    "bun": ">=1.4"
+    "bun": ">=1.5"
   }
 }

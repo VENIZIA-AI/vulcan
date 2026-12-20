@@ -1,8 +1,8 @@
-import type { ISourceNotice } from '@/server/notice';
-import type { TConstValue } from '@/common/types';
-import type { IMigrationTouch } from './scan';
-import type { TMigrationDirection } from './schema';
-import type { TMigrateDirection, TStepDirection } from './directions';
+import type { TConstValue } from '#src/common/types';
+import type { ISourceNotice } from '#src/server/notice';
+import type { TMigrateDirection, TStepDirection } from './directions.ts';
+import type { IMigrationTouch } from './scan.ts';
+import type { TMigrationDirection } from './schema.ts';
 
 export class MigrateTargets {
   /** `to` was `latest` or `next`: read from the release table; npm is asked only to say whether the table is behind it. */
@@ -66,6 +66,8 @@ export interface IMigrationPlan {
   unstructured: IUnstructuredEntry[];
   /** Files of the app that could not be read; the scan covered the rest. */
   unreadable: string[];
+  /** Set when the scan was not the plain git listing: it walked every folder (git could not list, or the app folder is ignored) or left nested repositories out; absent otherwise. */
+  scanNote?: string;
 }
 
 /** A package left out of a run over every installed package, with why. */

@@ -1,3 +1,13 @@
+import { SourcePins } from '#src/common/constants';
+import { ProcessProbe } from '#src/common/process';
+import { TextValue } from '#src/common/text';
+import type { TConstValue } from '#src/common/types';
+import { SourceCache } from '#src/sources/cache';
+import type { IAtlasSource, IResolvedSource } from '#src/sources/common/index';
+import { InstalledPackages } from '#src/sources/installed';
+import { PinPolicy } from '#src/sources/pin';
+import { SourceResolver } from '#src/sources/resolver';
+import { StderrLogger } from '@venizia/vulcan-okf';
 import {
   existsSync,
   mkdirSync,
@@ -8,16 +18,6 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { StderrLogger } from '@venizia/vulcan-okf';
-import { SourceCache } from '@/sources/cache';
-import { PinPolicy } from '@/sources/pin';
-import { SourcePins } from '@/common/constants';
-import { TextValue } from '@/common/text';
-import { ProcessProbe } from '@/common/process';
-import { InstalledPackages } from '@/sources/installed';
-import { SourceResolver } from '@/sources/resolver';
-import type { IAtlasSource, IResolvedSource } from '@/sources/common';
-import type { TConstValue } from '@/common/types';
 
 /** The state of one source in the record. */
 export class SourceRecordStates {
@@ -35,6 +35,7 @@ export class SourceProblemTypes {
 }
 
 export type TSourceRecordState = TConstValue<typeof SourceRecordStates>;
+
 export type TSourceProblemType = TConstValue<typeof SourceProblemTypes>;
 
 /** What the last server run recorded about one source. */
@@ -67,7 +68,9 @@ interface IStatusFile {
 }
 
 const VERSION = 1;
+
 const FILE_NAME = 'status.json';
+
 /** A source still building after this long by a server that is alive has most likely hung. */
 export const STUCK_MS = 10 * 60 * 1000;
 
@@ -171,13 +174,17 @@ export class SourceStatus {
   /** Drops the records of sources the config no longer declares, and the temporary files a killed server left. */
   static prune(opts: { file: string; keep: string[] }): void {
     const sources = SourceStatus.read({ file: opts.file });
-    const stale = Object.keys(sources).filter((name) => !opts.keep.includes(name));
+    const stale = Object.keys(sources).filter((name) => {
+      return !opts.keep.includes(name);
+    });
 
     if (stale.length > 0) {
       SourceStatus.write({
         file: opts.file,
         sources: Object.fromEntries(
-          Object.entries(sources).filter(([name]) => opts.keep.includes(name)),
+          Object.entries(sources).filter(([name]) => {
+            return opts.keep.includes(name);
+          }),
         ),
       });
     }
@@ -185,7 +192,9 @@ export class SourceStatus {
     const directory = dirname(opts.file);
 
     if (existsSync(directory)) {
-      for (const name of readdirSync(directory)) {
+      const fileNames = readdirSync(directory);
+
+      for (const name of fileNames) {
         if (name.startsWith(`${FILE_NAME}.`) && name.endsWith('.tmp')) {
           rmSync(join(directory, name), { force: true });
         }

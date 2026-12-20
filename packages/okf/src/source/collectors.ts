@@ -1,14 +1,16 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { isAbsolute, join, relative } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { VulcanError } from '../common/error.ts';
 import { RecordValue } from '../common/record.ts';
+import { TextValue } from '../common/text.ts';
 import { OkfProject } from '../project/index.ts';
 import type { TBindingClass, TMakeTarget, TSourceMapEntry } from './common/types.ts';
 import { SourceScanner } from './scanner.ts';
-import { TextValue } from '../common/text.ts';
 
 /** A path under the project root. */
-const projectPath = (opts: { path: string }): string => join(OkfProject.read().root, opts.path);
+const projectPath = (opts: { path: string }): string => {
+  return join(OkfProject.read().root, opts.path);
+};
 
 /** First sentence only - manifest descriptions run to paragraph length and would wreck the table. */
 const firstSentence = (opts: { text: string }): string => {
@@ -27,19 +29,25 @@ export class SourceCollector {
     const src = readFileSync(opts.file, 'utf8');
     const out: TBindingClass[] = [];
 
-    for (const cls of src.matchAll(/export\s+class\s+(\w+)[^{]*\{([\s\S]*?)\n\}/g)) {
+    const classes = src.matchAll(/export\s+class\s+(\w+)[^{]*\{([\s\S]*?)\n\}/g);
+
+    for (const cls of classes) {
       // Line-anchored and single-line on purpose: `^\s*static` skips a `private static` member, and a
       // value class that cannot span lines stops a non-string member from swallowing the next constant.
       const keys = [
         ...cls[2].matchAll(/^\s*static\s+readonly\s+(\w+)\s*[:=][^'"`\n]*['"`]([^'"`\n]+)['"`]/gm),
-      ].map((match) => ({ key: match[1], value: match[2] }));
+      ].map((match) => {
+        return { key: match[1], value: match[2] };
+      });
 
       if (keys.length) {
         out.push({ name: cls[1], keys });
       }
     }
 
-    return out.sort((a, b) => a.name.localeCompare(b.name));
+    return out.sort((a, b) => {
+      return a.name.localeCompare(b.name);
+    });
   }
 
   /**
@@ -76,7 +84,9 @@ export class SourceCollector {
     const reason = (made.stderr ?? '')
       .toString()
       .split('\n')
-      .find((line) => line.includes('*** ') && !line.includes("No rule to make target ':'"));
+      .find((line) => {
+        return line.includes('*** ') && !line.includes("No rule to make target ':'");
+      });
 
     if (reason !== undefined) {
       throw VulcanError.of({ message: `okf: make failed: ${reason}` });
@@ -85,7 +95,10 @@ export class SourceCollector {
     const db = (made.stdout ?? '').toString();
     const lines = db.split('\n');
 
-    const packagesLine = lines.find((line) => line.startsWith('PACKAGES := ')) ?? '';
+    const packagesLine =
+      lines.find((line) => {
+        return line.startsWith('PACKAGES := ');
+      }) ?? '';
     const packages = packagesLine.slice('PACKAGES := '.length).split(' ').filter(Boolean);
     const pkgPattern = `(${[...packages, 'core'].join('|')})`;
 
@@ -93,10 +106,13 @@ export class SourceCollector {
     const helpFile = projectPath({ path: 'make/help.mk' });
     const helpText = existsSync(helpFile) ? readFileSync(helpFile, 'utf8') : '';
 
-    for (const row of helpText.matchAll(/HELP_ROW\) "((?:[^"\\]|\\.)+)" "((?:[^"\\]|\\.)*)"/g)) {
-      const description = row[2].replace(/\\"/g, '"');
+    const helpRows = helpText.matchAll(/HELP_ROW\) "((?:[^"\\]|\\.)+)" "((?:[^"\\]|\\.)*)"/g);
 
-      for (const name of row[1].split(' / ')) {
+    for (const row of helpRows) {
+      const description = row[2].replace(/\\"/g, '"');
+      const names = row[1].split(' / ');
+
+      for (const name of names) {
         const bare = name.replace(/ ARGS=.*$/, '').trim();
         const escaped = TextValue.escapeLiteral({ text: bare }).replace('<pkg>', pkgPattern);
 
@@ -105,7 +121,11 @@ export class SourceCollector {
     }
 
     const commented = new Map<string, string>();
-    const makefiles = (lines.find((line) => line.startsWith('MAKEFILE_LIST := ')) ?? '')
+    const makefiles = (
+      lines.find((line) => {
+        return line.startsWith('MAKEFILE_LIST := ');
+      }) ?? ''
+    )
       .slice('MAKEFILE_LIST := '.length)
       .split(' ')
       .filter(Boolean);
@@ -116,7 +136,9 @@ export class SourceCollector {
       const makefileText = existsSync(file) ? readFileSync(file, 'utf8') : '';
 
       // A `;` starts an inline recipe: a `##` after it is the recipe's, never the description.
-      for (const row of makefileText.matchAll(/^([a-z][\w-]*):[^#=;\n]*##\s*(.+)$/gm)) {
+      const commentedRows = makefileText.matchAll(/^([a-z][\w-]*):[^#=;\n]*##\s*(.+)$/gm);
+
+      for (const row of commentedRows) {
         commented.set(row[1], row[2].trim());
       }
     }
@@ -136,20 +158,26 @@ export class SourceCollector {
       }
 
       const description =
-        help.find((entry) => entry.pattern.test(match[1]))?.description ??
+        help.find((entry) => {
+          return entry.pattern.test(match[1]);
+        })?.description ??
         commented.get(match[1]) ??
         '';
 
       out.push({ name: match[1], deps: match[2].trim(), description });
     }
 
-    return out.sort((a, b) => a.name.localeCompare(b.name));
+    return out.sort((a, b) => {
+      return a.name.localeCompare(b.name);
+    });
   }
 
   static collectMap(): TSourceMapEntry[] {
     const out: TSourceMapEntry[] = [];
 
-    for (const { dir: pkg, path } of SourceScanner.listPackages()) {
+    const packages = SourceScanner.listPackages();
+
+    for (const { dir: pkg, path } of packages) {
       const src = join(path, 'src');
 
       if (!existsSync(src)) {
@@ -157,20 +185,23 @@ export class SourceCollector {
       }
 
       const subsystems = SourceScanner.listDirs({ dir: src })
-        .filter((name) => name !== '__tests__')
-        .map((name) => ({
-          name,
-          files: SourceScanner.sourceFiles({ dir: join(src, name) }).length,
-        }))
-        .filter((entry) => entry.files > 0)
-        .sort((a, b) => b.files - a.files || a.name.localeCompare(b.name));
+        .map((name) => {
+          return {
+            name,
+            files: SourceScanner.sourceFiles({ dir: join(src, name) }).length,
+          };
+        })
+        .filter((entry) => {
+          return entry.files > 0;
+        })
+        .sort((a, b) => {
+          return b.files - a.files || a.name.localeCompare(b.name);
+        });
 
       out.push({
         pkg,
-        // Relative to src/: a project that itself sits under a __tests__ directory still counts its files.
-        total: SourceScanner.sourceFiles({ dir: src }).filter(
-          (file) => !`/${relative(src, file)}`.includes('/__tests__/'),
-        ).length,
+        // The walk prunes `__tests__` below src/, so a project that itself sits under one still counts its files.
+        total: SourceScanner.sourceFiles({ dir: src }).length,
         subsystems,
       });
     }
@@ -210,7 +241,9 @@ export class SourceCollector {
   static collectPackageManifests(): { dir: string; name: string; description: string }[] {
     const out: { dir: string; name: string; description: string }[] = [];
 
-    for (const { dir, path } of SourceScanner.listPackages()) {
+    const packages = SourceScanner.listPackages();
+
+    for (const { dir, path } of packages) {
       const manifest = join(path, 'package.json');
 
       if (!existsSync(manifest)) {

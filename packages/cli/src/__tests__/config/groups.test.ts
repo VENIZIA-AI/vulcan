@@ -1,3 +1,4 @@
+import { SizeUnits } from '@venizia/vulcan-okf';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { ConfigGroups, ConfigLoader } from '../../config/index.ts';
@@ -11,7 +12,7 @@ const FLAT = {
   name: 'demo',
   project: { key: 'DEMO' },
   agents: ['claude', 'omp'],
-  rules: { 'V-W-01': 'read-only' },
+  rules: { 'V-W02-001': 'read-only' },
   packs: ['venizia'],
   layout: { backend: 'apps/backends' },
   presets: [{ spec: 'ignis', side: 'backend', summary: 'an app', lib: 'a lib' }],
@@ -28,7 +29,7 @@ const FLAT = {
   owner: { language: 'en' },
   guard: { outside: 'deny' },
   commit: { message: {} },
-  events: { hooks: { use: true }, maxSize: '50MB' },
+  events: { hooks: { use: true }, maxSize: { value: 50, unit: SizeUnits.MEGABYTE } as const },
   local: { autoClean: false },
   remove: { 'atlas.sources': ['ignis'] },
 };
@@ -60,8 +61,11 @@ const GROUPED: VulcanConfig.GroupsType = {
   common: { theme: FLAT.theme, local: FLAT.local, remove: FLAT.remove },
 };
 
-const write = (opts: { body: string }): string =>
-  createProject({ files: { '.configs/vulcan.config.mts': `export default ${opts.body};\n` } });
+const write = (opts: { body: string }): string => {
+  return createProject({
+    files: { '.configs/vulcan.config.mts': `export default ${opts.body};\n` },
+  });
+};
 
 describe('ConfigGroups.isFlat', () => {
   test('a key that only the flat shape has makes the file flat; board settings of the old page too', () => {
@@ -297,8 +301,12 @@ describe('the flat shape is refused', () => {
     )
       .stdout.toString()
       .split('\n')
-      .filter((file) => file !== '' && !file.includes('__tests__'))
-      .map((file) => file.slice(file.indexOf('/src/') + 1))
+      .filter((file) => {
+        return file !== '' && !file.includes('__tests__');
+      })
+      .map((file) => {
+        return file.slice(file.indexOf('/src/') + 1);
+      })
       .toSorted();
 
     // `vulcan migrate` asks, and `x.command.ts` hands it from `runXCommand` through `ToolRunner.buildEnvironment` to the loader: add a caller here on purpose.

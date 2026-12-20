@@ -1,17 +1,22 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createFakeCommand } from '../helpers/fake-command.helper.ts';
 import { createProject, packFolder, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
 
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+
 const BACKEND = join(import.meta.dir, '..', 'fixtures', 'preset-backend');
+
 const ANSWERS = ['my-product', 'services', 'core-api', 'libs'];
-const quote = (value: string): string => `'${value.replaceAll("'", "'\\''")}'`;
+
+const quote = (value: string): string => {
+  return `'${value.replaceAll("'", "'\\''")}'`;
+};
 
 /** `script` gives the child a pseudo-terminal, so process.stdin.isTTY is true and the prompts run. */
 const hasScript = Bun.which('script') !== null;
@@ -23,7 +28,7 @@ const runInTerminal = (opts: {
   env: Record<string, string>;
 }) => {
   const command = [process.execPath, CLI, ...opts.args].map(quote).join(' ');
-  const child = SpawnUtility.spawnSyncBounded({
+  const child = Spawn.syncBounded({
     cmd: ['script', '-qec', command, '/dev/null'],
     cwd: opts.cwd,
     env: { ...process.env, TERM: 'dumb', ...opts.env },
@@ -51,19 +56,24 @@ const initInTerminal = (opts: { answers: string[] }) => {
  * A real `bun add` (it installs a file: tarball offline and prints its usual lines); every other
  * bun command is a no-op that prints a line of its own, so a stray line is visible in the output.
  */
-const bunForNpmPreset = (): string =>
-  createFakeCommand({
+const bunForNpmPreset = (): string => {
+  return createFakeCommand({
     body: `if [ "$1" = add ]; then exec '${process.execPath}' "$@"; fi\necho "bun $1 ran"\nexit 0`,
   });
+};
 
 /** The index of each text in the output, in the order given; a text that is missing is -1. */
-const positions = (opts: { output: string; texts: string[] }): number[] =>
-  opts.texts.map((text) => opts.output.indexOf(text));
+const positions = (opts: { output: string; texts: string[] }): number[] => {
+  return opts.texts.map((text) => {
+    return opts.output.indexOf(text);
+  });
+};
 
-const isAscending = (opts: { values: number[] }): boolean =>
-  opts.values.every(
-    (value, index) => value >= 0 && (index === 0 || value > opts.values[index - 1]),
-  );
+const isAscending = (opts: { values: number[] }): boolean => {
+  return opts.values.every((value, index) => {
+    return value >= 0 && (index === 0 || value > opts.values[index - 1]);
+  });
+};
 
 describe.skipIf(!hasScript)('vulcan project init --preset in a terminal', () => {
   test('the four prompts build the same project the flags build', () => {

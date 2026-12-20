@@ -1,8 +1,8 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
 
@@ -14,8 +14,8 @@ afterAll(() => {
   }
 });
 
-const concept = (opts: { title: string; resource?: string }): string =>
-  [
+const concept = (opts: { title: string; resource?: string }): string => {
+  return [
     '---',
     'type: Component',
     `title: ${opts.title}`,
@@ -26,6 +26,7 @@ const concept = (opts: { title: string; resource?: string }): string =>
     `# ${opts.title}`,
     '',
   ].join('\n');
+};
 
 /** A project with `apps/{shop,blog,docs}` directories and the given concepts, by path under the bundle. */
 const makeProject = (opts: { concepts: Record<string, string> }) => {
@@ -40,7 +41,9 @@ const makeProject = (opts: { concepts: Record<string, string> }) => {
   mkdirSync(join(root, '.agents', 'knowledge'), { recursive: true });
   writeFileSync(join(root, '.agents', 'knowledge', 'index.md'), '# Knowledge\n');
 
-  for (const [path, text] of Object.entries(opts.concepts)) {
+  const conceptFiles = Object.entries(opts.concepts);
+
+  for (const [path, text] of conceptFiles) {
     const file = join(root, '.agents', 'knowledge', path);
 
     mkdirSync(dirname(file), { recursive: true });
@@ -50,7 +53,7 @@ const makeProject = (opts: { concepts: Record<string, string> }) => {
   const config = { okf: { coverage: [{ name: 'apps', path: 'apps/*' }] } };
 
   return (args: string[]) => {
-    const child = SpawnUtility.spawnSyncBounded({
+    const child = Spawn.syncBounded({
       cmd: [process.execPath, CLI, ...args],
       env: { ...process.env, VULCAN_CONFIG: JSON.stringify(config), VULCAN_PROJECT_ROOT: root },
       stdout: 'pipe',

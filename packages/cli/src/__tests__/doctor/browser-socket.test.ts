@@ -1,14 +1,15 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LocalChecks } from '../../doctor/local-checks.ts';
 import { DoctorRunner } from '../../doctor/index.ts';
+import { LocalChecks } from '../../doctor/local-checks.ts';
 import { BrowserSocket } from '../../local/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
-const CONFIG = "export default { agent: { rules: { 'V-W-01': 'on-user-word' } } };\n";
+const CONFIG = "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } } };\n";
+
 const TMP = '.agents/tmp';
 
 /** A root whose socket path in the project tmp folder is exactly `length` characters. */
@@ -37,7 +38,9 @@ describe('BrowserSocket', () => {
   });
 
   test('a folder fits at 107 characters and not at 108', () => {
-    const at = (length: number): string => join(rootFor({ length }), TMP);
+    const at = (length: number): string => {
+      return join(rootFor({ length }), TMP);
+    };
 
     expect(BrowserSocket.lengthOf({ folder: at(107) })).toBe(107);
     expect(BrowserSocket.fits({ folder: at(107) })).toBe(true);
@@ -65,7 +68,9 @@ describe('vulcan project doctor: the project tmp folder and a browser socket', (
     const warnings = await DoctorRunner.runWarnings({ root });
 
     expect(
-      warnings.filter((warning) => warning.message.includes('Socket path too long')),
+      warnings.filter((warning) => {
+        return warning.message.includes('Socket path too long');
+      }),
     ).toHaveLength(1);
   });
 

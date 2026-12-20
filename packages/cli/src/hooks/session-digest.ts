@@ -5,6 +5,7 @@ import { ConfigLoader } from '../config/index.ts';
 import { OwnerConfigSchema } from '../config/sections/owner/index.ts';
 import { ManifestConstants } from '../manifest/index.ts';
 import { OwnerCard, OwnerProfile, OwnerView, ReplySwitch } from '../owner/index.ts';
+import { RuleLayout } from '../rules/layout.ts';
 
 /**
  * Builds the digest printed at session start by the session-start hook: what only this session knows - a config
@@ -37,8 +38,12 @@ export class SessionDigest {
     const profileCard = OwnerCard.renderProfile({ view });
 
     return [shape, profileCard]
-      .filter((part) => part.length > 0)
-      .map((part) => part.join('\n'))
+      .filter((part) => {
+        return part.length > 0;
+      })
+      .map((part) => {
+        return part.join('\n');
+      })
       .join('\n\n');
   }
 
@@ -54,7 +59,7 @@ export class SessionDigest {
     const lines = [
       '# VULCAN session',
       '',
-      'The rules are in AGENTS.md ("Rules that must not be skipped"); the full text is `node_modules/@venizia/vulcan/base/rules.md` and `.agents/rules.md`.',
+      `The rules are in AGENTS.md ("Rules that must not be skipped"); the full text is \`node_modules/@venizia/vulcan/base/rules/\` (one file per rule) and \`${RuleLayout.documentOf({ root: opts.projectRoot })}\`. Before you write or change code, look the rules up: \`bun node_modules/.bin/vulcan rules search "<2-5 words>" --get 3\` (one call finds and reads; \`rules get <id>\` reads a rule you know).`,
       ...(configNote === undefined
         ? []
         : ['', '## Config problem', '', `This session: ${configNote}.`]),

@@ -1,46 +1,65 @@
 import { describe, expect, test } from 'bun:test';
 import { truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { VulcanConfigSchema } from '../../config/index.ts';
 import { DoctorChecks, DoctorRunner } from '../../doctor/index.ts';
 import { EventStore, EventStoreConstants } from '../../events/index.ts';
-import { VulcanConfigSchema } from '../../config/index.ts';
+import { EventRetention } from '../../events/retention.ts';
 import { EventSettings } from '../../events/settings.ts';
 import { ProjectManifest } from '../../manifest/index.ts';
-import { EventRetention } from '../../events/retention.ts';
 import { EventRows } from '../helpers/event-rows.helper.ts';
 import { createProject } from '../helpers/project.helper.ts';
 
-const parse = (events: unknown) => VulcanConfigSchema.safeParse({ events });
-const manifestOf = (config: object) =>
-  JSON.parse(
+const parse = (events: unknown) => {
+  return VulcanConfigSchema.safeParse({ events });
+};
+
+const manifestOf = (config: object) => {
+  return JSON.parse(
     ProjectManifest.render({
       root: createProject({ files: {} }),
       config: VulcanConfigSchema.parse(config),
     }),
   );
+};
 
 describe('the limits of the event log in the config', () => {
-  test('sizes such as 50MB, 200MB and 1GB, and whole numbers of days, are accepted', () => {
-    expect(parse({ hooks: { use: true }, maxSize: '50MB', maxAgeDays: 30 }).success).toBe(true);
-    expect(parse({ maxSize: '200mb' }).success).toBe(true);
-    expect(parse({ maxSize: '1 GB' }).success).toBe(true);
-    expect(parse({ maxSize: '512KB' }).success).toBe(true);
+  test('sizes and lengths of time as { value, unit } are accepted', () => {
+    expect(
+      parse({
+        hooks: { use: true },
+        maxSize: { value: 50, unit: 'megabyte' },
+        maxAge: { value: 30, unit: 'day' },
+      }).success,
+    ).toBe(true);
+    expect(parse({ maxSize: { value: 1, unit: 'gigabyte' } }).success).toBe(true);
+    expect(parse({ maxSize: { value: 512, unit: 'kilobyte' } }).success).toBe(true);
+    expect(parse({ maxAge: { value: 36, unit: 'hour' } }).success).toBe(true);
   });
 
-  test('a size without a unit, in terabytes, or in words, and a number of days that is zero or fractional, are refused', () => {
-    for (const maxSize of ['50', '5TB', 'big', '', '-1MB']) {
-      const result = parse({ maxSize });
-
-      expect(result.success, maxSize).toBe(false);
-    }
-
-    expect(JSON.stringify(parse({ maxSize: '50' }).error?.issues)).toContain(
-      'a size such as 50MB, 200MB or 1GB',
-    );
-
-    for (const bad of [{ maxAgeDays: 0 }, { maxAgeDays: 2.5 }, { maxSize: 50 }]) {
+  test('a text, a bare number, an unknown unit, and an age under one day are refused', () => {
+    for (const bad of [
+      { maxSize: '50MB' },
+      { maxSize: 50 },
+      { maxSize: { value: 5, unit: 'MB' } },
+      { maxSize: { value: -1, unit: 'megabyte' } },
+      { maxAge: 30 },
+      { maxAge: { value: 0, unit: 'day' } },
+      { maxAge: { value: 12, unit: 'hour' } },
+    ]) {
       expect(parse(bad).success, JSON.stringify(bad)).toBe(false);
     }
+
+    expect(JSON.stringify(parse({ maxSize: '50MB' }).error?.issues)).toContain(
+      "a size is { value, unit }, such as { value: 50, unit: 'megabyte' }",
+    );
+  });
+
+  test('maxAgeDays is renamed: any value is refused, and the message says what to run', () => {
+    const text = JSON.stringify(parse({ maxAgeDays: 30 }).error?.issues);
+
+    expect(text).toContain('renamed');
+    expect(text).toContain('config codemod quantities');
   });
 
   test('maxFiles is gone with the day files: any value is refused, and the message says what to run', () => {
@@ -48,7 +67,7 @@ describe('the limits of the event log in the config', () => {
       const result = parse({ maxFiles });
 
       expect(result.success, String(maxFiles)).toBe(false);
-      expect(JSON.stringify(result.error?.issues)).toContain('maxAgeDays');
+      expect(JSON.stringify(result.error?.issues)).toContain('maxAge');
     }
   });
 
@@ -65,30 +84,46 @@ describe('the limits of the event log in the config', () => {
     expect(manifestOf({}).events).toBeUndefined();
     expect(manifestOf({ events: { hooks: { use: true } } }).events).toEqual({ log: true });
     expect(
-      manifestOf({ events: { hooks: { use: true }, maxSize: '200MB', maxAgeDays: 3 } }).events,
+      manifestOf({
+        events: {
+          hooks: { use: true },
+          maxSize: { value: 200, unit: 'megabyte' },
+          maxAge: { value: 3, unit: 'day' },
+        },
+      }).events,
     ).toEqual({
       log: true,
-      maxSize: '200MB',
+      maxBytes: 200 * 1024 * 1024,
       maxAgeDays: 3,
     });
-    expect(manifestOf({ events: { maxAgeDays: 5 } }).events).toEqual({ log: false, maxAgeDays: 5 });
+    expect(manifestOf({ events: { maxAge: { value: 36, unit: 'hour' } } }).events).toEqual({
+      log: false,
+      maxAgeDays: 1.5,
+    });
   });
 
   test('the settings reader takes valid limits from the manifest and drops invalid ones', () => {
-    const read = (events: object) =>
-      EventSettings.read({
+    const read = (events: object) => {
+      return EventSettings.read({
         root: createProject({
           files: { '.agents/local/vulcan.manifest.json': JSON.stringify({ events }) },
         }),
       });
+    };
 
-    expect(read({ log: true, maxSize: '1GB', maxAgeDays: 4 })).toEqual({
+    expect(read({ log: true, maxBytes: 1024 ** 3, maxAgeDays: 4 })).toEqual({
       log: true,
-      maxSize: '1GB',
+      maxBytes: 1024 ** 3,
       maxAgeDays: 4,
     });
-    expect(read({ log: true, maxSize: 'huge', maxFiles: 9, maxAgeDays: 1.5 })).toEqual({
+    expect(read({ log: true, maxBytes: 'huge', maxFiles: 9, maxAgeDays: 0.5 })).toEqual({
       log: true,
+    });
+    // A manifest of 0.5.0 keeps the size as text and no maxBytes: the hook prunes by age only until the next sync.
+    expect(read({ log: true, maxSize: '200MB', maxAgeDays: 4 })).toEqual({
+      log: true,
+      maxBytes: Number.MAX_SAFE_INTEGER,
+      maxAgeDays: 4,
     });
   });
 });
@@ -112,58 +147,67 @@ describe('local.autoClean in the config', () => {
 });
 
 describe('vulcan project doctor and the size of the event database', () => {
-  const project = (events: string): string =>
-    createProject({
+  const project = (events: string): string => {
+    return createProject({
       files: {
         '.configs/vulcan.config.mts': `export default { board: { events: ${events} } };\n`,
         'AGENTS.md': '# x\n',
       },
     });
+  };
 
   const warnings = async (root: string) => {
     const all = await DoctorRunner.runWarnings({ root });
 
-    return all.filter((entry) => entry.check === DoctorChecks.EVENTS_SIZE);
+    return all.filter((entry) => {
+      return entry.check === DoctorChecks.EVENTS_SIZE;
+    });
   };
 
   const failures = async (root: string) => {
     const all = await DoctorRunner.runChecks({ root });
 
-    return all.filter((entry) => entry.check === DoctorChecks.EVENTS_STORE);
+    return all.filter((entry) => {
+      return entry.check === DoctorChecks.EVENTS_STORE;
+    });
   };
 
   const fill = (root: string): void => {
     EventRows.insert({
       root,
-      rows: Array.from({ length: 3 }, () => ({ ts: Date.now(), pad: 3000 })),
+      rows: Array.from({ length: 3 }, () => {
+        return { ts: Date.now(), pad: 3000 };
+      }),
     });
   };
 
   test('warns when the database holds more than twice maxSize, and says how to get it down', async () => {
-    const root = project("{ hooks: { use: true }, maxSize: '250KB' }");
+    const root = project("{ hooks: { use: true }, maxSize: { value: 250, unit: 'kilobyte' } }");
 
     EventRows.insert({
       root,
-      rows: Array.from({ length: 200 }, () => ({ ts: Date.now(), pad: 3000 })),
+      rows: Array.from({ length: 200 }, () => {
+        return { ts: Date.now(), pad: 3000 };
+      }),
     });
 
     const found = await warnings(root);
 
     expect(found).toHaveLength(1);
     expect(found[0].message).toContain('vulz.db holds');
-    expect(found[0].message).toContain('more than twice board.events.maxSize (250KB)');
+    expect(found[0].message).toContain('more than twice board.events.maxSize (250.0 KB)');
     expect(found[0].message).toContain('vulcan project clean --events --yes');
   });
 
   test('warns when maxSize is less than an empty database takes, which no clean can reach', async () => {
-    const root = project("{ hooks: { use: true }, maxSize: '150KB' }");
+    const root = project("{ hooks: { use: true }, maxSize: { value: 150, unit: 'kilobyte' } }");
 
     EventStore.open({ root }).close();
 
     const found = await warnings(root);
 
     expect(found).toHaveLength(1);
-    expect(found[0].message).toContain('board.events.maxSize (150KB) is less than an empty');
+    expect(found[0].message).toContain('board.events.maxSize (150.0 KB) is less than an empty');
     expect(found[0].message).toContain('raise maxSize');
     // The figure the warning goes by, against what an empty database really holds.
     expect(EventRetention.liveBytes({ root })).toBeLessThanOrEqual(EventStoreConstants.EMPTY_BYTES);
@@ -173,7 +217,7 @@ describe('vulcan project doctor and the size of the event database', () => {
   });
 
   test('warns when the log file of the database is over the limit', async () => {
-    const root = project("{ hooks: { use: true }, maxSize: '1MB' }");
+    const root = project("{ hooks: { use: true }, maxSize: { value: 1, unit: 'megabyte' } }");
 
     fill(root);
     writeFileSync(`${EventStore.fileOf({ root })}-wal`, '');
@@ -186,9 +230,9 @@ describe('vulcan project doctor and the size of the event database', () => {
   });
 
   test('is quiet when the database is within the limit, when the log is off with no limit, and when there is no database', async () => {
-    const within = project("{ hooks: { use: true }, maxSize: '1MB' }");
+    const within = project("{ hooks: { use: true }, maxSize: { value: 1, unit: 'megabyte' } }");
     const off = project('{ hooks: { use: false } }');
-    const none = project("{ hooks: { use: true }, maxSize: '1KB' }");
+    const none = project("{ hooks: { use: true }, maxSize: { value: 1, unit: 'kilobyte' } }");
 
     fill(within);
     fill(off);
@@ -233,17 +277,19 @@ describe('vulcan project doctor and the size of the event database', () => {
   });
 
   test('rows retention never removes are named when they alone are over maxSize', async () => {
-    const root = project("{ hooks: { use: true }, maxSize: '250KB' }");
+    const root = project("{ hooks: { use: true }, maxSize: { value: 250, unit: 'kilobyte' } }");
 
     EventRows.insert({
       root,
-      rows: Array.from({ length: 100 }, (_, index) => ({
-        ts: Date.now(),
-        type: 'flow',
-        flowId: `F-${index}`,
-        state: 'done',
-        pad: 3000,
-      })),
+      rows: Array.from({ length: 100 }, (_, index) => {
+        return {
+          ts: Date.now(),
+          type: 'flow',
+          flowId: `F-${index}`,
+          state: 'done',
+          pad: 3000,
+        };
+      }),
     });
 
     const found = await warnings(root);
@@ -254,24 +300,38 @@ describe('vulcan project doctor and the size of the event database', () => {
   });
 
   const unusable: { name: string; make: (root: string) => void }[] = [
-    { name: 'a file that is not SQLite', make: (root) => EventRows.damage({ root }) },
-    { name: 'a database of a newer schema', make: (root) => EventRows.makeNewer({ root }) },
+    {
+      name: 'a file that is not SQLite',
+      make: (root) => {
+        return EventRows.damage({ root });
+      },
+    },
+    {
+      name: 'a database of a newer schema',
+      make: (root) => {
+        return EventRows.makeNewer({ root });
+      },
+    },
   ];
 
   for (const { name, make } of unusable) {
     test(`the report of ${name}, with the log on, names the file, does not throw and has no size warning`, async () => {
-      const root = project("{ hooks: { use: true }, maxSize: '1KB' }");
+      const root = project("{ hooks: { use: true }, maxSize: { value: 1, unit: 'kilobyte' } }");
 
       make(root);
 
       const report = await DoctorRunner.runReport({ root });
 
       expect(
-        report.violations.filter((entry) => entry.check === DoctorChecks.EVENTS_STORE),
+        report.violations.filter((entry) => {
+          return entry.check === DoctorChecks.EVENTS_STORE;
+        }),
       ).toHaveLength(1);
-      expect(report.warnings.filter((entry) => entry.check === DoctorChecks.EVENTS_SIZE)).toEqual(
-        [],
-      );
+      expect(
+        report.warnings.filter((entry) => {
+          return entry.check === DoctorChecks.EVENTS_SIZE;
+        }),
+      ).toEqual([]);
       const quiet = await warnings(root);
 
       expect(quiet).toEqual([]);

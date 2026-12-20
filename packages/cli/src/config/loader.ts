@@ -1,16 +1,16 @@
 import { existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ConfigConstants } from './common/index.ts';
-import { VulcanConfigSchema } from './schema.ts';
-import type { TVulcanConfigOutput } from './schema.ts';
 import { ProjectLayout } from '../common/constants.ts';
 import { RecordValue } from '../common/record.ts';
-import { ConfigLayers } from './layers.ts';
-import { WorkspacePackages } from './workspaces.ts';
-import { ConfigGroups } from './groups.ts';
-import type { IConfigLayer, IConfigMerge, IShippedProblem } from './layers.ts';
 import { TextValue } from '../common/text.ts';
+import { ConfigConstants } from './common/index.ts';
+import { ConfigGroups } from './groups.ts';
+import { ConfigLayers } from './layers.ts';
+import type { IConfigLayer, IConfigMerge, IShippedProblem } from './layers.ts';
+import { VulcanConfigSchema } from './schema.ts';
+import type { TVulcanConfigOutput } from './schema.ts';
+import { WorkspacePackages } from './workspaces.ts';
 
 type TLoadResult =
   | {
@@ -78,16 +78,25 @@ export class ConfigLoader {
   } {
     const project = RecordValue.isRecord(opts.project) ? opts.project : {};
     const packs = Array.isArray(project.packs)
-      ? project.packs.filter((name: unknown): name is string => typeof name === 'string')
+      ? project.packs.filter((name: unknown): name is string => {
+          return typeof name === 'string';
+        })
       : [];
     const shipped = ConfigLayers.shipped({ packs });
     const remove = RecordValue.isRecord(project.remove)
       ? Object.fromEntries(
-          Object.entries(project.remove).flatMap(([key, items]) =>
-            Object.hasOwn(ConfigConstants.LAYERED_ARRAYS, key) && Array.isArray(items)
-              ? [[key, items.filter((item: unknown): item is string => typeof item === 'string')]]
-              : [],
-          ),
+          Object.entries(project.remove).flatMap(([key, items]) => {
+            return Object.hasOwn(ConfigConstants.LAYERED_ARRAYS, key) && Array.isArray(items)
+              ? [
+                  [
+                    key,
+                    items.filter((item: unknown): item is string => {
+                      return typeof item === 'string';
+                    }),
+                  ],
+                ]
+              : [];
+          }),
         )
       : undefined;
 
@@ -111,8 +120,12 @@ export class ConfigLoader {
 
     if (file === undefined) {
       const other = ['ts', 'mjs', 'js']
-        .map((extension) => `vulcan.config.${extension}`)
-        .find((name) => existsSync(join(opts.root, ConfigConstants.DIRECTORY, name)));
+        .map((extension) => {
+          return `vulcan.config.${extension}`;
+        })
+        .find((name) => {
+          return existsSync(join(opts.root, ConfigConstants.DIRECTORY, name));
+        });
       const hint =
         other === undefined ? '' : ` (${other} is not read: rename it to ${ConfigConstants.FILE})`;
 
@@ -164,8 +177,12 @@ export class ConfigLoader {
         file,
         error: [
           `${shown}: the config is in the flat shape of the earlier releases; its keys are in seven groups now (project, agent, guard, board, knowledge, check, common)`,
-          ...flat.moved.map((move) => `  ${move.key}: moved to ${move.to}`),
-          ...flat.unknown.map((key) => `  ${key}: not a config key`),
+          ...flat.moved.map((move) => {
+            return `  ${move.key}: moved to ${move.to}`;
+          }),
+          ...flat.unknown.map((key) => {
+            return `  ${key}: not a config key`;
+          }),
           `run \`${ProjectLayout.VULCAN_COMMAND} config codemod config-groups . --write\` (or \`${ProjectLayout.VULCAN_COMMAND} migrate apply\`), which rewrites the file with its values and comments (\`--split\` writes one file per group)`,
         ].join('\n'),
       };
@@ -179,7 +196,11 @@ export class ConfigLoader {
         return {
           ok: false,
           file,
-          error: `${shown}: invalid config\n${grouped.issues.map((issue) => `  ${issue}`).join('\n')}`,
+          error: `${shown}: invalid config\n${grouped.issues
+            .map((issue) => {
+              return `  ${issue}`;
+            })
+            .join('\n')}`,
         };
       }
 
@@ -228,7 +249,11 @@ export class ConfigLoader {
       return {
         ok: false,
         file,
-        error: `${shown}: invalid workspaces\n${derived.errors.map((error) => `  ${error}`).join('\n')}`,
+        error: `${shown}: invalid workspaces\n${derived.errors
+          .map((error) => {
+            return `  ${error}`;
+          })
+          .join('\n')}`,
       };
     }
 

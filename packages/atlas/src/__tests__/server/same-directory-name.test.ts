@@ -1,8 +1,8 @@
-import { buildRepositoryServer } from '../helpers/server.helper';
 import { afterAll, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { buildRepositoryServer } from '../helpers/server.helper.ts';
 
 const roots: string[] = [];
 
@@ -56,7 +56,9 @@ const project = (): string => {
 
   roots.push(root);
 
-  for (const [path, text] of Object.entries(files)) {
+  const projectFiles = Object.entries(files);
+
+  for (const [path, text] of projectFiles) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   }

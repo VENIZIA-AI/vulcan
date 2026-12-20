@@ -11,6 +11,7 @@
 export {};
 
 const input = await Bun.stdin.bytes();
+
 const guard = Bun.spawnSync(
   [
     process.execPath,
@@ -21,6 +22,7 @@ const guard = Bun.spawnSync(
   ],
   { stdin: input, stderr: 'inherit' },
 );
+
 const answer = guard.stdout.toString().trim();
 
 // No answer is never an allow: the entry that called blocks or asks.

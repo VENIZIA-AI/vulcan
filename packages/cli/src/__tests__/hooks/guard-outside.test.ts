@@ -2,12 +2,15 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { OutsideGuard } from '../../hooks/index.ts';
+import { WriteTargets } from '../../hooks/write-targets.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
 const HOME = createProject({ files: {} });
+
 const ENV = { HOME, XDG_RUNTIME_DIR: join(HOME, 'run'), BUN_INSTALL: join(HOME, '.bun') };
+
 const PROJECT = createProject({ files: { 'package.json': '{}' } });
 
 const bash = (opts: {
@@ -15,22 +18,28 @@ const bash = (opts: {
   cwd?: string;
   toolOwnedPaths?: string[];
   env?: Record<string, string | undefined>;
-}): string[] =>
-  OutsideGuard.inspect({
+}): string[] => {
+  return OutsideGuard.inspect({
     input: { tool: 'Bash', filePath: undefined, command: opts.command, cwd: opts.cwd ?? PROJECT },
     projectRoot: PROJECT,
     toolOwnedPaths: opts.toolOwnedPaths,
     home: HOME,
     env: opts.env ?? ENV,
-  }).map((hit) => hit.message);
+  }).map((hit) => {
+    return hit.message;
+  });
+};
 
-const file = (opts: { tool: string; path: string }): string[] =>
-  OutsideGuard.inspect({
+const file = (opts: { tool: string; path: string }): string[] => {
+  return OutsideGuard.inspect({
     input: { tool: opts.tool, filePath: opts.path, command: undefined, cwd: PROJECT },
     projectRoot: PROJECT,
     home: HOME,
     env: ENV,
-  }).map((hit) => hit.message);
+  }).map((hit) => {
+    return hit.message;
+  });
+};
 
 describe('a shell that reads its commands from stdin is followed', () => {
   test.each([
@@ -87,7 +96,9 @@ describe('mktemp where the temp folder is inside the project', () => {
 
 describe('OutsideGuard.inspect on a line it cannot read in full', () => {
   test('asks, never allows', () => {
-    const wide = Array.from({ length: 2100 }, () => 'ls').join('; ');
+    const wide = Array.from({ length: 2100 }, () => {
+      return 'ls';
+    }).join('; ');
 
     expect(bash({ command: wide }).join(' ')).toContain('larger, or nests deeper');
     expect(bash({ command: `env${' -S env'.repeat(110)} touch x` }).join(' ')).toContain(
@@ -289,7 +300,9 @@ describe('an appended variable is not read as its old value', () => {
   test.each(['for [a in b; do echo a > out/x; done', 'for *( in b; do :; done'])(
     '%s is read without a crash',
     (command) => {
-      expect(() => bash({ command })).not.toThrow();
+      expect(() => {
+        return bash({ command });
+      }).not.toThrow();
     },
   );
 
@@ -322,9 +335,9 @@ describe('an appended variable is not read as its old value', () => {
   });
 
   test('a line of many sets and uses is judged quickly', () => {
-    const command = Array.from({ length: 3000 }, (_, n) => `{ A${n}+=x; }; echo a > $A${n}`).join(
-      '; ',
-    );
+    const command = Array.from({ length: 3000 }, (_, n) => {
+      return `{ A${n}+=x; }; echo a > $A${n}`;
+    }).join('; ');
     const started = performance.now();
 
     expect(bash({ command }).length).toBeGreaterThan(0);
@@ -422,13 +435,14 @@ describe('$PWD is the folder the command runs in', () => {
   });
 
   test('without a cwd in the payload the PWD of the hook is still the fallback', () => {
-    const inspect = (opts: { pwd: string }) =>
-      OutsideGuard.inspect({
+    const inspect = (opts: { pwd: string }) => {
+      return OutsideGuard.inspect({
         input: { tool: 'Bash', filePath: undefined, command: 'touch $PWD/x', cwd: undefined },
         projectRoot: PROJECT,
         home: HOME,
         env: { ...ENV, PWD: opts.pwd },
       });
+    };
 
     expect(inspect({ pwd: '/var/tmp' }).length).toBe(1);
     expect(inspect({ pwd: PROJECT })).toEqual([]);
@@ -444,7 +458,9 @@ describe('$PWD is the folder the command runs in', () => {
     symlinkSync(join(PROJECT, 'loop2'), join(PROJECT, 'loop1'));
     symlinkSync(join(PROJECT, 'loop1'), join(PROJECT, 'loop2'));
 
-    expect(() => bash({ command: 'touch $PWD/x', cwd: join(PROJECT, 'loop1') })).not.toThrow();
+    expect(() => {
+      return bash({ command: 'touch $PWD/x', cwd: join(PROJECT, 'loop1') });
+    }).not.toThrow();
   });
 
   test('another variable or a command substitution is still not worked out, and passes as before', () => {
@@ -507,8 +523,9 @@ describe('the tool-owned allowlist', () => {
 describe('the agent tool scratchpad', () => {
   const SCRATCHPAD =
     '/tmp/claude-1000/-home-user-project/0b1c2d3e-aaaa-bbbb-cccc-1234567890ab/scratchpad';
-  const hitsOf = (opts: { command?: string; tool?: string; path?: string }) =>
-    OutsideGuard.inspect({
+
+  const hitsOf = (opts: { command?: string; tool?: string; path?: string }) => {
+    return OutsideGuard.inspect({
       input: {
         tool: opts.tool ?? 'Bash',
         filePath: opts.path,
@@ -519,6 +536,7 @@ describe('the agent tool scratchpad', () => {
       home: HOME,
       env: ENV,
     });
+  };
 
   test('a redirect after cd into the scratchpad is flagged as the scratchpad', () => {
     const hits = hitsOf({ command: `cd ${SCRATCHPAD} && gh api repos/x/y/contents/z > out.ts` });
@@ -530,12 +548,18 @@ describe('the agent tool scratchpad', () => {
   test('a file tool writing into the scratchpad is flagged', () => {
     const hits = hitsOf({ tool: 'Write', path: `${SCRATCHPAD}/notes.md` });
 
-    expect(hits.map((hit) => hit.isAgentToolScratchpad)).toEqual([true]);
+    expect(
+      hits.map((hit) => {
+        return hit.isAgentToolScratchpad;
+      }),
+    ).toEqual([true]);
   });
 
   test('the folder itself, not only what is below it, is the scratchpad', () => {
     expect(
-      hitsOf({ command: `mkdir ${SCRATCHPAD}` }).map((hit) => hit.isAgentToolScratchpad),
+      hitsOf({ command: `mkdir ${SCRATCHPAD}` }).map((hit) => {
+        return hit.isAgentToolScratchpad;
+      }),
     ).toEqual([true]);
   });
 
@@ -663,6 +687,38 @@ describe('OutsideGuard.inspect follows a link before a .. and sees more write ta
     'cp -- a /etc/dest',
   ])('%s asks', (command) => {
     expect(bash({ command }).length).toBeGreaterThan(0);
+  });
+
+  // A `[user@]host:path` operand of rsync is on another machine; a local operand keeps every check.
+  test.each([
+    'rsync -a src/ nx-p1-g5:veni-forge/bana-check/',
+    'rsync -a src/ nx-p1-g5:/home/x/veni-forge/bana-check/',
+    'rsync -a src/ user@host:/srv/x/',
+    'rsync -a host:/etc/x dest',
+  ])('%s stays silent: the other side is a machine', (command) => {
+    expect(bash({ command })).toEqual([]);
+  });
+
+  test.each([
+    'rsync -a src/ /etc/dest/',
+    'rsync -a src/ ../host:path',
+    'rsync -a src/ /tmp/a:b',
+    'rsync -a src/ host:x /etc/dest/',
+  ])('%s asks: the destination is a local path outside', (command) => {
+    expect(bash({ command }).length).toBeGreaterThan(0);
+  });
+
+  test.each([
+    ['host:path', true],
+    ['user@host:/srv/x/', true],
+    ['./host:path', false],
+    ['/a:b', false],
+    ['C:\\Users\\x', false],
+    ['C:/x', false],
+    ['$HOST:path', false],
+    ['plain', false],
+  ])('%s as an rsync operand is remote: %p', (word, expected) => {
+    expect(WriteTargets.isRemoteOperand({ word })).toBe(expected);
   });
 
   test.each([
@@ -842,7 +898,11 @@ describe('OutsideGuard.inspect asks about a redirect to a word it cannot work ou
     'echo x 2>&1',
     'cat < in.txt',
   ])('%s stays silent: a file in the project, or a descriptor', (command) => {
-    expect(bash({ command }).filter((message) => message.includes('expansion'))).toEqual([]);
+    expect(
+      bash({ command }).filter((message) => {
+        return message.includes('expansion');
+      }),
+    ).toEqual([]);
   });
 });
 
@@ -901,11 +961,17 @@ describe('a plain variable set earlier on the same line, in the same shell', () 
     ['a loop that reads its lines', 'while read f; do echo x > $f; done < list'],
     [
       'two loops whose values multiply past what the guard follows',
-      `for i in ${Array.from({ length: 12 }, (_, n) => `a${n}`).join(' ')}; do for j in ${Array.from({ length: 12 }, (_, n) => `b${n}`).join(' ')}; do echo x > $i$j; done; done`,
+      `for i in ${Array.from({ length: 12 }, (_, n) => {
+        return `a${n}`;
+      }).join(' ')}; do for j in ${Array.from({ length: 12 }, (_, n) => {
+        return `b${n}`;
+      }).join(' ')}; do echo x > $i$j; done; done`,
     ],
     [
       'a loop over more values than the guard follows',
-      `for f in ${Array.from({ length: 20 }, (_, i) => `a${i}`).join(' ')}; do echo x > $f; done`,
+      `for f in ${Array.from({ length: 20 }, (_, i) => {
+        return `a${i}`;
+      }).join(' ')}; do echo x > $f; done`,
     ],
     ['inside a command substitution', 'f=ok; echo x > $(echo $f)'],
     ['never set', 'echo x > $f'],
@@ -917,13 +983,15 @@ describe('a plain variable set earlier on the same line, in the same shell', () 
 describe('OutsideGuard.inspect says which hits it could not read', () => {
   const SCRATCHPAD =
     '/tmp/claude-1000/-home-user-project/0b1c2d3e-aaaa-bbbb-cccc-1234567890ab/scratchpad';
-  const hitsOf = (opts: { command: string }) =>
-    OutsideGuard.inspect({
+
+  const hitsOf = (opts: { command: string }) => {
+    return OutsideGuard.inspect({
       input: { tool: 'Bash', filePath: undefined, command: opts.command, cwd: PROJECT },
       projectRoot: PROJECT,
       home: HOME,
       env: ENV,
     });
+  };
 
   test.each([
     ['a program named by a variable', '$tool run'],
@@ -935,7 +1003,11 @@ describe('OutsideGuard.inspect says which hits it could not read', () => {
     const hits = hitsOf({ command });
 
     expect(hits.length).toBeGreaterThan(0);
-    expect(hits.every((hit) => hit.isUnread)).toBe(true);
+    expect(
+      hits.every((hit) => {
+        return hit.isUnread;
+      }),
+    ).toBe(true);
   });
 
   test.each(['echo x > /var/tmp/guard-probe', 'cp a /etc/guard-probe', 'echo x 1<>/etc/zz'])(
@@ -944,7 +1016,11 @@ describe('OutsideGuard.inspect says which hits it could not read', () => {
       const hits = hitsOf({ command });
 
       expect(hits.length).toBeGreaterThan(0);
-      expect(hits.some((hit) => hit.isUnread)).toBe(false);
+      expect(
+        hits.some((hit) => {
+          return hit.isUnread;
+        }),
+      ).toBe(false);
     },
   );
 
@@ -976,7 +1052,11 @@ describe('OutsideGuard.inspect says which hits it could not read', () => {
       const hits = hitsOf({ command });
 
       expect(hits.length).toBeGreaterThan(0);
-      expect(hits.some((hit) => hit.isUnread)).toBe(false);
+      expect(
+        hits.some((hit) => {
+          return hit.isUnread;
+        }),
+      ).toBe(false);
     },
   );
 
@@ -984,14 +1064,26 @@ describe('OutsideGuard.inspect says which hits it could not read', () => {
     const hits = hitsOf({ command: 'bash -c "echo > /etc/$X"' });
 
     expect(hits.length).toBeGreaterThan(0);
-    expect(hits.some((hit) => hit.isUnread)).toBe(true);
+    expect(
+      hits.some((hit) => {
+        return hit.isUnread;
+      }),
+    ).toBe(true);
   });
 
   test('an expansion after the scratchpad folder is the scratchpad', () => {
     const hits = hitsOf({ command: `echo x > ${SCRATCHPAD}/$X` });
 
-    expect(hits.map((hit) => hit.isAgentToolScratchpad)).toEqual([true]);
-    expect(hits.some((hit) => hit.isUnread)).toBe(false);
+    expect(
+      hits.map((hit) => {
+        return hit.isAgentToolScratchpad;
+      }),
+    ).toEqual([true]);
+    expect(
+      hits.some((hit) => {
+        return hit.isUnread;
+      }),
+    ).toBe(false);
   });
 
   test.each([
@@ -1011,7 +1103,11 @@ describe('OutsideGuard.inspect says which hits it could not read', () => {
     const hits = hitsOf({ command });
 
     expect(hits.length).toBeGreaterThan(0);
-    expect(hits.every((hit) => hit.isUnread)).toBe(true);
+    expect(
+      hits.every((hit) => {
+        return hit.isUnread;
+      }),
+    ).toBe(true);
   });
 
   test.each([
@@ -1020,7 +1116,11 @@ describe('OutsideGuard.inspect says which hits it could not read', () => {
     'touch ~/.claude/projects/p/memory/$X',
     'echo x > ~/.bun/install/$X',
   ])('%s is in a folder a tool owns: no hit that is read, whatever the file name is', (command) => {
-    expect(hitsOf({ command }).some((hit) => !hit.isUnread)).toBe(false);
+    expect(
+      hitsOf({ command }).some((hit) => {
+        return !hit.isUnread;
+      }),
+    ).toBe(false);
   });
 
   test('a folder a tool owns is not outside: an expansion in it stays unread', () => {
@@ -1037,7 +1137,11 @@ describe('OutsideGuard.inspect says which hits it could not read', () => {
       env: ENV,
     });
 
-    expect(hits.every((hit) => hit.isUnread)).toBe(true);
+    expect(
+      hits.every((hit) => {
+        return hit.isUnread;
+      }),
+    ).toBe(true);
   });
 
   test('a file tool writing outside the project is read', () => {
@@ -1048,24 +1152,35 @@ describe('OutsideGuard.inspect says which hits it could not read', () => {
       env: ENV,
     });
 
-    expect(hits.map((hit) => hit.isUnread)).toEqual([false]);
+    expect(
+      hits.map((hit) => {
+        return hit.isUnread;
+      }),
+    ).toEqual([false]);
   });
 
   test('a line with a read path outside and an unread part has both, so the read one decides', () => {
     const hits = hitsOf({ command: '$tool run; echo x > /var/tmp/guard-probe' });
 
-    expect(hits.map((hit) => hit.isUnread).sort()).toEqual([false, true]);
+    expect(
+      hits
+        .map((hit) => {
+          return hit.isUnread;
+        })
+        .sort(),
+    ).toEqual([false, true]);
   });
 });
 
 describe('a write target with a brace list is checked branch by branch', () => {
-  const hitsOf = (opts: { command: string }) =>
-    OutsideGuard.inspect({
+  const hitsOf = (opts: { command: string }) => {
+    return OutsideGuard.inspect({
       input: { tool: 'Bash', filePath: undefined, command: opts.command, cwd: PROJECT },
       projectRoot: PROJECT,
       home: HOME,
       env: ENV,
     });
+  };
 
   test.each([
     'touch {/etc,/var}/x',
@@ -1088,7 +1203,11 @@ describe('a write target with a brace list is checked branch by branch', () => {
     'export TMPDIR={x,/etc}',
     'export {A,TMPDIR}=/etc/z',
   ])('%s has a branch outside the project: read, so it is a deny', (command) => {
-    expect(hitsOf({ command }).map((hit) => hit.isUnread)).toContain(false);
+    expect(
+      hitsOf({ command }).map((hit) => {
+        return hit.isUnread;
+      }),
+    ).toContain(false);
   });
 
   test.each([
@@ -1096,10 +1215,16 @@ describe('a write target with a brace list is checked branch by branch', () => {
     ['thirty lists of two, a billion words', `touch ${'{a,b}'.repeat(30)}`],
     [
       'a list longer than the guard expands',
-      `touch ${`{${Array.from({ length: 70 }, (_, i) => `a${i}`).join(',')}}`}/x`,
+      `touch ${`{${Array.from({ length: 70 }, (_, i) => {
+        return `a${i}`;
+      }).join(',')}}`}/x`,
     ],
   ])('%s cannot be expanded, so it is asked about and never passed', (_, command) => {
-    expect(hitsOf({ command }).map((hit) => hit.isUnread)).toEqual([true]);
+    expect(
+      hitsOf({ command }).map((hit) => {
+        return hit.isUnread;
+      }),
+    ).toEqual([true]);
   });
 
   test.each([
@@ -1177,7 +1302,11 @@ describe('OutsideGuard.inspect marks what it could not read', () => {
       env: ENV,
     });
 
-    expect(hits.map((hit) => hit.isUnread)).toContain(true);
+    expect(
+      hits.map((hit) => {
+        return hit.isUnread;
+      }),
+    ).toContain(true);
   });
 });
 
@@ -1185,13 +1314,15 @@ describe('OutsideGuard.inspect marks what it could not read', () => {
 // it names a folder the guard does not see. Each of these wrote ../pwn in real bash while the first form of the guard passed it.
 describe('OutsideGuard.inspect does not follow a quoted or escaped $, or a variable with an operator', () => {
   const inFolder = join(PROJECT, 'a', 'b');
-  const hitsAt = (opts: { command: string }) =>
-    OutsideGuard.inspect({
+
+  const hitsAt = (opts: { command: string }) => {
+    return OutsideGuard.inspect({
       input: { tool: 'Bash', filePath: undefined, command: opts.command, cwd: inFolder },
       projectRoot: PROJECT,
       home: HOME,
       env: ENV,
     });
+  };
 
   test.each([
     ['a single-quoted $ in an assignment', "S=a/b/c; T='$S'/../..; mkdir -p '$S'; echo x > $T/pwn"],
@@ -1239,13 +1370,14 @@ describe('OutsideGuard.inspect does not follow a quoted or escaped $, or a varia
 // A `$` that starts no expansion is a character too, because of what follows it: `"$"S` and `$\S` read as `$S` once the quotes are
 // gone, and the shell writes a folder named `$S`. Each of these wrote ../pwn in real bash while the guard passed it.
 describe('OutsideGuard.inspect does not follow a $ that starts no expansion', () => {
-  const hitsAtRoot = (opts: { command: string }) =>
-    OutsideGuard.inspect({
+  const hitsAtRoot = (opts: { command: string }) => {
+    return OutsideGuard.inspect({
       input: { tool: 'Bash', filePath: undefined, command: opts.command, cwd: PROJECT },
       projectRoot: PROJECT,
       home: HOME,
       env: ENV,
     });
+  };
 
   test.each([
     ['a $ before a closing quote, in a target', 'S=a/b/c; mkdir -p "$"S; echo x > "$"S/../../pwn'],
@@ -1280,20 +1412,23 @@ describe('OutsideGuard.inspect does not follow a $ that starts no expansion', ()
     'echo x > $$.tmp',
   ])('%s keeps passing or asking as before: the $ starts an expansion', (command) => {
     expect(
-      hitsAtRoot({ command }).filter((hit) => hit.message.includes('quoted or escaped')),
+      hitsAtRoot({ command }).filter((hit) => {
+        return hit.message.includes('quoted or escaped');
+      }),
     ).toEqual([]);
   });
 });
 
 // After a `cd` the guard cannot work out, the folder it writes in is only the last one it knew, so a relative path cannot be placed.
 describe('OutsideGuard.inspect denies a relative path after a cd it cannot work out', () => {
-  const hitsAtRoot = (opts: { command: string }) =>
-    OutsideGuard.inspect({
+  const hitsAtRoot = (opts: { command: string }) => {
+    return OutsideGuard.inspect({
       input: { tool: 'Bash', filePath: undefined, command: opts.command, cwd: PROJECT },
       projectRoot: PROJECT,
       home: HOME,
       env: ENV,
     });
+  };
 
   test.each([
     'cd $UNSET_X; echo x > pwn',
@@ -1320,13 +1455,14 @@ describe('OutsideGuard.inspect denies a relative path after a cd it cannot work 
   });
 
   test('a CDPATH in the environment of the hook does the same, and a name that starts with ./ or ../ does not', () => {
-    const inEnv = (command: string) =>
-      OutsideGuard.inspect({
+    const inEnv = (command: string) => {
+      return OutsideGuard.inspect({
         input: { tool: 'Bash', filePath: undefined, command, cwd: PROJECT },
         projectRoot: PROJECT,
         home: HOME,
         env: { ...ENV, CDPATH: '..' },
       });
+    };
 
     expect(inEnv('cd x; echo x > pwn').length).toBeGreaterThan(0);
     expect(inEnv('cd ./x; echo x > pwn')).toEqual([]);
@@ -1336,9 +1472,11 @@ describe('OutsideGuard.inspect denies a relative path after a cd it cannot work 
   });
 
   test('a cd to a variable the line set is worked out, and its folder is judged', () => {
-    expect(hitsAtRoot({ command: 'X=..; cd $X; echo x > pwn' }).map((hit) => hit.isUnread)).toEqual(
-      [false],
-    );
+    expect(
+      hitsAtRoot({ command: 'X=..; cd $X; echo x > pwn' }).map((hit) => {
+        return hit.isUnread;
+      }),
+    ).toEqual([false]);
     expect(hitsAtRoot({ command: 'X=sub; cd $X; echo x > pwn' })).toEqual([]);
   });
 
@@ -1357,13 +1495,14 @@ describe('OutsideGuard.inspect denies a relative path after a cd it cannot work 
 // the line only a path at or through its name is not followed. Each of the first forms wrote outside the project in real bash while
 // the guard passed it (#989).
 describe('OutsideGuard.inspect and the links a line makes', () => {
-  const hitsAtRoot = (opts: { command: string }) =>
-    OutsideGuard.inspect({
+  const hitsAtRoot = (opts: { command: string }) => {
+    return OutsideGuard.inspect({
       input: { tool: 'Bash', filePath: undefined, command: opts.command, cwd: PROJECT },
       projectRoot: PROJECT,
       home: HOME,
       env: ENV,
     });
+  };
 
   test.each([
     ['a hard link to a file outside, then a write', 'ln ../victim h; echo pwned > h'],
@@ -1431,7 +1570,11 @@ describe('OutsideGuard.inspect and the links a line makes', () => {
   test('a hard link to a path outside is marked, so the hook denies it and says how to link inside', () => {
     const hits = hitsAtRoot({ command: 'ln ../victim h' });
 
-    expect(hits.some((hit) => hit.isLink === true && !hit.isUnread)).toBe(true);
+    expect(
+      hits.some((hit) => {
+        return hit.isLink === true && !hit.isUnread;
+      }),
+    ).toBe(true);
   });
 
   test.each([
@@ -1466,20 +1609,23 @@ describe('OutsideGuard.inspect follows the links already on disk to the links of
       mkdirSync(join(root, folder), { recursive: true });
     }
 
-    for (const [name, target] of Object.entries(opts.links)) {
+    const linksEntries = Object.entries(opts.links);
+
+    for (const [name, target] of linksEntries) {
       symlinkSync(target, join(root, name));
     }
 
     return root;
   };
 
-  const hitsIn = (opts: { root: string; command: string }) =>
-    OutsideGuard.inspect({
+  const hitsIn = (opts: { root: string; command: string }) => {
+    return OutsideGuard.inspect({
       input: { tool: 'Bash', filePath: undefined, command: opts.command, cwd: opts.root },
       projectRoot: opts.root,
       home: HOME,
       env: ENV,
     });
+  };
 
   test.each([
     ['a write', 'ln -s .. a; echo x > b/victim'],
@@ -1545,20 +1691,23 @@ describe('OutsideGuard.inspect keeps the names of the links of the line as the s
       mkdirSync(join(root, folder), { recursive: true });
     }
 
-    for (const [name, target] of Object.entries(opts.links ?? {})) {
+    const linksEntries = Object.entries(opts.links ?? {});
+
+    for (const [name, target] of linksEntries) {
       symlinkSync(target, join(root, name));
     }
 
     return root;
   };
 
-  const hitsIn = (opts: { root: string; command: string }) =>
-    OutsideGuard.inspect({
+  const hitsIn = (opts: { root: string; command: string }) => {
+    return OutsideGuard.inspect({
       input: { tool: 'Bash', filePath: undefined, command: opts.command, cwd: opts.root },
       projectRoot: opts.root,
       home: HOME,
       env: ENV,
     });
+  };
 
   test.each([
     ['a link made through a link on disk, then a write', 'ln -s ../.. w/up; echo x > w/up/victim'],
@@ -1607,8 +1756,20 @@ describe('OutsideGuard.inspect keeps the names of the links of the line as the s
     const root = projectWith({ links: { b: 'a' } });
     const hits = hitsIn({ root, command: 'echo x > b/f' });
 
-    expect(hits.map((hit) => hit.message).join(' ')).toContain('dangling link');
-    expect(hits.map((hit) => hit.message).join(' ')).not.toContain('a link this line made');
+    expect(
+      hits
+        .map((hit) => {
+          return hit.message;
+        })
+        .join(' '),
+    ).toContain('dangling link');
+    expect(
+      hits
+        .map((hit) => {
+          return hit.message;
+        })
+        .join(' '),
+    ).not.toContain('a link this line made');
   });
 
   test.each([

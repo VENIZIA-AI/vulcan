@@ -1,10 +1,11 @@
-import { BaseHelper } from '@/common/helper';
-import { PackageMap } from '@/common/package-map';
-import type { IPackageMapEntry } from '@/common/package-map';
-import { TextValue } from '@/common/text';
-import type { ISymbolRecord } from './common';
+import { BaseHelper } from '#src/common/helper';
+import { PackageMap } from '#src/common/package-map';
+import type { IPackageMapEntry } from '#src/common/package-map';
+import { TextValue } from '#src/common/text';
+import type { ISymbolRecord } from './common/index.ts';
 
 const DEFAULT_SUGGESTION_LIMIT = 5;
+
 const MAX_SUGGESTION_DISTANCE = 2;
 
 /**
@@ -18,7 +19,9 @@ const distanceWithin = (opts: { left: string; right: string; max: number }): num
     return max + 1;
   }
 
-  let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  let previous = Array.from({ length: right.length + 1 }, (_, index) => {
+    return index;
+  });
 
   for (let row = 1; row <= left.length; row += 1) {
     const current = [row];
@@ -43,7 +46,9 @@ const distanceWithin = (opts: { left: string; right: string; max: number }): num
 };
 
 /** Keeps the first occurrence of every value, in order - the buckets below overlap by design. */
-const dedupe = (values: string[]): string[] => [...new Set(values)];
+const dedupe = (values: string[]): string[] => {
+  return [...new Set(values)];
+};
 
 /**
  * The generated symbol table in memory: exact lookup by name, and a suggestion list for a name
@@ -155,9 +160,9 @@ export class SymbolStore extends BaseHelper {
     const packageMap = this.packageMap;
     const wanted = PackageMap.packageOfQuery({ value: opts.package, packageMap });
 
-    return found.filter(
-      (record) => PackageMap.packageOfQuery({ value: record.package, packageMap }) === wanted,
-    );
+    return found.filter((record) => {
+      return PackageMap.packageOfQuery({ value: record.package, packageMap }) === wanted;
+    });
   }
 
   /** The closest known names to `name`: prefix matches first, then substrings, then near-misses. */
@@ -169,27 +174,42 @@ export class SymbolStore extends BaseHelper {
     const lowerNames = [...this.namesByLowerCase.keys()];
 
     const prefixed = lowerNames
-      .filter((name) => name.startsWith(wanted))
-      .sort((left, right) => TextValue.compare({ left, right }));
+      .filter((name) => {
+        return name.startsWith(wanted);
+      })
+      .sort((left, right) => {
+        return TextValue.compare({ left, right });
+      });
     const contained = lowerNames
-      .filter((name) => name.includes(wanted))
-      .sort((left, right) => TextValue.compare({ left, right }));
+      .filter((name) => {
+        return name.includes(wanted);
+      })
+      .sort((left, right) => {
+        return TextValue.compare({ left, right });
+      });
     const near = lowerNames
-      .map((name) => ({
-        name,
-        distance: distanceWithin({ left: wanted, right: name, max: MAX_SUGGESTION_DISTANCE }),
-      }))
-      .filter((entry) => entry.distance <= MAX_SUGGESTION_DISTANCE)
-      .sort(
-        (left, right) =>
+      .map((name) => {
+        return {
+          name,
+          distance: distanceWithin({ left: wanted, right: name, max: MAX_SUGGESTION_DISTANCE }),
+        };
+      })
+      .filter((entry) => {
+        return entry.distance <= MAX_SUGGESTION_DISTANCE;
+      })
+      .sort((left, right) => {
+        return (
           left.distance - right.distance ||
-          TextValue.compare({ left: left.name, right: right.name }),
-      )
-      .map((entry) => entry.name);
+          TextValue.compare({ left: left.name, right: right.name })
+        );
+      })
+      .map((entry) => {
+        return entry.name;
+      });
 
-    const ordered = dedupe([...prefixed, ...contained, ...near]).flatMap(
-      (lower) => this.namesByLowerCase.get(lower) ?? [],
-    );
+    const ordered = dedupe([...prefixed, ...contained, ...near]).flatMap((lower) => {
+      return this.namesByLowerCase.get(lower) ?? [];
+    });
 
     return ordered.slice(0, limit);
   }

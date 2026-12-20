@@ -1,10 +1,11 @@
-import { AtlasTimeouts } from '@/common/constants';
-import type { IReleaseIndex } from '@/releases';
-import { ToolErrors } from '@/tools/common';
+import { AtlasTimeouts } from '#src/common/constants';
+import type { IReleaseIndex } from '#src/releases/index';
+import { ToolErrors } from '#src/tools/common/index';
 import { StderrLogger } from '@venizia/vulcan-okf';
-import type { IMigrationPlan, IMigrationResult } from './plan';
+import type { IMigrationPlan, IMigrationResult } from './plan.ts';
 
 const DEFAULT_REGISTRY = 'https://registry.npmjs.org';
+
 const ABBREVIATED = 'application/vnd.npm.install-v1+json';
 
 /** What npm publishes for a package: its dist-tags and every version. */
@@ -16,10 +17,11 @@ export interface IPublished {
 /** Reads what npm publishes for a package; `undefined` when it cannot be asked, so no claim is made. */
 export type TPublishedLookup = (opts: { name: string }) => Promise<IPublished | undefined>;
 
-const recordOf = (opts: { value: unknown }): Record<string, unknown> =>
-  typeof opts.value === 'object' && opts.value !== null
+const recordOf = (opts: { value: unknown }): Record<string, unknown> => {
+  return typeof opts.value === 'object' && opts.value !== null
     ? Object.fromEntries(Object.entries(opts.value))
     : {};
+};
 
 /**
  * The registry check of `migrate`: the atlas answers from the ref of its source, and npm may be ahead of it.
@@ -45,9 +47,9 @@ export class MigrateRegistry {
       const json: unknown = await response.json();
       const body = recordOf({ value: json });
       const tags = Object.fromEntries(
-        Object.entries(recordOf({ value: body['dist-tags'] })).flatMap(([tag, version]) =>
-          typeof version === 'string' ? [[tag, version]] : [],
-        ),
+        Object.entries(recordOf({ value: body['dist-tags'] })).flatMap(([tag, version]) => {
+          return typeof version === 'string' ? [[tag, version]] : [];
+        }),
       );
 
       return { tags, versions: Object.keys(recordOf({ value: body.versions })) };

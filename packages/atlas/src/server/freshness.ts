@@ -1,7 +1,7 @@
-import { Chunker, CorpusExclusion, CorpusLoader } from '@/corpus';
-import type { ICorpusRoot } from '@/corpus';
-import { ChunkStore } from '@/search/store';
-import { BaseHelper } from '@/common/helper';
+import { BaseHelper } from '#src/common/helper';
+import { Chunker, CorpusExclusion, CorpusLoader } from '#src/corpus/index';
+import type { ICorpusRoot } from '#src/corpus/index';
+import { ChunkStore } from '#src/search/store';
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -20,7 +20,11 @@ const fingerprintOf = (opts: { roots: ICorpusRoot[] }): ICorpusFingerprint => {
 
   // A declared root that does not exist yet - no changelog written - counts as empty, so the walk
   // sees it the moment it appears.
-  for (const root of opts.roots.filter((entry) => existsSync(entry.directory))) {
+  const existingRoots = opts.roots.filter((entry) => {
+    return existsSync(entry.directory);
+  });
+
+  for (const root of existingRoots) {
     const exclude = root.exclude ?? [];
     const relativePaths = new Bun.Glob('**/*.md').scanSync({ cwd: root.directory });
 
@@ -40,10 +44,16 @@ const fingerprintOf = (opts: { roots: ICorpusRoot[] }): ICorpusFingerprint => {
   return { count, newestMtimeMs, totalBytes };
 };
 
-const sameFingerprint = (opts: { left: ICorpusFingerprint; right: ICorpusFingerprint }): boolean =>
-  opts.left.count === opts.right.count &&
-  opts.left.newestMtimeMs === opts.right.newestMtimeMs &&
-  opts.left.totalBytes === opts.right.totalBytes;
+const sameFingerprint = (opts: {
+  left: ICorpusFingerprint;
+  right: ICorpusFingerprint;
+}): boolean => {
+  return (
+    opts.left.count === opts.right.count &&
+    opts.left.newestMtimeMs === opts.right.newestMtimeMs &&
+    opts.left.totalBytes === opts.right.totalBytes
+  );
+};
 
 const buildStore = (opts: { roots: ICorpusRoot[] }): ChunkStore => {
   const chunker = Chunker.getInstance();
@@ -51,7 +61,11 @@ const buildStore = (opts: { roots: ICorpusRoot[] }): ChunkStore => {
 
   const store = new ChunkStore();
 
-  store.add({ chunks: documents.flatMap((document) => chunker.chunk({ document })) });
+  store.add({
+    chunks: documents.flatMap((document) => {
+      return chunker.chunk({ document });
+    }),
+  });
 
   return store;
 };

@@ -1,8 +1,9 @@
+import { HTTP } from '@venizia/ignis-helpers';
+import { getError } from '@venizia/ignis-helpers/core';
+import { EventStore } from '@venizia/vulcan/ingest';
+import type { Database } from 'bun:sqlite';
 import { existsSync, mkdirSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { getError } from '@venizia/ignis-helpers/core';
-import type { Database } from 'bun:sqlite';
-import { EventStore } from '@venizia/vulcan/ingest';
 import { IngestConstants } from './constants.ts';
 
 /** The database of one server, in the data folder of its config. */
@@ -43,7 +44,7 @@ export class IngestDatabase {
 
     if (process.platform !== 'win32' && (statSync(folder).mode & 0o077) !== 0) {
       throw getError({
-        statusCode: 500,
+        statusCode: HTTP.ResultCodes.RS_5.InternalServerError,
         message: `the data folder is open to other users: run chmod 700 ${folder}`,
       });
     }
@@ -73,7 +74,9 @@ export class IngestDatabase {
         cwd: dirname(opts.folder),
         // The caller's `GIT_*` name another repository or hide this one, and the folder is committed from where it is.
         env: Object.fromEntries(
-          Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
+          Object.entries(process.env).filter(([name]) => {
+            return !name.startsWith('GIT_');
+          }),
         ),
       }).exitCode !== 0
     );

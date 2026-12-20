@@ -1,23 +1,23 @@
-import { afterAll, afterEach, describe, expect, test, beforeEach } from 'bun:test';
-import { existsSync, readdirSync, readFileSync, statSync, realpathSync } from 'node:fs';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { BOARD_DIST } from './board.helper.ts';
-import { BoardCommand } from '../commands/board.command.ts';
-import { BoardServe } from '../../../cli/src/board/common/index.ts';
-import { BoardServer } from '../server/server.ts';
-import { VULCAN_VERSION } from '../../../cli/src/common/paths.ts';
-import { EventStore } from '../../../cli/src/events/store.ts';
-import {
-  createProject,
-  removeProjects,
-} from '../../../cli/src/__tests__/helpers/project.helper.ts';
 import {
   line,
   sampleLines,
   writeEvent,
   writeEvents,
 } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
+import {
+  createProject,
+  removeProjects,
+} from '../../../cli/src/__tests__/helpers/project.helper.ts';
 import { CapturedStderr } from '../../../cli/src/__tests__/helpers/stderr.helper.ts';
+import { BoardServe } from '../../../cli/src/board/common/index.ts';
+import { VULCAN_VERSION } from '../../../cli/src/common/paths.ts';
+import { EventStore } from '../../../cli/src/events/store.ts';
+import { BoardCommand } from '../commands/board.command.ts';
+import { BoardServer } from '../server/server.ts';
+import { BOARD_DIST } from './board.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -26,7 +26,10 @@ beforeEach(() => {
 });
 
 afterAll(removeProjects);
-afterEach(() => BoardServer.stop());
+
+afterEach(() => {
+  return BoardServer.stop();
+});
 
 const HOSTNAME = BoardServe.DEFAULT_HOSTNAME;
 
@@ -48,19 +51,21 @@ const projectWithLog = (): { root: string; dir: string } => {
 
 const SINCE = Date.parse('2026-11-01');
 
-const startOn = (opts: { root: string; dir: string; port: number; maxSnapshotBytes?: number }) =>
-  BoardServer.start({
+const startOn = (opts: { root: string; dir: string; port: number; maxSnapshotBytes?: number }) => {
+  return BoardServer.start({
     root: realpathSync(opts.root),
     dir: opts.dir,
-    collect: () =>
-      BoardCommand.collect({
+    collect: () => {
+      return BoardCommand.collect({
         root: opts.root,
         since: SINCE,
         args: { repos: [], noGithub: true },
-      }),
+      });
+    },
     port: opts.port,
     ...(opts.maxSnapshotBytes === undefined ? {} : { maxSnapshotBytes: opts.maxSnapshotBytes }),
   });
+};
 
 interface IStream {
   next: (opts: { ms: number }) => Promise<{ flows: { id: string }[] } | undefined>;
@@ -90,7 +95,9 @@ const openStream = async (opts: {
 
         buffer = buffer.slice(end + 2);
 
-        const data = block.split('\n').find((row) => row.startsWith('data: '));
+        const data = block.split('\n').find((row) => {
+          return row.startsWith('data: ');
+        });
 
         if (data !== undefined) {
           return JSON.parse(data.slice('data: '.length));
@@ -101,7 +108,9 @@ const openStream = async (opts: {
 
       const chunk = await Promise.race([
         reader.read(),
-        Bun.sleep(Math.max(1, deadline - Date.now())).then(() => undefined),
+        Bun.sleep(Math.max(1, deadline - Date.now())).then(() => {
+          return undefined;
+        }),
       ]);
 
       if (chunk === undefined || chunk.done) {
@@ -114,12 +123,19 @@ const openStream = async (opts: {
     return undefined;
   };
 
-  return { next, status: response.status, close: () => controller.abort() };
+  return {
+    next,
+    status: response.status,
+    close: () => {
+      return controller.abort();
+    },
+  };
 };
 
 describe('BoardServer.openFile: the page the program that opens the browser is given', () => {
-  const tokenOf = (server: { url: string }): string =>
-    new URL(server.url).searchParams.get(BoardServe.TOKEN_PARAM) ?? '';
+  const tokenOf = (server: { url: string }): string => {
+    return new URL(server.url).searchParams.get(BoardServe.TOKEN_PARAM) ?? '';
+  };
 
   const start = async (opts: { openFileTtlMs?: number; openFolder?: string } = {}) => {
     const { root, dir } = projectWithLog();
@@ -128,8 +144,9 @@ describe('BoardServer.openFile: the page the program that opens the browser is g
       port: 0,
       dir,
       root: realpathSync(root),
-      collect: () =>
-        BoardCommand.collect({ root, since: SINCE, args: { repos: [], noGithub: true } }),
+      collect: () => {
+        return BoardCommand.collect({ root, since: SINCE, args: { repos: [], noGithub: true } });
+      },
       openFolder,
       ...(opts.openFileTtlMs === undefined ? {} : { openFileTtlMs: opts.openFileTtlMs }),
     });
@@ -271,8 +288,9 @@ describe('vulcan board serve', () => {
       dir,
       root: realpathSync(root),
       hostname: 'my-board.localhost',
-      collect: () =>
-        BoardCommand.collect({ root, since: SINCE, args: { repos: [], noGithub: true } }),
+      collect: () => {
+        return BoardCommand.collect({ root, since: SINCE, args: { repos: [], noGithub: true } });
+      },
     });
     const port = new URL(server.url).port;
 
@@ -329,7 +347,11 @@ describe('vulcan board serve', () => {
     const first = await stream.next({ ms: 3000 });
 
     expect(stream.status).toBe(200);
-    expect(first?.flows.map((flow) => flow.id)).not.toContain('F-9');
+    expect(
+      first?.flows.map((flow) => {
+        return flow.id;
+      }),
+    ).not.toContain('F-9');
 
     writeEvent({
       root,
@@ -345,7 +367,11 @@ describe('vulcan board serve', () => {
 
     const second = await stream.next({ ms: 5000 });
 
-    expect(second?.flows.map((flow) => flow.id)).toContain('F-9');
+    expect(
+      second?.flows.map((flow) => {
+        return flow.id;
+      }),
+    ).toContain('F-9');
     stream.close();
   });
 
@@ -372,7 +398,11 @@ describe('vulcan board serve', () => {
 
     const second = await stream.next({ ms: 5000 });
 
-    expect(second?.flows.map((flow) => flow.id)).toEqual(['F-1']);
+    expect(
+      second?.flows.map((flow) => {
+        return flow.id;
+      }),
+    ).toEqual(['F-1']);
     stream.close();
   });
 
@@ -391,7 +421,11 @@ describe('vulcan board serve', () => {
     const ninth = await fetch(url);
 
     expect(refused.status).toBe(403);
-    expect(open.map((stream) => stream.status)).toEqual(Array(BoardServe.MAX_STREAMS).fill(200));
+    expect(
+      open.map((stream) => {
+        return stream.status;
+      }),
+    ).toEqual(Array(BoardServe.MAX_STREAMS).fill(200));
     expect(ninth.status).toBe(503);
 
     for (const stream of open) {
@@ -573,7 +607,13 @@ describe('vulcan board serve', () => {
 
   test('a busy port falls back to a free one and says so', async () => {
     const { root, dir } = projectWithLog();
-    const busy = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response('x') });
+    const busy = Bun.serve({
+      port: 0,
+      hostname: '127.0.0.1',
+      fetch: () => {
+        return new Response('x');
+      },
+    });
     const busyPort = busy.port;
 
     if (busyPort === undefined) {
@@ -592,7 +632,13 @@ describe('vulcan board serve', () => {
 
   test('an explicit port is strict: a busy port is an error, nothing starts on another one (a board started twice at once)', async () => {
     const { root, dir } = projectWithLog();
-    const busy = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response('x') });
+    const busy = Bun.serve({
+      port: 0,
+      hostname: '127.0.0.1',
+      fetch: () => {
+        return new Response('x');
+      },
+    });
     const port = busy.port ?? 0;
     let failure: unknown;
 
@@ -600,8 +646,9 @@ describe('vulcan board serve', () => {
       const started = await BoardServer.start({
         dir,
         root: realpathSync(root),
-        collect: () =>
-          BoardCommand.collect({ root, since: SINCE, args: { repos: [], noGithub: true } }),
+        collect: () => {
+          return BoardCommand.collect({ root, since: SINCE, args: { repos: [], noGithub: true } });
+        },
         port,
         strictPort: true,
       });
@@ -675,12 +722,13 @@ describe('vulcan board serve', () => {
     const server = await BoardServer.start({
       root,
       dir: project.dir,
-      collect: () =>
-        BoardCommand.collect({
+      collect: () => {
+        return BoardCommand.collect({
           root: project.root,
           since: SINCE,
           args: { repos: [], noGithub: true },
-        }),
+        });
+      },
       port: 0,
     });
     const bare = await fetch(`http://127.0.0.1:${new URL(server.url).port}/`);
@@ -739,7 +787,12 @@ describe('vulcan board serve', () => {
 
     try {
       const reader = child.stdout.getReader();
-      const first = await Promise.race([reader.read(), Bun.sleep(10_000).then(() => undefined)]);
+      const first = await Promise.race([
+        reader.read(),
+        Bun.sleep(10_000).then(() => {
+          return undefined;
+        }),
+      ]);
       const url = new TextDecoder().decode(first?.value).trim();
 
       reader.releaseLock();
@@ -752,7 +805,12 @@ describe('vulcan board serve', () => {
 
       expect(stop.status).toBe(200);
 
-      const code = await Promise.race([child.exited, Bun.sleep(5000).then(() => 'alive')]);
+      const code = await Promise.race([
+        child.exited,
+        Bun.sleep(5000).then(() => {
+          return 'alive';
+        }),
+      ]);
 
       expect(code).toBe(0);
     } finally {
@@ -796,7 +854,9 @@ describe('vulcan board serve', () => {
     const holders: string[] = [];
 
     const scan = (folder: string): void => {
-      for (const entry of readdirSync(folder, { withFileTypes: true })) {
+      const folderEntries = readdirSync(folder, { withFileTypes: true });
+
+      for (const entry of folderEntries) {
         const path = join(folder, entry.name);
 
         if (entry.isDirectory()) {

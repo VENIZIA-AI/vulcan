@@ -1,10 +1,10 @@
-import { describe, expect, test, afterEach, beforeEach } from 'bun:test';
-import { ProjectConfig } from '@/common/project-config';
-import type { IAtlasProject } from '@/common/project-config';
-import { Transport } from '@/protocol';
-import { PresetsTool } from '@/tools';
-import type { IOfficialPreset } from '@/tools/common';
-import { CapturedStderr } from '../helpers/stderr.helper';
+import { ProjectConfig } from '#src/common/project-config';
+import type { IAtlasProject } from '#src/common/project-config';
+import { Transport } from '#src/protocol/index';
+import type { IOfficialPreset } from '#src/tools/common/index';
+import { PresetsTool } from '#src/tools/index';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -47,8 +47,9 @@ const SHARED_MANIFEST = {
   ],
 };
 
-const projectOf = (opts: { manifest?: unknown } = {}): IAtlasProject =>
-  ProjectConfig.toAtlasProject({ root: '/work/shop', manifest: opts.manifest ?? MANIFEST });
+const projectOf = (opts: { manifest?: unknown } = {}): IAtlasProject => {
+  return ProjectConfig.toAtlasProject({ root: '/work/shop', manifest: opts.manifest ?? MANIFEST });
+};
 
 const ask = async (opts: {
   project?: IAtlasProject;
@@ -83,8 +84,16 @@ describe('the manifest carries what presets needs', () => {
     const project = projectOf();
 
     expect(project.layout).toEqual({ backend: 'services', frontend: 'web', shared: 'libs' });
-    expect(project.presets?.map((item) => item.spec)).toEqual(['ignis', 'file:../acme-web']);
-    expect(project.packages.find((item) => item.dir === 'money')?.type).toBe('lib');
+    expect(
+      project.presets?.map((item) => {
+        return item.spec;
+      }),
+    ).toEqual(['ignis', 'file:../acme-web']);
+    expect(
+      project.packages.find((item) => {
+        return item.dir === 'money';
+      })?.type,
+    ).toBe('lib');
   });
 
   test('a shared summary on a preset is kept, and a preset without one has none', () => {
@@ -136,7 +145,12 @@ describe('the manifest carries what presets needs', () => {
         ],
       },
     });
-    const entry = (dir: string) => project.packages.find((item) => item.dir === dir);
+
+    const entry = (dir: string) => {
+      return project.packages.find((item) => {
+        return item.dir === dir;
+      });
+    };
 
     expect(entry('common')).toMatchObject({ type: 'lib', presetType: 'shared' });
     expect(entry('kit')?.presetType).toBe('lib');
@@ -202,7 +216,11 @@ describe('presets (type app)', () => {
   test('an official preset the project already recorded is listed once, as in the project', async () => {
     const answer = await ask({ args: { name: 'x', side: 'backend' } });
 
-    expect(answer.presets.map((item: { preset: string }) => item.preset)).toEqual(['ignis']);
+    expect(
+      answer.presets.map((item: { preset: string }) => {
+        return item.preset;
+      }),
+    ).toEqual(['ignis']);
   });
 
   test('a project with no recorded preset gets the official ones, every one marked as not in it', async () => {
@@ -213,13 +231,16 @@ describe('presets (type app)', () => {
       args: { name: 'api3' },
     });
 
-    expect(answer.presets.map((item: { preset: string }) => item.preset)).toEqual([
-      'ignis',
-      'ardor',
-    ]);
-    expect(answer.presets.every((item: { inProject: boolean }) => item.inProject === false)).toBe(
-      true,
-    );
+    expect(
+      answer.presets.map((item: { preset: string }) => {
+        return item.preset;
+      }),
+    ).toEqual(['ignis', 'ardor']);
+    expect(
+      answer.presets.every((item: { inProject: boolean }) => {
+        return item.inProject === false;
+      }),
+    ).toBe(true);
     expect(answer.presets[0].command).toBe(
       'bun node_modules/.bin/vulcan package add --preset ignis --app api3',
     );
@@ -286,10 +307,11 @@ describe('presets (type app)', () => {
   test('side narrows the list', async () => {
     const answer = await ask({ args: { side: 'frontend' } });
 
-    expect(answer.presets.map((item: { preset: string }) => item.preset)).toEqual([
-      'file:../acme-web',
-      'ardor',
-    ]);
+    expect(
+      answer.presets.map((item: { preset: string }) => {
+        return item.preset;
+      }),
+    ).toEqual(['file:../acme-web', 'ardor']);
   });
 });
 
@@ -310,7 +332,11 @@ describe('presets (official, not yet used)', () => {
   test('without a project at all the official presets are still answered, with folder placeholders', async () => {
     const answer = await ask({ project: undefined, args: { name: 'api3' } });
 
-    expect(answer.presets.map((item: { command: string }) => item.command)).toEqual([
+    expect(
+      answer.presets.map((item: { command: string }) => {
+        return item.command;
+      }),
+    ).toEqual([
       'bun node_modules/.bin/vulcan package add --preset ignis --app api3 --backend-dir <folder>',
       'bun node_modules/.bin/vulcan package add --preset ardor --app api3 --frontend-dir <folder> --api <backend app> | --no-api',
     ]);
@@ -322,7 +348,11 @@ describe('presets (official, not yet used)', () => {
     });
     const answer = await ask({ project, args: { side: 'frontend' } });
 
-    expect(answer.presets.map((item: { preset: string }) => item.preset)).toEqual(['ardor']);
+    expect(
+      answer.presets.map((item: { preset: string }) => {
+        return item.preset;
+      }),
+    ).toEqual(['ardor']);
     expect(answer.note).toContain('no recorded preset makes a frontend');
   });
 });
@@ -378,13 +408,16 @@ describe('presets (type lib)', () => {
     });
     const answer = await ask({ project, args: { type: 'lib', name: 'billing' } });
 
-    expect(answer.presets.map((item: { preset: string }) => item.preset)).toEqual([
-      'ignis',
-      'ardor',
-    ]);
-    expect(answer.presets.every((item: { inProject: boolean }) => item.inProject === false)).toBe(
-      true,
-    );
+    expect(
+      answer.presets.map((item: { preset: string }) => {
+        return item.preset;
+      }),
+    ).toEqual(['ignis', 'ardor']);
+    expect(
+      answer.presets.every((item: { inProject: boolean }) => {
+        return item.inProject === false;
+      }),
+    ).toBe(true);
     expect(answer.note).toBe(
       'no recorded preset makes a lib: the entries are the official ones, marked inProject false; ask the user which to use, and do not hand-write package.json, tsconfig or scripts',
     );
@@ -424,8 +457,16 @@ describe('presets (type shared)', () => {
     const shared = await ask({ project, args: { type: 'shared', name: 'x' } });
     const lib = await ask({ project, args: { type: 'lib', name: 'x' } });
 
-    expect(shared.presets.map((item: { preset: string }) => item.preset)).toEqual(['file:../kit']);
-    expect(lib.presets.map((item: { preset: string }) => item.preset)).toEqual(['ignis', 'ardor']);
+    expect(
+      shared.presets.map((item: { preset: string }) => {
+        return item.preset;
+      }),
+    ).toEqual(['file:../kit']);
+    expect(
+      lib.presets.map((item: { preset: string }) => {
+        return item.preset;
+      }),
+    ).toEqual(['ignis', 'ardor']);
     expect(lib.presets[0].command).toContain('--lib x');
   });
 
@@ -534,18 +575,22 @@ describe('presets (type shared)', () => {
         args: { type: 'shared', name: 'contracts' },
       });
 
-      expect(answer.presets.map((item: { preset: string }) => item.preset)).toEqual(['forge']);
+      expect(
+        answer.presets.map((item: { preset: string }) => {
+          return item.preset;
+        }),
+      ).toEqual(['forge']);
       expect(answer.presets[0].inProject).toBe(false);
     });
 
     test('does not change what type app and kind lib list', async () => {
       const lib = await ask({ official: OFFICIAL, args: { type: 'lib', name: 'billing' } });
 
-      expect(lib.presets.map((item: { preset: string }) => item.preset)).toEqual([
-        'ignis',
-        'forge',
-        'plain',
-      ]);
+      expect(
+        lib.presets.map((item: { preset: string }) => {
+          return item.preset;
+        }),
+      ).toEqual(['ignis', 'forge', 'plain']);
     });
   });
 

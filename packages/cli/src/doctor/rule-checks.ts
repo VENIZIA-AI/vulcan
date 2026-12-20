@@ -1,16 +1,25 @@
+import { SkillCatalog, VersionFolders } from '@venizia/vulcan-atlas';
 import { Glob } from 'bun';
 import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { ProjectFileReader, BASE_DIRECTORY, ProjectLayout } from '../common/index.ts';
-import { BaseRules, RulePacks, RuleParser, RuleSlots } from '../rules/index.ts';
+import { Fallback } from '../common/fallback.ts';
+import { GitFiles } from '../common/git-files.ts';
+import { BASE_DIRECTORY, ProjectFileReader, ProjectLayout } from '../common/index.ts';
 import { ManifestConstants, ProjectManifest } from '../manifest/index.ts';
+import {
+  ProjectRules,
+  RuleLayout,
+  RulePacks,
+  RuleParser,
+  RuleSlots,
+  RuleStore,
+} from '../rules/index.ts';
+import type { IRuleFile } from '../rules/index.ts';
 import { SyncConstants, SyncPlanner, SyncStatuses } from '../sync/index.ts';
-import { SkillCatalog, VersionFolders } from '@venizia/vulcan-atlas';
 import { DoctorChecks, DoctorConstants } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
 import { Makefile } from './makefile.ts';
 import { Violations } from './violations.ts';
-import { Fallback } from '../common/fallback.ts';
 
 /**
  * The project's Makefile and every file it includes, recursively, relative to the root. Includes
@@ -29,12 +38,18 @@ const findProjectMakefiles = (opts: { root: string }): string[] => {
 
     found.push(file);
 
-    for (const pattern of Makefile.parseMakeIncludes({
+    const includePatterns = Makefile.parseMakeIncludes({
       makefile: ProjectFileReader.text({ file: join(opts.root, file) }),
-    })) {
+    });
+
+    for (const pattern of includePatterns) {
       const matches = [...new Glob(pattern).scanSync({ cwd: opts.root, onlyFiles: true })].sort();
 
-      pending.push(...matches.filter((match) => !match.split('/').includes('node_modules')));
+      pending.push(
+        ...matches.filter((match) => {
+          return !match.split('/').includes('node_modules');
+        }),
+      );
     }
   }
 
@@ -44,15 +59,58 @@ const findProjectMakefiles = (opts: { root: string }): string[] => {
 /** The checks of what the VULCAN contract asks a project to hold: the required files, rules, skills, make targets, manifest and changelog folders. */
 export class RuleChecks {
   static checkLayout(opts: ICheckContext): IViolation[] {
-    return ['AGENTS.md', '.agents/rules.md', opts.config.knowledge.bundle]
-      .filter((path) => !existsSync(join(opts.root, path)))
-      .map((path) =>
-        Violations.createViolation({
+    const isOldLayout = RuleLayout.hasOldFile(opts);
+    const hasRules = RuleLayout.hasTree(opts) || isOldLayout;
+    const missing = [
+      'AGENTS.md',
+      ...(hasRules ? [] : [`${ProjectRules.FOLDER}/`]),
+      opts.config.knowledge.bundle,
+    ]
+      .filter((path) => {
+        return !existsSync(join(opts.root, path));
+      })
+      .map((path) => {
+        return Violations.createViolation({
           check: DoctorChecks.LAYOUT,
           file: path,
           message: `missing - run '${ProjectLayout.VULCAN_COMMAND} project init'`,
-        }),
-      );
+        });
+      });
+
+    const ignored = GitFiles.ignored({ root: opts.root, paths: ProjectRules.treeFiles(opts) }).map(
+      (path) => {
+        return Violations.createViolation({
+          check: DoctorChecks.LAYOUT,
+          file: path,
+          message: `git ignores this rule file, so it is never committed - add '!/${path.split('/').slice(0, 3).join('/')}/' to .gitignore (a 'build/' line catches the build group)`,
+        });
+      },
+    );
+    const agentsFile = join(opts.root, 'AGENTS.md');
+    const staleRow =
+      existsSync(agentsFile) &&
+      ProjectFileReader.text({ file: agentsFile }).includes('base/rules.md')
+        ? [
+            Violations.createViolation({
+              check: DoctorChecks.LAYOUT,
+              file: 'AGENTS.md',
+              message: `it names base/rules.md, which VULCAN no longer ships: point it at node_modules/@venizia/vulcan/base/rules/ (the codemod rules-tree rewrites the table rows, project sync the generated block)`,
+            }),
+          ]
+        : [];
+
+    return isOldLayout
+      ? [
+          ...missing,
+          ...ignored,
+          ...staleRow,
+          Violations.createViolation({
+            check: DoctorChecks.LAYOUT,
+            file: ProjectRules.FILE,
+            message: `the rules of the project are one file of tables, the layout before the rules tree, and the lookup does not read them - run '${ProjectLayout.VULCAN_COMMAND} config codemod rules-tree --write'`,
+          }),
+        ]
+      : [...missing, ...ignored, ...staleRow];
   }
 
   /**
@@ -60,18 +118,23 @@ export class RuleChecks {
    * rules points at a base rule - one the base does not carry dangles.
    */
   static checkRuleIds(opts: ICheckContext): IViolation[] {
-    const base = BaseRules.read({ packs: opts.config.packs });
+    const base = RuleStore.read({ packs: opts.config.packs });
 
     return RuleParser.parseBaseReferences({
-      markdown: ProjectFileReader.text({ file: join(opts.root, '.agents', 'rules.md') }),
+      markdown: ProjectRules.textOf({ root: opts.root }),
     })
-      .filter((id) => base[id] === undefined)
       .map((id) => {
-        const pack = RulePacks.holderOf({ id });
+        return { id, canonical: RuleStore.canonicalOf({ id }) };
+      })
+      .filter((rule) => {
+        return base[rule.canonical] === undefined;
+      })
+      .map(({ id, canonical }) => {
+        const pack = RulePacks.holderOf({ id: canonical });
 
         return Violations.createViolation({
           check: DoctorChecks.RULE_IDS,
-          file: '.agents/rules.md',
+          file: ProjectRules.pathOf({ root: opts.root }),
           message:
             pack === undefined
               ? `${id} is not a base rule - give the extension a bare ID`
@@ -80,12 +143,60 @@ export class RuleChecks {
       });
   }
 
+  /** A warning for each rule ID the config writes in an earlier form: `rules`, `digest.oftenDropped` and `guard.writes.commands`; it still works, and the line says the ID to write. */
+  static checkConfigRuleAliases(opts: {
+    configFile: string;
+    config: {
+      rules: Record<string, string>;
+      digest: { oftenDropped: string[] };
+      guard: { writes: { commands: { rule: string }[] } };
+    };
+    rules?: IRuleFile[];
+  }): IViolation[] {
+    const keys: [string, string[]][] = [
+      ['rules', Object.keys(opts.config.rules)],
+      ['digest.oftenDropped', opts.config.digest.oftenDropped],
+      [
+        'guard.writes.commands',
+        opts.config.guard.writes.commands.map((command) => {
+          return command.rule;
+        }),
+      ],
+    ];
+
+    return keys.flatMap(([key, ids]) => {
+      const aliases = RuleStore.aliasesIn({ ids, rules: opts.rules });
+
+      return aliases.map((alias, index) => {
+        const isRules = key === 'rules';
+        const later = aliases.slice(index + 1).find((other) => {
+          return other.canonical === alias.canonical;
+        });
+        const message =
+          isRules && opts.config.rules[alias.canonical] !== undefined
+            ? `${key}: ${alias.id} is ignored - ${alias.canonical} is set; remove ${alias.id}`
+            : isRules && later !== undefined
+              ? `${key}: ${alias.id} is ignored - ${later.id} names ${alias.canonical} too; remove ${alias.id}`
+              : `${key}: ${alias.id} is now ${alias.canonical} - write the new ID`;
+
+        return Violations.createViolation({
+          check: DoctorChecks.RULE_IDS,
+          file: opts.configFile,
+          message,
+        });
+      });
+    });
+  }
+
   static checkRuleSlots(opts: ICheckContext): IViolation[] {
     const slots = RuleSlots.read();
     const violations: IViolation[] = [];
 
-    for (const [id, slot] of Object.entries(slots)) {
-      const choice = opts.config.rules[id];
+    const slotEntries = Object.entries(slots);
+    const chosen = RuleStore.canonicalChoices({ chosen: opts.config.rules });
+
+    for (const [id, slot] of slotEntries) {
+      const choice = chosen[id];
       const options = Object.keys(slot.options).join(' | ');
 
       if (choice === undefined) {
@@ -110,9 +221,11 @@ export class RuleChecks {
       }
     }
 
-    for (const id of Object.keys(opts.config.rules).filter(
-      (ruleId) => slots[ruleId] === undefined,
-    )) {
+    const unknownRuleIds = Object.keys(chosen).filter((ruleId) => {
+      return slots[ruleId] === undefined;
+    });
+
+    for (const id of unknownRuleIds) {
       violations.push(
         Violations.createViolation({
           check: DoctorChecks.RULE_SLOTS,
@@ -133,14 +246,16 @@ export class RuleChecks {
     const prefix = SyncConstants.SHIPPED_SKILL_PREFIX;
 
     return Violations.listDirectories({ directory: join(opts.root, '.agents', 'skills') })
-      .filter((name) => name.startsWith(prefix))
-      .map((name) =>
-        Violations.createViolation({
+      .filter((name) => {
+        return name.startsWith(prefix);
+      })
+      .map((name) => {
+        return Violations.createViolation({
           check: DoctorChecks.SKILLS,
           file: `.agents/skills/${name}`,
           message: `'${name}' ${shipped.has(name) ? 'is a shipped skill' : `takes the '${prefix}' prefix of shipped skills`} - rename the project skill, for example to '${ProjectManifest.projectNameOf({ root: opts.root, config: opts.config })}-${name.slice(prefix.length) || 'skill'}'`,
-        }),
-      );
+        });
+      });
   }
 
   static checkMake(opts: ICheckContext): IViolation[] {
@@ -163,12 +278,18 @@ export class RuleChecks {
       }),
     );
 
-    for (const file of findProjectMakefiles({ root: opts.root })) {
+    const makefiles = findProjectMakefiles({ root: opts.root });
+
+    for (const file of makefiles) {
       const targets = Makefile.parseMakeTargets({
         makefile: ProjectFileReader.text({ file: join(opts.root, file) }),
       });
 
-      for (const target of targets.filter((name) => shipped.has(name))) {
+      const shippedTargets = targets.filter((name) => {
+        return shipped.has(name);
+      });
+
+      for (const target of shippedTargets) {
         violations.push(
           Violations.createViolation({
             check: DoctorChecks.MAKE,
@@ -188,7 +309,9 @@ export class RuleChecks {
    */
   static checkManifest(opts: ICheckContext): IViolation[] {
     return SyncPlanner.planManifest({ root: opts.root, config: opts.config })
-      .filter((action) => action.status !== SyncStatuses.UNCHANGED)
+      .filter((action) => {
+        return action.status !== SyncStatuses.UNCHANGED;
+      })
       .map((action) => {
         const file = relative(opts.root, action.path);
         const sync = `run '${ProjectLayout.VULCAN_COMMAND} project sync'`;
@@ -234,9 +357,9 @@ export class RuleChecks {
     const directory = resolve(opts.root, changelogs);
     const hasFolder =
       existsSync(directory) &&
-      readdirSync(directory).some(
-        (name) => VersionFolders.isName({ name }) && existsSync(join(directory, name, 'log.md')),
-      );
+      readdirSync(directory).some((name) => {
+        return VersionFolders.isName({ name }) && existsSync(join(directory, name, 'log.md'));
+      });
     const installedAt = join(opts.root, 'node_modules', '@venizia', 'vulcan');
     const installed = ProjectFileReader.jsonObject({
       file: join(installedAt, 'package.json'),
@@ -280,13 +403,15 @@ export class RuleChecks {
   /** A skill with no "Use when" part gives the atlas server's instructions nothing to say when to load it: a warning, never a failure. */
   static checkSkillTriggers(opts: ICheckContext): IViolation[] {
     return SkillCatalog.catalogOf({ root: opts.root })
-      .filter((entry) => !SkillCatalog.triggerOf({ description: entry.description }).hasUseWhen)
-      .map((entry) =>
-        Violations.createViolation({
+      .filter((entry) => {
+        return !SkillCatalog.triggerOf({ description: entry.description }).hasUseWhen;
+      })
+      .map((entry) => {
+        return Violations.createViolation({
           check: DoctorChecks.SKILLS,
           file: entry.source === 'project' ? `.agents/skills/${entry.name}/SKILL.md` : entry.name,
           message: `'${entry.name}' has no "Use when" part in its description - atlas cannot say when to load it`,
-        }),
-      );
+        });
+      });
   }
 }

@@ -1,6 +1,6 @@
 import {
   BaseService,
-  BindingKeys,
+  BindingKey,
   BindingNamespaces,
   BindingScopes,
   CoreBindings,
@@ -22,7 +22,7 @@ const logger = LoggerFactory.getLogger(['board']);
  */
 @service({ scope: BindingScopes.SINGLETON })
 export class BoardOpenFileService extends BaseService {
-  static readonly KEY = BindingKeys.build<BoardOpenFileService>({
+  static readonly KEY = BindingKey.build<BoardOpenFileService>({
     namespace: BindingNamespaces.SERVICE,
     key: BoardOpenFileService.name,
   });
@@ -35,7 +35,13 @@ export class BoardOpenFileService extends BaseService {
     private readonly stopping: AbortSignal,
   ) {
     super({ scope: BoardOpenFileService.name });
-    this.stopping.addEventListener('abort', () => this.drop(), { once: true });
+    this.stopping.addEventListener(
+      'abort',
+      () => {
+        return this.drop();
+      },
+      { once: true },
+    );
   }
 
   /** The path of the page for `url`, or `undefined` when the run has no folder for it, it stops, or the file cannot be written. */
@@ -51,7 +57,9 @@ export class BoardOpenFileService extends BaseService {
         folder: this.run.openFolder,
         url: opts.url,
       });
-      const timer = setTimeout(() => this.drop(), this.run.openFileTtlMs);
+      const timer = setTimeout(() => {
+        return this.drop();
+      }, this.run.openFileTtlMs);
 
       timer.unref();
       this.file = { directory, timer };

@@ -1,20 +1,14 @@
-import {
-  EventConstants,
-  EventSizeUnits,
-  EventSources,
-  EventStoreConstants,
-  EventTypes,
-} from './common/index.ts';
-import type { IEventLimits, IEventSettings, IKeepRow } from './common/index.ts';
 import type { Database } from 'bun:sqlite';
 import { Fallback } from '../common/fallback.ts';
-import { EventStore } from './store.ts';
-import { EventSettings } from './settings.ts';
-import { EventLog } from './log.ts';
 import { ActiveTransports } from '../transports/active.ts';
 import type { ITransportSet } from '../transports/active.ts';
 import { TransportCursors } from '../transports/cursors.ts';
+import { EventConstants, EventSources, EventStoreConstants, EventTypes } from './common/index.ts';
+import type { IEventLimits, IEventSettings, IKeepRow } from './common/index.ts';
+import { EventLog } from './log.ts';
 import { RetentionKeeps } from './retention-keeps.ts';
+import { EventSettings } from './settings.ts';
+import { EventStore } from './store.ts';
 
 /** What a retention run would remove, or removed. */
 export interface IRetentionPlan {
@@ -41,23 +35,12 @@ interface IStaying {
 
 /** How much of the event log is kept: rows go by age and by size, oldest first, a few rows of the present state never. */
 export class EventRetention {
-  /** `50MB`, `1.5 GB`, `200mb` as bytes; `undefined` when the text is not a number with KB, MB or GB. */
-  static parseSize(opts: { text: string }): number | undefined {
-    const found = EventSizeUnits.PATTERN.exec(opts.text.trim());
-
-    return found === null
-      ? undefined
-      : Math.floor(Number(found[1]) * (EventSizeUnits.BYTES[found[2].toUpperCase()] ?? 0));
-  }
-
   /** The limits of a project: what the manifest sets, and the defaults for what it does not. */
   static limitsOf(opts: { settings: IEventSettings }): IEventLimits {
     const { settings } = opts;
 
     return {
-      maxBytes:
-        EventRetention.parseSize({ text: settings.maxSize ?? EventConstants.DEFAULT_MAX_SIZE }) ??
-        0,
+      maxBytes: settings.maxBytes ?? EventConstants.DEFAULT_MAX_BYTES,
       maxAgeDays: settings.maxAgeDays ?? EventConstants.DEFAULT_MAX_AGE_DAYS,
     };
   }
@@ -66,7 +49,7 @@ export class EventRetention {
   static isActive(opts: { settings: IEventSettings }): boolean {
     const { settings } = opts;
 
-    return settings.log || settings.maxSize !== undefined || settings.maxAgeDays !== undefined;
+    return settings.log || settings.maxBytes !== undefined || settings.maxAgeDays !== undefined;
   }
 
   /** Whether the database of `root` can be opened; a project with none counts as usable. */
@@ -130,7 +113,12 @@ export class EventRetention {
     const db = opts.store.database();
 
     return opts.set.isReadable
-      ? TransportCursors.boundOf({ db, names: opts.set.active.map((one) => one.name) })
+      ? TransportCursors.boundOf({
+          db,
+          names: opts.set.active.map((one) => {
+            return one.name;
+          }),
+        })
       : TransportCursors.boundOfAll({ db });
   }
 
@@ -153,7 +141,9 @@ export class EventRetention {
     const db = store.database();
     // A list that cannot be read names no one: every cursor row stands for a name that may be running.
     const names = set.isReadable
-      ? set.active.map((one) => one.name)
+      ? set.active.map((one) => {
+          return one.name;
+        })
       : TransportCursors.namesOf({ db });
     const cap = EventStoreConstants.RETENTION_CAP_KEY;
     const crossing = store.metaRead({ key: cap });
@@ -167,11 +157,19 @@ export class EventRetention {
       isCrossing: crossing !== undefined,
       ...opts,
     });
-    const sizes = new Map(rows.map((row) => [row.seq, row.bytes]));
+    const sizes = new Map(
+      rows.map((row) => {
+        return [row.seq, row.bytes];
+      }),
+    );
     const lost = new Set(plan.lost);
     // With no name to blame a loss on, nothing unsent is deleted.
     const seqs =
-      names.length === 0 && !set.isReadable ? plan.seqs.filter((seq) => !lost.has(seq)) : plan.seqs;
+      names.length === 0 && !set.isReadable
+        ? plan.seqs.filter((seq) => {
+            return !lost.has(seq);
+          })
+        : plan.seqs;
     const acked = TransportCursors.ackedOf({ db, names });
     const crossedMs = crossing === undefined ? opts.now : Number(crossing);
     const project = EventSettings.keyOf({ root: opts.root });
@@ -183,10 +181,14 @@ export class EventRetention {
     let removed = 0;
     let bytes = 0;
 
-    for (const chunk of EventRetention.chunks({ seqs, sizes })) {
+    const chunks = EventRetention.chunks({ seqs, sizes });
+
+    for (const chunk of chunks) {
       // Only the transports that had not been sent a deleted row lose it.
       const behind = names.flatMap((name) => {
-        const missed = chunk.filter((seq) => lost.has(seq) && seq > (acked.get(name) ?? 0));
+        const missed = chunk.filter((seq) => {
+          return lost.has(seq) && seq > (acked.get(name) ?? 0);
+        });
 
         return missed.length === 0 ? [] : [{ name, missed }];
       });
@@ -202,7 +204,9 @@ export class EventRetention {
           EventRetention.recordLoss({ db, project, set, crossedMs, behind, now: opts.now });
         },
       });
-      bytes += chunk.reduce((total, seq) => total + (sizes.get(seq) ?? 0), 0);
+      bytes += chunk.reduce((total, seq) => {
+        return total + (sizes.get(seq) ?? 0);
+      }, 0);
     }
 
     if (removed > 0) {
@@ -244,16 +248,16 @@ export class EventRetention {
     behind: { name: string; missed: number[] }[];
     now: number;
   }): void {
-    const fresh = opts.behind.filter((one) =>
-      TransportCursors.recordLoss({
+    const fresh = opts.behind.filter((one) => {
+      return TransportCursors.recordLoss({
         db: opts.db,
         crossedMs: opts.crossedMs,
         transport: one.name,
         fromSeq: Math.min(...one.missed),
         toSeq: Math.max(...one.missed),
         count: one.missed.length,
-      }),
-    );
+      });
+    });
 
     if (fresh.length === 0 || opts.project === undefined) {
       return;
@@ -270,12 +274,20 @@ export class EventRetention {
         type: EventTypes.NEEDS_OWNER,
         actor: EventStoreConstants.TRANSPORT_ACTOR,
         source: EventSources.CLI,
-        summary: `the event log passed twice its size limit and the oldest rows were deleted before ${fresh.map((one) => one.name).join(', ')} had them: see ship_loss; vulcan event ship <name> --backfill cannot bring deleted rows back`,
+        summary: `the event log passed twice its size limit and the oldest rows were deleted before ${fresh
+          .map((one) => {
+            return one.name;
+          })
+          .join(
+            ', ',
+          )} had them: see ship_loss; vulcan event ship <name> --backfill cannot bring deleted rows back`,
         now: opts.now,
       }),
     ];
 
-    for (const line of EventLog.lineOf({ project: opts.project, events })) {
+    const eventLines = EventLog.lineOf({ project: opts.project, events });
+
+    for (const line of eventLines) {
       opts.db
         .query('INSERT INTO event (line) VALUES (?) ON CONFLICT (project, id) DO NOTHING')
         .run(line);
@@ -284,12 +296,19 @@ export class EventRetention {
 
   /** The database to read, or `undefined` when there is none or it cannot be used: `project doctor` reports an unusable file. */
   private static openRead(opts: { root: string }): EventStore | undefined {
-    return Fallback.of({ read: () => EventStore.openRead(opts), orElse: undefined });
+    return Fallback.of({
+      read: () => {
+        return EventStore.openRead(opts);
+      },
+      orElse: undefined,
+    });
   }
 
   private static openWrite(opts: { root: string }): EventStore | undefined {
     return Fallback.of({
-      read: () => (EventStore.exists(opts) ? EventStore.open({ root: opts.root }) : undefined),
+      read: () => {
+        return EventStore.exists(opts) ? EventStore.open({ root: opts.root }) : undefined;
+      },
       orElse: undefined,
     });
   }
@@ -306,8 +325,14 @@ export class EventRetention {
     const kept = keeps.rows();
 
     return {
-      seqs: new Set(kept.map((row) => row.seq)),
-      bytes: kept.reduce((sum, row) => sum + row.bytes, 0),
+      seqs: new Set(
+        kept.map((row) => {
+          return row.seq;
+        }),
+      ),
+      bytes: kept.reduce((sum, row) => {
+        return sum + row.bytes;
+      }, 0),
       total,
     };
   }
@@ -370,7 +395,7 @@ export class EventRetention {
       reason =
         reason === ''
           ? isOld
-            ? `older than ${limits.maxAgeDays} days`
+            ? `older than ${Math.round(limits.maxAgeDays * 10) / 10} days`
             : 'over the size limit'
           : reason;
       seqs.push(row.seq);

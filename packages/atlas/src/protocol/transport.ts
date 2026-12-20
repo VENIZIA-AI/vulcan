@@ -1,16 +1,18 @@
-import { AtlasConstants } from '@/common';
-import { BaseHelper } from '@/common/helper';
-import { RecordValue } from '@/common/record';
-import { TextValue } from '@/common/text';
+import { BaseHelper } from '#src/common/helper';
+import { AtlasConstants } from '#src/common/index';
+import { RecordValue } from '#src/common/record';
+import { TextValue } from '#src/common/text';
 import type { TNullable } from '@venizia/vulcan-okf';
-import { RpcError, RpcErrorCodes } from './common';
-import type { IRpcRequest, IRpcResponse, IToolDefinition, IToolHandler } from './common';
+import { RpcError, RpcErrorCodes } from './common/index.ts';
+import type { IRpcRequest, IRpcResponse, IToolDefinition, IToolHandler } from './common/index.ts';
 
-const readString = (value: unknown): string | undefined =>
-  typeof value === 'string' ? value : undefined;
+const readString = (value: unknown): string | undefined => {
+  return typeof value === 'string' ? value : undefined;
+};
 
-const readId = (value: unknown): number | string | undefined =>
-  typeof value === 'number' || typeof value === 'string' ? value : undefined;
+const readId = (value: unknown): number | string | undefined => {
+  return typeof value === 'number' || typeof value === 'string' ? value : undefined;
+};
 
 /** Tolerant by design: a field of the wrong shape reads as absent (`params` as empty) rather than throwing. */
 const readRequest = (parsed: unknown): IRpcRequest => {
@@ -55,7 +57,9 @@ export class Transport extends BaseHelper {
 
   /** What `tools/list` answers, for a caller that has no MCP client (`vulcan-atlas tools`). */
   listTools(): IToolDefinition[] {
-    return this.tools.map((tool) => tool.definition);
+    return this.tools.map((tool) => {
+      return tool.definition;
+    });
   }
 
   /** Parses one line, routes it, and returns the reply to send - or `null` for a notification. Never throws. */
@@ -112,7 +116,9 @@ export class Transport extends BaseHelper {
               process.stdout.write(`${reply}\n`);
             }
           })
-          .finally(() => answering.delete(answer));
+          .finally(() => {
+            return answering.delete(answer);
+          });
 
         answering.add(answer);
       }
@@ -145,7 +151,11 @@ export class Transport extends BaseHelper {
       case 'tools/list': {
         return this.reply({
           id: request.id,
-          result: { tools: this.tools.map((tool) => tool.definition) },
+          result: {
+            tools: this.tools.map((tool) => {
+              return tool.definition;
+            }),
+          },
         });
       }
 
@@ -176,7 +186,9 @@ export class Transport extends BaseHelper {
 
   private async callTool(request: IRpcRequest): Promise<string> {
     const name = readString(request.params?.name) ?? '';
-    const handler = this.tools.find((tool) => tool.definition.name === name);
+    const handler = this.tools.find((tool) => {
+      return tool.definition.name === name;
+    });
 
     // MCP maps an unknown tool name to invalid params, not an internal error.
     if (!handler) {

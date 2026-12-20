@@ -1,10 +1,10 @@
-import type { IToolHandler } from '@/protocol/common';
-import type { IReleaseIndex } from '@/releases';
-import { MigratePlan } from '@/migrations/plan';
-import { MigrateRegistry } from '@/migrations/registry';
-import type { TPublishedLookup } from '@/migrations/registry';
+import { MigratePlan } from '#src/migrations/plan';
+import { MigrateRegistry } from '#src/migrations/registry';
+import type { TPublishedLookup } from '#src/migrations/registry';
+import type { IToolHandler } from '#src/protocol/common/index';
+import type { IReleaseIndex } from '#src/releases/index';
 import { z } from 'zod';
-import { MigrateInputSchema, ToolInput, ToolTriggers } from './common';
+import { MigrateInputSchema, ToolInput, ToolTriggers } from './common/index.ts';
 
 const DESCRIPTION =
   'Plan what an app must change to move a @venizia/* package from one version to another, newer or ' +

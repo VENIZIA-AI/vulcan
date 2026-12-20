@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import {
   BoardConstants,
   EventConstants,
@@ -10,10 +9,13 @@ import {
   RecordValue,
 } from '@venizia/vulcan/board';
 import type { IFlowEvent } from '@venizia/vulcan/board';
+import { spawnSync } from 'node:child_process';
 
 const PR_FIELDS =
   'number,title,author,headRefName,headRefOid,body,createdAt,updatedAt,mergedAt,closedAt,state,url,reviews,statusCheckRollup';
+
 const PASSED = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED']);
+
 const FAILED = new Set([
   'FAILURE',
   'TIMED_OUT',
@@ -87,9 +89,9 @@ export class BoardGithub {
       }
 
       const prs = Array.isArray(parsed) ? parsed : [];
-      const fresh = prs.filter(
-        (pr) => RecordValue.isRecord(pr) && Date.parse(text({ value: pr.updatedAt })) >= opts.since,
-      );
+      const fresh = prs.filter((pr) => {
+        return RecordValue.isRecord(pr) && Date.parse(text({ value: pr.updatedAt })) >= opts.since;
+      });
 
       for (const pr of fresh) {
         events.push(...BoardGithub.eventsOf({ pr, repo }));
@@ -133,7 +135,11 @@ export class BoardGithub {
       ref: { repo, pr: number, ...(head === '' ? {} : { head }) },
       link: text({ value: pr.url }),
     };
-    const id = (part: string): string => `gh:${repo}#${number}:${part}`;
+
+    const id = (part: string): string => {
+      return `gh:${repo}#${number}:${part}`;
+    };
+
     const events: IFlowEvent[] = [
       {
         ...base,
@@ -146,10 +152,11 @@ export class BoardGithub {
       },
     ];
 
-    for (const [index, check] of (Array.isArray(pr.statusCheckRollup)
-      ? pr.statusCheckRollup
-      : []
-    ).entries()) {
+    const indexedChecks = (
+      Array.isArray(pr.statusCheckRollup) ? pr.statusCheckRollup : []
+    ).entries();
+
+    for (const [index, check] of indexedChecks) {
       const line = BoardGithub.checkOf({ check, index, base, id });
 
       if (line !== undefined) {
@@ -157,7 +164,9 @@ export class BoardGithub {
       }
     }
 
-    for (const [index, review] of (Array.isArray(pr.reviews) ? pr.reviews : []).entries()) {
+    const indexedReviews = (Array.isArray(pr.reviews) ? pr.reviews : []).entries();
+
+    for (const [index, review] of indexedReviews) {
       if (RecordValue.isRecord(review) && text({ value: review.submittedAt }) !== '') {
         const state = text({ value: review.state });
 
@@ -200,7 +209,9 @@ export class BoardGithub {
       });
     }
 
-    return events.filter((event) => event.ts !== '');
+    return events.filter((event) => {
+      return event.ts !== '';
+    });
   }
 
   private static checkOf(opts: {

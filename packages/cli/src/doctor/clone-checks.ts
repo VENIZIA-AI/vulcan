@@ -1,5 +1,5 @@
+import { AtlasStatus } from '@venizia/vulcan-atlas';
 import { join, relative } from 'node:path';
-import { ProjectFileReader, ProjectLayout, RecordValue } from '../common/index.ts';
 import { AgentConstants, AgentGuardKinds } from '../agents/common/index.ts';
 import {
   AgentSelection,
@@ -11,6 +11,8 @@ import {
 } from '../agents/index.ts';
 import { CommitHook, CommitHookStates, GitHooks } from '../commit/index.ts';
 import type { TGitHook } from '../commit/index.ts';
+import { ProjectFileReader, ProjectLayout, RecordValue } from '../common/index.ts';
+import { ProjectGuards } from '../hooks/index.ts';
 import {
   AgentFiles,
   AgentsBlockPlan,
@@ -18,8 +20,6 @@ import {
   SyncPlanner,
   SyncStatuses,
 } from '../sync/index.ts';
-import { ProjectGuards } from '../hooks/index.ts';
-import { AtlasStatus } from '@venizia/vulcan-atlas';
 import { DoctorChecks } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
 import { Makefile } from './makefile.ts';
@@ -37,10 +37,18 @@ export class CloneChecks {
       config: opts.config,
       agents: AgentSelection.resolveQuietly({ root: opts.root, configAgents: opts.config.agents }),
     })
-      .filter((action) => action.status !== SyncStatuses.UNCHANGED)
-      .filter((action) => !SyncPlanner.manifestPaths({ root: opts.root }).includes(action.path));
-    const absent = pending.filter((action) => action.status === SyncStatuses.CREATED);
-    const differing = pending.filter((action) => action.status !== SyncStatuses.CREATED);
+      .filter((action) => {
+        return action.status !== SyncStatuses.UNCHANGED;
+      })
+      .filter((action) => {
+        return !SyncPlanner.manifestPaths({ root: opts.root }).includes(action.path);
+      });
+    const absent = pending.filter((action) => {
+      return action.status === SyncStatuses.CREATED;
+    });
+    const differing = pending.filter((action) => {
+      return action.status !== SyncStatuses.CREATED;
+    });
 
     // A clean checkout has none of the gitignored adapters: say so once, with the fix, not once per file.
     const violations =
@@ -56,16 +64,16 @@ export class CloneChecks {
 
     return [
       ...violations,
-      ...differing.map((action) =>
-        Violations.createViolation({
+      ...differing.map((action) => {
+        return Violations.createViolation({
           check: DoctorChecks.ADAPTERS,
           file: relative(opts.root, action.path),
           message:
             action.status === SyncStatuses.SKIPPED
               ? (action.note ?? 'skipped by sync')
               : `stale (${action.status}) - run '${ProjectLayout.VULCAN_COMMAND} project sync'`,
-        }),
-      ),
+        });
+      }),
     ];
   }
 
@@ -74,9 +82,9 @@ export class CloneChecks {
    * and without a word. Only what was seen in a real run is checked (`GuardHook.problems`).
    */
   static checkAgentHooks(opts: ICheckContext): IViolation[] {
-    const antigravity = AgentTable.read().find(
-      (entry) => entry.guards?.kind === AgentGuardKinds.HOOKS_JSON,
-    );
+    const antigravity = AgentTable.read().find((entry) => {
+      return entry.guards?.kind === AgentGuardKinds.HOOKS_JSON;
+    });
     const agents = AgentSelection.resolveQuietly({
       root: opts.root,
       configAgents: opts.config.agents,
@@ -89,23 +97,23 @@ export class CloneChecks {
     const file = antigravity.guards.path;
     const text = ProjectFileReader.text({ file: join(opts.root, file) });
 
-    return GuardHook.problems({ text }).map((message) =>
-      Violations.createViolation({
+    return GuardHook.problems({ text }).map((message) => {
+      return Violations.createViolation({
         check: DoctorChecks.AGENT_HOOKS,
         file,
         message: `Antigravity ignores this whole file, so the VULCAN guards do not run: ${message}`,
-      }),
-    );
+      });
+    });
   }
 
   /**
    * `guard.antigravity.runWorkflow` is on and Antigravity is in use: `run_workflow` runs Python the guards cannot read, so with the switch on every guard of
-   * the project is advisory for it (V-W-06). A warning that says so, never a violation: the owner chose it.
+   * the project is advisory for it (V-W00-001). A warning that says so, never a violation: the owner chose it.
    */
   static checkRunWorkflow(opts: ICheckContext): IViolation[] {
-    const antigravity = AgentTable.read().find(
-      (entry) => entry.guards?.kind === AgentGuardKinds.HOOKS_JSON,
-    );
+    const antigravity = AgentTable.read().find((entry) => {
+      return entry.guards?.kind === AgentGuardKinds.HOOKS_JSON;
+    });
     const agents = AgentSelection.resolveQuietly({
       root: opts.root,
       configAgents: opts.config.agents,
@@ -197,9 +205,10 @@ export class CloneChecks {
         ? 'your own commits are not logged'
         : 'commit messages are not checked';
     const feature = hook === GitHooks.POST_COMMIT ? 'commit log' : 'commit check';
-    const say = (message: string): IViolation[] => [
-      Violations.createViolation({ check: DoctorChecks.COMMIT_HOOK, file, message }),
-    ];
+
+    const say = (message: string): IViolation[] => {
+      return [Violations.createViolation({ check: DoctorChecks.COMMIT_HOOK, file, message })];
+    };
 
     switch (status.state) {
       case CommitHookStates.MISSING: {
@@ -234,9 +243,9 @@ export class CloneChecks {
    * until it is served. A warning with what `vulcan atlas status` prints; a build left by a closed session is not one.
    */
   static checkAtlasSources(opts: ICheckContext): IViolation[] {
-    const problems = AtlasStatus.problemsOf({ root: opts.root }).filter(
-      (problem) => problem.type !== 'abandoned',
-    );
+    const problems = AtlasStatus.problemsOf({ root: opts.root }).filter((problem) => {
+      return problem.type !== 'abandoned';
+    });
 
     return problems.length === 0
       ? []
@@ -245,7 +254,9 @@ export class CloneChecks {
             check: DoctorChecks.ATLAS_SOURCE,
             file: AtlasStatus.recordFileOf({ root: opts.root }),
             message: `an atlas source is not served as it should be: ${problems
-              .map((problem) => `${problem.source}: ${problem.type} (${problem.detail})`)
+              .map((problem) => {
+                return `${problem.source}: ${problem.type} (${problem.detail})`;
+              })
               .join(' | ')} - run \`${ProjectLayout.VULCAN_COMMAND} atlas status\` for the record`,
           }),
         ];
@@ -272,14 +283,18 @@ export class CloneChecks {
     };
 
     const names = ['prepare', 'postinstall'];
+
     // A script that runs `make <target>` runs what the Makefile says for it: its recipes, and the targets they call, are read, never run.
-    const isViaMake = (script: string | undefined): boolean =>
-      script !== undefined &&
-      Makefile.reaches({
-        root: opts.root,
-        targets: Makefile.parseMakeCalls({ text: script }),
-        needle: /(?:\bvulcan|\$[({]\w+[)}])\s+project\s+sync\b/,
-      });
+    const isViaMake = (script: string | undefined): boolean => {
+      return (
+        script !== undefined &&
+        Makefile.reaches({
+          root: opts.root,
+          targets: Makefile.parseMakeCalls({ text: script }),
+          needle: /(?:\bvulcan|\$[({]\w+[)}])\s+project\s+sync\b/,
+        })
+      );
+    };
 
     // A script that runs another script of the same package.json (`bun run setup`) runs what that one says; followed, never run.
     const isCurrent = (current: { script: string | undefined; seen?: Set<string> }): boolean => {
@@ -290,14 +305,18 @@ export class CloneChecks {
       }
 
       if (
-        ['vulcan project sync', 'vulcan-sync'].some((text) => script.includes(text)) ||
+        ['vulcan project sync', 'vulcan-sync'].some((text) => {
+          return script.includes(text);
+        }) ||
         /vulcan\s+project\s+sync\b/.test(script) ||
         isViaMake(script)
       ) {
         return true;
       }
 
-      for (const call of script.matchAll(PACKAGE_SCRIPT_CALL)) {
+      const scriptMatches = script.matchAll(PACKAGE_SCRIPT_CALL);
+
+      for (const call of scriptMatches) {
         const name = call[1] ?? call[2];
 
         if (name !== undefined && !seen.has(name)) {
@@ -313,23 +332,31 @@ export class CloneChecks {
     };
 
     // The old name still runs in this release, but the script of a project is the form doctor prints now.
-    const isOld = (script: string | undefined): boolean =>
-      script !== undefined && /vulcan\s+sync\b/.test(script);
+    const isOld = (script: string | undefined): boolean => {
+      return script !== undefined && /vulcan\s+sync\b/.test(script);
+    };
+
     const fix = `set "prepare": "${ProjectLayout.PREPARE_SCRIPT.replaceAll('"', '\\"')}" in scripts`;
 
-    if (names.some((name) => isCurrent({ script: scriptOf(name) }))) {
+    if (
+      names.some((name) => {
+        return isCurrent({ script: scriptOf(name) });
+      })
+    ) {
       return [];
     }
 
-    const makeCalls = names.flatMap((name) =>
-      Makefile.parseMakeCalls({ text: scriptOf(name) ?? '' }),
-    );
+    const makeCalls = names.flatMap((name) => {
+      return Makefile.parseMakeCalls({ text: scriptOf(name) ?? '' });
+    });
 
     return [
       Violations.createViolation({
         check: DoctorChecks.PREPARE,
         file: 'package.json',
-        message: names.some((name) => isOld(scriptOf(name)))
+        message: names.some((name) => {
+          return isOld(scriptOf(name));
+        })
           ? `the install script still uses the old \`sync\` name (no \`project\` before it), which still works in this release and goes in the next: ${fix}`
           : makeCalls.length > 0
             ? `the install script runs make ${makeCalls.join(' ')}, and no recipe it reaches runs vulcan project sync: a fresh clone has no hooks until someone runs it; add \`${ProjectLayout.VULCAN_COMMAND} project sync\` to one of those recipes and keep the rest of the script`

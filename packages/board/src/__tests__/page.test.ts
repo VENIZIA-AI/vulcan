@@ -6,8 +6,9 @@ import { sampleData } from './sample-data.helper.ts';
 
 const GOLDEN = join(import.meta.dir, 'golden', 'board-data.json');
 
-const blockOf = (html: string): string =>
-  /<script type="application\/json" id="board-data">(.*?)<\/script>/s.exec(html)?.[1] ?? '';
+const blockOf = (html: string): string => {
+  return /<script type="application\/json" id="board-data">(.*?)<\/script>/s.exec(html)?.[1] ?? '';
+};
 
 describe('BoardPage.render', () => {
   const html = BoardPage.render({ data: sampleData() });

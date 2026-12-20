@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+import { line } from '../../../../cli/src/__tests__/helpers/log-lines.helper.ts';
 import { FlowFold } from '../../../../cli/src/events/fold/fold.ts';
 import { EventLog } from '../../../../cli/src/events/log.ts';
-import { line } from '../../../../cli/src/__tests__/helpers/log-lines.helper.ts';
 
 const commit = line({
   minute: 0,
@@ -11,6 +11,7 @@ const commit = line({
   summary: 'the bucket',
   ref: 'abc1234',
 });
+
 const usage = EventLog.build({
   type: 'usage',
   summary: 'tokens',

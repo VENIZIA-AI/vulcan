@@ -1,10 +1,10 @@
+import { ProjectConfig } from '#src/common/project-config';
+import { ReleaseCompute } from '#src/releases/index';
+import { ServedReleases } from '#src/server/served-releases';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ProjectConfig } from '@/common/project-config';
-import { ReleaseCompute } from '@/releases';
-import { ServedReleases } from '@/server/served-releases';
 
 const roots: string[] = [];
 
@@ -39,9 +39,9 @@ describe('the release store of a served source', () => {
   test('carries what the source project says: its wiki, its packages', () => {
     const store = storeWith({ siteUrl: 'https://wiki.example.com/' });
 
-    expect(store.siteUrlOf()).toBe('https://wiki.example.com');
+    expect(store.siteURLOf()).toBe('https://wiki.example.com');
     expect(store.codemodPackagesOf()).toEqual(['@a/kernel']);
-    expect(storeWith({}).siteUrlOf()).toBeUndefined();
+    expect(storeWith({}).siteURLOf()).toBeUndefined();
   });
 
   test('every store of a source is built there: the repository store, the cached store and the one a refresh makes', () => {
@@ -84,7 +84,9 @@ describe('the folder history of a source pinned to an older tag', () => {
       table: ReleaseCompute.compute({ project }),
     });
 
-    return (store.folderHistoryOf()?.folders() ?? []).map((folder) => folder.name);
+    return (store.folderHistoryOf()?.folders() ?? []).map((folder) => {
+      return folder.name;
+    });
   };
 
   test('reads the folders of the ref project when the corpus is pinned', () => {

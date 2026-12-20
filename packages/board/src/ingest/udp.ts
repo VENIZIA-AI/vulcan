@@ -1,10 +1,6 @@
-import type { Database } from 'bun:sqlite';
-import { createSocket } from 'node:dgram';
-import type { RemoteInfo, Socket } from 'node:dgram';
-import { isIPv6 } from 'node:net';
 import { LoggerFactory } from '@venizia/ignis-helpers';
-import { RecordValue, TextValue } from '@venizia/vulcan/board';
-import { Fallback } from '@venizia/vulcan/board/shared';
+import type { IDuration } from '@venizia/vulcan-okf';
+import { JSONValue, RecordValue, TextValue } from '@venizia/vulcan/board';
 import {
   IngestUdpLimits,
   UdpAdmission,
@@ -15,6 +11,10 @@ import {
   UdpSessionTable,
 } from '@venizia/vulcan/ingest';
 import type { IUdpGrant, TUdpStore, UdpSession } from '@venizia/vulcan/ingest';
+import type { Database } from 'bun:sqlite';
+import { createSocket } from 'node:dgram';
+import type { RemoteInfo, Socket } from 'node:dgram';
+import { isIPv6 } from 'node:net';
 import { IngestAddress } from './address.ts';
 import type { IngestBatches } from './batches.ts';
 import { IngestConstants, IngestStatuses } from './constants.ts';
@@ -73,7 +73,9 @@ export class IngestUdp {
     const { ready } = this;
 
     socket.once('error', ready.reject);
-    socket.bind(config.port, config.host, () => ready.resolve());
+    socket.bind(config.port, config.host, () => {
+      return ready.resolve();
+    });
     this.socket = socket;
 
     try {
@@ -88,7 +90,12 @@ export class IngestUdp {
     }
 
     socket.off('error', ready.reject);
-    socket.on('error', (error) => logger.error(`udp: ${error.message}`));
+    socket.on('error', (error) => {
+      // A reply to a client that has gone comes back as ICMP port unreachable, which the socket reports as ECONNREFUSED: only a client that left.
+      return 'code' in error && error.code === 'ECONNREFUSED'
+        ? logger.debug(`udp: ${error.message}`)
+        : logger.error(`udp: ${error.message}`);
+    });
     // Nothing guards a datagram handler: a throw here would end the process.
     socket.on('message', (datagram, from) => {
       try {
@@ -147,14 +154,17 @@ export class IngestUdp {
       return;
     }
 
-    const body: unknown = Fallback.of({
-      read: () => JSON.parse(opened.plaintext.subarray(1).toString('utf8')),
-      orElse: undefined,
-    });
+    const body = JSONValue.parse({ text: opened.plaintext.subarray(1).toString('utf8') });
     const one: TOpened = {
       ...opened,
-      answer: (said) =>
-        this.answer({ said, session, from, cause: opened.isProven ? undefined : datagram.length }),
+      answer: (said) => {
+        return this.answer({
+          said,
+          session,
+          from,
+          cause: opened.isProven ? undefined : datagram.length,
+        });
+      },
     };
 
     if (opened.plaintext[0] === UdpPayloadTypes.AUTH) {
@@ -206,16 +216,14 @@ export class IngestUdp {
         one.answer({
           status,
           batch: 0,
-          ...(status === IngestStatuses.SLOW_DOWN
-            ? { retryMs: IngestConstants.UDP_FULL_RETRY_MS }
-            : {}),
+          ...(status === IngestStatuses.SLOW_DOWN ? { retry: IngestConstants.UDP_FULL_RETRY } : {}),
         });
       }
 
       return;
     }
 
-    one.answer({ status, batch: 0, base: 0, got: [], flagged: [], rejected: [], retryMs: 0 });
+    one.answer({ status, batch: 0, base: 0, got: [], flagged: [], rejected: [] });
   }
 
   /** What a token gives its session; `undefined` for one the server does not have. */
@@ -275,7 +283,7 @@ export class IngestUdp {
     tokenId: string;
     origin?: string;
     bytes?: number;
-  }): { status: number; retryMs?: number } | undefined {
+  }): { status: number; retry?: IDuration } | undefined {
     const { db, batches } = this.opts;
     const { tokenId: id, origin, bytes } = opts;
 
@@ -293,7 +301,7 @@ export class IngestUdp {
       const room =
         bytes === undefined ? undefined : batches.roomFor({ id, bytes, now: Date.now() });
 
-      return room?.isFull ? { status: IngestStatuses.SLOW_DOWN, retryMs: room.retryMs } : undefined;
+      return room?.isFull ? { status: IngestStatuses.SLOW_DOWN, retry: room.retry } : undefined;
     } catch (error) {
       return { status: IngestFailure.statusOf({ error, what: 'a udp batch' }) };
     }

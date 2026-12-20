@@ -26,10 +26,9 @@ export class SkillFrontmatter {
 
     if (parsed.error !== undefined) {
       const blockLines = block.split('\n');
-      const failsAt = blockLines.findIndex(
-        (_line, index) =>
-          parseYaml({ text: blockLines.slice(0, index + 1).join('\n') }).error !== undefined,
-      );
+      const failsAt = blockLines.findIndex((_line, index) => {
+        return parseYaml({ text: blockLines.slice(0, index + 1).join('\n') }).error !== undefined;
+      });
       const where = failsAt === -1 ? '' : ` at line ${failsAt + 2}`;
 
       return { data: {}, error: `the frontmatter is not valid YAML${where} (${parsed.error})` };

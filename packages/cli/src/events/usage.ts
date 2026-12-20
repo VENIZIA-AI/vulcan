@@ -8,25 +8,29 @@ import {
   statSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { Fallback } from '../common/fallback.ts';
 import { RecordValue } from '../common/record.ts';
-import { EventConstants, EventTypes, EventSources } from './common/index.ts';
-import type { IEvent, IEventMark, IEventUsage, TTranscriptSide } from './common/index.ts';
 import { EventActor } from './actor.ts';
+import { EventConstants, EventSources, EventTypes } from './common/index.ts';
+import type { IEvent, IEventMark, IEventUsage, TTranscriptSide } from './common/index.ts';
 import { FlowSteps } from './flow-steps.ts';
 import { EventLog } from './log.ts';
 import { EventSettings } from './settings.ts';
 import { EventStore } from './store.ts';
-import { VulzLogger } from './vulz-logger.ts';
-import { Fallback } from '../common/fallback.ts';
 import { UsageTokens } from './usage-tokens.ts';
 import type { IMessage, ITokens } from './usage-tokens.ts';
+import { VulzLogger } from './vulz-logger.ts';
 
 /** The transcripts of a session's subagents, beside its own: `<session>/subagents/agent-<id>.jsonl`. */
 const SUBAGENT_FILE = /^agent-([A-Za-z0-9_-]+)\.jsonl$/;
+
 /** A subagent's transcript written this recently is left to a later read: its own stop may be reading it now. */
 const SUBAGENT_QUIET_MS = 10_000;
+
 const NEWLINE = 0x0a;
+
 const CHUNK = 1024 * 1024;
+
 /** How much of the start of a transcript is read to find its first timestamp. */
 const HEAD = 64 * 1024;
 
@@ -75,6 +79,43 @@ export class UsageMeter {
     let skipping = opts.offset > size ? undefined : opts.skipMessage;
     let last = opts.offset > size ? undefined : opts.skipMessage;
     let position = start;
+
+    const countLine = (line: string): void => {
+      if (!isStarted && opts.own !== undefined && UsageMeter.isOwnStart({ line, own: opts.own })) {
+        isStarted = true;
+        held.clear();
+
+        return;
+      }
+
+      const message = UsageTokens.messageOf({ line, side });
+
+      if (message === undefined) {
+        return;
+      }
+
+      last = message.id;
+
+      if (skipping === message.id) {
+        return;
+      }
+
+      skipping = undefined;
+
+      const into = isStarted ? counted : held;
+      const known = into.get(message.id);
+
+      into.set(
+        message.id,
+        known === undefined
+          ? message
+          : {
+              ...known,
+              byModel: UsageTokens.largest({ left: known.byModel, right: message.byModel }),
+            },
+      );
+    };
+
     const descriptor = openSync(opts.file, 'r');
 
     try {
@@ -101,43 +142,10 @@ export class UsageMeter {
         // Only whole lines are read: what follows the last newline is a line still being written.
         carry = joined.subarray(end + 1);
 
-        for (const line of joined.subarray(0, end).toString('utf8').split('\n')) {
-          if (
-            !isStarted &&
-            opts.own !== undefined &&
-            UsageMeter.isOwnStart({ line, own: opts.own })
-          ) {
-            isStarted = true;
-            held.clear();
-            continue;
-          }
+        const completeLines = joined.subarray(0, end).toString('utf8').split('\n');
 
-          const message = UsageTokens.messageOf({ line, side });
-
-          if (message === undefined) {
-            continue;
-          }
-
-          last = message.id;
-
-          if (skipping === message.id) {
-            continue;
-          }
-
-          skipping = undefined;
-
-          const into = isStarted ? counted : held;
-          const known = into.get(message.id);
-
-          into.set(
-            message.id,
-            known === undefined
-              ? message
-              : {
-                  ...known,
-                  byModel: UsageTokens.largest({ left: known.byModel, right: message.byModel }),
-                },
-          );
+        for (const line of completeLines) {
+          countLine(line);
         }
       }
 
@@ -146,7 +154,9 @@ export class UsageMeter {
       const byModel = new Map<string, ITokens>();
       const byFlow = new Map<string | undefined, Map<string, ITokens>>();
 
-      for (const message of messages.values()) {
+      const messageValues = messages.values();
+
+      for (const message of messageValues) {
         const flowId = message.flowId ?? opts.fallback?.({ time: message.time });
         const ofFlow = byFlow.get(flowId) ?? new Map<string, ITokens>();
 
@@ -198,7 +208,9 @@ export class UsageMeter {
       const buffer = Buffer.alloc(HEAD);
       const read = readSync(descriptor, buffer, 0, HEAD, 0);
 
-      for (const line of buffer.subarray(0, read).toString('utf8').split('\n')) {
+      const bufferLines = buffer.subarray(0, read).toString('utf8').split('\n');
+
+      for (const line of bufferLines) {
         // A line cut by the end of the head is not JSON either: the next one is tried.
         const found = Fallback.of({
           read: () => {
@@ -298,8 +310,13 @@ export class UsageMeter {
       ...(flowSession === undefined
         ? {}
         : {
-            fallback: ({ time }: { time?: number }) =>
-              FlowSteps.lastNamedBy({ events: opts.known, session: flowSession, before: time }),
+            fallback: ({ time }: { time?: number }) => {
+              return FlowSteps.lastNamedBy({
+                events: opts.known,
+                session: flowSession,
+                before: time,
+              });
+            },
           }),
     });
     const written: IEvent[] = [];
@@ -386,8 +403,9 @@ export class UsageMeter {
 
     // Only a transcript the log has a mark for is read here: the first read of one is its own stop's. Without a mark the
     // whole file would be counted, however long ago its tokens were used.
-    const isMarked = (ref: string): boolean =>
-      EventStore.hooked({ root: opts.root }).usageOffset({ ref }) !== undefined;
+    const isMarked = (ref: string): boolean => {
+      return EventStore.hooked({ root: opts.root }).usageOffset({ ref }) !== undefined;
+    };
 
     return [
       ...own,

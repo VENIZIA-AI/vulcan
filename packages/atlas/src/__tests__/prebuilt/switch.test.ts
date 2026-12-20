@@ -1,17 +1,17 @@
+import { SourceCache } from '#src/sources/index';
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { SourceCache } from '@/sources';
 import {
   makeTempDirectory,
   NO_REGISTRY,
   SOURCE_MANIFEST,
   TEMP_DIRECTORIES,
   writeSourceFile,
-} from '../sources/source-repo.helper';
-import { startFakeGithub } from './fake-github.helper';
-import type { IFakeGithub } from './fake-github.helper';
-import { makePrebuiltSource } from './pair.helper';
+} from '../sources/source-repo.helper.ts';
+import { startFakeGithub } from './fake-github.helper.ts';
+import type { IFakeGithub } from './fake-github.helper.ts';
+import { makePrebuiltSource } from './pair.helper.ts';
 
 const CLI = join(__dirname, '..', '..', 'cli', 'main.ts');
 
@@ -89,9 +89,13 @@ const pull = async (opts: { root: string; cache: string; bare: string; flags?: s
 /** Whether the pulled set was installed from a downloaded pair. */
 const usedPair = (opts: { cache: string }): boolean => {
   const root = SourceCache.cacheRootOf({ repo: 'acme/src', cacheBase: opts.cache });
-  const sets = readdirSync(root).filter((name) => name.endsWith('.atlas'));
+  const sets = readdirSync(root).filter((name) => {
+    return name.endsWith('.atlas');
+  });
 
-  return sets.some((set) => existsSync(join(root, set, 'prebuilt')));
+  return sets.some((set) => {
+    return existsSync(join(root, set, 'prebuilt'));
+  });
 };
 
 describe('the project can turn the download off (C28)', () => {

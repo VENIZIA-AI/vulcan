@@ -2,7 +2,7 @@
 //
 // VULCAN's agent event log for omp. It sends what omp says about a session (it started, a tool ran) to ONE hook process per event
 // (node_modules/@venizia/vulcan/base/hooks/event.ts omp), which logs names and short labels only: never a command, a path or a message body.
-// It never blocks and never throws: a missing install, a missing bun or a crash is a line not logged. The spawns run beside omp; when a
+// It blocks only the first `write` or `edit` of a kind of file in a session, once, to name the rules lookup (`tool_call` below), and never throws: a missing install, a missing bun or a crash is a line not logged. The spawns run beside omp; when a
 // turn ends (`agent_end`) and when the session shuts down, the extension waits for the ones it started, for at most five seconds, because
 // omp may end the process group before a spawn that nobody waits for has written its line.
 // Only node: modules are imported, so any host that loads TypeScript can load it.
@@ -23,21 +23,30 @@ interface IHost {
 
 // One literal, so `agent.hooksFolder` can switch it when sync copies this file (`HooksFolder.rewrite`).
 const PACKAGE_DIRECTORY = 'node_modules/@venizia/vulcan';
+
 const HOOKS_DIRECTORY = join(PACKAGE_DIRECTORY, 'base', 'hooks');
+
 /** The longest the extension waits, at the end of a turn or of the session, for the spawns it started; `VULCAN_EVENTS_WAIT_MS`, a positive integer, may only shorten it. */
 const WAIT_CAP_MS = 5000;
-const waitMs = (): number =>
-  /^[1-9][0-9]*$/.test(process.env.VULCAN_EVENTS_WAIT_MS ?? '')
+
+const waitMs = (): number => {
+  return /^[1-9][0-9]*$/.test(process.env.VULCAN_EVENTS_WAIT_MS ?? '')
     ? Math.min(Number(process.env.VULCAN_EVENTS_WAIT_MS), WAIT_CAP_MS)
     : WAIT_CAP_MS;
+};
+
 /** The tools the hook logs something for, and the one field of each input it reads (`src/events/event-input.ts`): nothing else of an input is sent, a write's content least of all. */
 const LOGGED_FIELDS = new Map([
   ['bash', 'command'],
   ['write', 'path'],
   ['edit', 'path'],
 ]);
+
 /** A hook process that has not ended by then is killed: a log line is never worth a hung agent. */
 const SPAWN_TIMEOUT_MS = 15_000;
+
+/** The rules hook answers before the call runs, so a call waits for it; it is killed after this and the call goes on without context. */
+const ASK_TIMEOUT_MS = 5000;
 
 /** The variables an event hook does not inherit: a copy of `src/hooks/loader-environment.ts` (this file imports only node: modules); a test holds them equal. */
 class LoaderNames {
@@ -47,17 +56,22 @@ class LoaderNames {
 
 const withoutLoaderNames = (opts: {
   env: Record<string, string | undefined>;
-}): Record<string, string | undefined> =>
-  Object.fromEntries(
-    Object.entries(opts.env).filter(
-      ([name]) =>
+}): Record<string, string | undefined> => {
+  return Object.fromEntries(
+    Object.entries(opts.env).filter(([name]) => {
+      return (
         !LoaderNames.WHOLE.includes(name) &&
-        !LoaderNames.PREFIXES.some((prefix) => name.startsWith(prefix)),
-    ),
+        !LoaderNames.PREFIXES.some((prefix) => {
+          return name.startsWith(prefix);
+        })
+      );
+    }),
   );
+};
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isRecord = (value: unknown): value is Record<string, unknown> => {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+};
 
 /** The project root: the nearest folder at or above `cwd` that has the package installed, else `cwd`. */
 const rootOf = (opts: { cwd: string }): string => {
@@ -78,28 +92,58 @@ const rootOf = (opts: { cwd: string }): string => {
   }
 };
 
-/** Runs the hook with `record` on stdin; resolves when it ends, fails or is killed, and never rejects. */
-const spawnHook = (opts: { script: string; root: string; record: string }): Promise<void> =>
-  new Promise<void>((resolve) => {
+/** Runs the hook with `record` on stdin and resolves with what it printed when it ends, fails or is killed after `timeoutMs`; never rejects, and an empty text is no answer. */
+const spawnHook = (opts: {
+  script: string;
+  root: string;
+  record: string;
+  timeoutMs: number;
+}): Promise<string> => {
+  return new Promise<string>((resolve) => {
     try {
       // bun reads `.env` and `bunfig.toml` from the working directory: a file an agent writes there must not reach a hook.
       const child = spawn('bun', ['--no-env-file', '--config=/dev/null', opts.script, 'omp'], {
         cwd: opts.root,
         env: withoutLoaderNames({ env: process.env }),
-        stdio: ['pipe', 'ignore', 'ignore'],
-        timeout: SPAWN_TIMEOUT_MS,
+        stdio: ['pipe', 'pipe', 'ignore'],
+        timeout: opts.timeoutMs,
       });
+      let printed = '';
 
+      child.stdout.on('data', (chunk: Buffer) => {
+        printed += chunk.toString();
+      });
       // `on`, not `once`: a ChildProcess can emit `error` again (a failed kill at the timeout), and an event with no listener throws in omp's process.
-      child.on('error', () => resolve());
-      child.on('close', () => resolve());
-      child.stdin.on('error', () => resolve());
+      child.on('error', () => {
+        return resolve('');
+      });
+      child.on('close', () => {
+        return resolve(printed);
+      });
+      child.stdin.on('error', () => {
+        return resolve('');
+      });
       child.stdin.end(opts.record);
-      // eslint-disable-next-line @venizia/no-silent-catch -- a spawn that cannot start is a line not logged; an extension speaks only its protocol
+      // eslint-disable-next-line @venizia/no-silent-catch -- a spawn that cannot start is no answer; an extension speaks only its protocol
     } catch {
-      resolve();
+      resolve('');
     }
   });
+};
+
+/** The `additionalContext` of the answer of `rules-before-edit.ts`, or `undefined` when it printed none or something else. */
+const contextOf = (opts: { printed: string }): string | undefined => {
+  try {
+    const answer: unknown = JSON.parse(opts.printed);
+    const output = isRecord(answer) ? answer.hookSpecificOutput : undefined;
+    const context = isRecord(output) ? output.additionalContext : undefined;
+
+    return typeof context === 'string' && context !== '' ? context : undefined;
+    // eslint-disable-next-line @venizia/no-silent-catch -- nothing printed is no context; an extension speaks only its protocol
+  } catch {
+    return undefined;
+  }
+};
 
 /** What omp says, as the record the hook's `omp` adapter reads (`src/events/event-input.ts`). */
 const recordOf = (opts: {
@@ -147,9 +191,17 @@ export default function vulcanEvents(host: IHost): void {
       script,
       root,
       record: recordOf({ fields: opts.fields, context: opts.context, root, cwd: opts.cwd }),
+      timeoutMs: SPAWN_TIMEOUT_MS,
     });
 
-    const tracked: Promise<void> = run.finally(() => pending.delete(tracked));
+    // The event logger prints nothing the extension reads.
+    const tracked: Promise<void> = run
+      .then(() => {
+        return undefined;
+      })
+      .finally(() => {
+        return pending.delete(tracked);
+      });
 
     pending.add(tracked);
   };
@@ -220,6 +272,58 @@ export default function vulcanEvents(host: IHost): void {
       });
     },
   });
-  listen({ name: 'agent_end', handler: () => settle() });
-  listen({ name: 'session_shutdown', handler: () => settle() });
+  // Before a `write` or `edit` call: the rules hook may answer with one line naming the lookup. omp adds a handler's `additionalContext` to the call's result, so it would arrive after the write: the first write of a kind is blocked once with that line as the reason (the hook marked the kind, so the retry passes).
+  listen({
+    name: 'tool_call',
+    handler: async (event, context) => {
+      if (
+        !isRecord(event) ||
+        (event.toolName !== 'write' && event.toolName !== 'edit') ||
+        !isRecord(event.input) ||
+        typeof event.input.path !== 'string'
+      ) {
+        return undefined;
+      }
+
+      const root = rootOf({ cwd: context.cwd });
+      const script = join(root, HOOKS_DIRECTORY, 'rules-before-edit.ts');
+
+      if (!existsSync(script)) {
+        return undefined;
+      }
+
+      const printed = await spawnHook({
+        script,
+        root,
+        timeoutMs: ASK_TIMEOUT_MS,
+        record: recordOf({
+          fields: {
+            event: 'tool_call',
+            toolName: event.toolName,
+            // omp resolves a relative path against the session folder, not the project root.
+            input: Object.fromEntries([['path', resolvePath(context.cwd, event.input.path)]]),
+          },
+          context,
+          root,
+        }),
+      });
+      const additionalContext = contextOf({ printed });
+
+      return additionalContext === undefined
+        ? undefined
+        : { block: true, reason: additionalContext };
+    },
+  });
+  listen({
+    name: 'agent_end',
+    handler: () => {
+      return settle();
+    },
+  });
+  listen({
+    name: 'session_shutdown',
+    handler: () => {
+      return settle();
+    },
+  });
 }

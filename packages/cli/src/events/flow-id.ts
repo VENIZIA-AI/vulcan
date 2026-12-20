@@ -36,7 +36,9 @@ export class FlowId {
   static recent(opts: { events: IEvent[]; key?: string; count: number }): string[] {
     const seen = new Set<string>();
 
-    for (const event of [...opts.events].reverse()) {
+    const newestFirst = [...opts.events].reverse();
+
+    for (const event of newestFirst) {
       if (event.flowId !== undefined && event.type !== EventTypes.ALIAS) {
         seen.add(FlowId.canon({ id: event.flowId, key: opts.key }));
       }
@@ -61,12 +63,13 @@ export class FlowId {
       id: FlowId.canon({ id: opts.id, key: opts.key }),
     });
 
-    return opts.events.some(
-      (event) =>
+    return opts.events.some((event) => {
+      return (
         event.type !== EventTypes.ALIAS &&
         event.flowId !== undefined &&
-        FlowId.canon({ id: event.flowId, key: opts.key }) === wanted,
-    );
+        FlowId.canon({ id: event.flowId, key: opts.key }) === wanted
+      );
+    });
   }
 
   /**
@@ -152,8 +155,12 @@ export class FlowId {
     return Math.max(
       0,
       ...readdirSync(opts.claims)
-        .filter((name) => name.startsWith(`${opts.key}-`))
-        .map((name) => FlowId.numberOf({ id: name })),
+        .filter((name) => {
+          return name.startsWith(`${opts.key}-`);
+        })
+        .map((name) => {
+          return FlowId.numberOf({ id: name });
+        }),
     );
   }
 
@@ -171,8 +178,14 @@ export class FlowId {
     );
     let highest = 0;
 
-    for (const name of readdirSync(dir).filter((one) => EventConstants.DAY_FILE.test(one))) {
-      for (const found of readFileSync(join(dir, name), 'utf8').matchAll(pattern)) {
+    const dayFiles = readdirSync(dir).filter((one) => {
+      return EventConstants.DAY_FILE.test(one);
+    });
+
+    for (const name of dayFiles) {
+      const patternMatches = readFileSync(join(dir, name), 'utf8').matchAll(pattern);
+
+      for (const found of patternMatches) {
         const number = Number(found[1]);
 
         // A number past what an integer holds is no number a flow was given.

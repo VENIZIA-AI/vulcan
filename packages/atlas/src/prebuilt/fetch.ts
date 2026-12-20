@@ -1,13 +1,13 @@
+import { AtlasConstants, AtlasTimeouts } from '#src/common/constants';
+import { BoundedBody } from '#src/common/limits';
+import { TextValue } from '#src/common/text';
+import { WireValue } from '#src/common/wire';
+import { ChunkStore } from '#src/search/store';
 import { createHash } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
-import { AtlasConstants, AtlasTimeouts } from '@/common/constants';
-import { BoundedBody } from '@/common/limits';
-import { TextValue } from '@/common/text';
-import { ChunkStore } from '@/search/store';
-import { MissReasons, PrebuiltConstants, PairNames } from './constants';
-import { Envelope } from './envelope';
-import type { IIndexPayload } from './envelope';
-import { WireValue } from '@/common/wire';
+import { MissReasons, PairNames, PrebuiltConstants } from './constants.ts';
+import { Envelope } from './envelope.ts';
+import type { IIndexPayload } from './envelope.ts';
 
 export interface IPrebuiltHit {
   hit: true;
@@ -38,19 +38,25 @@ export interface IPrebuiltMiss {
 }
 
 const GITHUB_API = 'https://api.github.com';
+
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+
 const JSON_ACCEPT = 'application/vnd.github+json';
+
 const BINARY_ACCEPT = 'application/octet-stream';
 
 /** The API host. A test points `VULCAN_GITHUB_API_URL` at a local fake; no source or manifest can. */
-const apiBaseOf = (): URL =>
-  new URL((process.env.VULCAN_GITHUB_API_URL ?? GITHUB_API).replace(/\/+$/, ''));
+const apiBaseOf = (): URL => {
+  return new URL((process.env.VULCAN_GITHUB_API_URL ?? GITHUB_API).replace(/\/+$/, ''));
+};
 
-const miss = (opts: { reason: string; detail?: string }): IPrebuiltMiss => ({
-  hit: false,
-  reason: opts.reason,
-  ...(opts.detail === undefined ? {} : { detail: opts.detail }),
-});
+const miss = (opts: { reason: string; detail?: string }): IPrebuiltMiss => {
+  return {
+    hit: false,
+    reason: opts.reason,
+    ...(opts.detail === undefined ? {} : { detail: opts.detail }),
+  };
+};
 
 type TReply =
   | { kind: 'ok'; body: Uint8Array }
@@ -74,13 +80,13 @@ const get = async (opts: {
   let url = new URL(opts.url);
 
   for (let hop = 0; hop <= PrebuiltConstants.MAX_REDIRECTS; hop += 1) {
-    const toApi = url.host === opts.apiBase.host;
+    const toAPI = url.host === opts.apiBase.host;
     const response = await fetch(url, {
       headers: {
         accept: opts.accept,
         'user-agent': 'vulcan-atlas',
         'x-github-api-version': '2022-11-28',
-        ...(toApi && opts.token !== undefined ? { authorization: `Bearer ${opts.token}` } : {}),
+        ...(toAPI && opts.token !== undefined ? { authorization: `Bearer ${opts.token}` } : {}),
       },
       redirect: 'manual',
       signal: AbortSignal.timeout(opts.timeoutMs),
@@ -119,7 +125,9 @@ const get = async (opts: {
   return { kind: 'status', status: 310 };
 };
 
-const textOf = (opts: { bytes: Uint8Array }): string => new TextDecoder().decode(opts.bytes);
+const textOf = (opts: { bytes: Uint8Array }): string => {
+  return new TextDecoder().decode(opts.bytes);
+};
 
 interface IAsset {
   name: string;

@@ -75,7 +75,9 @@ const SHAPES: Record<string, IShape> = {
 
 /** One solid colour per agent, from a fixed palette: yellow, red, green, blue, purple, pink. */
 const COLORS = ['#F5B83D', '#EF5B3A', '#8FD16F', '#5BB6E8', '#B28DE0', '#F28DB2'];
+
 const SLEEP_COLOR = '#8E8FA3';
+
 const CHEEK = '#FF8A80';
 
 const Eyes = (props: { shape: IShape; state: TAgentStatus }) => {
@@ -125,34 +127,38 @@ const Mouth = (props: { at: TPoint; state: TAgentStatus }) => {
   return <ellipse cx={x} cy={y + 0.2} rx={1.4} ry={1} className="m-ink" />;
 };
 
-const Body = (props: { shape: IShape; state: TAgentStatus; fill: string }) => (
-  <>
-    <path d={props.shape.d} fill={props.fill} className="m-o" strokeWidth={2.2} />
-    <Eyes shape={props.shape} state={props.state} />
-    {props.shape.cheeks.map(([x, y]) => (
-      <ellipse key={x} cx={x} cy={y} rx={2.4} ry={1.5} fill={CHEEK} />
-    ))}
-    <Mouth at={props.shape.mouth} state={props.state} />
-  </>
-);
+const Body = (props: { shape: IShape; state: TAgentStatus; fill: string }) => {
+  return (
+    <>
+      <path d={props.shape.d} fill={props.fill} className="m-o" strokeWidth={2.2} />
+      <Eyes shape={props.shape} state={props.state} />
+      {props.shape.cheeks.map(([x, y]) => {
+        return <ellipse key={x} cx={x} cy={y} rx={2.4} ry={1.5} fill={CHEEK} />;
+      })}
+      <Mouth at={props.shape.mouth} state={props.state} />
+    </>
+  );
+};
 
 /** The hoe and the two hands that hold it: it swings over the head and strikes the soil. */
-const Hoe = (props: { fill: string }) => (
-  <g transform="translate(8,3)">
-    <g className="m-hoe">
-      <path d="M22.5 18.5 41 37" strokeWidth={4.2} className="m-o m-line" />
-      <path d="M22.5 18.5 41 37" stroke="#B9783F" strokeWidth={2.2} strokeLinecap="round" />
-      <path
-        d="M38.6 34.6 44.4 33.2 45.6 40.2 41.2 41.6z"
-        fill="#A9B4BF"
-        className="m-o"
-        strokeWidth={1.6}
-      />
-      <circle cx={25} cy={21} r={2.6} fill={props.fill} className="m-o" strokeWidth={1.6} />
-      <circle cx={29.4} cy={25.4} r={2.6} fill={props.fill} className="m-o" strokeWidth={1.6} />
+const Hoe = (props: { fill: string }) => {
+  return (
+    <g transform="translate(8,3)">
+      <g className="m-hoe">
+        <path d="M22.5 18.5 41 37" strokeWidth={4.2} className="m-o m-line" />
+        <path d="M22.5 18.5 41 37" stroke="#B9783F" strokeWidth={2.2} strokeLinecap="round" />
+        <path
+          d="M38.6 34.6 44.4 33.2 45.6 40.2 41.2 41.6z"
+          fill="#A9B4BF"
+          className="m-o"
+          strokeWidth={1.6}
+        />
+        <circle cx={25} cy={21} r={2.6} fill={props.fill} className="m-o" strokeWidth={1.6} />
+        <circle cx={29.4} cy={25.4} r={2.6} fill={props.fill} className="m-o" strokeWidth={1.6} />
+      </g>
     </g>
-  </g>
-);
+  );
+};
 
 export class BoardFace {
   /** The shape an agent has: the one the config names, else the default. */

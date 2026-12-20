@@ -5,38 +5,49 @@ import {
   createProject,
   removeProjects,
 } from '../../../cli/src/__tests__/helpers/project.helper.ts';
-import { HttpSender } from '../../../cli/src/transports/http-sender.ts';
+import { HTTPSender } from '../../../cli/src/transports/http-sender.ts';
 import { IngestBatches } from '../ingest/batches.ts';
 import { IngestDatabase } from '../ingest/database.ts';
-import { IngestHttp } from '../ingest/http.ts';
+import { IngestHTTP } from '../ingest/http.ts';
 import { IngestNumbers } from '../ingest/numbers.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
 
 const NOW = Date.parse('2026-06-01T12:00:00.000Z');
+
 const A = 'aaaaaaaaaaaaaaaa';
+
 const B = 'bbbbbbbbbbbbbbbb';
+
 const TEMP = 'VULZ-ACME-TAAAAAAAA';
+
 const URL_BASE = 'http://127.0.0.1:1/ingest';
 
 afterAll(removeProjects);
 
-const line = (seq: number, over: Record<string, unknown> = {}) => ({
-  seq,
-  line: JSON.stringify({
-    id: `event-${String(seq).padStart(6, '0')}`,
-    ts: '2026-06-01T11:00:00.000Z',
-    project: 'ACME',
-    actor: 'a',
-    type: 'flow',
-    summary: 's',
-    source: 'cli',
-    ...over,
-  }),
-});
+const line = (seq: number, over: Record<string, unknown> = {}) => {
+  return {
+    seq,
+    line: JSON.stringify({
+      id: `event-${String(seq).padStart(6, '0')}`,
+      ts: '2026-06-01T11:00:00.000Z',
+      project: 'ACME',
+      actor: 'a',
+      type: 'flow',
+      summary: 's',
+      source: 'cli',
+      ...over,
+    }),
+  };
+};
 
 /** The route the controller would send a path to. */
-const routeOf = (path: string) =>
-  path.endsWith('/flow/register') ? 'register' : path.endsWith('/flow') ? 'allocate' : 'events';
+const routeOf = (path: string) => {
+  return path.endsWith('/flow/register')
+    ? 'register'
+    : path.endsWith('/flow')
+      ? 'allocate'
+      : 'events';
+};
 
 const server = (
   opts: {
@@ -47,10 +58,12 @@ const server = (
   const store = IngestDatabase.open({ folder: join(createProject({ files: {} }), 'data') });
   const db = store.database();
   const batches = new IngestBatches({ db, quotaBytes: opts.quotaBytes });
-  const http = new IngestHttp({
+  const http = new IngestHTTP({
     db,
     batches,
-    now: () => NOW,
+    now: () => {
+      return NOW;
+    },
     limits: opts.limits,
   });
   const { id, token } = IngestTokens.add({ db, projects: ['ACME'] });
@@ -72,8 +85,8 @@ const server = (
     return { status: response.status, body, headers: response.headers };
   };
 
-  const sender = (origin: string, url = URL_BASE) =>
-    new HttpSender({
+  const sender = (origin: string, url = URL_BASE) => {
+    return new HTTPSender({
       url,
       origin,
       token,
@@ -85,6 +98,7 @@ const server = (
         return http.answer({ request, route: routeOf(new URL(request.url).pathname) });
       },
     });
+  };
 
   const batch = (over: Record<string, unknown> = {}) => {
     const event: unknown = JSON.parse(line(1).line);
@@ -95,7 +109,11 @@ const server = (
   /** A request whose body arrives only when the test says so. */
   const slow = (call: { bearer?: string; headers?: Record<string, string> } = {}) => {
     const body = Promise.withResolvers<ReadableStreamDefaultController<Uint8Array>>();
-    const stream = new ReadableStream<Uint8Array>({ start: (control) => body.resolve(control) });
+    const stream = new ReadableStream<Uint8Array>({
+      start: (control) => {
+        return body.resolve(control);
+      },
+    });
     const answered = http.answer({
       route: 'events',
       request: new Request(URL_BASE, {
@@ -132,7 +150,13 @@ describe('a batch over http', () => {
     const outcome = await sender(A).send({ rows: [line(1), line(2, { project: 'OTHR' })] });
 
     expect(outcome).toMatchObject({ status: 'sent', ackedSeq: 2 });
-    expect('dead' in outcome ? outcome.dead.map((one) => one.reason) : []).toEqual(['scope']);
+    expect(
+      'dead' in outcome
+        ? outcome.dead.map((one) => {
+            return one.reason;
+          })
+        : [],
+    ).toEqual(['scope']);
     expect(db.query('SELECT count(*) AS n FROM event').get()).toEqual({ n: 1 });
   });
 
@@ -303,9 +327,13 @@ describe('what a token may take of a server', () => {
     IngestNumbers.register({ db, project: 'ACME', origin: B, numbers: [1] });
 
     const unregistered = await sender(A).send({ rows: [line(1, { flowId: 'VULZ-ACME-1' })] });
-    expect('dead' in unregistered ? unregistered.dead.map((one) => one.reason) : []).toEqual([
-      'scope',
-    ]);
+    expect(
+      'dead' in unregistered
+        ? unregistered.dead.map((one) => {
+            return one.reason;
+          })
+        : [],
+    ).toEqual(['scope']);
 
     const moved = await post({ path: '/ingest/flow/register', body: { ...call, origin: A } });
     expect(moved.status).toBe(200);

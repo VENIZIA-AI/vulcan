@@ -17,20 +17,30 @@ export class PresetMenu {
    * or `file:` path. null when the user cancelled.
    */
   static async askSpec(opts: { recorded: IKnownPreset[] }): Promise<string | null> {
-    const used = new Set(opts.recorded.map((entry) => OfficialPresets.idOf({ spec: entry.spec })));
+    const used = new Set(
+      opts.recorded.map((entry) => {
+        return OfficialPresets.idOf({ spec: entry.spec });
+      }),
+    );
     const picked = await TerminalPrompt.promptSelect({
       message: 'Which preset?',
       choices: [
-        ...opts.recorded.map((entry) => ({
-          value: entry.spec,
-          label: entry.spec,
-          hint: `${entry.side}: ${entry.summary}`,
-        })),
-        ...OFFICIAL_PRESETS.filter((entry) => !used.has(entry.id)).map((entry) => ({
-          value: entry.id,
-          label: entry.id,
-          hint: `official, ${entry.side} (app or lib)`,
-        })),
+        ...opts.recorded.map((entry) => {
+          return {
+            value: entry.spec,
+            label: entry.spec,
+            hint: `${entry.side}: ${entry.summary}`,
+          };
+        }),
+        ...OFFICIAL_PRESETS.filter((entry) => {
+          return !used.has(entry.id);
+        }).map((entry) => {
+          return {
+            value: entry.id,
+            label: entry.id,
+            hint: `official, ${entry.side} (app or lib)`,
+          };
+        }),
         {
           value: ANOTHER_PRESET,
           label: 'Another preset...',
@@ -45,7 +55,9 @@ export class PresetMenu {
 
     return TerminalPrompt.promptText({
       message: 'Preset (a package name, or file:<path>)',
-      validate: (value) => (value.trim() === '' ? 'a package name, or file:<path>' : undefined),
+      validate: (value) => {
+        return value.trim() === '' ? 'a package name, or file:<path>' : undefined;
+      },
     });
   }
 }

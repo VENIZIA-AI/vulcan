@@ -1,5 +1,5 @@
-import { OwnerConstants, OwnerEnforcement, OwnerLabelModes } from './constants.ts';
 import type { TOwnerConfig } from '../config/sections/owner/index.ts';
+import { OwnerConstants, OwnerEnforcement, OwnerLabelModes } from './constants.ts';
 import type { TOwnerLabelSet, TProfile } from './schema.ts';
 
 /** What one person's replies follow: the project's contract with that person's own settings laid over it. */
@@ -22,8 +22,9 @@ export interface IOwnerView {
   codeTaste: string | undefined;
 }
 
-const sameLabelSet = (opts: { first: TOwnerLabelSet; second: TOwnerLabelSet }): boolean =>
-  JSON.stringify(opts.first) === JSON.stringify(opts.second);
+const sameLabelSet = (opts: { first: TOwnerLabelSet; second: TOwnerLabelSet }): boolean => {
+  return JSON.stringify(opts.first) === JSON.stringify(opts.second);
+};
 
 export class OwnerView {
   /** Whether a language code is English, whatever its region (`en`, `en-GB`). */

@@ -37,10 +37,9 @@ export class VersionNotes {
     return [
       '## Packages',
       '',
-      ...opts.names.map(
-        (name) =>
-          `- [${name}@${opts.version}](https://www.npmjs.com/package/${name}/v/${opts.version})`,
-      ),
+      ...opts.names.map((name) => {
+        return `- [${name}@${opts.version}](https://www.npmjs.com/package/${name}/v/${opts.version})`;
+      }),
     ].join('\n');
   }
 

@@ -1,22 +1,46 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { existsSync, lstatSync, mkdirSync, readlinkSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readlinkSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { AgentTable } from '../../agents/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
 const PROJECT = {
-  '.configs/vulcan.config.mts': "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+  '.configs/vulcan.config.mts':
+    "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
+
 const SHIPPED = ['vulz-build', 'vulz-docs', 'vulz-fix', 'vulz-research'];
 
-const sync = (opts: { root: string; agents: string }) =>
-  runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: opts.root });
+const sync = (opts: { root: string; agents: string }) => {
+  return runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: opts.root });
+};
 
-const isLink = (opts: { path: string }): boolean =>
-  existsSync(opts.path) && lstatSync(opts.path).isSymbolicLink();
+const isLink = (opts: { path: string }): boolean => {
+  return existsSync(opts.path) && lstatSync(opts.path).isSymbolicLink();
+};
+
+describe('vulz-rules for every agent of the table (A8)', () => {
+  test.each(
+    AgentTable.read().map((entry) => {
+      return [entry.id, entry.skills.dir];
+    }),
+  )('%s gets it in %s, and doctor reports it once the link is gone', (id, directory) => {
+    const root = createProject({ files: PROJECT });
+
+    expect(sync({ root, agents: id }).code).toBe(0);
+    expect(existsSync(join(root, directory, 'vulz-rules', 'SKILL.md'))).toBe(true);
+
+    rmSync(join(root, directory, 'vulz-rules'));
+
+    const doctor = runCli({ args: ['project', 'doctor'], cwd: root });
+
+    expect(doctor.stdout + doctor.stderr).toContain(`${directory}/vulz-rules`);
+  });
+});
 
 describe('shipped skills for the agents that read .agents/skills', () => {
   test('omp gets the four shipped skills as links in .agents/skills, and no Claude folder', () => {

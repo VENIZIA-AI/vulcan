@@ -5,25 +5,24 @@ import { join } from 'node:path';
 const ROOT = join(import.meta.dir, '..', '..', '..');
 const PACKAGES = ['okf', 'atlas', 'cli', 'board'];
 
-/** What the root of every package holds, and nothing else; the documented differences are below. `bunfig.toml` holds the `[test] preload` that keeps a bare `bun test` out of the system temp (`@venizia/dev-configs/testing/tmpdir-preload`). */
+/** What the root of every package holds, and nothing else; the documented differences are below. No `bunfig.toml`: the test preloads are in each package's `test` script. */
 const COMMON = [
   '.configs',
   'LICENSE.md',
   'Makefile',
   'README.md',
-  'bunfig.toml',
   'package.json',
   'src',
   'tsconfig.json',
 ];
-/** cli ships `base/` (the rules, skills, hooks and templates every project inherits), board its page; okf and atlas have none. */
-const EXTRA: Record<string, string[]> = { cli: ['base'], board: ['base'] };
+/** cli ships `base/` (the rules, skills, hooks and templates every project inherits), board its page, one file at its root; okf and atlas have none. */
+const EXTRA: Record<string, string[]> = { cli: ['base'], board: ['board.html'] };
 /** What `files` ships besides README.md and LICENSE.md: atlas and board build a `dist`, okf and cli ship `src`. */
 const PAYLOAD: Record<string, string[]> = {
   okf: ['src'],
   atlas: ['dist'],
   cli: ['src', 'base'],
-  board: ['dist', 'base'],
+  board: ['dist', 'board.html'],
 };
 /** What a package keeps out of its payload: none today. */
 const LEFT_OUT: Record<string, string[]> = {
@@ -32,12 +31,12 @@ const LEFT_OUT: Record<string, string[]> = {
   cli: [],
   board: [],
 };
-/** The folders under `.configs/`: atlas also builds, so it also has `builders/`; board keeps a generated page out of format, so it has `formatters/`. */
+/** The folders under `.configs/`: atlas also builds, so it also has `builders/`; every package keeps its `bun lint` settings in `linters/`. */
 const CONFIG_FOLDERS: Record<string, string[]> = {
-  okf: ['lints'],
-  atlas: ['builders', 'lints'],
-  cli: ['lints'],
-  board: ['formatters', 'lints'],
+  okf: ['linters'],
+  atlas: ['builders', 'linters'],
+  cli: ['linters'],
+  board: ['linters'],
 };
 
 const tracked = (opts: { name: string }): string[] => {
@@ -70,6 +69,13 @@ describe.each(PACKAGES)('the layout of packages/%s', (name) => {
       [],
     );
     expect(paths.filter((path) => path.startsWith('scripts/'))).toEqual([]);
+    expect(paths.filter((path) => path.endsWith('bunfig.toml'))).toEqual([]);
+  });
+
+  test('the test script carries the preload that keeps a run out of the system temp', () => {
+    expect(manifestOf({ name }).scripts.test).toContain(
+      '--preload @venizia/dev-configs/testing/tmpdir-preload',
+    );
   });
 
   test('.configs holds the same folders as the other packages', () => {
@@ -101,17 +107,45 @@ describe.each(PACKAGES)('the layout of packages/%s', (name) => {
     }
   });
 
-  test('scripts: force-update and test, plus prepublishOnly where a dist is built', () => {
+  test('scripts: force-update, lint, lint:fix and test, plus prepublishOnly where a dist is built', () => {
     const keys = Object.keys(manifestOf({ name }).scripts).sort();
 
     expect(keys).toEqual(
       name === 'atlas' || name === 'board'
-        ? ['force-update', 'prepublishOnly', 'test']
-        : ['force-update', 'test'],
+        ? ['force-update', 'lint', 'lint:fix', 'prepublishOnly', 'test']
+        : ['force-update', 'lint', 'lint:fix', 'test'],
     );
-    expect(manifestOf({ name }).scripts.test).toBe('bun test');
+    expect(manifestOf({ name }).scripts.lint).toBe(
+      'bun --config=.configs/linters/lint.toml lint --no-script --max-warnings=0',
+    );
+    expect(manifestOf({ name }).scripts['lint:fix']).toBe(
+      'bun --config=.configs/linters/lint.toml lint --no-script --fix --rule=arrow-body-style:off',
+    );
+    expect(manifestOf({ name }).scripts.test).toStartWith('bun test --preload ');
     expect(manifestOf({ name }).scripts['force-update']).toBe(
       'sh ../../scripts/build/force-update.sh',
+    );
+  });
+});
+
+describe('the repository', () => {
+  test('no bunfig.toml is tracked anywhere: the test preloads are in the test scripts, the format is in fmt.toml', () => {
+    const result = Bun.spawnSync(['git', 'ls-files', '--', '*bunfig.toml'], {
+      cwd: ROOT,
+      stdout: 'pipe',
+    });
+
+    expect(result.stdout.toString().trim()).toBe('');
+  });
+
+  test('fmt.toml holds the format settings and sorts the imports', () => {
+    const text = readFileSync(join(ROOT, '.configs', 'formatters', 'fmt.toml'), 'utf8');
+
+    expect(text).toContain(
+      '[fmt]\nprintWidth = 100\nsingleQuote = true\narrowParens = "always"\nflavor = "oxfmt"\n',
+    );
+    expect(text).toContain(
+      '[fmt.sortImports]\nnewlinesBetween = false\ngroups = [\n  "react",\n  { newlinesBetween = true },\n  [\n    "subpath",\n    "internal",\n  ],\n  [\n    "builtin",\n    "external",\n  ],\n  [\n    "parent",\n    "sibling",\n    "index",\n  ],\n  "unknown",\n]\n\n[[fmt.sortImports.customGroups]]\ngroupName = "react"\nelementNamePattern = ["react"]\n',
     );
   });
 });

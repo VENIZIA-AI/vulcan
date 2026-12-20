@@ -5,8 +5,9 @@ import { AgentConstants } from './common/index.ts';
 import { AgentSelection } from './resolve.ts';
 import { AgentTable } from './table.ts';
 
-const listOf = (opts: { agents: string[] }): string =>
-  opts.agents.length === 0 ? AgentConstants.NONE : opts.agents.join(', ');
+const listOf = (opts: { agents: string[] }): string => {
+  return opts.agents.length === 0 ? AgentConstants.NONE : opts.agents.join(', ');
+};
 
 const hintOf = (opts: { id: string; question: IAgentQuestion }): string | undefined => {
   const notes = [
@@ -40,11 +41,13 @@ const resolveAgentsWithMenu = async (opts: TResolveAgentsInput): Promise<TAgentR
 
   const picked = await TerminalPrompt.promptMultiselect({
     message: 'Which coding agents do you use in this project?',
-    choices: AgentTable.read().map((entry) => ({
-      value: entry.id,
-      label: entry.name,
-      hint: hintOf({ id: entry.id, question }),
-    })),
+    choices: AgentTable.read().map((entry) => {
+      return {
+        value: entry.id,
+        label: entry.name,
+        hint: hintOf({ id: entry.id, question }),
+      };
+    }),
     initial: question.stored ?? question.detected,
   });
 

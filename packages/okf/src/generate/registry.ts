@@ -109,7 +109,11 @@ export class GenerationRegistry {
     const renderers: ILoadedRenderer[] = [];
 
     for (const entry of project.renderers) {
-      if (renderers.some((loaded) => loaded.renderer.id === entry.id)) {
+      if (
+        renderers.some((loaded) => {
+          return loaded.renderer.id === entry.id;
+        })
+      ) {
         throw VulcanError.of({ message: `okf: two renderers with id '${entry.id}'` });
       }
 
@@ -125,7 +129,9 @@ export class GenerationRegistry {
         });
       }
 
-      const loaded = renderers.find((candidate) => candidate.renderer.id === region.renderer) ?? {
+      const loaded = renderers.find((candidate) => {
+        return candidate.renderer.id === region.renderer;
+      }) ?? {
         renderer: builtInRenderer({ id: region.renderer }),
         context: RenderContext.create({ options: {} }),
       };
@@ -142,7 +148,9 @@ export class GenerationRegistry {
       return {
         id: region.id,
         file: region.file,
-        render: () => renderRegion({ context, facts: renderer.collect({ context }) }),
+        render: () => {
+          return renderRegion({ context, facts: renderer.collect({ context }) });
+        },
       };
     });
 

@@ -1,4 +1,4 @@
-import { Hash } from '@venizia/ignis-helpers';
+import { Hash, HTTP } from '@venizia/ignis-helpers';
 import { BoardRoutes, BoardServe, VULCAN_VERSION } from '@venizia/vulcan/board';
 import type { TBoardRoute } from '@venizia/vulcan/board';
 
@@ -28,39 +28,44 @@ export class BoardGate {
     const origin = opts.origin?.toLowerCase() ?? null;
 
     if (host === null || !names.includes(host)) {
-      return { status: 403 };
+      return { status: HTTP.ResultCodes.RS_4.Forbidden };
     }
 
-    if (origin !== null && !names.some((name) => origin === `http://${name}`)) {
-      return { status: 403 };
+    if (
+      origin !== null &&
+      !names.some((name) => {
+        return origin === `http://${name}`;
+      })
+    ) {
+      return { status: HTTP.ResultCodes.RS_4.Forbidden };
     }
 
     const url = new URL(opts.url);
 
     if (url.pathname === BoardServe.STOP_PATH) {
       return opts.method === 'POST' && opts.stopHeader === true
-        ? { status: 200, route: BoardRoutes.STOP }
-        : { status: 403 };
+        ? { status: HTTP.ResultCodes.RS_2.Ok, route: BoardRoutes.STOP }
+        : { status: HTTP.ResultCodes.RS_4.Forbidden };
     }
 
     const given = url.searchParams.get(BoardServe.TOKEN_PARAM);
 
     // Constant time; a length differs only for a wrong token, and the length of a right one is public.
     if (given === null || !Hash.equals({ value: given, expected: opts.token })) {
-      return { status: 403 };
+      return { status: HTTP.ResultCodes.RS_4.Forbidden };
     }
 
     if (opts.method !== 'GET') {
-      return { status: 405 };
+      return { status: HTTP.ResultCodes.RS_4.MethodNotAllowed };
     }
 
     if (url.pathname === BoardServe.PAGE_PATH) {
-      return { status: 200, route: BoardRoutes.PAGE };
+      return { status: HTTP.ResultCodes.RS_2.Ok, route: BoardRoutes.PAGE };
     }
 
     return url.pathname === BoardServe.STREAM_PATH
-      ? { status: 200, route: BoardRoutes.STREAM }
-      : { status: 404 };
+      ? { status: HTTP.ResultCodes.RS_2.Ok, route: BoardRoutes.STREAM }
+      : { status: HTTP.ResultCodes.RS_4.NotFound };
   }
 
   /** The refusal of `request`, empty and with the identity headers a probe reads, or `undefined` when a route may answer it. */

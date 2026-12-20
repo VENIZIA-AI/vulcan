@@ -77,9 +77,15 @@ describe('the scopes of the command line', () => {
   });
 
   test('every handler of the table is reached through some scope, and nothing else is public', () => {
-    const reached = new Set(CommandScopes.COMMANDS.map((entry) => entry.command));
+    const reached = new Set(
+      CommandScopes.COMMANDS.map((entry) => {
+        return entry.command;
+      }),
+    );
 
-    for (const name of Object.keys(CommandTable.COMMANDS)) {
+    const commandNames = Object.keys(CommandTable.COMMANDS);
+
+    for (const name of commandNames) {
       const isPublic = ['profile', 'migrate', 'help', 'version', 'x'].includes(name);
 
       expect(isPublic || reached.has(name), name).toBe(true);
@@ -130,8 +136,12 @@ describe('the old names', () => {
   test('the forwarded names are the only ones that still work: removing the forwarding is deliberate', () => {
     expect(
       Object.entries(CommandScopes.RETIRED)
-        .filter(([, entry]) => entry.forwards === true)
-        .map(([name]) => name)
+        .filter(([, entry]) => {
+          return entry.forwards === true;
+        })
+        .map(([name]) => {
+          return name;
+        })
         .sort(),
     ).toEqual(['commit-check', 'sync', 'x']);
   });
@@ -151,16 +161,23 @@ const listed = (scope: string): string[] => {
 };
 
 /** The `scope action` of every usage line of a help text: the lines that start two spaces in. */
-const usageLines = (text: string): string[] =>
-  text
+const usageLines = (text: string): string[] => {
+  return text
     .split('\n')
-    .filter((line) => /^ {2}\S/.test(line))
-    .map((line) => /^ {2}vulcan (\S+ \S+)/.exec(line)?.[1] ?? line);
+    .filter((line) => {
+      return /^ {2}\S/.test(line);
+    })
+    .map((line) => {
+      return /^ {2}vulcan (\S+ \S+)/.exec(line)?.[1] ?? line;
+    });
+};
 
 describe('the help', () => {
-  const all = CommandScopes.scopes().flatMap((scope) =>
-    listed(scope).map((action) => `${scope} ${action}`),
-  );
+  const all = CommandScopes.scopes().flatMap((scope) => {
+    return listed(scope).map((action) => {
+      return `${scope} ${action}`;
+    });
+  });
 
   test('every usage line is `vulcan <scope> <action>` of a public command, and every one has a line', () => {
     expect([...new Set(usageLines(CommandTable.helpText()))].sort()).toEqual([...all].sort());
@@ -169,30 +186,37 @@ describe('the help', () => {
   test('no line is longer than 100 columns', () => {
     const long = CommandTable.helpText()
       .split('\n')
-      .filter((line) => line.length > 100);
+      .filter((line) => {
+        return line.length > 100;
+      });
 
     expect(long).toEqual([]);
   });
 
   test('the scopes come grouped, in the order of the scope table', () => {
-    const order = usageLines(CommandTable.helpText()).map((line) => line.split(' ')[0]);
+    const order = usageLines(CommandTable.helpText()).map((line) => {
+      return line.split(' ')[0];
+    });
 
     expect([...new Set(order)]).toEqual(CommandScopes.scopes());
     expect(order).toEqual(
-      [...order].sort(
-        (left, right) =>
-          CommandScopes.scopes().indexOf(left) - CommandScopes.scopes().indexOf(right),
-      ),
+      [...order].sort((left, right) => {
+        return CommandScopes.scopes().indexOf(left) - CommandScopes.scopes().indexOf(right);
+      }),
     );
   });
 
   test('the help of a scope lists its own actions, all of them, and no other', () => {
-    for (const scope of CommandScopes.scopes()) {
+    const scopeNames = CommandScopes.scopes();
+
+    for (const scope of scopeNames) {
       const lines = usageLines(CommandTable.scopeHelp({ scope }));
 
       expect([...new Set(lines)].sort(), scope).toEqual(
         listed(scope)
-          .map((action) => `${scope} ${action}`)
+          .map((action) => {
+            return `${scope} ${action}`;
+          })
           .sort(),
       );
     }
@@ -201,7 +225,10 @@ describe('the help', () => {
 
 describe('help of a scope', () => {
   test('`help <scope>` prints that scope, an unknown one exits 2, and a bare flow, event or migrate shows its scope', () => {
-    const of = (args: string[]) => runCli({ args, cwd: tmpdir() });
+    const of = (args: string[]) => {
+      return runCli({ args, cwd: tmpdir() });
+    };
+
     const board = of(['help', 'board']);
     const unknown = of(['help', 'nosuch']);
 
@@ -220,7 +247,11 @@ describe('help of a scope', () => {
 
   // Two processes for every scope: on a loaded machine they take longer than the default limit of a test.
   test("`--help` and `-h` after a scope print that scope's usage and exit 0; okf and atlas keep passing the flag to the tool", () => {
-    for (const scope of CommandScopes.scopes().filter((name) => !['okf', 'atlas'].includes(name))) {
+    const scopeNames = CommandScopes.scopes().filter((name) => {
+      return !['okf', 'atlas'].includes(name);
+    });
+
+    for (const scope of scopeNames) {
       for (const flag of ['--help', '-h']) {
         const result = runCli({ args: [scope, flag], cwd: tmpdir() });
 

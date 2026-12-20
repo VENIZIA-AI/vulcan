@@ -100,6 +100,23 @@ export class CommandTable {
       exits:
         '0 on success; 1 on a refusal, before the first write; after writing, the code of the step that failed.',
     },
+    [VulcanCommands.CODEMOD]: {
+      usage: [
+        {
+          command: 'package codemod',
+          args: 'src-imports [<dir>] [--write]',
+          text: 'Move the imports of one app or package from the @/ alias to #src subpath imports, with no alias rewrite at build: @/common/x becomes #src/common/x (a folder names its index), a relative import gets the extension of the file it names, package.json gets "imports": { "#src/*": "./src/*.js" } and tsconfig loses the paths of @/*. Reads src/, package.json and the tsconfig files; running it again changes nothing. Without --write it lists what it would write.',
+        },
+        { command: 'package codemod', args: '--list', text: 'Name the codemods.' },
+      ],
+      flags: {
+        '--write': 'write the files (without it, list them)',
+        '--list': 'name the codemods',
+      },
+      positionals: 2,
+      exits:
+        '0 on success, with the files it would write or wrote; 1 on an argument it does not know; 2 on an unknown codemod or a folder that does not exist.',
+    },
     [VulcanCommands.PRESET]: {
       usage: [
         {
@@ -126,7 +143,7 @@ export class CommandTable {
         {
           command: 'project sync',
           args: '[--agents <list>|list] [--dry-run] [--quiet]',
-          text: 'Write the adapters of the agents you chose (--agents claude,omp or none, stored in .agents/local/profile.json; --agents list shows them), with their guards, the commit hook when a check is on and the ignore lines; move old profile keys and old event lines to the new names. --dry-run writes nothing; --quiet prints only changes and notes.',
+          text: 'Write the adapters of the agents you chose (--agents claude,omp or none, stored in .agents/local/profile.json; --agents list shows them), with their guards, the commit hook when a check is on and the ignore lines; move old profile keys to the new names and seed the flow counter from old event files. --dry-run writes nothing; --quiet prints only changes and notes.',
         },
       ],
       flags: {
@@ -316,12 +333,27 @@ export class CommandTable {
         {
           command: 'config codemod',
           args: 'events-store [<dir>] [--write]',
-          text: 'Delete board.events.maxFiles, which is gone: the event log is one database whose rows go by maxSize and maxAgeDays. Reads the config and the standard modules of .configs/vulcan/. Without --write it lists what it would write. Exit 2, with nothing written, for an events that is not written out in the file. --reverse says the change is not reversible.',
+          text: 'Delete board.events.maxFiles, which is gone: the event log is one database whose rows go by maxSize and maxAge. Reads the config and the standard modules of .configs/vulcan/. Without --write it lists what it would write. Exit 2, with nothing written, for an events that is not written out in the file. --reverse says the change is not reversible.',
+        },
+        {
+          command: 'config codemod',
+          args: 'quantities [<dir>] [--write]',
+          text: "Rewrite the quantities of board.events as { value, unit }: maxSize '50MB' is { value: 50, unit: 'megabyte' }, maxAgeDays is maxAge, timeoutMs is timeout and rotate.ms is rotate.interval of a transport entry, in the config and the standard modules of .configs/vulcan/. Exit 2, with nothing written, for a value that is not a literal. Without --write it lists what it would change.",
         },
         {
           command: 'config codemod',
           args: 'config-types [<dir>] [--write] [--reverse]',
           text: 'Rename the config types imported from @venizia/vulcan, in the config and the modules of .configs/vulcan/: VulcanConfig as the type of the file to VulcanConfigType, VulcanConfig.Project and the other groups to .ProjectType, TFlatConfig to TVulcanConfigInput, TResolvedConfig to TVulcanConfigOutput. --reverse puts the earlier names back. Without --write it lists what it would write.',
+        },
+        {
+          command: 'config codemod',
+          args: 'rules-tree [<dir>] [--write] [--reverse]',
+          text: 'Move the project rules from the file of tables .agents/rules.md into one file per rule, .agents/rules/<group>/general/<ID>.md, with the text and the enforcement kept, and point the AGENTS.md row at the folder. Prose outside the rule tables moves, as written, into .agents/rules/README.md; a file with no rule row is deleted and the README written from the template. Exit 2, with nothing written, for a base ID, a letter without a group (map it to W, S, P, B or C, or delete it) or a rule file that is there already. Without --write it lists what it would write. --reverse rebuilds the file.',
+        },
+        {
+          command: 'config codemod',
+          args: 'rule-ids [<dir>] [--write] [--reverse]',
+          text: 'Rewrite the rule IDs a rule lists as an alias (V-W-02) to the ID it goes by now (V-W01-001), as whole words, in the config under .configs/ (the keys of rules, agent.digest.oftenDropped, the rule of a guard command) and in the project rules, .agents/rules/ and .agents/rules.md; changelogs, migration files and fixtures are not read. A project whose rules list no alias changes nothing. Without --write it lists what it would write. --reverse puts the earlier IDs back.',
         },
         { command: 'config codemod', args: '--list', text: 'Name the codemods.' },
         {
@@ -388,6 +420,34 @@ export class CommandTable {
       positionals: 1,
       exits:
         '0 on success; 1 when --stable and --nightly are both given, --nightly cannot read the dist-tags, latest would downgrade a prerelease without --stable, or no bin was installed; else the code of bun add or sync.',
+    },
+    [VulcanCommands.RULES]: {
+      usage: [
+        {
+          command: 'rules search',
+          args: '"<2-5 words>" [--get <n>]',
+          text: 'Find the rules and guides that match a few plain words, as JSON: at most eight { id, group, topic, description } of the base rules the project follows (its packs) and its own in .agents/rules; a guide has the ID guide:<name>. With --get <n> the answer is { hits: [...] }, the best n (at most eight), each hit as rules get prints it (with options and chosen for a rule with slots), so one call finds and reads. Read the hits before you write or change code.',
+        },
+        {
+          command: 'rules get',
+          args: '<id>[,<id>...]',
+          text: 'Print the named rules in full as JSON: { id, title, group, topic, description, enforcement, text }, and for a rule with options in slots.json the options and the one the project chose. An ID the project does not follow is left out.',
+        },
+        {
+          command: 'rules list',
+          args: '[--group <group>[,<group>...]] [--topic <topic>]',
+          text: 'List every rule the project follows as JSON { id, group, topic, description }, for a full sweep: the groups are write, security, process, build and code.',
+        },
+      ],
+      values: {
+        '--group': 'Only the rules of these groups, comma-separated',
+        '--topic': 'Only the rules of this topic',
+        '--get': 'With rules search: read the best n hits (at most eight) in full',
+      },
+      positionals: 2,
+      unknownExit: ExitCodes.USAGE,
+      exits:
+        '0 with the JSON on stdout (an empty list when nothing matches); 1 when the config cannot be read; 2 on bad arguments.',
     },
     [VulcanCommands.RUNNERS]: {
       usage: [
@@ -529,12 +589,16 @@ export class CommandTable {
   /** What `vulcan help` prints. */
   static helpText(): string {
     const usages = CommandTable.usages();
-    const scopes = CommandScopes.scopes().map((scope) => HelpText.scope({ scope, usages }));
+    const scopes = CommandScopes.scopes().map((scope) => {
+      return HelpText.scope({ scope, usages });
+    });
 
     return `vulcan ${VULCAN_VERSION} - one setup, one workflow for every project\n\nUsage: bun node_modules/.bin/vulcan <scope> <action>\n\n${scopes.join('\n\n')}\n\nAlso: vulcan help [<scope>], vulcan version\n`;
   }
 
   static usages(): IUsage[] {
-    return Object.values(CommandTable.COMMANDS).flatMap((spec) => spec.usage);
+    return Object.values(CommandTable.COMMANDS).flatMap((spec) => {
+      return spec.usage;
+    });
   }
 }

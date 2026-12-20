@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { PAGE_JS } from '../../visualize/assets.ts';
 import { SpecPage, VisualizeLimits } from '../../visualize/index.ts';
-import { fullSpec } from './spec.fixture.ts';
 import { renderSpec } from './render.helper.ts';
+import { fullSpec } from './spec.fixture.ts';
 
-const render = (spec: Record<string, unknown>) => renderSpec(spec);
+const render = (spec: Record<string, unknown>) => {
+  return renderSpec(spec);
+};
 
 const rendered = (spec: Record<string, unknown>): string => {
   const result = render(spec);
@@ -22,128 +24,130 @@ const problems = (spec: Record<string, unknown>): string[] => {
   return result.ok ? [] : result.problems;
 };
 
-const kindsSpec = (): Record<string, unknown> => ({
-  ...fullSpec(),
-  actions: ['Read the options.', 'Choose one.'],
-  comparison: {
-    criteria: ['Security', 'Speed', 'Simplicity'],
-    options: [
-      {
-        name: 'Central service',
-        line: 'Asks on every request.',
-        scores: [5, 2, 3],
-        pros: ['Always current'],
-        cons: ['A call per request'],
-      },
-      { name: 'Snapshot', scores: [4, 5, 4], pros: ['No call per request'], recommended: true },
-      { name: 'Per route', scores: [3, 4, 5], cons: ['Rules are scattered'] },
-    ],
-    note: 'Scores are judgements.',
-  },
-  ideaMap: {
-    center: 'Pick the right skill',
-    branches: [
-      { label: 'Description', items: ['Triggers', 'A skip list'], note: 'The one source.' },
-      { label: 'Catalog', items: ['Budget'] },
-      { label: 'Eval', items: ['Near-misses', 'Held out'] },
-    ],
-  },
-  explainer: {
-    steps: [
-      {
-        title: 'A line',
-        text: 'Each skill becomes one line.',
-        diagram: {
-          type: 'row',
-          nodes: [{ label: 'SKILL.md', sub: 'name, body' }, { label: 'One line' }],
-          arrows: ['listed'],
+const kindsSpec = (): Record<string, unknown> => {
+  return {
+    ...fullSpec(),
+    actions: ['Read the options.', 'Choose one.'],
+    comparison: {
+      criteria: ['Security', 'Speed', 'Simplicity'],
+      options: [
+        {
+          name: 'Central service',
+          line: 'Asks on every request.',
+          scores: [5, 2, 3],
+          pros: ['Always current'],
+          cons: ['A call per request'],
         },
-      },
-      {
-        title: 'A budget',
-        text: 'The listing is capped.',
-        diagram: {
-          type: 'layers',
-          layers: [
-            { label: 'Always', items: ['names'] },
-            { label: 'While it fits', items: ['descriptions'] },
+        { name: 'Snapshot', scores: [4, 5, 4], pros: ['No call per request'], recommended: true },
+        { name: 'Per route', scores: [3, 4, 5], cons: ['Rules are scattered'] },
+      ],
+      note: 'Scores are judgements.',
+    },
+    ideaMap: {
+      center: 'Pick the right skill',
+      branches: [
+        { label: 'Description', items: ['Triggers', 'A skip list'], note: 'The one source.' },
+        { label: 'Catalog', items: ['Budget'] },
+        { label: 'Eval', items: ['Near-misses', 'Held out'] },
+      ],
+    },
+    explainer: {
+      steps: [
+        {
+          title: 'A line',
+          text: 'Each skill becomes one line.',
+          diagram: {
+            type: 'row',
+            nodes: [{ label: 'SKILL.md', sub: 'name, body' }, { label: 'One line' }],
+            arrows: ['listed'],
+          },
+        },
+        {
+          title: 'A budget',
+          text: 'The listing is capped.',
+          diagram: {
+            type: 'layers',
+            layers: [
+              { label: 'Always', items: ['names'] },
+              { label: 'While it fits', items: ['descriptions'] },
+            ],
+          },
+        },
+        { title: 'A match', text: 'The best line wins.' },
+      ],
+    },
+    architecture: {
+      layers: [
+        {
+          label: 'Sites',
+          boxes: [
+            { id: 'a', label: 'Site A', state: 'done' },
+            { id: 'b', label: 'Site B' },
           ],
         },
-      },
-      { title: 'A match', text: 'The best line wins.' },
-    ],
-  },
-  architecture: {
-    layers: [
-      {
-        label: 'Sites',
-        boxes: [
-          { id: 'a', label: 'Site A', state: 'done' },
-          { id: 'b', label: 'Site B' },
-        ],
-      },
-      {
-        label: 'Theme',
-        boxes: [{ id: 'c', label: 'Shared theme', sub: 'canonical', state: 'in progress' }],
-      },
-    ],
-    links: [
-      { from: 'a', to: 'c', label: 'uses' },
-      { from: 'b', to: 'c' },
-      { from: 'a', to: 'b', label: 'beside' },
-    ],
-  },
-  timeline: {
-    items: [
-      { date: '2026-10-25', title: 'Released', text: 'Done.', state: 'done' },
-      { date: '2026-10-27', title: 'Measured', state: 'in progress' },
-      { date: 'Next', title: 'Release candidate', state: 'not started' },
-    ],
-  },
-  findings: {
-    numbers: [
-      { value: '83%', label: 'on Sonnet', state: 'done' },
-      { value: '40%', label: 'on Haiku' },
-    ],
-    charts: [
-      {
-        type: 'bar',
-        title: 'Triggered',
-        unit: '%',
-        labels: ['plan', 'ship', 'review'],
-        values: [83, 97, 93],
-      },
-      {
-        type: 'line',
-        title: 'Held-out',
-        labels: ['1', '2', '3'],
-        series: [
-          { name: 'plan', values: [5, 7, 7] },
-          { name: 'ship', values: [5, 4, 4] },
-        ],
-      },
-      {
-        type: 'donut',
-        title: 'Winners',
-        parts: [
-          { label: 'design-and-plan', value: 5 },
-          { label: 'no skill', value: 3 },
-          { label: 'done', value: 2, state: 'done' },
-        ],
-      },
-    ],
-    callouts: [{ text: 'Decide prompts missed.', state: 'waiting' }],
-  },
-  decisionRecord: {
-    context: 'Agents rarely load skills.',
-    options: [
-      { name: 'A block', summary: 'In AGENTS.md.' },
-      { name: 'Descriptions', summary: 'Sharper wording.', chosen: true },
-    ],
-    decision: 'The description is the one source.',
-    consequences: ['Twelve rewrites.', 'Nothing in AGENTS.md.'],
-  },
-});
+        {
+          label: 'Theme',
+          boxes: [{ id: 'c', label: 'Shared theme', sub: 'canonical', state: 'in progress' }],
+        },
+      ],
+      links: [
+        { from: 'a', to: 'c', label: 'uses' },
+        { from: 'b', to: 'c' },
+        { from: 'a', to: 'b', label: 'beside' },
+      ],
+    },
+    timeline: {
+      items: [
+        { date: '2026-10-25', title: 'Released', text: 'Done.', state: 'done' },
+        { date: '2026-10-27', title: 'Measured', state: 'in progress' },
+        { date: 'Next', title: 'Release candidate', state: 'not started' },
+      ],
+    },
+    findings: {
+      numbers: [
+        { value: '83%', label: 'on Sonnet', state: 'done' },
+        { value: '40%', label: 'on Haiku' },
+      ],
+      charts: [
+        {
+          type: 'bar',
+          title: 'Triggered',
+          unit: '%',
+          labels: ['plan', 'ship', 'review'],
+          values: [83, 97, 93],
+        },
+        {
+          type: 'line',
+          title: 'Held-out',
+          labels: ['1', '2', '3'],
+          series: [
+            { name: 'plan', values: [5, 7, 7] },
+            { name: 'ship', values: [5, 4, 4] },
+          ],
+        },
+        {
+          type: 'donut',
+          title: 'Winners',
+          parts: [
+            { label: 'design-and-plan', value: 5 },
+            { label: 'no skill', value: 3 },
+            { label: 'done', value: 2, state: 'done' },
+          ],
+        },
+      ],
+      callouts: [{ text: 'Decide prompts missed.', state: 'waiting' }],
+    },
+    decisionRecord: {
+      context: 'Agents rarely load skills.',
+      options: [
+        { name: 'A block', summary: 'In AGENTS.md.' },
+        { name: 'Descriptions', summary: 'Sharper wording.', chosen: true },
+      ],
+      decision: 'The description is the one source.',
+      consequences: ['Twelve rewrites.', 'Nothing in AGENTS.md.'],
+    },
+  };
+};
 
 describe('every kind renders its section', () => {
   test('comparison, idea map, explainer, architecture, timeline, findings and decision record', () => {
@@ -200,7 +204,9 @@ describe('every kind renders its section', () => {
         ...base,
         comparison: {
           ...comparison,
-          options: comparison.options.map((o) => ({ ...o, recommended: true })),
+          options: comparison.options.map((o) => {
+            return { ...o, recommended: true };
+          }),
         },
       }).join(),
     ).toContain('only one option can be recommended');
@@ -249,8 +255,10 @@ describe('charts are drawn from the data and carry their table', () => {
 
   test('data that does not line up with its labels, too many series and too many parts are refused', () => {
     const charts = (kindsSpec()['findings'] as { charts: Record<string, unknown>[] }).charts;
-    const withChart = (chart: Record<string, unknown>) =>
-      problems({ ...kindsSpec(), findings: { charts: [chart] } }).join();
+
+    const withChart = (chart: Record<string, unknown>) => {
+      return problems({ ...kindsSpec(), findings: { charts: [chart] } }).join();
+    };
 
     expect(withChart({ ...charts[0], values: [1, 2] })).toContain('3 labels for 2 values');
     expect(withChart({ ...charts[1], series: [{ name: 'x', values: [1, 2] }] })).toContain(
@@ -259,13 +267,17 @@ describe('charts are drawn from the data and carry their table', () => {
     expect(
       withChart({
         ...charts[1],
-        series: [1, 2, 3, 4, 5, 6].map((n) => ({ name: `s${n}`, values: [1, 2, 3] })),
+        series: [1, 2, 3, 4, 5, 6].map((n) => {
+          return { name: `s${n}`, values: [1, 2, 3] };
+        }),
       }),
     ).toContain('findings');
     expect(
       withChart({
         ...charts[2],
-        parts: Array.from({ length: 13 }, (_, n) => ({ label: `p${n}`, value: n + 1 })),
+        parts: Array.from({ length: 13 }, (_, n) => {
+          return { label: `p${n}`, value: n + 1 };
+        }),
       }),
     ).toContain('findings');
     expect(
@@ -402,7 +414,12 @@ describe('the decision record and the timeline', () => {
     expect(
       problems({
         ...kindsSpec(),
-        decisionRecord: { ...record, options: record.options.map((o) => ({ ...o, chosen: true })) },
+        decisionRecord: {
+          ...record,
+          options: record.options.map((o) => {
+            return { ...o, chosen: true };
+          }),
+        },
       }).join(),
     ).toContain('only one option can be chosen');
   });
@@ -421,7 +438,11 @@ describe('the decision record and the timeline', () => {
 const presentable = (): Record<string, unknown> => {
   const owner = new Set(['strip', 'minimap', 'actions', 'decisions']);
 
-  return Object.fromEntries(Object.entries(kindsSpec()).filter(([key]) => !owner.has(key)));
+  return Object.fromEntries(
+    Object.entries(kindsSpec()).filter(([key]) => {
+      return !owner.has(key);
+    }),
+  );
 };
 
 describe('actions and the presentation mode', () => {

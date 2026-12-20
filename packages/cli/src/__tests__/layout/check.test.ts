@@ -3,8 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { VulcanConfigSchema } from '../../config/schema.ts';
-import { DoctorRunner } from '../../doctor/index.ts';
 import type { TLayoutSettings } from '../../config/sections/doctor/index.ts';
+import { DoctorRunner } from '../../doctor/index.ts';
 import { LayoutBaseline } from '../../layout/baseline.ts';
 import { LayoutCheck } from '../../layout/check.ts';
 import type { ILayoutFileText } from '../../layout/common/index.ts';
@@ -26,13 +26,18 @@ const findingsOf = (opts: {
   texts?: Record<string, ILayoutFileText>;
   settings?: Partial<TLayoutSettings>;
   roots?: string[];
-}): string[] =>
-  LayoutCheck.check({
+}): string[] => {
+  return LayoutCheck.check({
     files: opts.files,
     roots: opts.roots ?? ['src'],
     settings: { ...SETTINGS, ...opts.settings },
-    read: ({ file }) => opts.texts?.[file] ?? { lines: 10, head: '' },
-  }).map((finding) => `${finding.rule} ${finding.path}`);
+    read: ({ file }) => {
+      return opts.texts?.[file] ?? { lines: 10, head: '' };
+    },
+  }).map((finding) => {
+    return `${finding.rule} ${finding.path}`;
+  });
+};
 
 describe('LayoutCheck.check: plural-suffix', () => {
   test('a plural role names its singular; ies, an irregular plural and a role before .test count', () => {
@@ -45,10 +50,16 @@ describe('LayoutCheck.check: plural-suffix', () => {
       ],
       roots: ['src'],
       settings: SETTINGS,
-      read: () => ({ lines: 1, head: '' }),
+      read: () => {
+        return { lines: 1, head: '' };
+      },
     });
 
-    expect(findings.map((finding) => finding.message)).toEqual([
+    expect(
+      findings.map((finding) => {
+        return finding.message;
+      }),
+    ).toEqual([
       'the role "aliases" is plural: name the file a.alias.ts',
       'the role "repositories" is plural: name the file db.repository.tsx',
       'the role "services" is plural: name the file order.service.test.ts',
@@ -77,6 +88,119 @@ describe('LayoutCheck.check: plural-suffix', () => {
         settings: { pluralAllow: ['news', 'feeds', 'statuses'] },
       }),
     ).toEqual([]);
+  });
+});
+
+describe('LayoutCheck.check: utility-name', () => {
+  test('a file named for the role utility, or utilities (which plural-suffix also reports), is a finding', () => {
+    expect(findingsOf({ files: ['src/a/record.utility.ts'] })).toEqual([
+      'utility-name src/a/record.utility.ts',
+    ]);
+    expect(findingsOf({ files: ['src/a/record.utilities.ts'] })).toEqual([
+      'plural-suffix src/a/record.utilities.ts',
+      'utility-name src/a/record.utilities.ts',
+    ]);
+  });
+
+  test('a source file in a folder named utilities or utility is a finding, once per file, at any depth', () => {
+    expect(findingsOf({ files: ['src/utilities/parse.ts', 'src/utility/x.ts'] })).toEqual([
+      'utility-name src/utilities/parse.ts',
+      'utility-name src/utility/x.ts',
+    ]);
+    expect(findingsOf({ files: ['src/a/utilities/b/parse.ts'] })).toEqual([
+      'utility-name src/a/utilities/b/parse.ts',
+    ]);
+  });
+
+  test('a file named for the word itself, in any case, is a finding', () => {
+    expect(findingsOf({ files: ['src/a/utility.ts', 'src/a/Utilities.ts'] })).toEqual([
+      'utility-name src/a/Utilities.ts',
+      'utility-name src/a/utility.ts',
+    ]);
+    expect(findingsOf({ files: ['src/a/record.Utility.ts', 'src/Utilities/parse.ts'] })).toEqual([
+      'utility-name src/a/record.Utility.ts',
+      'utility-name src/Utilities/parse.ts',
+    ]);
+  });
+
+  test('the message says what is wrong and names the folder on a folder hit', () => {
+    const messages = LayoutCheck.check({
+      files: ['src/a/record.utility.ts', 'src/utilities/parse.ts'],
+      roots: ['src'],
+      settings: SETTINGS,
+      read: () => {
+        return { lines: 1, head: '' };
+      },
+    })
+      .filter((finding) => {
+        return finding.rule === 'utility-name';
+      })
+      .map((finding) => {
+        return finding.message;
+      });
+
+    expect(messages[0]).toContain('`Utility` says nothing about what the class holds');
+    expect(messages[0]).toContain('src/a/record.utility.ts');
+    expect(messages[1]).toContain('the folder src/utilities');
+  });
+
+  test('util and utils are Utility words too: the role part, the stem, a folder, in any case', () => {
+    expect(findingsOf({ files: ['src/a/record.util.ts'] })).toEqual([
+      'utility-name src/a/record.util.ts',
+    ]);
+    expect(findingsOf({ files: ['src/a/record.utils.ts'] })).toEqual([
+      'plural-suffix src/a/record.utils.ts',
+      'utility-name src/a/record.utils.ts',
+    ]);
+    expect(findingsOf({ files: ['src/a/util.ts', 'src/a/Utils.ts'] })).toEqual([
+      'utility-name src/a/util.ts',
+      'utility-name src/a/Utils.ts',
+    ]);
+    expect(findingsOf({ files: ['src/utils/parse.ts', 'src/a/Util/x.ts'] })).toEqual([
+      'utility-name src/a/Util/x.ts',
+      'utility-name src/utils/parse.ts',
+    ]);
+  });
+
+  test('a name that only contains util or utils, and a file that is not source, pass', () => {
+    expect(
+      findingsOf({ files: ['src/a/utils-config.ts', 'src/a/utilize.ts', 'src/utils/README.md'] }),
+    ).toEqual([]);
+  });
+
+  test('a name that only contains the word, and a file that is not source, pass', () => {
+    expect(
+      findingsOf({
+        files: ['src/parser/parser.ts', 'src/a/utility-types.ts', 'src/utilities/README.md'],
+      }),
+    ).toEqual([]);
+  });
+
+  test('a baseline entry of the rule accepts the finding like any other rule', () => {
+    const findings = LayoutCheck.check({
+      files: ['src/utilities/parse.ts', 'src/a/record.utility.ts'],
+      roots: ['src'],
+      settings: SETTINGS,
+      read: () => {
+        return { lines: 1, head: '' };
+      },
+    });
+    const split = LayoutBaseline.split({
+      findings,
+      entries: [{ rule: 'utility-name', path: 'src/utilities/parse.ts' }],
+    });
+
+    expect(
+      split.open.map((finding) => {
+        return finding.path;
+      }),
+    ).toEqual(['src/a/record.utility.ts']);
+    expect(
+      split.accepted.map((finding) => {
+        return finding.path;
+      }),
+    ).toEqual(['src/utilities/parse.ts']);
+    expect(split.stale).toEqual([]);
   });
 });
 
@@ -135,7 +259,9 @@ describe('LayoutCheck.check: long-file', () => {
   });
 
   test('a generated header comment or a generated glob skips the file; the word in code does not', () => {
-    const long = (head: string): ILayoutFileText => ({ lines: 900, head });
+    const long = (head: string): ILayoutFileText => {
+      return { lines: 900, head };
+    };
 
     expect(
       findingsOf({
@@ -158,7 +284,9 @@ describe('LayoutCheck.check: long-file', () => {
         files: ['src/a.ts'],
         roots: ['src'],
         settings: SETTINGS,
-        read: () => undefined,
+        read: () => {
+          return undefined;
+        },
       }),
     ).toEqual([]);
   });
@@ -178,10 +306,16 @@ describe('LayoutCheck.check: long-file', () => {
       'src/a.specific.ts',
       'src/test.ts',
     ];
-    const texts = Object.fromEntries(files.map((file) => [file, long]));
+    const texts = Object.fromEntries(
+      files.map((file) => {
+        return [file, long];
+      }),
+    );
 
     expect(
-      findingsOf({ files, texts }).filter((finding) => finding.startsWith('long-file')),
+      findingsOf({ files, texts }).filter((finding) => {
+        return finding.startsWith('long-file');
+      }),
     ).toEqual([
       'long-file src/a.specific.ts',
       'long-file src/a.testing.ts',
@@ -197,7 +331,9 @@ describe('LayoutCheck.check: long-file', () => {
 });
 
 describe('LayoutCheck.roots', () => {
-  const config = (opts: { input: Record<string, unknown> }) => VulcanConfigSchema.parse(opts.input);
+  const config = (opts: { input: Record<string, unknown> }) => {
+    return VulcanConfigSchema.parse(opts.input);
+  };
 
   test('the package paths and the managed layout folders, without retired packages and other', () => {
     expect(
@@ -234,7 +370,9 @@ describe('LayoutBaseline', () => {
       files: ['src/z.helpers.ts', 'src/a.models.ts'],
       roots: ['src'],
       settings: SETTINGS,
-      read: () => ({ lines: 700, head: '' }),
+      read: () => {
+        return { lines: 700, head: '' };
+      },
     });
 
     expect(LayoutBaseline.write({ root, findings: findings.slice(0, 2) })).toBe(2);
@@ -248,12 +386,22 @@ describe('LayoutBaseline', () => {
     const read = LayoutBaseline.read({ root });
     const entries = 'entries' in read ? read.entries : [];
     const split = LayoutBaseline.split({
-      findings: findings.filter((finding) => finding.rule !== 'long-file'),
+      findings: findings.filter((finding) => {
+        return finding.rule !== 'long-file';
+      }),
       entries,
     });
 
-    expect(split.open.map((finding) => finding.path)).toEqual(['src/z.helpers.ts']);
-    expect(split.accepted.map((finding) => finding.path)).toEqual(['src/a.models.ts']);
+    expect(
+      split.open.map((finding) => {
+        return finding.path;
+      }),
+    ).toEqual(['src/z.helpers.ts']);
+    expect(
+      split.accepted.map((finding) => {
+        return finding.path;
+      }),
+    ).toEqual(['src/a.models.ts']);
     expect(split.stale).toEqual([{ rule: 'long-file', path: 'src/a.models.ts' }]);
   });
 
@@ -272,7 +420,7 @@ describe('LayoutBaseline', () => {
     const result = LayoutBaseline.read({ root: broken });
 
     expect('error' in result && result.error).toContain(
-      'one of plural-suffix, mixed-folder, long-file',
+      'one of plural-suffix, mixed-folder, utility-name, acronym-name, long-file',
     );
   });
 });
@@ -393,7 +541,7 @@ describe('vulcan check layout', () => {
       file,
       JSON.stringify([...entries, { rule: 'plural-suffix', path: 'src/gone.helpers.ts' }]),
     );
-    writeFileSync(join(root, 'src/new.utils.ts'), '');
+    writeFileSync(join(root, 'src/new.items.ts'), '');
     spawnSync('git', ['add', '-A'], { cwd: root });
 
     const plain = runCli({ args: ['check', 'layout'], cwd: root });
@@ -409,7 +557,7 @@ describe('vulcan check layout', () => {
       'pruned 1 stale entry from .configs/vulcan/layout/baseline.json, 3 kept',
     );
     expect(prune.stderr).toContain('1 new, 3 in the baseline, 0 stale baseline entries');
-    expect(prune.stderr).toContain('warning [plural-suffix] src/new.utils.ts');
+    expect(prune.stderr).toContain('warning [plural-suffix] src/new.items.ts');
     expect(prune.code).toBe(1);
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(entries);
 
@@ -501,10 +649,9 @@ describe('vulcan check layout', () => {
     const blob = spawnSync('git', ['hash-object', '-w', '--stdin'], { cwd: root, input: '' })
       .stdout.toString()
       .trim();
-    const entries = Array.from(
-      { length: 6000 },
-      (_, index) => `100644 ${blob}\tsrc/${stem}${index}.ts`,
-    );
+    const entries = Array.from({ length: 6000 }, (_, index) => {
+      return `100644 ${blob}\tsrc/${stem}${index}.ts`;
+    });
 
     spawnSync('git', ['update-index', '--index-info'], {
       cwd: root,
@@ -529,7 +676,13 @@ describe('vulcan check layout', () => {
     const warnings = await DoctorRunner.runWarnings({ root });
 
     expect(
-      warnings.filter((entry) => entry.check === 'file-layout').map((entry) => entry.message),
+      warnings
+        .filter((entry) => {
+          return entry.check === 'file-layout';
+        })
+        .map((entry) => {
+          return entry.message;
+        }),
     ).toEqual([expect.stringContaining('git ls-files gave no listing')]);
   });
 
@@ -537,15 +690,25 @@ describe('vulcan check layout', () => {
     const root = createProject({ files: PROJECT });
     const warnings = await DoctorRunner.runWarnings({ root });
 
-    expect(warnings.filter((entry) => entry.check === 'file-layout')).toEqual([]);
+    expect(
+      warnings.filter((entry) => {
+        return entry.check === 'file-layout';
+      }),
+    ).toEqual([]);
   });
 
   test('the doctor warns once per rule for new findings and notes the accepted ones', async () => {
     const root = repository({ files: PROJECT });
-    const ofLayout = (list: { check: string; file: string; message: string }[]) =>
-      list
-        .filter((entry) => entry.check === 'file-layout')
-        .map((entry) => `${entry.file}: ${entry.message}`);
+
+    const ofLayout = (list: { check: string; file: string; message: string }[]) => {
+      return list
+        .filter((entry) => {
+          return entry.check === 'file-layout';
+        })
+        .map((entry) => {
+          return `${entry.file}: ${entry.message}`;
+        });
+    };
 
     const result = await DoctorRunner.runWarnings({ root });
     expect(ofLayout(result)).toEqual([
@@ -577,6 +740,130 @@ describe('vulcan check layout', () => {
 
     expect(ofLayout(adoptedNotes)).toEqual([
       '.configs/vulcan/layout/baseline.json: 3 layout finding(s) accepted in the baseline',
+    ]);
+  });
+});
+
+describe('LayoutCheck.check: acronym-name', () => {
+  const exported = (names: string[]): Record<string, ILayoutFileText> => {
+    return { 'src/a/sender.ts': { lines: 10, head: '', exported: names } };
+  };
+
+  test('an exported name that spells an acronym in mixed case is a finding, once per file', () => {
+    expect(
+      findingsOf({
+        files: ['src/a/sender.ts'],
+        texts: exported(['HttpSender', 'IApiPart', 'ManifestJson', 'TSqlClient', 'getUrls']),
+      }),
+    ).toEqual(['acronym-name src/a/sender.ts']);
+  });
+
+  test('upper case, a lower-case start, Sqlite and a word that only contains one pass', () => {
+    expect(
+      findingsOf({
+        files: ['src/a/sender.ts'],
+        texts: exported([
+          'HTTPSender',
+          'httpClient',
+          'apiBase',
+          'SqliteStore',
+          'Apiary',
+          'Curl',
+          'getURLs',
+          'IAPIs',
+        ]),
+      }),
+    ).toEqual([]);
+  });
+
+  test('a test file and a file with no exports are not read', () => {
+    expect(
+      findingsOf({
+        files: ['src/a/sender.test.ts', 'src/a/plain.ts'],
+        texts: { 'src/a/sender.test.ts': { lines: 10, head: '', exported: ['HttpSender'] } },
+      }),
+    ).toEqual([]);
+  });
+
+  test('the message names the identifiers and how to spell them', () => {
+    const [finding] = LayoutCheck.check({
+      files: ['src/a/sender.ts'],
+      roots: ['src'],
+      settings: SETTINGS,
+      read: () => {
+        return { lines: 10, head: '', exported: ['HttpSender', 'JsonValue'] };
+      },
+    });
+
+    expect(finding?.message).toContain('HttpSender');
+    expect(finding?.message).toContain('HTTPSender');
+    expect(finding?.message).toContain('JSONValue');
+  });
+
+  test('a plural keeps a lower-case s: Urls is a finding that asks for URLs', () => {
+    const [finding] = LayoutCheck.check({
+      files: ['src/a/sender.ts'],
+      roots: ['src'],
+      settings: SETTINGS,
+      read: () => {
+        return { lines: 10, head: '', exported: ['getUrls'] };
+      },
+    });
+
+    expect(finding?.message).toContain('getUrls -> getURLs');
+  });
+
+  test('the reader lists async functions, defaults, vars, namespaces and export lists', () => {
+    expect(
+      LayoutCheck.exportedNames({
+        text: [
+          'export async function loadJson() {}',
+          'export default class HttpSender {}',
+          'export var apiKey = 1;',
+          'export namespace SqlTools {}',
+          'export { IApiPart, type TUrlOf, Inner as ManifestJson } from "./x";',
+          'export type { JsonValue };',
+          '',
+        ].join('\n'),
+      }),
+    ).toEqual([
+      'loadJson',
+      'HttpSender',
+      'apiKey',
+      'SqlTools',
+      'IApiPart',
+      'TUrlOf',
+      'ManifestJson',
+      'JsonValue',
+    ]);
+  });
+
+  test('the reader lists what a file exports: classes, interfaces, types, consts, functions, enums', () => {
+    const root = createProject({
+      files: {
+        'src/a.ts': [
+          'export class HttpSender {}',
+          'export interface IApiPart {}',
+          'export type TUrlOf = string;',
+          'export const jsonOf = 1;',
+          'export abstract class BaseJson {}',
+          'export function urlOf() {}',
+          'export declare const enum SqlMode {}',
+          'class Hidden {}',
+          'const apiBase = 1;',
+          '',
+        ].join('\n'),
+      },
+    });
+
+    expect(LayoutCheck.readFile({ root, file: 'src/a.ts' })?.exported).toEqual([
+      'HttpSender',
+      'IApiPart',
+      'TUrlOf',
+      'jsonOf',
+      'BaseJson',
+      'urlOf',
+      'SqlMode',
     ]);
   });
 });

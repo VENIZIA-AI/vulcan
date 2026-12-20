@@ -1,18 +1,20 @@
+import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { createProject, removeProjects } from '../helpers/project.helper.ts';
-import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
-import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
+import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
 const HOOKS = join(import.meta.dir, '..', '..', '..', 'base', 'hooks');
+
 /** What `vulcan project sync` renders from the config below for the guards: the hooks read this. */
 const MANIFEST = guardManifest({ guard: { toolOwnedPaths: ['/srv/store/**'] } });
+
 const CONFIG =
-  "export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, guard: { toolOwnedPaths: ['/srv/store/**'] } };\n";
+  "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } }, guard: { toolOwnedPaths: ['/srv/store/**'] } };\n";
 
 // One guard process answers every guard that covers the call; a guard `hook` names selects nothing. Other hooks keep their own file.
 const runHook = async (opts: {
@@ -41,13 +43,14 @@ const runHook = async (opts: {
   return { code: result, stdout: quiet({ stdout }) };
 };
 
-const bash = (opts: { command: string; cwd: string }): string =>
-  `{"tool_name":"Bash","tool_input":{"command":${JSON.stringify(opts.command)}},"cwd":${JSON.stringify(opts.cwd)}}`;
+const bash = (opts: { command: string; cwd: string }): string => {
+  return `{"tool_name":"Bash","tool_input":{"command":${JSON.stringify(opts.command)}},"cwd":${JSON.stringify(opts.cwd)}}`;
+};
 
 describe('the guard-git hook', () => {
   const root = createProject({ files: {} });
 
-  test('denies deleting develop, naming V-W-06', async () => {
+  test('denies deleting develop, naming V-W00-001', async () => {
     const result = await runHook({
       hook: 'guard-git',
       root,
@@ -57,7 +60,7 @@ describe('the guard-git hook', () => {
 
     expect(result.code).toBe(0);
     expect(decision.permissionDecision).toBe('deny');
-    expect(decision.permissionDecisionReason).toContain('V-W-06');
+    expect(decision.permissionDecisionReason).toContain('V-W00-001');
   });
 
   test('asks for a reset --hard', async () => {
@@ -141,7 +144,7 @@ describe('the guard-outside hook', () => {
     files: { '.configs/vulcan.config.mts': CONFIG, [GUARD_MANIFEST_FILE]: MANIFEST },
   });
 
-  test('asks, naming the path and V-B-08, for a write outside the project', async () => {
+  test('asks, naming the path and V-B01-001, for a write outside the project', async () => {
     const result = await runHook({
       hook: 'guard-outside',
       root,
@@ -150,11 +153,11 @@ describe('the guard-outside hook', () => {
     const decision = JSON.parse(result.stdout).hookSpecificOutput;
 
     expect(decision.permissionDecision).toBe('ask');
-    expect(decision.permissionDecisionReason).toContain('V-B-08');
+    expect(decision.permissionDecisionReason).toContain('V-B01-001');
     expect(decision.permissionDecisionReason).toContain('/var/tmp/vulcan-outside-test');
   });
 
-  test('denies, naming V-B-08 and the place to use, a write into the agent tool scratchpad', async () => {
+  test('denies, naming V-B01-001 and the place to use, a write into the agent tool scratchpad', async () => {
     const result = await runHook({
       hook: 'guard-outside',
       root,
@@ -167,7 +170,7 @@ describe('the guard-outside hook', () => {
 
     expect(result.code).toBe(0);
     expect(decision.permissionDecision).toBe('deny');
-    expect(decision.permissionDecisionReason).toContain('V-B-08');
+    expect(decision.permissionDecisionReason).toContain('V-B01-001');
     expect(decision.permissionDecisionReason).toContain('scratchpad');
     expect(decision.permissionDecisionReason).toContain('.agents/tmp/');
   });
@@ -227,7 +230,7 @@ describe('the guard-outside hook', () => {
 
       expect(result.code).toBe(0);
       expect(decision.permissionDecision).toBe('deny');
-      expect(decision.permissionDecisionReason).toContain('V-B-08');
+      expect(decision.permissionDecisionReason).toContain('V-B01-001');
       expect(decision.permissionDecisionReason).toContain('could not be read');
       expect(decision.permissionDecisionReason).toContain('literal path');
       expect(decision.permissionDecisionReason).toContain('.agents/tmp/<task>/');
@@ -277,7 +280,7 @@ describe('the guard-outside hook', () => {
 
       expect(result.code).toBe(0);
       expect(decision.permissionDecision).toBe('deny');
-      expect(decision.permissionDecisionReason).toContain('V-B-08');
+      expect(decision.permissionDecisionReason).toContain('V-B01-001');
       expect(decision.permissionDecisionReason).toMatch(/link|cannot be checked/);
       expect(decision.permissionDecisionReason).toContain('Nothing was run');
     },
@@ -311,10 +314,14 @@ describe('the guard-outside hook', () => {
 });
 
 describe('the guard-outside hook with guard.outside set', () => {
-  const configOf = (opts: { outside: string }) =>
-    `export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, guard: { outside: '${opts.outside}', toolOwnedPaths: ['/srv/store/**'] } };\n`;
-  const manifestOf = (opts: { outside: string }) =>
-    guardManifest({ guard: { outside: opts.outside, toolOwnedPaths: ['/srv/store/**'] } });
+  const configOf = (opts: { outside: string }) => {
+    return `export default { agent: { rules: { 'V-W02-001': 'on-user-word' } }, guard: { outside: '${opts.outside}', toolOwnedPaths: ['/srv/store/**'] } };\n`;
+  };
+
+  const manifestOf = (opts: { outside: string }) => {
+    return guardManifest({ guard: { outside: opts.outside, toolOwnedPaths: ['/srv/store/**'] } });
+  };
+
   const denyRoot = createProject({
     files: {
       '.configs/vulcan.config.mts': configOf({ outside: 'deny' }),
@@ -334,7 +341,7 @@ describe('the guard-outside hook with guard.outside set', () => {
     },
   });
 
-  test('deny refuses a write outside the project, naming V-B-08, the path and the place to use', async () => {
+  test('deny refuses a write outside the project, naming V-B01-001, the path and the place to use', async () => {
     const result = await runHook({
       hook: 'guard-outside',
       root: denyRoot,
@@ -344,7 +351,7 @@ describe('the guard-outside hook with guard.outside set', () => {
 
     expect(result.code).toBe(0);
     expect(decision.permissionDecision).toBe('deny');
-    expect(decision.permissionDecisionReason).toContain('V-B-08');
+    expect(decision.permissionDecisionReason).toContain('V-B01-001');
     expect(decision.permissionDecisionReason).toContain('/var/tmp/vulcan-outside-test');
     expect(decision.permissionDecisionReason).toContain('.agents/tmp/');
     expect(decision.permissionDecisionReason).toContain('guard.toolOwnedPaths');
@@ -378,14 +385,15 @@ describe('the guard-outside hook with guard.outside set', () => {
     expect(inside).toEqual({ code: 0, stdout: '' });
   });
 
-  const fileTool = (opts: { tool: string; path: string; cwd: string }): string =>
-    JSON.stringify(
+  const fileTool = (opts: { tool: string; path: string; cwd: string }): string => {
+    return JSON.stringify(
       Object.fromEntries([
         ['tool_name', opts.tool],
         ['tool_input', Object.fromEntries([['file_path', opts.path]])],
         ['cwd', opts.cwd],
       ]),
     );
+  };
 
   test.each(['Write', 'Edit', 'MultiEdit', 'NotebookEdit'])(
     'deny refuses a %s outside the project, and one inside passes',
@@ -429,7 +437,7 @@ describe('the guard-outside hook with guard.outside set', () => {
     const typoRoot = createProject({
       files: {
         '.configs/vulcan.config.mts':
-          "export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, guard: { outside: 'deny', notAKey: true } };\n",
+          "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } }, guard: { outside: 'deny', notAKey: true } };\n",
         [GUARD_MANIFEST_FILE]: guardManifest({ guard: { outside: 'deny' } }),
       },
     });
@@ -468,7 +476,7 @@ describe('the subagent-start hook', () => {
 
     expect(result.code).toBe(0);
     expect(output.hookEventName).toBe('SubagentStart');
-    expect(output.additionalContext).toContain('V-B-08');
+    expect(output.additionalContext).toContain('V-B01-001');
     expect(output.additionalContext).toContain('No git writes');
     expect(output.additionalContext.length).toBeLessThanOrEqual(1600);
     expect(output.additionalContext).not.toContain('The rules sessions drop most');

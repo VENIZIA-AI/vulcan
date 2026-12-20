@@ -1,5 +1,7 @@
 const LINE_FEED = 0x0a;
+
 const SHOW_CURSOR = '\u001b[?25h';
+
 const REFUSAL = [
   'vulcan: this menu reads key presses, not lines, and got a line of piped input (LF).',
   'Pass the flags instead (for example --agents claude,omp; see --help of the command), or set TERM=dumb to keep the plain line questions.',

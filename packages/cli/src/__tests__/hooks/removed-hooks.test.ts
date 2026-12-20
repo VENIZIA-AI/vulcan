@@ -1,10 +1,11 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
+
 const OLD_OPEN_ENTRY = readFileSync(
   join(import.meta.dir, '..', 'fixtures', 'old-open-hook-entry.txt'),
   'utf8',
@@ -39,7 +40,7 @@ describe('an entry an older vulcan project sync wrote for a removed fail-open ho
   for (const hook of REMOVED_OPEN) {
     test(`${hook}: with its file gone, the old entry still passes the call`, () => {
       const root = projectWithThisPackage();
-      const result = SpawnUtility.spawnSyncBounded({
+      const result = Spawn.syncBounded({
         cmd: ['/bin/sh', '-c', OLD_OPEN_ENTRY.split('@@HOOK@@').join(hook)],
         cwd: root,
         env: { ...process.env, CLAUDE_PROJECT_DIR: root },

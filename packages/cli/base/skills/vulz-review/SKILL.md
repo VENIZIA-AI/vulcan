@@ -1,6 +1,6 @@
 ---
 name: vulz-review
-description: "Reviews a change on separate axes (does it do what it claims, does it follow the standards, is it safe) and triages every finding against the code. Read-only: it reports, it does not fix. Use when asked to review a branch, pull request or diff, or to judge which reviewer comments are valid. Skip for applying review feedback, summarising a diff and opening a pull request."
+description: 'Reviews a change on separate axes (does it do what it claims, does it follow the standards, is it safe) and triages every finding against the code. Read-only: it reports, it does not fix. Use when asked to review a branch, pull request or diff, or to judge which reviewer comments are valid. Skip for applying review feedback, summarising a diff and opening a pull request.'
 user-invocable: true
 allowed-tools: Read, Grep, Glob, Bash, Agent
 ---
@@ -15,7 +15,7 @@ is read-only: it reports, it does not fix. Nothing is committed.
 
 ## Checklist
 
-Simple first (V-C-11): reject code that reuses nothing that exists, or adds complexity with no measured gain.
+Simple first (V-C06-002): reject code that reuses nothing that exists, or adds complexity with no measured gain.
 
 ```
 - [ ] 1. Fixed point pinned   - the diff command, and the diff is not empty
@@ -36,10 +36,10 @@ the pull request description for the goal and the claims; without them the Spec 
 
 The lanes are those of the `vulz-plan` skill.
 
-| Lane | Independence | Axes |
-|---|---|---|
-| S | Read the diff yourself | Standards, lightly |
-| M | Self-review; a fresh reviewer is optional | Spec, Standards |
+| Lane                                                                | Independence                                                                                     | Axes                                                      |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| S                                                                   | Read the diff yourself                                                                           | Standards, lightly                                        |
+| M                                                                   | Self-review; a fresh reviewer is optional                                                        | Spec, Standards                                           |
 | L, or auth, security, publishing, deleting, or the rules themselves | A fresh, non-forked reviewer per axis. Skipping it needs one logged line naming the skip and why | Spec, Standards, and Security for a security-class change |
 
 An agent with no subagent tool cannot start a fresh reviewer: review each axis yourself, one pass per axis,
@@ -51,14 +51,14 @@ axis hide the failing one.
 - **Spec**: does the diff do what the claims say, nothing more, nothing missing? Look for a claim that is
   missing or only partly done, scope creep, and work that is implemented but wrong. Quote the claim.
 - **Standards**: a pass over the rules, then common smells as judgement calls. Read the files the diff
-  touches, then the base rules (`rules.md`, the P, C and B sections) and the project's own rules once, and
-  judge the whole diff against them. Every rule finding names its rule id (`V-P-08`); a finding with no id is
+  touches, then sweep the rules once: `rules list --group process,build,code` and `rules get` of the IDs
+  (skill `vulz-rules`; a search by words cannot replace the sweep), and judge the whole diff against them. Every rule finding names its rule id (`V-P00-003`); a finding with no id is
   a judgement call and says so. Skip what a linter or formatter already enforces. The project's own standard
   wins over a general smell. On a code change (a docs-only or release change needs none) the pass writes the
   **rules checked**, the section of the pull request: one line per rule that changed something, its id and
   what changed; a rule checked that changed nothing by its id only; and one line "Kept out to stay small":
-  what was not added or was removed to keep the change small (`V-C-11`), or "nothing". The commonest misses
-  are `V-P-08` (what already exists) and `V-C-18` (derived types).
+  what was not added or was removed to keep the change small (`V-C06-002`), or "nothing". The commonest misses
+  are `V-P00-003` (what already exists) and `V-C09-003` (derived types).
 - **Security** (lane L or a security-class change): injection, secrets in output or logs, authority and
   permission changes, supply chain.
 

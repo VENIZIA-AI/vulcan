@@ -5,9 +5,9 @@ import { AgentConstants } from '../../agents/common/constants.ts';
 import { LocalChoice } from '../../agents/index.ts';
 import { MACHINE_KEYS } from '../../agents/local.ts';
 import { LocalSettings } from '../../common/local-settings.ts';
-import { OwnerProfile } from '../../owner/index.ts';
-import { OwnerChecks } from '../../doctor/owner-checks.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
+import { OwnerChecks } from '../../doctor/owner-checks.ts';
+import { OwnerProfile } from '../../owner/index.ts';
 import { LocalPlan } from '../../sync/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -15,7 +15,9 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const LEGACY = AgentConstants.LEGACY_LOCAL_FILE;
+
 const PROFILE = AgentConstants.LOCAL_FILE;
+
 const OLD = {
   $generated: 'by vulcan project sync',
   schemaVersion: 1,
@@ -23,13 +25,16 @@ const OLD = {
   board: { agents: { bun: 'flame' }, serve: { autoStart: true } },
   local: { tmp: 't' },
 };
+
 const PROJECT = {
   '.configs/vulcan.config.mts': "export default { project: { name: 'acme' } };\n",
   'package.json': '{ "name": "@x/acme-workspace" }',
   '.gitignore': 'node_modules\n',
 };
-const withOld = (extra: Record<string, string> = {}): string =>
-  createProject({ files: { ...PROJECT, [LEGACY]: JSON.stringify(OLD), ...extra } });
+
+const withOld = (extra: Record<string, string> = {}): string => {
+  return createProject({ files: { ...PROJECT, [LEGACY]: JSON.stringify(OLD), ...extra } });
+};
 
 const git = (root: string): void => {
   Bun.spawnSync(['git', 'init', '-q'], { cwd: root });
@@ -247,11 +252,15 @@ describe('sync moves the keys of the old file into the profile', () => {
     git(root);
     mkdirSync(join(root, '.agents', 'local'), { recursive: true });
     expect(
-      LocalPlan.planWorkspace({ root }).some((action) => action.path.endsWith('vulcan.local.json')),
+      LocalPlan.planWorkspace({ root }).some((action) => {
+        return action.path.endsWith('vulcan.local.json');
+      }),
     ).toBe(true);
     runCli({ args: ['project', 'sync'], cwd: root });
     expect(
-      LocalPlan.planWorkspace({ root }).some((action) => action.path.endsWith('vulcan.local.json')),
+      LocalPlan.planWorkspace({ root }).some((action) => {
+        return action.path.endsWith('vulcan.local.json');
+      }),
     ).toBe(false);
   });
 });
@@ -377,8 +386,10 @@ describe('sync moves the old machine keys of the profile to the groups, once', (
     board: { agents: { bun: 'flame' }, serve: { autoStart: true } },
     local: { tmp: 't' },
   };
-  const withProfile = (profile: unknown): string =>
-    createProject({ files: { ...PROJECT, [PROFILE]: JSON.stringify(profile) } });
+
+  const withProfile = (profile: unknown): string => {
+    return createProject({ files: { ...PROJECT, [PROFILE]: JSON.stringify(profile) } });
+  };
 
   test('every old key lands at its new path, the owner keys stay, and nothing reads the old shape afterwards', () => {
     const root = withProfile(OLD_PROFILE);
@@ -502,7 +513,9 @@ describe('sync moves the old machine keys of the profile to the groups, once', (
       root,
       config: VulcanConfigSchema.parse({}),
       configFile: '.configs/vulcan.config.mts',
-    }).map((violation) => violation.message);
+    }).map((violation) => {
+      return violation.message;
+    });
 
     expect(messages.join('\n')).toContain('run vulcan project sync to move it');
     expect(messages.join('\n')).not.toContain('profile reset');

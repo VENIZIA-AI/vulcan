@@ -1,5 +1,6 @@
 /** The most words a sentence has before the page warns: a long sentence holds more than one idea. */
 const MAX_WORDS = 30;
+
 /** Fields that are not prose: code, links, colours and the owner's own labels. */
 const NOT_PROSE = new Set([
   'lines',
@@ -21,7 +22,9 @@ const proseOf = (opts: { value: unknown; found: string[] }): void => {
       proseOf({ value: item, found });
     }
   } else if (typeof value === 'object' && value !== null) {
-    for (const [key, item] of Object.entries(value)) {
+    const valueEntries = Object.entries(value);
+
+    for (const [key, item] of valueEntries) {
       if (!NOT_PROSE.has(key)) {
         proseOf({ value: item, found });
       }
@@ -39,18 +42,23 @@ export class PlainWriting {
     const prose: unknown = Array.isArray(decisions)
       ? {
           ...Object(opts.spec),
-          decisions: decisions.map((item) => ({ ...Object(item), detail: undefined })),
+          decisions: decisions.map((item) => {
+            return { ...Object(item), detail: undefined };
+          }),
         }
       : opts.spec;
 
     proseOf({ value: prose, found });
 
     return found
-      .flatMap((line) => line.split(/(?<=[.!?;:])\s+/))
-      .filter((sentence) => sentence.trim().split(/\s+/).length > MAX_WORDS)
-      .map(
-        (sentence) =>
-          `a sentence of more than ${MAX_WORDS} words, split it: "${sentence.slice(0, 50)}..."`,
-      );
+      .flatMap((line) => {
+        return line.split(/(?<=[.!?;:])\s+/);
+      })
+      .filter((sentence) => {
+        return sentence.trim().split(/\s+/).length > MAX_WORDS;
+      })
+      .map((sentence) => {
+        return `a sentence of more than ${MAX_WORDS} words, split it: "${sentence.slice(0, 50)}..."`;
+      });
   }
 }

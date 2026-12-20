@@ -1,10 +1,10 @@
+import { RecordValue } from '../common/record.ts';
+import { TransportCursor } from '../config/sections/events/transports.ts';
+import type { TTrackedEntry } from '../config/sections/events/transports.ts';
 import { TransportLevels, TransportLimits, TransportTypes } from './constants.ts';
+import { TransportHosts } from './hosts.ts';
 import { TransportLocalSchemas } from './local.ts';
 import type { TLocalEntry } from './local.ts';
-import { TransportCursor } from '../config/sections/events/transports.ts';
-import { TransportHosts } from './hosts.ts';
-import type { TTrackedEntry } from '../config/sections/events/transports.ts';
-import { RecordValue } from '../common/record.ts';
 import type { ITransportProblem, TTransportType } from './types.ts';
 
 /** One transport as the tracked config and this machine's profile say it together. */
@@ -57,15 +57,17 @@ export class TransportResolver {
     const problems: ITransportProblem[] = [];
     const parents = new Map<string, string>();
     const entries = opts.tracked.map((tracked): IResolvedTransport => {
-      const inactive = (local?: TLocalEntry): IResolvedTransport => ({
-        name: tracked.name,
-        type: tracked.type,
-        isActive: false,
-        tracked,
-        local,
-        destination: '',
-        isAllocator: false,
-      });
+      const inactive = (local?: TLocalEntry): IResolvedTransport => {
+        return {
+          name: tracked.name,
+          type: tracked.type,
+          isActive: false,
+          tracked,
+          local,
+          destination: '',
+          isAllocator: false,
+        };
+      };
 
       if (!tracked.use) {
         return inactive();
@@ -115,9 +117,9 @@ export class TransportResolver {
       }
 
       const host = TransportHosts.of({ entry: tracked });
-      const wrong = TransportResolver.pinnedTo({ local }).find(
-        (pinned) => TransportHosts.bare({ host: pinned }) !== host,
-      );
+      const wrong = TransportResolver.pinnedTo({ local }).find((pinned) => {
+        return TransportHosts.bare({ host: pinned }) !== host;
+      });
 
       // A secret goes only to the host it is pinned to: a tracked change of the address cannot redirect it.
       if (wrong !== undefined) {
@@ -160,9 +162,15 @@ export class TransportResolver {
       };
     });
 
-    const names = new Set(opts.tracked.map((one) => one.name));
+    const names = new Set(
+      opts.tracked.map((one) => {
+        return one.name;
+      }),
+    );
 
-    for (const name of Object.keys(map)) {
+    const mapKeys = Object.keys(map);
+
+    for (const name of mapKeys) {
       if (!names.has(name)) {
         problems.push({
           level: TransportLevels.WARNING,

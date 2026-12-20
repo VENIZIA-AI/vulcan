@@ -1,8 +1,8 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { PackageSwap } from '../../hooks/package-swap.ts';
-import { toolEvent } from '../helpers/hook-event.helper.ts';
 import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
+import { toolEvent } from '../helpers/hook-event.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
@@ -17,8 +17,9 @@ const root = createProject({
   },
 });
 
-const isDenied = (command: string): boolean =>
-  PackageSwap.inspectCommand({ command, cwd: root }).length > 0;
+const isDenied = (command: string): boolean => {
+  return PackageSwap.inspectCommand({ command, cwd: root }).length > 0;
+};
 
 describe('a package manager that takes the guard package from somewhere else is refused', () => {
   test.each([
@@ -144,9 +145,9 @@ describe('a package manager that takes the guard package from somewhere else is 
 });
 
 describe('the hook refuses the attack that was proven', () => {
-  const answerOf = (command: string): string =>
-    quiet({
-      stdout: SpawnUtility.spawnSyncBounded({
+  const answerOf = (command: string): string => {
+    return quiet({
+      stdout: Spawn.syncBounded({
         cmd: CLAUDE_GUARD_COMMAND,
         cwd: root,
         env: { ...process.env, CLAUDE_PROJECT_DIR: root },
@@ -155,13 +156,14 @@ describe('the hook refuses the attack that was proven', () => {
         stderr: 'pipe',
       }).stdout.toString(),
     });
+  };
 
   test('bun add of the package from a folder is denied, with the rule and a way out', () => {
     for (const command of ['bun add @venizia/vulcan@file:./evil', 'bun add ./evil']) {
       const answer = answerOf(command);
 
       expect(answer, command).toContain('"permissionDecision":"deny"');
-      expect(answer, command).toContain('V-S-05');
+      expect(answer, command).toContain('V-S01-001');
       expect(answer, command).toContain('registry');
     }
   });

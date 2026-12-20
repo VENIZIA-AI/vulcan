@@ -1,31 +1,37 @@
+import { VulcanError } from '@venizia/vulcan-okf';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
-import { VulcanError } from '@venizia/vulcan-okf';
-import { CodemodRunner, NPM_NAME_PATTERN } from './codemod-runner';
-import { GitArgument } from './git-argument';
-import { AtlasLimits } from './limits';
-import { SiteUrl } from './site-url';
-import { WireValue } from './wire';
-import { LibraryTypes, PackageTypes, SourcePins } from './constants';
-import type { TAppSide, TLibraryType, TPackageType, TSourcePin } from './types';
+import { CodemodRunner, NPM_NAME_PATTERN } from './codemod-runner.ts';
+import { LibraryTypes, PackageTypes, SourcePins } from './constants.ts';
+import { GitArgument } from './git-argument.ts';
+import { AtlasLimits } from './limits.ts';
+import { SiteURL } from './site-url.ts';
+import type { TAppSide, TLibraryType, TPackageType, TSourcePin } from './types.ts';
+import { WireValue } from './wire.ts';
 
 /** The project's descriptor (Project Contract v1, C1): committed and generated, it holds what atlas reads, and nothing else. */
 export const MANIFEST_FILE = '.agents/atlas.manifest.json';
+
 /**
  * The one manifest file of VULCAN before 0.5.0, committed. A source pinned to an older ref still has only this one, so atlas
  * reads it when the descriptor is missing. Removed after one release.
  */
 export const LEGACY_MANIFEST_FILE = '.agents/vulcan.manifest.json';
+
 /** The manifest `vulcan project sync` writes in every clone, not committed: what atlas reads of its own project when the project publishes nothing and so has no descriptor. */
 export const LOCAL_MANIFEST_FILE = '.agents/local/vulcan.manifest.json';
+
 const MANIFEST_ENV = 'VULCAN_MANIFEST';
+
 const ROOT_ENV = 'VULCAN_PROJECT_ROOT';
+
 /** The manifest versions this atlas reads (V2); outside it, it says which VULCAN to upgrade to. */
 const MANIFEST_SCHEMA_VERSION = 1;
 
 const NPM_NAME_MAX_LENGTH = 214;
 
 const DEFAULT_TAG_PATTERN = '<dir>-v<version>';
+
 const DEFAULT_BUNDLE = '.agents/knowledge';
 
 export interface IAtlasPackage {
@@ -98,12 +104,13 @@ export interface IAtlasProject {
   downloadLimit?: number;
 }
 
-const isNpmName = (opts: { name: string }): boolean =>
-  opts.name.length <= NPM_NAME_MAX_LENGTH && NPM_NAME_PATTERN.test(opts.name);
+const isNpmName = (opts: { name: string }): boolean => {
+  return opts.name.length <= NPM_NAME_MAX_LENGTH && NPM_NAME_PATTERN.test(opts.name);
+};
 
 /** A fetched manifest is data from elsewhere: a name that is not an npm name never reaches a path. */
-const packagesOf = (opts: { value: unknown; label: string }): IAtlasPackage[] =>
-  (Array.isArray(opts.value) ? opts.value : []).flatMap((item) => {
+const packagesOf = (opts: { value: unknown; label: string }): IAtlasPackage[] => {
+  return (Array.isArray(opts.value) ? opts.value : []).flatMap((item) => {
     const entry = WireValue.recordOf({ value: item });
     const dir = WireValue.stringOf({ value: entry.dir });
     const aliases: unknown[] = Array.isArray(entry.aliases) ? entry.aliases : [];
@@ -125,7 +132,9 @@ const packagesOf = (opts: { value: unknown; label: string }): IAtlasPackage[] =>
         dir,
         name,
         path: WireValue.stringOf({ value: entry.path }) ?? `packages/${dir}`,
-        aliases: aliases.filter((alias): alias is string => typeof alias === 'string'),
+        aliases: aliases.filter((alias): alias is string => {
+          return typeof alias === 'string';
+        }),
         retired: entry.retired === true,
         ...(entry.type === PackageTypes.LIB || entry.type === PackageTypes.APP
           ? { type: entry.type }
@@ -136,6 +145,7 @@ const packagesOf = (opts: { value: unknown; label: string }): IAtlasPackage[] =>
       },
     ];
   });
+};
 
 const layoutOf = (opts: { value: unknown }): Pick<IAtlasProject, 'layout'> => {
   const record = WireValue.recordOf({ value: opts.value });
@@ -144,7 +154,9 @@ const layoutOf = (opts: { value: unknown }): Pick<IAtlasProject, 'layout'> => {
       const value = record[key];
       const folder = WireValue.stringOf({ value });
       const folders = Array.isArray(value)
-        ? value.filter((entry): entry is string => typeof entry === 'string')
+        ? value.filter((entry): entry is string => {
+            return typeof entry === 'string';
+          })
         : [];
 
       if (folder !== undefined) {
@@ -169,9 +181,9 @@ const downloadLimitOf = (opts: { value: unknown }): Pick<IAtlasProject, 'downloa
 /** `atlas.index.keys` of the manifest: the strings in it; nothing is added when there are none. */
 const indexKeysOf = (opts: { value: unknown }): Pick<IAtlasProject, 'indexKeys'> => {
   const index = WireValue.recordOf({ value: WireValue.recordOf({ value: opts.value }).index });
-  const keys = (Array.isArray(index.keys) ? index.keys : []).filter(
-    (key): key is string => typeof key === 'string' && key.length > 0,
-  );
+  const keys = (Array.isArray(index.keys) ? index.keys : []).filter((key): key is string => {
+    return typeof key === 'string' && key.length > 0;
+  });
 
   return keys.length === 0 ? {} : { indexKeys: keys };
 };
@@ -205,21 +217,25 @@ const presetsOf = (opts: { value: unknown }): Pick<IAtlasProject, 'presets'> => 
 /** `release.legacyTagPatterns` as strings; nothing when the manifest has none (an older one). */
 const legacyTagPatternsOf = (opts: { value: unknown }): { legacyTagPatterns?: string[] } => {
   const patterns = (Array.isArray(opts.value) ? opts.value : []).filter(
-    (entry): entry is string => typeof entry === 'string',
+    (entry): entry is string => {
+      return typeof entry === 'string';
+    },
   );
 
   return patterns.length === 0 ? {} : { legacyTagPatterns: patterns };
 };
 
 /** `root` when given (`--root`), else the one `vulcan atlas` or `vulcan okf` named, else the working directory. */
-const projectRoot = (opts: { root?: string }): string =>
-  resolve(opts.root ?? process.env[ROOT_ENV] ?? process.cwd());
+const projectRoot = (opts: { root?: string }): string => {
+  return resolve(opts.root ?? process.env[ROOT_ENV] ?? process.cwd());
+};
 
 /** The manifest `vulcan atlas` or `vulcan okf` handed over - only for the root it named. */
-const handedManifest = (opts: { root: string }): string | undefined =>
-  resolve(process.env[ROOT_ENV] ?? process.cwd()) === opts.root
+const handedManifest = (opts: { root: string }): string | undefined => {
+  return resolve(process.env[ROOT_ENV] ?? process.cwd()) === opts.root
     ? process.env[MANIFEST_ENV]
     : undefined;
+};
 
 export class ProjectConfig {
   /** Whether `name` is an npm package name - what a symbols cache file and a registry URL are built from. */
@@ -249,18 +265,18 @@ export class ProjectConfig {
       });
     }
 
-    const rawSiteUrl = WireValue.stringOf({ value: knowledge.siteUrl });
+    const rawSiteURL = WireValue.stringOf({ value: knowledge.siteUrl });
     // a fetched manifest is data from elsewhere: only a plain web address becomes a link, normalized here once
-    const parsedSiteUrl =
-      rawSiteUrl === undefined ? undefined : SiteUrl.parse({ value: rawSiteUrl });
+    const parsedSiteURL =
+      rawSiteURL === undefined ? undefined : SiteURL.parse({ value: rawSiteURL });
 
-    if (parsedSiteUrl !== undefined && 'problem' in parsedSiteUrl) {
+    if (parsedSiteURL !== undefined && 'problem' in parsedSiteURL) {
       throw VulcanError.of({
-        message: `atlas: ${opts.source ?? `project '${projectName}'`} - knowledge.siteUrl ${parsedSiteUrl.problem}`,
+        message: `atlas: ${opts.source ?? `project '${projectName}'`} - knowledge.siteUrl ${parsedSiteURL.problem}`,
       });
     }
 
-    const siteUrl = parsedSiteUrl?.href;
+    const siteUrl = parsedSiteURL?.href;
 
     const codemodCommand = CodemodRunner.wordsOf({
       value: knowledge.codemodCommand,
@@ -285,7 +301,9 @@ export class ProjectConfig {
       tagPattern: WireValue.stringOf({ value: release.tagPattern }) ?? DEFAULT_TAG_PATTERN,
       ...legacyTagPatternsOf({ value: release.legacyTagPatterns }),
       ignoreTags: (Array.isArray(release.ignoreTags) ? release.ignoreTags : []).filter(
-        (glob): glob is string => typeof glob === 'string',
+        (glob): glob is string => {
+          return typeof glob === 'string';
+        },
       ),
       typescriptFrom: opts.root,
       ...indexKeysOf({ value: manifest.atlas }),
@@ -339,8 +357,12 @@ export class ProjectConfig {
   /** The descriptor of a folder, else the manifest of an older release; `undefined` when it has neither. */
   static manifestFileOf(opts: { dir: string }): string | undefined {
     return [MANIFEST_FILE, LEGACY_MANIFEST_FILE]
-      .map((file) => join(opts.dir, file))
-      .find((file) => existsSync(file));
+      .map((file) => {
+        return join(opts.dir, file);
+      })
+      .find((file) => {
+        return existsSync(file);
+      });
   }
 
   /** Whether `root` is a project: `vulcan atlas` or `vulcan okf` handed its manifest over, or it carries one. */
@@ -378,7 +400,13 @@ export class ProjectConfig {
 
   /** The packages surface and symbols walk: the live ones, in release order. */
   static livePackageDirs(opts: { project: IAtlasProject }): string[] {
-    const live = opts.project.packages.filter((entry) => !entry.retired).map((entry) => entry.dir);
+    const live = opts.project.packages
+      .filter((entry) => {
+        return !entry.retired;
+      })
+      .map((entry) => {
+        return entry.dir;
+      });
 
     if (live.length === 0) {
       throw VulcanError.of({
@@ -393,7 +421,9 @@ export class ProjectConfig {
   /** Where a package lives, from the root: the manifest's `path` (an application keeps them outside packages/). */
   static packagePathOf(opts: { project?: IAtlasProject; dir: string }): string {
     return (
-      opts.project?.packages.find((entry) => entry.dir === opts.dir)?.path ?? `packages/${opts.dir}`
+      opts.project?.packages.find((entry) => {
+        return entry.dir === opts.dir;
+      })?.path ?? `packages/${opts.dir}`
     );
   }
 }

@@ -11,7 +11,9 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const BACKEND = join(import.meta.dir, '..', 'fixtures', 'preset-backend');
+
 const ENV = { VULCAN_NO_INSTALL: '1' };
+
 const FLAGS = [
   '--preset',
   `file:${BACKEND}`,
@@ -38,7 +40,7 @@ describe('vulcan project init --preset', () => {
       '.gitignore',
       'AGENTS.md',
       'Makefile',
-      '.agents/rules.md',
+      '.agents/rules/README.md',
       '.configs/vulcan.config.mts',
       '.configs/vulcan/project.mts',
       '.agents/knowledge/index.md',
@@ -88,7 +90,9 @@ describe('vulcan project init --preset', () => {
   test('a preset with urls prints one open line per path on the dev port', () => {
     const parent = createProject({ files: {} });
     const preset = copyWithUrls({ fixture: BACKEND, urls: ['/api/hello', '/api/doc/explorer'] });
-    const flags = FLAGS.map((flag) => (flag === `file:${BACKEND}` ? `file:${preset}` : flag));
+    const flags = FLAGS.map((flag) => {
+      return flag === `file:${BACKEND}` ? `file:${preset}` : flag;
+    });
     const result = runCli({ args: ['project', 'init', ...flags], cwd: parent, env: ENV });
 
     expect(result.code).toBe(0);
@@ -101,7 +105,9 @@ describe('vulcan project init --preset', () => {
   test('the urls are recorded in the app manifest for add to print later', () => {
     const parent = createProject({ files: {} });
     const preset = copyWithUrls({ fixture: BACKEND, urls: ['/api/hello'] });
-    const flags = FLAGS.map((flag) => (flag === `file:${BACKEND}` ? `file:${preset}` : flag));
+    const flags = FLAGS.map((flag) => {
+      return flag === `file:${BACKEND}` ? `file:${preset}` : flag;
+    });
 
     runCli({ args: ['project', 'init', ...flags], cwd: parent, env: ENV });
 
@@ -128,7 +134,9 @@ describe('vulcan project init --preset', () => {
     const parent = createProject({ files: {} });
     const imports = { '#src/*.json': './src/*.json', '#src/*': './src/{{app}}/*.js' };
     const preset = copyWithFields({ fixture: BACKEND, fields: { imports } });
-    const flags = FLAGS.map((flag) => (flag === `file:${BACKEND}` ? `file:${preset}` : flag));
+    const flags = FLAGS.map((flag) => {
+      return flag === `file:${BACKEND}` ? `file:${preset}` : flag;
+    });
 
     runCli({ args: ['project', 'init', ...flags], cwd: parent, env: ENV });
 
@@ -157,7 +165,9 @@ describe('vulcan project init --preset', () => {
       fixture: BACKEND,
       fields: { imports: { 'src/*': './src/*.js' } },
     });
-    const flags = FLAGS.map((flag) => (flag === `file:${BACKEND}` ? `file:${preset}` : flag));
+    const flags = FLAGS.map((flag) => {
+      return flag === `file:${BACKEND}` ? `file:${preset}` : flag;
+    });
     const result = runCli({ args: ['project', 'init', ...flags], cwd: parent, env: ENV });
 
     expect(result.code).toBe(1);
@@ -229,7 +239,9 @@ describe('vulcan project init --preset', () => {
       args: [
         'project',
         'init',
-        ...FLAGS.map((flag) => (flag === `file:${BACKEND}` ? `file:${withLib}` : flag)),
+        ...FLAGS.map((flag) => {
+          return flag === `file:${BACKEND}` ? `file:${withLib}` : flag;
+        }),
       ],
       cwd: parent,
       env: ENV,
@@ -275,17 +287,34 @@ describe('vulcan project init --preset', () => {
     expect(dockerfile).toBe('COPY be/api3/package.json ./be/api3/package.json\n');
   });
 
-  test('a root bunfig.toml is written with telemetry off, the [fmt] section and no release-age gate', () => {
+  test('no bunfig.toml is written, and the format settings are in .configs/formatters/fmt.toml', () => {
     const parent = createProject({ files: {} });
 
     runCli({ args: ['project', 'init', ...FLAGS], cwd: parent, env: ENV });
 
-    const text = readFileSync(join(parent, 'my-product', 'bunfig.toml'), 'utf8');
+    expect(existsSync(join(parent, 'my-product', 'bunfig.toml'))).toBe(false);
+    expect(
+      readFileSync(join(parent, 'my-product', '.configs/formatters/fmt.toml'), 'utf8').split('\n'),
+    ).toContain('[fmt]');
+    expect(readFileSync(join(parent, 'my-product', 'Makefile'), 'utf8')).toContain(
+      '\nexport DO_NOT_TRACK := 1\n',
+    );
+  });
 
-    expect(text.split('\n')).toContain('telemetry = false');
-    expect(text.split('\n')).toContain('[fmt]');
-    expect(text).toContain('every folder below it');
-    expect(text).not.toContain('minimumReleaseAge');
+  test('a bare bun fmt at the root uses the settings of fmt.toml through the fmt script', () => {
+    const parent = createProject({ files: {} });
+
+    runCli({ args: ['project', 'init', ...FLAGS], cwd: parent, env: ENV });
+
+    const root = join(parent, 'my-product');
+    const probe = join(root, 'probe.ts');
+
+    writeFileSync(probe, 'const a = "x";\n');
+
+    const result = Bun.spawnSync([process.execPath, 'fmt'], { cwd: root });
+
+    expect(result.exitCode ?? -1, result.stderr.toString()).toBe(0);
+    expect(readFileSync(probe, 'utf8')).toBe("const a = 'x';\n");
   });
 
   test('what init and sync write passes bun fmt --check over every formatted type', () => {
@@ -326,13 +355,27 @@ describe('vulcan project init --preset', () => {
       expect(lines, line).toContain(line);
     }
 
-    expect(lines.filter((line) => line === '.claude')).toHaveLength(1);
+    expect(
+      lines.filter((line) => {
+        return line === '.claude';
+      }),
+    ).toHaveLength(1);
 
     // Secrets never reach the build context; the example file does, and its negation comes last.
-    const secrets = ['**/.env', '**/.env.*', '!**/.env.example'].map((line) => lines.indexOf(line));
+    const secrets = ['**/.env', '**/.env.*', '!**/.env.example'].map((line) => {
+      return lines.indexOf(line);
+    });
 
-    expect(secrets.every((index) => index > 0)).toBe(true);
-    expect(secrets).toEqual([...secrets].sort((a, b) => a - b));
+    expect(
+      secrets.every((index) => {
+        return index > 0;
+      }),
+    ).toBe(true);
+    expect(secrets).toEqual(
+      [...secrets].sort((a, b) => {
+        return a - b;
+      }),
+    );
     expect(lines[secrets[0] - 1]).toMatch(/^# .*secret/i);
 
     // The image is built from these: the lockfile, every manifest and the sources stay in the context.
@@ -671,10 +714,20 @@ describe('the ignore files of a new project', () => {
     expect(ProjectLayout.SECRET_PATTERNS).toEqual(['**/.env', '**/.env.*', '!**/.env.example']);
 
     for (const lines of [gitignore, dockerignore]) {
-      const at = ProjectLayout.SECRET_PATTERNS.map((pattern) => lines.indexOf(pattern));
+      const at = ProjectLayout.SECRET_PATTERNS.map((pattern) => {
+        return lines.indexOf(pattern);
+      });
 
-      expect(at.every((index) => index >= 0)).toBe(true);
-      expect(at).toEqual([...at].sort((a, b) => a - b));
+      expect(
+        at.every((index) => {
+          return index >= 0;
+        }),
+      ).toBe(true);
+      expect(at).toEqual(
+        [...at].sort((a, b) => {
+          return a - b;
+        }),
+      );
     }
   });
 
@@ -687,9 +740,12 @@ describe('the ignore files of a new project', () => {
 
     Bun.spawnSync(['git', 'init', '-q'], { cwd: project });
 
-    const ignored = (name: string): boolean =>
-      Bun.spawnSync(['git', 'check-ignore', '-q', '--no-index', name], { cwd: project })
-        .exitCode === 0;
+    const ignored = (name: string): boolean => {
+      return (
+        Bun.spawnSync(['git', 'check-ignore', '-q', '--no-index', name], { cwd: project })
+          .exitCode === 0
+      );
+    };
 
     expect(ignored('.env')).toBe(true);
     expect(ignored('.env.local')).toBe(true);

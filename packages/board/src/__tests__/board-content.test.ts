@@ -1,15 +1,18 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { FlowFold } from '../../../cli/src/events/fold/fold.ts';
-import type { IBoardData } from '../../../cli/src/board/common/index.ts';
-import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
 import { line } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
+import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
+import type { IBoardData } from '../../../cli/src/board/common/index.ts';
+import { FlowFold } from '../../../cli/src/events/fold/fold.ts';
 import { BoardTestPage } from './board-page.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
 
-afterAll(() => BrowserPage.close());
+afterAll(() => {
+  return BrowserPage.close();
+});
 
 const BASE = Date.now() - 120 * 60_000;
+
 const ME = 'pnt-vulcan-1';
 
 /** F-1 is named and has plumbing around it, F-2 has no name, F-3 waits on a person, and one flow is plumbing only. */
@@ -226,7 +229,9 @@ describe.skipIf(!hasBrowser)(
       return result;
     };
 
-    const rowsOf = (result: IResult): IRow[] => Object.values(result.tabs).flat();
+    const rowsOf = (result: IResult): IRow[] => {
+      return Object.values(result.tabs).flat();
+    };
 
     for (const dark of [false, true]) {
       test(`${dark ? 'dark' : 'light'}: plumbing never shows, not as a row, a need or a line, even with all events shown`, async () => {
@@ -237,14 +242,22 @@ describe.skipIf(!hasBrowser)(
         // The three real flows; the plumbing-only lines of worker-9 make no row.
         expect(
           rowsOf(result)
-            .map((row) => row.id)
+            .map((row) => {
+              return row.id;
+            })
             .sort(),
         ).toEqual(['F-1', 'F-2', 'F-3']);
-        expect(rowsOf(result).find((row) => row.id === 'F-2')?.text).not.toContain(
-          'permission_prompt',
-        );
+        expect(
+          rowsOf(result).find((row) => {
+            return row.id === 'F-2';
+          })?.text,
+        ).not.toContain('permission_prompt');
         // A prompt of the agent's tool is no ask of a person.
-        expect(result.needs.map((need) => need.flow)).toEqual(['F-3']);
+        expect(
+          result.needs.map((need) => {
+            return need.flow;
+          }),
+        ).toEqual(['F-3']);
         expect(JSON.stringify(result.needs)).not.toMatch(/permission_prompt|idle_prompt/);
         expect(result.closed.expanded).toBe('false');
         expect(result.closed.text).not.toContain('turn ended');
@@ -264,8 +277,12 @@ describe.skipIf(!hasBrowser)(
 
       test(`${dark ? 'dark' : 'light'}: a flow shows its title and why; one without a title shows its first words and no marker; a person's ask still counts`, async () => {
         const result = await run({ dark });
-        const row = (id: string): IRow | undefined =>
-          rowsOf(result).find((entry) => entry.id === id);
+
+        const row = (id: string): IRow | undefined => {
+          return rowsOf(result).find((entry) => {
+            return entry.id === id;
+          });
+        };
 
         expect(result.missing).toEqual([]);
         expect(row('F-1')).toMatchObject({ title: 'Bảng việc cho anh' });
@@ -281,8 +298,16 @@ describe.skipIf(!hasBrowser)(
         expect(result.open.text).toContain('status label');
         // Only the human ask makes a flow wait on the owner.
         expect(row('F-3')?.mark).toBe('◐');
-        expect(result.needs.find((need) => need.flow === 'F-3')).toMatchObject({ ask: true });
-        expect(result.needs.find((need) => need.flow === 'F-3')?.text).toContain('Which way?');
+        expect(
+          result.needs.find((need) => {
+            return need.flow === 'F-3';
+          }),
+        ).toMatchObject({ ask: true });
+        expect(
+          result.needs.find((need) => {
+            return need.flow === 'F-3';
+          })?.text,
+        ).toContain('Which way?');
         expect(row('F-1')?.mark).toBe('');
         expect(row('F-1')?.text).not.toContain('idle_prompt');
       });

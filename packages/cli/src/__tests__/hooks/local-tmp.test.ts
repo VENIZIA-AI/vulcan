@@ -1,3 +1,4 @@
+import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import {
   existsSync,
@@ -8,26 +9,32 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { PresetScratch } from '../../create/scratch.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
+import { PresetScratch } from '../../create/scratch.ts';
 import { LocalChecks } from '../../doctor/local-checks.ts';
 import { HookConstants, ProjectTmp } from '../../hooks/index.ts';
 import { CleanScopes, LocalScan } from '../../local/index.ts';
-import { CLAUDE_GUARD_COMMAND } from '../helpers/claude-guard.helper.ts';
 import { ProjectManifest } from '../../manifest/index.ts';
+import { CLAUDE_GUARD_COMMAND } from '../helpers/claude-guard.helper.ts';
+import { GUARD_MANIFEST_FILE } from '../helpers/guard-manifest.helper.ts';
 import { isolateOwnerReplySwitch } from '../helpers/owner-reply-env.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
-import { GUARD_MANIFEST_FILE } from '../helpers/guard-manifest.helper.ts';
-import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
+
 isolateOwnerReplySwitch();
 
 const MANIFEST = '.agents/local/vulcan.manifest.json';
-const manifestWith = (tmp: unknown): string => JSON.stringify({ schemaVersion: 1, local: { tmp } });
-const projectWith = (tmp: unknown): string =>
-  createProject({ files: { [MANIFEST]: manifestWith(tmp), '.agents/rules.md': '' } });
+
+const manifestWith = (tmp: unknown): string => {
+  return JSON.stringify({ schemaVersion: 1, local: { tmp } });
+};
+
+const projectWith = (tmp: unknown): string => {
+  return createProject({ files: { [MANIFEST]: manifestWith(tmp), '.agents/rules.md': '' } });
+};
+
 const CONFIG = "export default { project: { name: 'acme' }, common: { local: { tmp: 't' } } };\n";
 
 describe('local.tmp in the config', () => {
@@ -56,8 +63,10 @@ describe('local.tmp in the config', () => {
 
 describe('local.tmp in the manifest', () => {
   const root = createProject({ files: { 'package.json': '{ "name": "@x/acme-workspace" }' } });
-  const render = (config: object): Record<string, unknown> =>
-    JSON.parse(ProjectManifest.render({ root, config: VulcanConfigSchema.parse(config) }));
+
+  const render = (config: object): Record<string, unknown> => {
+    return JSON.parse(ProjectManifest.render({ root, config: VulcanConfigSchema.parse(config) }));
+  };
 
   test('carries the folder, next to autoClean', () => {
     expect(render({ local: { tmp: 't' } }).local).toEqual({ tmp: 't' });
@@ -139,7 +148,9 @@ describe('the five readers follow the key', () => {
       utimesSync(join(root, folder), old, old);
     }
 
-    const found = LocalScan.scan({ root, only: [CleanScopes.TMP] }).map((entry) => entry.path);
+    const found = LocalScan.scan({ root, only: [CleanScopes.TMP] }).map((entry) => {
+      return entry.path;
+    });
 
     expect(found).toContain(join(root, 't/old'));
     expect(found).not.toContain(join(root, '.agents/tmp/ignored'));
@@ -147,7 +158,12 @@ describe('the five readers follow the key', () => {
 
   test('the scratch of vulcan package add is made in it', async () => {
     const root = projectWith('t');
-    const seen = await PresetScratch.withScratch({ root, run: async (scratch) => scratch });
+    const seen = await PresetScratch.withScratch({
+      root,
+      run: async (scratch) => {
+        return scratch;
+      },
+    });
 
     expect(seen.startsWith(join(root, 't'))).toBe(true);
   });
@@ -178,11 +194,13 @@ describe('vulcan project sync with local.tmp', () => {
 });
 
 describe('vulcan project doctor: local.tmp that cannot hold a browser socket', () => {
-  const contextOf = (opts: { root: string; tmp: string }) => ({
-    root: opts.root,
-    config: VulcanConfigSchema.parse({ local: { tmp: opts.tmp } }),
-    configFile: '.configs/vulcan.config.mts',
-  });
+  const contextOf = (opts: { root: string; tmp: string }) => {
+    return {
+      root: opts.root,
+      config: VulcanConfigSchema.parse({ local: { tmp: opts.tmp } }),
+      configFile: '.configs/vulcan.config.mts',
+    };
+  };
 
   test('a deep checkout fails with the length, even with a short folder', () => {
     const found = LocalChecks.checkTmpFolder(contextOf({ root: `/${'a'.repeat(80)}`, tmp: 't' }));
@@ -279,11 +297,13 @@ describe('the review of local.tmp', () => {
     expect(GUARD_MANIFEST_FILE).toBe(MANIFEST);
   });
 
-  const contextOf = (opts: { tmp: string; layout?: Record<string, string> }) => ({
-    root: '/work/acme',
-    config: VulcanConfigSchema.parse({ local: { tmp: opts.tmp }, layout: opts.layout }),
-    configFile: '.configs/vulcan.config.mts',
-  });
+  const contextOf = (opts: { tmp: string; layout?: Record<string, string> }) => {
+    return {
+      root: '/work/acme',
+      config: VulcanConfigSchema.parse({ local: { tmp: opts.tmp }, layout: opts.layout }),
+      configFile: '.configs/vulcan.config.mts',
+    };
+  };
 
   test('doctor fails a folder that is, or holds, a layout folder', () => {
     const found = LocalChecks.checkTmpFolder(
@@ -306,7 +326,11 @@ describe('the review of local.tmp', () => {
       configFile: '.configs/vulcan.config.mts',
     });
 
-    expect(found.some((entry) => entry.message.includes('git tracks files in it'))).toBe(true);
+    expect(
+      found.some((entry) => {
+        return entry.message.includes('git tracks files in it');
+      }),
+    ).toBe(true);
   });
 
   test('the browser warning is for a project without the key; with the key only checkTmpFolder speaks', () => {

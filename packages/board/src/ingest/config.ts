@@ -1,9 +1,14 @@
+import { getError } from '@venizia/ignis-helpers/core';
+import {
+  DurationMultipliers,
+  DurationUnits,
+  SizeMultipliers,
+  SizeUnits,
+} from '@venizia/vulcan-okf';
+import { EventConstants, JSONValue, RecordValue } from '@venizia/vulcan/board';
 import { lstatSync, readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { dirname, resolve } from 'node:path';
-import { getError } from '@venizia/ignis-helpers/core';
-import { RecordValue } from '@venizia/vulcan/board';
-import { Fallback } from '@venizia/vulcan/board/shared';
 import { IngestConstants } from './constants.ts';
 import type { IIngestConfig, IIngestTcpConfig, IIngestUdpConfig } from './types.ts';
 
@@ -14,7 +19,7 @@ import type { IIngestConfig, IIngestTcpConfig, IIngestUdpConfig } from './types.
 export class IngestConfig {
   static read(opts: { file: string }): IIngestConfig {
     const text = IngestConfig.textOf(opts);
-    const root: unknown = Fallback.of({ read: () => JSON.parse(text), orElse: undefined });
+    const root = JSONValue.parse({ text });
 
     if (!RecordValue.isRecord(root)) {
       throw getError({ message: `${opts.file} is not a JSON object` });
@@ -23,7 +28,8 @@ export class IngestConfig {
     const top = IngestConfig.section({
       value: root,
       name: '',
-      keys: ['data', 'http', 'tcp', 'udp', 'retention', 'quotaBytes'],
+      keys: ['data', 'http', 'tcp', 'udp', 'retention', 'quota'],
+      renamed: { quotaBytes: '"quota": { "value": <size>, "unit": "megabyte" }' },
     });
     const http = IngestConfig.section({ value: top.http, name: 'http.', keys: ['port', 'base'] });
     const base = http.base ?? '/';
@@ -36,7 +42,9 @@ export class IngestConfig {
     if (
       typeof base !== 'string' ||
       !/^\/(?:[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*)?$/.test(base) ||
-      base.split('/').some((segment) => segment === '.' || segment === '..')
+      base.split('/').some((segment) => {
+        return segment === '.' || segment === '..';
+      })
     ) {
       throw getError({
         message: 'http.base is a path such as / or /ingest, with no empty, . or .. segment',
@@ -61,11 +69,10 @@ export class IngestConfig {
         ? {}
         : { udp: IngestConfig.udp({ value: top.udp, folder: dirname(resolve(opts.file)) }) }),
       retention: IngestConfig.retention({ value: top.retention }),
-      quotaBytes: IngestConfig.integer({
-        value: top.quotaBytes ?? IngestConstants.QUOTA_BYTES,
-        name: 'quotaBytes',
-        min: 1,
-      }),
+      quotaBytes:
+        top.quota === undefined
+          ? IngestConstants.QUOTA_BYTES
+          : IngestConfig.size({ value: top.quota, name: 'quota' }),
     };
   }
 
@@ -86,7 +93,9 @@ export class IngestConfig {
       return value;
     };
 
-    const file = (name: string): string => resolve(opts.folder, text(name));
+    const file = (name: string): string => {
+      return resolve(opts.folder, text(name));
+    };
 
     return {
       host: text('host'),
@@ -158,7 +167,11 @@ export class IngestConfig {
     const given = IngestConfig.section({
       value: opts.value ?? { use: true },
       name: 'retention.',
-      keys: ['use', 'maxAgeDays', 'maxBytes'],
+      keys: ['use', 'maxAge', 'maxSize'],
+      renamed: {
+        maxAgeDays: '"maxAge": { "value": <days>, "unit": "day" }',
+        maxBytes: '"maxSize": { "value": <size>, "unit": "megabyte" }',
+      },
     });
 
     if (typeof given.use !== 'boolean') {
@@ -166,7 +179,9 @@ export class IngestConfig {
     }
 
     if (!given.use) {
-      const limit = Object.keys(given).find((key) => key !== 'use');
+      const limit = Object.keys(given).find((key) => {
+        return key !== 'use';
+      });
 
       if (limit !== undefined) {
         throw getError({ message: `retention.${limit} has no meaning with retention.use false` });
@@ -177,23 +192,75 @@ export class IngestConfig {
 
     return {
       use: true,
-      maxAgeDays: IngestConfig.integer({
-        value: given.maxAgeDays ?? IngestConstants.RETENTION_DAYS,
-        name: 'retention.maxAgeDays',
-        min: 1,
-      }),
-      maxBytes: IngestConfig.integer({
-        value: given.maxBytes ?? IngestConstants.RETENTION_BYTES,
-        name: 'retention.maxBytes',
-        min: 1,
-      }),
+      maxAgeDays:
+        given.maxAge === undefined
+          ? IngestConstants.RETENTION_DAYS
+          : IngestConfig.duration({ value: given.maxAge, name: 'retention.maxAge' }) /
+            EventConstants.DAY_MS,
+      maxBytes:
+        given.maxSize === undefined
+          ? IngestConstants.RETENTION_BYTES
+          : IngestConfig.size({ value: given.maxSize, name: 'retention.maxSize' }),
     };
+  }
+
+  /** A length of time written `{ value, unit }`, at least one day, in milliseconds. */
+  private static duration(opts: { value: unknown; name: string }): number {
+    const { value, unit } = IngestConfig.pairOf(opts);
+
+    if (typeof unit !== 'string' || !DurationUnits.isValid(unit)) {
+      throw getError({
+        message: `${opts.name}.unit is one of ${DurationUnits.values().join(', ')}`,
+      });
+    }
+
+    const milliseconds = DurationMultipliers.toMilliseconds({ value, unit });
+
+    if (!Number.isSafeInteger(milliseconds) || milliseconds < EventConstants.DAY_MS) {
+      throw getError({ message: `${opts.name} is at least one day` });
+    }
+
+    return milliseconds;
+  }
+
+  /** A size written `{ value, unit }`, at least one byte, in bytes. */
+  private static size(opts: { value: unknown; name: string }): number {
+    const { value, unit } = IngestConfig.pairOf(opts);
+
+    if (typeof unit !== 'string' || !SizeUnits.isValid(unit)) {
+      throw getError({ message: `${opts.name}.unit is one of ${SizeUnits.values().join(', ')}` });
+    }
+
+    const bytes = SizeMultipliers.toBytes({ value, unit });
+
+    if (!Number.isSafeInteger(bytes) || bytes < 1) {
+      throw getError({ message: `${opts.name} is a whole number of bytes, at least one` });
+    }
+
+    return bytes;
+  }
+
+  /** The `{ value, unit }` of a quantity: an object with exactly those two keys, the value a finite number. */
+  private static pairOf(opts: { value: unknown; name: string }): { value: number; unit: unknown } {
+    const given = IngestConfig.section({
+      value: opts.value,
+      name: `${opts.name}.`,
+      keys: ['value', 'unit'],
+    });
+    const { value, unit } = given;
+
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+      throw getError({ message: `${opts.name}.value is a number, zero or more` });
+    }
+
+    return { value, unit };
   }
 
   private static section(opts: {
     value: unknown;
     name: string;
     keys: string[];
+    renamed?: Record<string, string>;
   }): Record<string, unknown> {
     const { value, name, keys } = opts;
 
@@ -201,10 +268,22 @@ export class IngestConfig {
       throw getError({ message: `${name.slice(0, -1)} is an object with ${keys.join(', ')}` });
     }
 
-    const unknown = Object.keys(value).find((key) => !keys.includes(key));
+    const unknown = Object.keys(value).find((key) => {
+      return !keys.includes(key);
+    });
 
     if (unknown !== undefined) {
-      throw getError({ message: `'${name}${unknown}' is not a key of an ingest config` });
+      const renamed =
+        opts.renamed !== undefined && Object.hasOwn(opts.renamed, unknown)
+          ? opts.renamed[unknown]
+          : undefined;
+
+      throw getError({
+        message:
+          renamed === undefined
+            ? `'${name}${unknown}' is not a key of an ingest config`
+            : `'${name}${unknown}' is renamed: write ${renamed}`,
+      });
     }
 
     return value;

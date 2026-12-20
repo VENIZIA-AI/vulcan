@@ -9,7 +9,9 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
+
 const COVERED = ['bash', 'write', 'edit'];
+
 const SAFE = ['read', 'glob', 'grep', 'find', 'web_search', 'wait', 'todo', 'goal'];
 
 interface IBlock {
@@ -64,22 +66,33 @@ const call = (opts: {
   cwd?: string;
   hasUI?: boolean;
   answer?: boolean;
-}) =>
-  handlerOf()(
+}) => {
+  return handlerOf()(
     { toolName: opts.tool, input: opts.input ?? {} },
     {
       cwd: opts.cwd ?? opts.root,
       hasUI: opts.hasUI ?? false,
-      ui: { confirm: async () => opts.answer ?? false },
+      ui: {
+        confirm: async () => {
+          return opts.answer ?? false;
+        },
+      },
     },
   );
+};
 
 describe('a tool of omp that the guards do not know asks, as on Antigravity', () => {
   test('the list of omp 19.0.1: the covered three go to the guards, the safe ones pass, every other asks', async () => {
     const root = projectWith();
-    const rest = fixture.tools.filter((name) => !COVERED.includes(name) && !SAFE.includes(name));
+    const rest = fixture.tools.filter((name) => {
+      return !COVERED.includes(name) && !SAFE.includes(name);
+    });
 
-    expect(SAFE.every((name) => fixture.tools.includes(name))).toBe(true);
+    expect(
+      SAFE.every((name) => {
+        return fixture.tools.includes(name);
+      }),
+    ).toBe(true);
     expect(rest).toEqual(
       expect.arrayContaining([
         'task',
@@ -157,7 +170,9 @@ describe('the MCP tools of omp', () => {
     const root = projectWith();
     const toolsFolder = join(PACKAGE_ROOT, '..', 'atlas', 'src', 'tools');
     const names = readdirSync(toolsFolder)
-      .filter((file) => file.endsWith('.tool.ts'))
+      .filter((file) => {
+        return file.endsWith('.tool.ts');
+      })
       .flatMap((file) => {
         const match = /definition:\s*\{\s*name:\s*'(\w+)'/.exec(
           readFileSync(join(toolsFolder, file), 'utf8'),
@@ -172,7 +187,9 @@ describe('the MCP tools of omp', () => {
     const source = readFileSync(join(PACKAGE_ROOT, 'base/extensions/vulcan-guards.ts'), 'utf8');
     const listed = [
       ...(/static readonly ATLAS = \[([^\]]*)\]/.exec(source)?.[1] ?? '').matchAll(/'(\w+)'/g),
-    ].map((match) => match[1]);
+    ].map((match) => {
+      return match[1];
+    });
 
     expect([...listed].sort()).toEqual([...names].sort());
 
@@ -229,7 +246,7 @@ describe('a call is judged in the folder omp runs it in', () => {
 
     for (const result of [direct, named, absolute]) {
       expect(result?.block).toBe(true);
-      expect(result?.reason).toContain('V-B-08');
+      expect(result?.reason).toContain('V-B01-001');
     }
   });
 
@@ -257,7 +274,7 @@ describe('a call is judged in the folder omp runs it in', () => {
       });
 
       expect(protectedFile?.block, tool).toBe(true);
-      expect(protectedFile?.reason, tool).toContain('V-B-08');
+      expect(protectedFile?.reason, tool).toContain('V-B01-001');
     }
 
     // The same relative name from a folder of the project is a file of the project: it passes.
@@ -295,7 +312,7 @@ describe('a call is judged in the folder omp runs it in', () => {
       const blocked = await call({ root, tool: 'write', input: { path, content: 'x' } });
 
       expect(blocked?.block, path).toBe(true);
-      expect(blocked?.reason, path).toContain('V-B-08');
+      expect(blocked?.reason, path).toContain('V-B01-001');
     }
   });
 });

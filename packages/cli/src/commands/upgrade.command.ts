@@ -1,11 +1,11 @@
+import type { TNullable } from '@venizia/vulcan-okf';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { TNullable } from '@venizia/vulcan-okf';
-import { ExitCodes, JsonValue, PACKAGE_NAME, UpgradeFlags } from '../common/index.ts';
+import { Fallback } from '../common/fallback.ts';
+import { ExitCodes, JSONValue, PACKAGE_NAME, UpgradeFlags } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { CreateConstants } from '../create/common/index.ts';
 import { SubProcess } from '../create/process.ts';
-import { Fallback } from '../common/fallback.ts';
 
 /** `latest` is the stable channel: never a prerelease. */
 const DEFAULT_TARGET = 'latest';
@@ -17,7 +17,7 @@ interface IDistTags {
 
 /** A tag that is present must be a plain version; anything else cannot be compared or installed. */
 const parseTag = (opts: { tags: unknown; key: keyof IDistTags }): TNullable<string> => {
-  const value = JsonValue.readProperty({ value: opts.tags, key: opts.key });
+  const value = JSONValue.readProperty({ value: opts.tags, key: opts.key });
 
   if (value === undefined) {
     return undefined;
@@ -28,7 +28,7 @@ const parseTag = (opts: { tags: unknown; key: keyof IDistTags }): TNullable<stri
 
 /** The `latest` and `next` tags of a registry answer, or undefined when it is not an object of versions. */
 const parseDistTags = (opts: { text: string }): IDistTags | undefined => {
-  const parsed = JsonValue.parse({ text: opts.text });
+  const parsed = JSONValue.parse({ text: opts.text });
 
   if (parsed === undefined) {
     return undefined;
@@ -64,12 +64,11 @@ const readDistTags = async (opts: { cwd: string }): Promise<IDistTags | undefine
       stderr: 'pipe',
     },
   );
-  const [text, errorText] = await Promise.all([
+  const [text, errorText, exitCode] = await Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),
+    child.exited,
   ]);
-
-  const exitCode = await child.exited;
 
   if (exitCode !== ExitCodes.OK) {
     process.stderr.write(errorText.endsWith('\n') ? errorText : `${errorText}\n`);
@@ -90,7 +89,7 @@ const readInstalledVersion = (opts: { cwd: string }): string | undefined => {
 
   return Fallback.of({
     read: () => {
-      const version = JsonValue.readProperty({
+      const version = JSONValue.readProperty({
         value: JSON.parse(readFileSync(file, 'utf8')),
         key: 'version',
       });
@@ -144,7 +143,9 @@ export class UpgradeTarget {
    * after saying why on stderr, when there is nothing to install.
    */
   static async resolve(opts: ICommandContext): Promise<string | undefined> {
-    const explicit = opts.args.find((arg) => !arg.startsWith('-'));
+    const explicit = opts.args.find((arg) => {
+      return !arg.startsWith('-');
+    });
 
     if (explicit !== undefined) {
       return explicit;

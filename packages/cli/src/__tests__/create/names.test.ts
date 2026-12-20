@@ -1,9 +1,9 @@
-import { describe, expect, test, afterEach, beforeEach } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { closeSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ProjectNames } from '../../create/names.ts';
 import type { INameField, TAsk } from '../../create/index.ts';
+import { ProjectNames } from '../../create/names.ts';
 import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
@@ -26,7 +26,9 @@ const FIELDS: INameField[] = [
 const scripted = (answers: (string | null)[]): TAsk => {
   const queue = [...answers];
 
-  return () => queue.shift() ?? null;
+  return () => {
+    return queue.shift() ?? null;
+  };
 };
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
@@ -135,7 +137,9 @@ describe('ProjectNames.resolve', () => {
       fields: [{ key: 'project', flag: '--project', question: 'Project name' }],
       args: [],
       interactive: true,
-      ask: async () => 'my-product',
+      ask: async () => {
+        return 'my-product';
+      },
     });
 
     expect(result).toEqual({ ok: true, names: { project: 'my-product' } });
@@ -237,32 +241,42 @@ describe('ProjectNames.readLine', () => {
   test('a bare newline is the empty string, not an abort', () => {
     withInput({
       content: '\n',
-      run: (descriptor) => expect(ProjectNames.readLine({ descriptor })).toBe(''),
+      run: (descriptor) => {
+        return expect(ProjectNames.readLine({ descriptor })).toBe('');
+      },
     });
   });
 
   test('a text line is returned without its newline', () => {
     withInput({
       content: 'services\n',
-      run: (descriptor) => expect(ProjectNames.readLine({ descriptor })).toBe('services'),
+      run: (descriptor) => {
+        return expect(ProjectNames.readLine({ descriptor })).toBe('services');
+      },
     });
   });
 
   test('a trailing carriage return is stripped', () => {
     withInput({
       content: 'services\r\n',
-      run: (descriptor) => expect(ProjectNames.readLine({ descriptor })).toBe('services'),
+      run: (descriptor) => {
+        return expect(ProjectNames.readLine({ descriptor })).toBe('services');
+      },
     });
     withInput({
       content: '\r\n',
-      run: (descriptor) => expect(ProjectNames.readLine({ descriptor })).toBe(''),
+      run: (descriptor) => {
+        return expect(ProjectNames.readLine({ descriptor })).toBe('');
+      },
     });
   });
 
   test('end of input with nothing read is null, the abort', () => {
     withInput({
       content: '',
-      run: (descriptor) => expect(ProjectNames.readLine({ descriptor })).toBeNull(),
+      run: (descriptor) => {
+        return expect(ProjectNames.readLine({ descriptor })).toBeNull();
+      },
     });
   });
 
@@ -301,7 +315,9 @@ describe('ProjectNames.readLine', () => {
   test('multi-byte characters survive the byte-wise read', () => {
     withInput({
       content: 'caf\u00e9\n',
-      run: (descriptor) => expect(ProjectNames.readLine({ descriptor })).toBe('caf\u00e9'),
+      run: (descriptor) => {
+        return expect(ProjectNames.readLine({ descriptor })).toBe('caf\u00e9');
+      },
     });
   });
 
@@ -349,9 +365,9 @@ describe('ProjectNames.readLine', () => {
         throw Object.assign(new Error('bad descriptor'), { code: 'EBADF' });
       };
 
-      expect(() => ProjectNames.readLine({ descriptor: 0, read: broken, pause: () => {} })).toThrow(
-        'bad descriptor',
-      );
+      expect(() => {
+        return ProjectNames.readLine({ descriptor: 0, read: broken, pause: () => {} });
+      }).toThrow('bad descriptor');
     });
   });
 });

@@ -1,28 +1,37 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
+import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { BoardTestPage } from './board-page.helper.ts';
 import { BoardSizesSample } from './board-sizes.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
 
-afterAll(() => BrowserPage.close());
+afterAll(() => {
+  return BrowserPage.close();
+});
 
 const data: IBoardData = BoardSizesSample.of({ base: Date.now() - 100 * 60_000 });
+
 /** Steps all done: the bar and the fraction of a flow of six, and of ten, must fit their column. */
-const manySteps = (opts: { total: number }) =>
-  Array.from({ length: opts.total }, (_, index) => ({ text: `step ${index}`, done: true }));
+const manySteps = (opts: { total: number }) => {
+  return Array.from({ length: opts.total }, (_, index) => {
+    return { text: `step ${index}`, done: true };
+  });
+};
+
 /** The sample day, its first flow with the longest code the table is made for, its pull request in a named repository. */
 const longest: IBoardData = {
   ...data,
-  flows: data.flows.map((flow) => ({
-    ...flow,
-    ...(flow.id === 'F-1' ? { id: 'VULZ-VULCAN-1234', steps: manySteps({ total: 6 }) } : {}),
-    ...(flow.id === 'F-2' ? { steps: manySteps({ total: 10 }) } : {}),
-    events: flow.events.map((event) =>
-      event.action === 'pr' ? { ...event, ref: { repo: 'acme/app', pr: 662 } } : event,
-    ),
-  })),
+  flows: data.flows.map((flow) => {
+    return {
+      ...flow,
+      ...(flow.id === 'F-1' ? { id: 'VULZ-VULCAN-1234', steps: manySteps({ total: 6 }) } : {}),
+      ...(flow.id === 'F-2' ? { steps: manySteps({ total: 10 }) } : {}),
+      events: flow.events.map((event) => {
+        return event.action === 'pr' ? { ...event, ref: { repo: 'acme/app', pr: 662 } } : event;
+      }),
+    };
+  }),
 };
 
 interface IMeasured {
@@ -56,7 +65,8 @@ const longestIn = (opts: { vietnamese: boolean }): string => {
 };
 
 /** In the page: the type of the body, the height of each work row, and every short value that its box cuts. */
-const expressionOf = (opts: { vietnamese: boolean }): string => `(async () => {
+const expressionOf = (opts: { vietnamese: boolean }): string => {
+  return `(async () => {
   ${BoardTestPage.READY}
   if (${opts.vietnamese}) {
     document.getElementById('bLang').click();
@@ -82,6 +92,7 @@ const expressionOf = (opts: { vietnamese: boolean }): string => `(async () => {
   }
   return JSON.stringify({ titleWidth: document.querySelector('#list tr.row td.ti').getBoundingClientRect().width, family: body.fontFamily, size: body.fontSize, line: body.lineHeight, rows, cut: [...new Set(cut)], pulls, errors: window.__errs });
 })()`;
+};
 
 const measure = async (opts: {
   width: number;
@@ -125,7 +136,11 @@ describe.skipIf(!hasBrowser)('the type and the spacing of the board', () => {
           }
 
           expect(measured.rows.length).toBeGreaterThan(0);
-          expect(measured.rows.filter((height) => height < 34 || height > 36)).toEqual([]);
+          expect(
+            measured.rows.filter((height) => {
+              return height < 34 || height > 36;
+            }),
+          ).toEqual([]);
           expect(measured.cut).toEqual([]);
           expect(measured.titleWidth).toBeGreaterThanOrEqual(width === 1440 ? 300 : 180);
           expect(measured.pulls).toContain('#662 | acme/app#662');

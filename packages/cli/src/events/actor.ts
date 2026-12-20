@@ -1,14 +1,17 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { Fallback } from '../common/fallback.ts';
 import { RecordValue } from '../common/record.ts';
 import { EventConstants } from './common/index.ts';
 import { EventText } from './text.ts';
-import { Fallback } from '../common/fallback.ts';
 
 const SESSION_FILE = /^[\w.-]+\.json$/;
+
 const SESSION_ID_SHORT = 8;
+
 const SOCKET_ADDRESS = /^uds:.*[\\/](\d+)\.sock$/;
+
 /** A person has a handful of sessions; a folder with more is not the registry this expects. */
 const MAX_SESSION_FILES = 500;
 
@@ -68,10 +71,13 @@ export class EventActor {
     const directory = EventActor.registryOf({ env: opts.env });
 
     const files = Fallback.of({
-      read: () =>
-        readdirSync(directory)
-          .filter((name) => SESSION_FILE.test(name))
-          .slice(0, MAX_SESSION_FILES),
+      read: () => {
+        return readdirSync(directory)
+          .filter((name) => {
+            return SESSION_FILE.test(name);
+          })
+          .slice(0, MAX_SESSION_FILES);
+      },
       orElse: undefined,
     });
 
@@ -88,10 +94,12 @@ export class EventActor {
       return found === undefined ? [] : [found];
     });
     // Several files can hold one session id (a resumed session leaves its old file): a live process wins, then the newest.
-    const live = matches.filter((match) => match.alive);
-    const best = [...(live.length > 0 ? live : matches)].sort(
-      (left, right) => right.updatedAt - left.updatedAt,
-    )[0];
+    const live = matches.filter((match) => {
+      return match.alive;
+    });
+    const best = [...(live.length > 0 ? live : matches)].sort((left, right) => {
+      return right.updatedAt - left.updatedAt;
+    })[0];
 
     return best?.name;
   }

@@ -1,21 +1,28 @@
-import { Corpora } from '@/common';
-import { FenceTracker } from '@/common/fence-tracker';
-import type { TCorpus } from '@/common';
-import { Authorities, Stopwords } from '@/search/common';
-import { VersionFolders } from '@/changelogs/version-folder';
-import { BaseHelper } from '@/common/helper';
+import { VersionFolders } from '#src/changelogs/version-folder';
+import { FenceTracker } from '#src/common/fence-tracker';
+import { BaseHelper } from '#src/common/helper';
+import { Corpora } from '#src/common/index';
+import type { TCorpus } from '#src/common/index';
+import { Authorities, Stopwords } from '#src/search/common/index';
 import { VulcanError } from '@venizia/vulcan-okf';
-import type { IChunk, IDocument } from './common';
+import type { IChunk, IDocument } from './common/index.ts';
 
 const TINY_CHUNK_MAX_CHARS = 200;
+
 const OVERSIZED_CHUNK_MAX_CHARS = 6000;
 
 const HEADING_PATTERN = /^(#{2,3})\s+(.+?)\s*$/;
+
 const CODE_SPAN_PATTERN = /`([^`\n]+)`/g;
+
 const IDENTIFIER_PATTERN = /[A-Za-z_][A-Za-z0-9_.]*/g;
+
 const CAMEL_BOUNDARY_PATTERN = /(?<=[a-z0-9])(?=[A-Z])/;
+
 const CASE_TRANSITION_PATTERN = /[a-z][A-Z]/;
+
 const SCREAMING_PATTERN = /^[A-Z][A-Z0-9]*$/;
+
 const DOTTED_PATH_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+$/;
 
 /** One section of a document before anchors, ids and oversized-splitting are applied. */
@@ -39,12 +46,13 @@ const unclosedFenceLineOf = (opts: { body: string }): number | undefined => {
 };
 
 /** GitHub-style anchor slug: lower-case, strip punctuation, spaces become hyphens. */
-const slugify = (text: string): string =>
-  text
+const slugify = (text: string): string => {
+  return text
     .toLowerCase()
     .trim()
     .replace(/[^\w\s-]/g, '')
     .replace(/\s+/g, '-');
+};
 
 /** Walks the body tracking fences and heading levels, merging a section under 200 chars into the one before it. */
 const splitIntoSections = (opts: { document: IDocument }): IRawSection[] => {
@@ -186,20 +194,27 @@ const dedupe = (values: string[]): string[] => {
 };
 
 /** A whitespace-delimited word that is a URL, not an identifier: `://` anywhere, or a leading `http`. */
-const isUrlShaped = (word: string): boolean => word.includes('://') || word.startsWith('http');
+const isURLShaped = (word: string): boolean => {
+  return word.includes('://') || word.startsWith('http');
+};
 
 /** camelCase/PascalCase (an internal lower-to-upper transition), snake_case or SCREAMING_CASE (an underscore or an all-uppercase acronym), or a dotted path - never a stopword or a plain lowercase word. */
-const isIdentifierShaped = (token: string): boolean =>
-  !Stopwords.isStopword({ word: token }) &&
-  (CASE_TRANSITION_PATTERN.test(token) ||
-    token.includes('_') ||
-    SCREAMING_PATTERN.test(token) ||
-    DOTTED_PATH_PATTERN.test(token));
+const isIdentifierShaped = (token: string): boolean => {
+  return (
+    !Stopwords.isStopword({ word: token }) &&
+    (CASE_TRANSITION_PATTERN.test(token) ||
+      token.includes('_') ||
+      SCREAMING_PATTERN.test(token) ||
+      DOTTED_PATH_PATTERN.test(token))
+  );
+};
 
 /** Every identifier-shaped `[A-Za-z_][A-Za-z0-9_.]*` token in `text`, split on `.` into its dotted segments; a URL-shaped word or plain prose contributes nothing. */
 const identifiersOf = (text: string): string[] => {
   const tokens: string[] = [];
-  const words = text.split(/\s+/).filter((word) => !isUrlShaped(word));
+  const words = text.split(/\s+/).filter((word) => {
+    return !isURLShaped(word);
+  });
   const matches = words.join(' ').match(IDENTIFIER_PATTERN) ?? [];
 
   for (const match of matches) {
@@ -251,9 +266,11 @@ const symbolsOf = (opts: { body: string }): string => {
     }
   }
 
-  const expanded = rawTokens.flatMap((token) =>
-    token.split(CAMEL_BOUNDARY_PATTERN).map((piece) => piece.toLowerCase()),
-  );
+  const expanded = rawTokens.flatMap((token) => {
+    return token.split(CAMEL_BOUNDARY_PATTERN).map((piece) => {
+      return piece.toLowerCase();
+    });
+  });
 
   return dedupe([...rawTokens, ...expanded]).join(' ');
 };
@@ -272,6 +289,10 @@ const citationPrefixOf = (corpus: TCorpus): string => {
       return 'okf';
     }
 
+    case Corpora.RULES: {
+      return 'rules';
+    }
+
     default: {
       throw VulcanError.of({ message: `[citationPrefixOf] unknown corpus | corpus: ${corpus}` });
     }
@@ -279,10 +300,11 @@ const citationPrefixOf = (corpus: TCorpus): string => {
 };
 
 /** Changelogs cite by file stem (`2026-01-01-thing`) or, for a version folder's `log.md`, by the folder (`0.4.8`); wiki and knowledge cite by their full path. */
-const citationDocumentOf = (opts: { corpus: TCorpus; path: string }): string =>
-  opts.corpus === Corpora.CHANGELOG
+const citationDocumentOf = (opts: { corpus: TCorpus; path: string }): string => {
+  return opts.corpus === Corpora.CHANGELOG
     ? opts.path.replace(/\/log\.md$/, '').replace(/\.md$/, '')
     : opts.path;
+};
 
 /** The folder name of a version folder's `log.md` (`0.4.8/log.md`), or `undefined` for any other document. */
 const versionLogOf = (opts: { corpus: TCorpus; path: string }): string | undefined => {
@@ -296,11 +318,13 @@ const versionLogOf = (opts: { corpus: TCorpus; path: string }): string | undefin
     : undefined;
 };
 
-const buildId = (opts: { corpus: TCorpus; path: string; anchor: string }): string =>
-  `${citationPrefixOf(opts.corpus)}:${citationDocumentOf(opts)}#${opts.anchor}`;
+const buildId = (opts: { corpus: TCorpus; path: string; anchor: string }): string => {
+  return `${citationPrefixOf(opts.corpus)}:${citationDocumentOf(opts)}#${opts.anchor}`;
+};
 
-const isNonEmptyString = (value: unknown): value is string =>
-  typeof value === 'string' && value.length > 0;
+const isNonEmptyString = (value: unknown): value is string => {
+  return typeof value === 'string' && value.length > 0;
+};
 
 /**
  * Frontmatter `description`, `type`, then every `tags` string - a missing key contributes nothing.
@@ -364,6 +388,10 @@ export class Chunker extends BaseHelper {
       return Chunker.versionLogChunks({ document, version });
     }
 
+    if (document.corpus === Corpora.RULES) {
+      return [Chunker.ruleChunk({ document })];
+    }
+
     const sections = splitIntoSections({ document });
     const anchors = anchorsOf({ sections });
     const metadata = metadataOf({ frontmatter: document.frontmatter });
@@ -412,6 +440,25 @@ export class Chunker extends BaseHelper {
     return chunks;
   }
 
+  /** A rule is one chunk, the whole file: a hit is a rule, never a section of one. Its ID and description lead the matched text. */
+  private static ruleChunk(opts: { document: IDocument }): IChunk {
+    const { document } = opts;
+    const id = isNonEmptyString(document.frontmatter.id) ? document.frontmatter.id : document.path;
+
+    return {
+      id: `rules:${id}`,
+      corpus: document.corpus,
+      document: document.path,
+      anchor: '',
+      headingPath: document.title,
+      title: document.title,
+      body: document.body,
+      symbols: '',
+      metadata: `${id} ${metadataOf({ frontmatter: document.frontmatter })}`,
+      authority: authorityOf({ corpus: document.corpus, path: document.path }),
+    };
+  }
+
   /**
    * A version folder's `log.md` is one chunk per item, cited `changelog:<version>#<item-id>` - the id the item
    * carries in the file, never a slug of its title - with the item's migration block under its text, and the
@@ -427,23 +474,22 @@ export class Chunker extends BaseHelper {
     });
     const metadata = metadataOf({ frontmatter: document.frontmatter });
     const authority = authorityOf({ corpus: document.corpus, path: document.path });
-    const chunk = (opts2: {
-      anchor: string;
-      headingPath: string;
-      title: string;
-      body: string;
-    }) => ({
-      id: buildId({ corpus: document.corpus, path: document.path, anchor: opts2.anchor }),
-      corpus: document.corpus,
-      document: document.path,
-      anchor: opts2.anchor,
-      headingPath: opts2.headingPath,
-      title: opts2.title,
-      body: opts2.body,
-      symbols: symbolsOf({ body: opts2.body }),
-      metadata,
-      authority,
-    });
+
+    const chunk = (opts2: { anchor: string; headingPath: string; title: string; body: string }) => {
+      return {
+        id: buildId({ corpus: document.corpus, path: document.path, anchor: opts2.anchor }),
+        corpus: document.corpus,
+        document: document.path,
+        anchor: opts2.anchor,
+        headingPath: opts2.headingPath,
+        title: opts2.title,
+        body: opts2.body,
+        symbols: symbolsOf({ body: opts2.body }),
+        metadata,
+        authority,
+      };
+    };
+
     const chunks: IChunk[] =
       folder.intro === ''
         ? []

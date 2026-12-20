@@ -1,6 +1,6 @@
 {
   "name": "@venizia/vulcan-board",
-  "version": "0.5.0",
+  "version": "0.5.1-8",
   "description": "The VULCAN board: the flows of a project from its event log and its pull requests, as one HTML file or a live local page. Run through `vulcan board show` and `vulcan board serve`. Bun-only.",
   "homepage": "https://github.com/VENIZIA-AI/vulcan/tree/main/packages/board",
   "bugs": {
@@ -24,7 +24,7 @@
     "README.md",
     "LICENSE.md",
     "dist",
-    "base",
+    "board.html",
     "!**/__tests__",
     "!**/*.tsbuildinfo"
   ],
@@ -37,9 +37,11 @@
     "access": "public"
   },
   "scripts": {
+    "lint": "bun --config=.configs/linters/lint.toml lint --no-script --max-warnings=0",
+    "lint:fix": "bun --config=.configs/linters/lint.toml lint --no-script --fix --rule=arrow-body-style:off",
     "force-update": "sh ../../scripts/build/force-update.sh",
     "prepublishOnly": "make rebuild",
-    "test": "bun test"
+    "test": "bun test --preload @venizia/dev-configs/testing/tmpdir-preload"
   },
   "dependencies": {
     "@venizia/ignis": "catalog:",
@@ -62,9 +64,6 @@
     "@venizia/ignis-kernel": "catalog:",
     "@venizia/vulcan": "workspace:*",
     "@vitejs/plugin-react": "catalog:",
-    "eslint": "catalog:",
-    "oxlint": "catalog:",
-    "oxlint-tsgolint": "catalog:",
     "ra-core": "catalog:",
     "ra-i18n-polyglot": "catalog:",
     "react": "catalog:",
@@ -77,6 +76,6 @@
     "@venizia/vulcan": "workspace:*"
   },
   "engines": {
-    "bun": ">=1.4"
+    "bun": ">=1.5"
   }
 }

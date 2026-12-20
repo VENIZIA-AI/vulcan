@@ -1,25 +1,28 @@
 import { afterAll, describe, expect, test } from 'bun:test';
+import { line } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
+import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
+import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { FlowFold } from '../../../cli/src/events/fold/fold.ts';
 import { FlowTokens } from '../../../cli/src/events/fold/tokens.ts';
-import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { EventLog } from '../../../cli/src/events/index.ts';
-import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
-import { line } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
 import { BoardTestPage } from './board-page.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
 
-afterAll(() => BrowserPage.close());
+afterAll(() => {
+  return BrowserPage.close();
+});
 
 const BASE = Date.now() - 60 * 60_000;
+
 const usage = (opts: {
   flow?: string;
   actor: string;
   agent?: string;
   out: number;
   thinking?: number;
-}) =>
-  EventLog.build({
+}) => {
+  return EventLog.build({
     type: 'usage',
     summary: 'tokens',
     actor: opts.actor,
@@ -37,6 +40,7 @@ const usage = (opts: {
     mark: { offset: 1 },
     now: BASE + 5 * 60_000,
   });
+};
 
 const data = (): IBoardData => {
   const lines = [
@@ -64,9 +68,9 @@ const data = (): IBoardData => {
     shapes: {},
     generatedAt: new Date(BASE + 70 * 60_000).toISOString(),
     since: new Date(BASE - 60_000).toISOString(),
-    flows: flows.map((flow) =>
-      tokens[flow.id] === undefined ? flow : { ...flow, tokens: tokens[flow.id] },
-    ),
+    flows: flows.map((flow) => {
+      return tokens[flow.id] === undefined ? flow : { ...flow, tokens: tokens[flow.id] };
+    }),
     decisions,
     agents: log.agents,
     sources: [],
@@ -160,7 +164,9 @@ describe('the tokens of a flow in the data', () => {
 
   test('a flow carries its totals, and the lines of no flow are summed apart', () => {
     const found = data();
-    const flow = found.flows.find((item) => item.id === 'F-1');
+    const flow = found.flows.find((item) => {
+      return item.id === 'F-1';
+    });
 
     expect(flow?.tokens).toMatchObject({
       input: 24,
@@ -171,7 +177,11 @@ describe('the tokens of a flow in the data', () => {
       thinking: 1000,
       thinkingOf: 4210,
     });
-    expect(flow?.tokens?.agents.map((row) => row.name)).toEqual(['lead', 'lead (Explore)']);
+    expect(
+      flow?.tokens?.agents.map((row) => {
+        return row.name;
+      }),
+    ).toEqual(['lead', 'lead (Explore)']);
     expect(FlowTokens.of({ events: [], unflowed: 'Unsorted' })).toEqual({});
     expect(JSON.stringify(found)).not.toMatch(/price|cost|usd|dollar|money/i);
   });

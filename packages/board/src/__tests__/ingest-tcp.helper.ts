@@ -13,25 +13,40 @@ import { IngestTcp } from '../ingest/tcp.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
 
 export const A = 'aaaaaaaaaaaaaaaa';
+
 export const B = 'bbbbbbbbbbbbbbbb';
+
 const made = await certificate();
+
 // A folder of its own: the test files share this module, and each removes the projects the others made.
 const own = mkdtempSync(join(tmpdir(), 'ingest-tcp-'));
 
 copyFileSync(join(made.dir, 'c.pem'), join(own, 'c.pem'));
+
 copyFileSync(join(made.dir, 'k.pem'), join(own, 'k.pem'));
-process.on('exit', () => rmSync(own, { recursive: true, force: true }));
+
+process.on('exit', () => {
+  return rmSync(own, { recursive: true, force: true });
+});
 
 export const pair = { ...made, dir: own };
+
 const listening: IngestTcp[] = [];
+
 const sockets: TLSSocket[] = [];
 
 export const cleanUp = async (): Promise<void> => {
-  for (const socket of sockets.splice(0)) {
+  const openSockets = sockets.splice(0);
+
+  for (const socket of openSockets) {
     socket.destroy();
   }
 
-  await Promise.all(listening.splice(0).map((one) => one.close()));
+  await Promise.all(
+    listening.splice(0).map((one) => {
+      return one.close();
+    }),
+  );
   await IngestServer.stop();
 };
 
@@ -63,27 +78,32 @@ export const listen = async (
   listening.push(tcp);
 
   const port = await tcp.listen();
-  const stored = () => db.query<{ n: number }, []>('SELECT count(*) AS n FROM event').get()?.n;
+
+  const stored = () => {
+    return db.query<{ n: number }, []>('SELECT count(*) AS n FROM event').get()?.n;
+  };
 
   return { db, id, token, tcp, port, stored };
 };
 
-export const row = (seq: number, over: Record<string, unknown> = {}) => ({
-  seq,
-  line: JSON.stringify({
-    id: `event-${String(seq).padStart(6, '0')}`,
-    ts: new Date().toISOString(),
-    project: 'ACME',
-    actor: 'a',
-    type: 'commit',
-    summary: 's',
-    source: 'cli',
-    ...over,
-  }),
-});
+export const row = (seq: number, over: Record<string, unknown> = {}) => {
+  return {
+    seq,
+    line: JSON.stringify({
+      id: `event-${String(seq).padStart(6, '0')}`,
+      ts: new Date().toISOString(),
+      project: 'ACME',
+      actor: 'a',
+      type: 'commit',
+      summary: 's',
+      source: 'cli',
+      ...over,
+    }),
+  };
+};
 
-export const sender = (opts: { port: number; token?: string; origin?: string }) =>
-  new TcpSender({
+export const sender = (opts: { port: number; token?: string; origin?: string }) => {
+  return new TcpSender({
     host: '127.0.0.1',
     port: opts.port,
     origin: opts.origin ?? A,
@@ -91,6 +111,7 @@ export const sender = (opts: { port: number; token?: string; origin?: string }) 
     tls: { ca: pair.cert },
     ...(opts.token === undefined ? {} : { token: opts.token }),
   });
+};
 
 /** A connection written to by hand: `answers` holds the frames read, `closed` resolves when the server is gone. */
 export const raw = async (opts: { port: number; tls?: ConnectionOptions }) => {
@@ -101,8 +122,12 @@ export const raw = async (opts: { port: number; tls?: ConnectionOptions }) => {
   const socket = connect({ host: '127.0.0.1', port: opts.port, ca: pair.cert, ...opts.tls });
 
   sockets.push(socket);
-  socket.once('secureConnect', () => opened.resolve(true));
-  socket.on('error', () => opened.resolve(false));
+  socket.once('secureConnect', () => {
+    return opened.resolve(true);
+  });
+  socket.on('error', () => {
+    return opened.resolve(false);
+  });
   socket.once('close', () => {
     opened.resolve(false);
     closed.resolve();
@@ -143,4 +168,6 @@ export const answered = async (link: Awaited<ReturnType<typeof raw>>, count: num
   return link.answers;
 };
 
-export const auth = (token: string) => ({ v: 1, op: 'auth', token });
+export const auth = (token: string) => {
+  return { v: 1, op: 'auth', token };
+};

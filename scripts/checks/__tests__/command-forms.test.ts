@@ -67,7 +67,7 @@ describe('the retired command forms', () => {
     expect(CommandForms.allowedUses({ files: CommandForms.tracked() })).toEqual({
       'packages/cli/src/__tests__/agents/render.test.ts': 4,
       'packages/cli/src/__tests__/doctor/prepare-script.test.ts': 1,
-      'packages/cli/src/__tests__/doctor/runner.test.ts': 1,
+      'packages/cli/src/__tests__/doctor/runner.test.ts': 2,
       'packages/cli/src/__tests__/sync/agents-blocks.test.ts': 1,
       'packages/cli/src/__tests__/sync/mcp-json.test.ts': 2,
       'packages/cli/src/commands/upgrade.command.ts': 1,

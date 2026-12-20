@@ -1,14 +1,8 @@
 import { readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
-import { ShellParser, ShellUnread } from './shell.ts';
-import { ShellFolders, loopCombinations } from './shell-folders.ts';
-import { ShellNames } from './shell-names.ts';
-import { ShellPaths } from './shell-paths.ts';
-import { ShellWrites } from './shell-writes.ts';
+import { Fallback } from '../common/fallback.ts';
 import { HookConstants } from './common/index.ts';
-import { OutsidePaths } from './outside-paths.ts';
-import { ProjectTmp } from './project-tmp.ts';
 import type {
   IManifestHookInput,
   IOutsideHit,
@@ -16,7 +10,13 @@ import type {
   TEnvironment,
   TProtectedMode,
 } from './common/index.ts';
-import { Fallback } from '../common/fallback.ts';
+import { OutsidePaths } from './outside-paths.ts';
+import { ProjectTmp } from './project-tmp.ts';
+import { loopCombinations, ShellFolders } from './shell-folders.ts';
+import { ShellNames } from './shell-names.ts';
+import { ShellPaths } from './shell-paths.ts';
+import { ShellWrites } from './shell-writes.ts';
+import { ShellParser, ShellUnread } from './shell.ts';
 
 const FILE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 
@@ -45,7 +45,9 @@ const matchesNothing = (opts: { word: string; base: string }): boolean => {
       // both sides in lower case: bash `nocaseglob` matches without regard to case, so this can only ask more often
       const glob = new Bun.Glob(opts.word.slice(at + 1).toLowerCase());
 
-      return !readdirSync(folder).some((entry) => glob.match(entry.toLowerCase()));
+      return !readdirSync(folder).some((entry) => {
+        return glob.match(entry.toLowerCase());
+      });
     },
     orElse: false,
   });
@@ -58,8 +60,8 @@ const GLOB_CHARACTER = /[*?[]/;
  * A tool-owned pattern as an absolute glob: `~` and variables expanded, a bare directory taking everything
  * below it. A pattern with an unset variable is dropped - it would otherwise match from the root.
  */
-const allowPatterns = (opts: { patterns: string[]; home: string; env: TEnvironment }): string[] =>
-  opts.patterns.flatMap((pattern) => {
+const allowPatterns = (opts: { patterns: string[]; home: string; env: TEnvironment }): string[] => {
+  return opts.patterns.flatMap((pattern) => {
     if ((pattern === '~' || pattern.startsWith('~/')) && opts.home === '') {
       return [];
     }
@@ -83,9 +85,13 @@ const allowPatterns = (opts: { patterns: string[]; home: string; env: TEnvironme
 
     return [concrete, /[*?[]/.test(concrete) ? concrete : `${concrete}/**`];
   });
+};
 
-const matchesAny = (opts: { path: string; patterns: string[] }): boolean =>
-  opts.patterns.some((pattern) => new Bun.Glob(pattern).match(opts.path));
+const matchesAny = (opts: { path: string; patterns: string[] }): boolean => {
+  return opts.patterns.some((pattern) => {
+    return new Bun.Glob(pattern).match(opts.path);
+  });
+};
 
 /**
  * The folder a bare `mktemp` uses in the command: the `TMPDIR` this hook runs with (Claude Code started
@@ -126,9 +132,11 @@ export class OutsideGuard {
     const store = OutsidePaths.packageStoreOf({ root });
     // A name is matched as a glob: a bracket or a star in a module's name stands for itself.
     const modules = opts.configModules ?? [];
-    const extra = modules.map((file) =>
-      file.replace(/[*?[\]{}]/g, (character) => `\\${character}`),
-    );
+    const extra = modules.map((file) => {
+      return file.replace(/[*?[\]{}]/g, (character) => {
+        return `\\${character}`;
+      });
+    });
     const patterns = allowPatterns({
       patterns: [...HookConstants.TOOL_OWNED_PATHS, ...(opts.toolOwnedPaths ?? [])],
       home,
@@ -166,43 +174,51 @@ export class OutsideGuard {
       assigned = ShellFolders.assignedNames({ commands: parsed.commands });
 
       // A command's own redirects open in the folder it starts in, a `cd`'s included.
-      for (const [index, command] of parsed.commands.entries()) {
+      const indexedCommands = parsed.commands.entries();
+
+      for (const [index, command] of indexedCommands) {
         const folder = folders[index];
 
         if (folder === undefined) {
           continue;
         }
 
-        for (const target of ShellWrites.targetsOf({
+        const writeTargets = ShellWrites.targetsOf({
           command,
           base: folder.base,
           tmp,
           configModules: modules,
-        })) {
-          // A word that names a `for` variable stands for each of its values in turn.
-          for (const vars of loopCombinations({ word: target.word, loops: folder.loops })) {
-            const held = { ...folder.vars, ...vars };
+        });
 
-            targets.push({
-              ...target,
-              pwd: folder.pwd,
-              vars: held,
-              isUnfollowed: ShellNames.isUnfollowed({
-                word: target.word,
-                setNames: folder.setNames,
-                held,
+        // A word that names a `for` variable stands for each of its values in turn.
+        const combinations = writeTargets.flatMap((target) => {
+          return loopCombinations({ word: target.word, loops: folder.loops }).map((vars) => {
+            return { target, vars };
+          });
+        });
+
+        for (const { target, vars } of combinations) {
+          const held = { ...folder.vars, ...vars };
+
+          targets.push({
+            ...target,
+            pwd: folder.pwd,
+            vars: held,
+            isUnfollowed: ShellNames.isUnfollowed({
+              word: target.word,
+              setNames: folder.setNames,
+              held,
+            }),
+            isKnown: folder.isKnown,
+            links: folder.links,
+            hasUnknownLink: folder.hasUnknownLink,
+            // The text of a word reads `'$S'` as a live `$S`; the shell takes the `$` as a character.
+            hasLiteralDollar:
+              target.word.includes('$') &&
+              (command.literalDollars ?? []).some((literal) => {
+                return literal.includes(target.word) || target.word.includes(literal);
               }),
-              isKnown: folder.isKnown,
-              links: folder.links,
-              hasUnknownLink: folder.hasUnknownLink,
-              // The text of a word reads `'$S'` as a live `$S`; the shell takes the `$` as a character.
-              hasLiteralDollar:
-                target.word.includes('$') &&
-                (command.literalDollars ?? []).some(
-                  (literal) => literal.includes(target.word) || target.word.includes(literal),
-                ),
-            });
-          }
+          });
         }
       }
     }
@@ -504,10 +520,12 @@ export class OutsideGuard {
     }
 
     // A loop makes one target of a word for each value it takes: a finding is told once.
-    return hits.filter(
-      (hit, index) =>
-        hits.findIndex((other) => other.message === hit.message && other.path === hit.path) ===
-        index,
-    );
+    return hits.filter((hit, index) => {
+      return (
+        hits.findIndex((other) => {
+          return other.message === hit.message && other.path === hit.path;
+        }) === index
+      );
+    });
   }
 }

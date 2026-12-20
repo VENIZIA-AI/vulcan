@@ -1,19 +1,23 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { NO_TTY_HINT } from '../../agents/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
 
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+
 const PROJECT = {
-  '.configs/vulcan.config.mts': "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+  '.configs/vulcan.config.mts':
+    "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
+
 const LOCAL = '.agents/local/profile.json';
+
 const hasScript = Bun.which('script') !== null;
 
 /** A PATH holding bun and the system tools only, so the agents of the machine running the tests are not detected. */
@@ -25,8 +29,9 @@ const barePath = (): string => {
   return `${bin}:/usr/bin:/bin`;
 };
 
-const localAgents = (opts: { root: string }): string[] =>
-  JSON.parse(readFileSync(join(opts.root, LOCAL), 'utf8')).agent?.list;
+const localAgents = (opts: { root: string }): string[] => {
+  return JSON.parse(readFileSync(join(opts.root, LOCAL), 'utf8')).agent?.list;
+};
 
 describe('vulcan project sync --agents', () => {
   test('a list is stored in the local file and only those agents get adapters', () => {
@@ -140,7 +145,7 @@ describe('vulcan project sync with nothing chosen', () => {
       files: {
         ...PROJECT,
         '.configs/vulcan.config.mts':
-          "export default { agent: { list: ['claude', 'cursor'], rules: { 'V-W-01': 'read-only' } } };\n",
+          "export default { agent: { list: ['claude', 'cursor'], rules: { 'V-W02-001': 'read-only' } } };\n",
       },
     });
 
@@ -169,9 +174,11 @@ describe.skipIf(!hasScript)('vulcan project sync in a terminal', () => {
     env?: Record<string, string>;
   }) => {
     const command = [process.execPath, CLI, ...opts.args]
-      .map((part) => `'${part.replaceAll("'", "'\\''")}'`)
+      .map((part) => {
+        return `'${part.replaceAll("'", "'\\''")}'`;
+      })
       .join(' ');
-    const child = SpawnUtility.spawnSyncBounded({
+    const child = Spawn.syncBounded({
       cmd: ['script', '-qec', command, '/dev/null'],
       cwd: opts.root,
       env: { ...process.env, TERM: 'dumb', ...opts.env },

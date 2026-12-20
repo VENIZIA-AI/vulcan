@@ -1,8 +1,8 @@
 import { z } from 'zod';
+import { ConstClass } from '../common/types.ts';
 import { NodeKinds, NodeStates, VisualizeLimits } from './constants.ts';
 import { SpecPrimitives } from './primitives.ts';
 import { SourceSchema } from './sources.ts';
-import { ConstClass } from '../common/types.ts';
 
 /** Which of the two versions an edge belongs to: both, only the first (a), or only the second (b). */
 export class EdgeSides extends ConstClass {

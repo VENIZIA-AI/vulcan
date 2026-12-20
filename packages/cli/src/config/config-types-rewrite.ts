@@ -3,20 +3,30 @@ import { ConfigFormat } from './format.ts';
 import type { TSourceFile, TTypeScript } from './format.ts';
 
 const PACKAGE = '@venizia/vulcan';
+
 /** The namespace of the group types: its name is the same before and after. */
 const NAMESPACE = 'VulcanConfig';
+
 const WHOLE = 'VulcanConfigType';
+
 const GROUPS = ['Project', 'Agent', 'Guard', 'Board', 'Knowledge', 'Check', 'Common', 'Groups'];
+
 /** The keys of the whole-file type that a grouped config has: any other key read from it belongs to the flat shape. */
 const GROUP_KEYS = new Set(
-  GROUPS.filter((group) => group !== 'Groups').map((group) => group.toLowerCase()),
+  GROUPS.filter((group) => {
+    return group !== 'Groups';
+  }).map((group) => {
+    return group.toLowerCase();
+  }),
 );
+
 const FLAT_NAMES: readonly [string, string][] = [
   ['TFlatConfig', 'TVulcanConfigInput'],
   ['TResolvedConfig', 'TVulcanConfigOutput'],
 ];
 
 type TNode = Parameters<TTypeScript['forEachChild']>[0];
+
 type TStatement = TSourceFile['statements'][number];
 
 interface ISpan {
@@ -81,14 +91,15 @@ export class ConfigTypeRewriter {
       statement.moduleSpecifier.text === PACKAGE &&
       clause !== undefined &&
       clause.name === undefined &&
-      clause.isTypeOnly &&
+      clause.phaseModifier === typescript.SyntaxKind.TypeKeyword &&
       named !== undefined &&
       typescript.isNamedImports(named) &&
-      named.elements.every(
-        (element) =>
+      named.elements.every((element) => {
+        return (
           element.propertyName === undefined &&
-          (element.name.text === NAMESPACE || element.name.text === WHOLE),
-      )
+          (element.name.text === NAMESPACE || element.name.text === WHOLE)
+        );
+      })
     );
   }
 
@@ -118,11 +129,12 @@ export class ConfigTypeRewriter {
     }
 
     const text = [...planned.spans]
-      .sort((left, right) => right.start - left.start)
-      .reduce(
-        (result, span) => `${result.slice(0, span.start)}${span.text}${result.slice(span.end)}`,
-        opts.text,
-      );
+      .sort((left, right) => {
+        return right.start - left.start;
+      })
+      .reduce((result, span) => {
+        return `${result.slice(0, span.start)}${span.text}${result.slice(span.end)}`;
+      }, opts.text);
 
     return {
       text: planned.spans.length === 0 ? text : ConfigTypeRewriter.wrapExport({ text }),
@@ -135,13 +147,16 @@ export class ConfigTypeRewriter {
   static wrapExport(opts: { text: string }): string {
     return opts.text.replace(
       /^export default \{ ([\w, ]+) \} satisfies (\w+);$/m,
-      (line: string, names: string, type: string) =>
-        line.length <= CodemodConstants.LINE_WIDTH
+      (line: string, names: string, type: string) => {
+        return line.length <= CodemodConstants.LINE_WIDTH
           ? line
           : `export default {\n${names
               .split(', ')
-              .map((name) => `  ${name},\n`)
-              .join('')}} satisfies ${type};`,
+              .map((name) => {
+                return `  ${name},\n`;
+              })
+              .join('')}} satisfies ${type};`;
+      },
     );
   }
 
@@ -152,15 +167,27 @@ export class ConfigTypeRewriter {
     /** The member names that need no change. */
     done: Set<string>;
   } {
-    const pairs = (list: readonly [string, string][]): [string, string][] =>
-      list.map(([before, after]) => (opts.isReverse ? [after, before] : [before, after]));
-    const members = pairs(GROUPS.map((group) => [group, `${group}Type`]));
+    const pairs = (list: readonly [string, string][]): [string, string][] => {
+      return list.map(([before, after]) => {
+        return opts.isReverse ? [after, before] : [before, after];
+      });
+    };
+
+    const members = pairs(
+      GROUPS.map((group) => {
+        return [group, `${group}Type`];
+      }),
+    );
 
     return {
       whole: opts.isReverse ? [WHOLE, NAMESPACE] : [NAMESPACE, WHOLE],
       flat: new Map(pairs(FLAT_NAMES)),
       members: new Map(members),
-      done: new Set(members.map(([, after]) => after)),
+      done: new Set(
+        members.map(([, after]) => {
+          return after;
+        }),
+      ),
     };
   }
 
@@ -181,9 +208,14 @@ export class ConfigTypeRewriter {
       namespaceImports: new Set(),
       notes: [],
     };
-    const isPackage = (node: TNode | undefined): boolean =>
-      node !== undefined && typescript.isStringLiteral(node) && node.text === PACKAGE;
-    const place = (node: TNode): string => ConfigFormat.placeOf({ source, node });
+
+    const isPackage = (node: TNode | undefined): boolean => {
+      return node !== undefined && typescript.isStringLiteral(node) && node.text === PACKAGE;
+    };
+
+    const place = (node: TNode): string => {
+      return ConfigFormat.placeOf({ source, node });
+    };
     // The first declaration of a name is the one a refusal points to.
 
     const declare = (name: string, node: TNode): void => {
@@ -233,26 +265,32 @@ export class ConfigTypeRewriter {
           } else {
             declare(named.name.text, named.name);
           }
-        } else if (named !== undefined && typescript.isNamedImports(named)) {
-          for (const element of named.elements) {
-            if (!isOurs) {
-              declare(element.name.text, element.name);
-              continue;
-            }
 
-            const imported = element.propertyName ?? element.name;
+          return;
+        }
 
-            found.bindings.push({
-              imported: imported.text,
-              local: element.name.text,
-              isAliased: element.propertyName !== undefined,
-              isTypeModifier: element.isTypeOnly,
-              name: imported,
-              specifier: element,
-              siblings: named.elements,
-              statement: node,
-            });
+        if (named === undefined || !typescript.isNamedImports(named)) {
+          return;
+        }
+
+        for (const element of named.elements) {
+          if (!isOurs) {
+            declare(element.name.text, element.name);
+            continue;
           }
+
+          const imported = element.propertyName ?? element.name;
+
+          found.bindings.push({
+            imported: imported.text,
+            local: element.name.text,
+            isAliased: element.propertyName !== undefined,
+            isTypeModifier: element.isTypeOnly,
+            name: imported,
+            specifier: element,
+            siblings: named.elements,
+            statement: node,
+          });
         }
 
         return;
@@ -261,17 +299,19 @@ export class ConfigTypeRewriter {
       if (typescript.isExportDeclaration(node)) {
         const clause = node.exportClause;
 
-        if (clause !== undefined && typescript.isNamedExports(clause)) {
-          for (const element of clause.elements) {
-            const name = (element.propertyName ?? element.name).text;
+        if (clause === undefined || !typescript.isNamedExports(clause)) {
+          return;
+        }
 
-            if (node.moduleSpecifier === undefined) {
-              found.exported.add(name);
-            } else if (isPackage(node.moduleSpecifier) && old.has(name)) {
-              found.notes.push(
-                `${place(node)}: a re-export of ${name}: rename it by hand, with the files that read it`,
-              );
-            }
+        for (const element of clause.elements) {
+          const name = (element.propertyName ?? element.name).text;
+
+          if (node.moduleSpecifier === undefined) {
+            found.exported.add(name);
+          } else if (isPackage(node.moduleSpecifier) && old.has(name)) {
+            found.notes.push(
+              `${place(node)}: a re-export of ${name}: rename it by hand, with the files that read it`,
+            );
           }
         }
 
@@ -335,14 +375,22 @@ export class ConfigTypeRewriter {
     const { whole, flat, members, done } = ConfigTypeRewriter.renamesOf(opts);
     const [wholeBefore, wholeAfter] = whole;
     // A name bound twice has two sets of uses, and a second run would take the other one: the file is left to its owner.
-    const twice = [NAMESPACE, wholeBefore, ...flat.keys()].find(
-      (name) => names.bindings.filter((binding) => binding.imported === name).length > 1,
-    );
+    const twice = [NAMESPACE, wholeBefore, ...flat.keys()].find((name) => {
+      return (
+        names.bindings.filter((binding) => {
+          return binding.imported === name;
+        }).length > 1
+      );
+    });
 
-    const place = (node: TNode | undefined): string => ConfigFormat.placeOf({ source, node });
+    const place = (node: TNode | undefined): string => {
+      return ConfigFormat.placeOf({ source, node });
+    };
 
     if (twice !== undefined) {
-      const [, second] = names.bindings.filter((binding) => binding.imported === twice);
+      const [, second] = names.bindings.filter((binding) => {
+        return binding.imported === twice;
+      });
 
       return {
         refusal: `${place(second?.specifier)}: the file imports ${twice} twice, so nothing of it is changed: keep one import, then run the codemod again`,
@@ -352,24 +400,37 @@ export class ConfigTypeRewriter {
     const spans: ISpan[] = [];
     const notes: string[] = [];
     const targets: string[] = [];
-    const of = (imported: string): IImportBinding | undefined =>
-      names.bindings.find((binding) => binding.imported === imported);
-    const usesOf = (local: string): IReference[] =>
-      names.references.filter((reference) => reference.local === local);
+
+    const of = (imported: string): IImportBinding | undefined => {
+      return names.bindings.find((binding) => {
+        return binding.imported === imported;
+      });
+    };
+
+    const usesOf = (local: string): IReference[] => {
+      return names.references.filter((reference) => {
+        return reference.local === local;
+      });
+    };
 
     const replace = (node: TNode, text: string): void => {
       spans.push({ start: node.getStart(source), end: node.getEnd(), text });
     };
 
-    const bare = (local: string): IReference[] =>
-      usesOf(local).filter((reference) => reference.member === undefined);
+    const bare = (local: string): IReference[] => {
+      return usesOf(local).filter((reference) => {
+        return reference.member === undefined;
+      });
+    };
 
     // The specifier takes the new name; without an alias the uses take it too.
     const retarget = (binding: IImportBinding, name: string, uses: IReference[]): void => {
       const present = of(name);
 
       if (present !== undefined) {
-        uses.forEach((use) => replace(use.node, present.local));
+        uses.forEach((use) => {
+          return replace(use.node, present.local);
+        });
         spans.push(ConfigTypeRewriter.removalOf({ source, binding }));
 
         return;
@@ -379,7 +440,9 @@ export class ConfigTypeRewriter {
       replace(binding.name, name);
 
       if (!binding.isAliased) {
-        uses.forEach((use) => replace(use.node, name));
+        uses.forEach((use) => {
+          return replace(use.node, name);
+        });
       }
     };
 
@@ -393,9 +456,9 @@ export class ConfigTypeRewriter {
 
     const namespace = of(NAMESPACE);
     const read = namespace === undefined ? [] : usesOf(namespace.local);
-    const grouped = read.flatMap((reference) =>
-      reference.member === undefined ? [] : [reference.member],
-    );
+    const grouped = read.flatMap((reference) => {
+      return reference.member === undefined ? [] : [reference.member];
+    });
 
     for (const member of grouped) {
       const renamed = members.get(member.text);
@@ -413,7 +476,9 @@ export class ConfigTypeRewriter {
     const uses = binding === undefined ? [] : bare(binding.local);
     const flatUse = opts.isReverse
       ? undefined
-      : uses.find((use) => use.indexed !== undefined && !GROUP_KEYS.has(use.indexed));
+      : uses.find((use) => {
+          return use.indexed !== undefined && !GROUP_KEYS.has(use.indexed);
+        });
 
     if (flatUse !== undefined) {
       return {
@@ -439,16 +504,19 @@ export class ConfigTypeRewriter {
           });
         }
 
-        uses.forEach((use) => replace(use.node, present?.local ?? wholeAfter));
+        uses.forEach((use) => {
+          return replace(use.node, present?.local ?? wholeAfter);
+        });
       }
     }
 
     // An import exported again is read by other files, so its name is theirs to follow too.
-    const exported = names.bindings.find(
-      (entry) =>
+    const exported = names.bindings.find((entry) => {
+      return (
         names.exported.has(entry.local) &&
-        (entry.imported === wholeBefore || flat.has(entry.imported)),
-    );
+        (entry.imported === wholeBefore || flat.has(entry.imported))
+      );
+    });
 
     if (exported !== undefined) {
       return {
@@ -460,9 +528,14 @@ export class ConfigTypeRewriter {
       return { spans, notes };
     }
 
-    const taken = [...targets, ...names.bindings.map((entry) => entry.local)].find((name) =>
-      names.declared.has(name),
-    );
+    const taken = [
+      ...targets,
+      ...names.bindings.map((entry) => {
+        return entry.local;
+      }),
+    ].find((name) => {
+      return names.declared.has(name);
+    });
 
     if (taken === undefined) {
       return { spans, notes };

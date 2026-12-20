@@ -1,4 +1,4 @@
-import { TypeScriptCompiler } from '@/common/compiler';
+import { TypeScriptCompiler } from '#src/common/compiler';
 import type TypeScript from 'typescript';
 
 /**
@@ -11,9 +11,14 @@ export class SourceSignature {
     const compiler = TypeScriptCompiler.get();
     const { declaration, name } = opts;
     const file = declaration.getSourceFile();
-    const text = (node?: TypeScript.Node): string => (node === undefined ? '' : node.getText(file));
-    const typeParameters = (nodes?: TypeScript.NodeArray<TypeScript.TypeParameterDeclaration>) =>
-      nodes === undefined || nodes.length === 0 ? '' : `<${nodes.map(text).join(', ')}>`;
+
+    const text = (node?: TypeScript.Node): string => {
+      return node === undefined ? '' : node.getText(file);
+    };
+
+    const typeParameters = (nodes?: TypeScript.NodeArray<TypeScript.TypeParameterDeclaration>) => {
+      return nodes === undefined || nodes.length === 0 ? '' : `<${nodes.map(text).join(', ')}>`;
+    };
 
     if (compiler.isFunctionDeclaration(declaration)) {
       const returns = declaration.type === undefined ? '' : `: ${text(declaration.type)}`;
@@ -24,7 +29,9 @@ export class SourceSignature {
     if (compiler.isClassDeclaration(declaration) || compiler.isInterfaceDeclaration(declaration)) {
       const keyword = compiler.isClassDeclaration(declaration) ? 'class' : 'interface';
       const heritage = (declaration.heritageClauses ?? [])
-        .map((clause) => SourceSignature.heritageOf({ clause, file }))
+        .map((clause) => {
+          return SourceSignature.heritageOf({ clause, file });
+        })
         .join(' ');
       const head = `${keyword} ${name}${typeParameters(declaration.typeParameters)}`;
 
@@ -91,7 +98,11 @@ export class SourceSignature {
       const args =
         item.typeArguments === undefined
           ? ''
-          : `<${item.typeArguments.map((argument) => argument.getText(opts.file)).join(', ')}>`;
+          : `<${item.typeArguments
+              .map((argument) => {
+                return argument.getText(opts.file);
+              })
+              .join(', ')}>`;
 
       return `${expression}${args}`;
     });

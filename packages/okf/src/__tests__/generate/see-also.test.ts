@@ -1,8 +1,8 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
 
@@ -14,8 +14,9 @@ afterAll(() => {
   }
 });
 
-const PAGE = (title: string): string =>
-  `---\ntype: Reference\ntitle: ${title}\ndescription: ${title}.\n---\n\n# ${title}\n`;
+const PAGE = (title: string): string => {
+  return `---\ntype: Reference\ntitle: ${title}\ndescription: ${title}.\n---\n\n# ${title}\n`;
+};
 
 /** A project with a Makefile and the given okf config; `concepts` are extra bundle files. */
 const makeProject = (opts: { okf: object; concepts?: Record<string, string> }) => {
@@ -29,13 +30,15 @@ const makeProject = (opts: { okf: object; concepts?: Record<string, string> }) =
   );
   writeFileSync(join(root, 'Makefile'), 'build: ## Build it\n\t@echo build\n');
 
-  for (const [path, content] of Object.entries(opts.concepts ?? {})) {
+  const conceptFiles = Object.entries(opts.concepts ?? {});
+
+  for (const [path, content] of conceptFiles) {
     mkdirSync(join(root, '.agents', 'knowledge', path, '..'), { recursive: true });
     writeFileSync(join(root, '.agents', 'knowledge', path), content);
   }
 
   const run = (args: string[]) => {
-    const child = SpawnUtility.spawnSyncBounded({
+    const child = Spawn.syncBounded({
       cmd: [process.execPath, CLI, ...args],
       env: {
         ...process.env,

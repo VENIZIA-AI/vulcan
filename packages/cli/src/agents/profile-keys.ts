@@ -27,7 +27,9 @@ export class ProfileKeys {
   }): void {
     let at = opts.into;
 
-    for (const key of opts.path.slice(0, -1)) {
+    const parentKeys = opts.path.slice(0, -1);
+
+    for (const key of parentKeys) {
       const next = at[key];
 
       if (RecordValue.isRecord(next)) {
@@ -43,12 +45,40 @@ export class ProfileKeys {
     at[opts.path[opts.path.length - 1] ?? ''] = opts.value;
   }
 
+  /** The `board` record without its old `agents` key, which goes to `incoming`; a key of no known group is named in `left`. */
+  private static splitBoard(opts: {
+    board: Record<string, unknown>;
+    incoming: { to: string; value: unknown; from: string }[];
+    left: string[];
+  }): Record<string, unknown> {
+    const rest: Record<string, unknown> = {};
+    const innerEntries = Object.entries(opts.board);
+
+    for (const [inner, innerValue] of innerEntries) {
+      if (inner === 'agents') {
+        opts.incoming.push({ to: 'board.page.agents', value: innerValue, from: 'board.agents' });
+
+        continue;
+      }
+
+      rest[inner] = innerValue;
+
+      if (!ProfileKeys.BOARD_KEYS.includes(inner)) {
+        opts.left.push(`board.${inner}`);
+      }
+    }
+
+    return rest;
+  }
+
   /** Whether the record has a key of the old shape. */
   static isOld(opts: { value: Record<string, unknown> }): boolean {
     const board = opts.value['board'];
 
     return (
-      ['agents', 'events', 'local'].some((key) => Object.hasOwn(opts.value, key)) ||
+      ['agents', 'events', 'local'].some((key) => {
+        return Object.hasOwn(opts.value, key);
+      }) ||
       (RecordValue.isRecord(board) && Object.hasOwn(board, 'agents'))
     );
   }
@@ -68,27 +98,17 @@ export class ProfileKeys {
     const left: string[] = [];
     const incoming: { to: string; value: unknown; from: string }[] = [];
 
-    for (const [key, entry] of Object.entries(opts.value)) {
-      const move = ProfileKeys.MOVES.find((candidate) => candidate.from === key);
+    const valueEntries = Object.entries(opts.value);
+
+    for (const [key, entry] of valueEntries) {
+      const move = ProfileKeys.MOVES.find((candidate) => {
+        return candidate.from === key;
+      });
 
       if (move !== undefined) {
         incoming.push({ to: move.to, value: entry, from: key });
       } else if (key === 'board' && RecordValue.isRecord(entry)) {
-        const rest: Record<string, unknown> = {};
-
-        for (const [inner, innerValue] of Object.entries(entry)) {
-          if (inner === 'agents') {
-            incoming.push({ to: 'board.page.agents', value: innerValue, from: 'board.agents' });
-          } else {
-            rest[inner] = innerValue;
-
-            if (!ProfileKeys.BOARD_KEYS.includes(inner)) {
-              left.push(`board.${inner}`);
-            }
-          }
-        }
-
-        value[key] = rest;
+        value[key] = ProfileKeys.splitBoard({ board: entry, incoming, left });
       } else {
         value[key] = entry;
       }
@@ -148,7 +168,9 @@ export class ProfileKeys {
       const value: Record<string, unknown> = { ...opts.incoming };
       const kept: string[] = [];
 
-      for (const [key, own] of Object.entries(opts.own)) {
+      const ownEntries = Object.entries(opts.own);
+
+      for (const [key, own] of ownEntries) {
         if (Object.hasOwn(opts.incoming, key)) {
           const inner = ProfileKeys.merge({
             incoming: opts.incoming[key],

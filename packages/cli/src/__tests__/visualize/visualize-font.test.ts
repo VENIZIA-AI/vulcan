@@ -3,15 +3,19 @@ import { Assets } from '../../visualize/assets.ts';
 import { COMPARE_CSS } from '../../visualize/compare-css.ts';
 
 /** The selectors of the rules that set the code font (`var(--code)`), apart from the definition of the variable itself. */
-const codeFontSelectors = (opts: { css: string }): string[] =>
-  opts.css
+const codeFontSelectors = (opts: { css: string }): string[] => {
+  return opts.css
     .split('}')
-    .map((rule) => rule.split('{'))
-    .filter(
-      ([selector, body]) =>
-        body?.includes('var(--code)') === true && !(selector ?? '').includes(':root'),
-    )
-    .map(([selector]) => (selector ?? '').trim());
+    .map((rule) => {
+      return rule.split('{');
+    })
+    .filter(([selector, body]) => {
+      return body?.includes('var(--code)') === true && !(selector ?? '').includes(':root');
+    })
+    .map(([selector]) => {
+      return (selector ?? '').trim();
+    });
+};
 
 describe('the code font in a generated page', () => {
   const css = `${Assets.pageCss({ tokens: '' })}${COMPARE_CSS}`;
@@ -22,7 +26,9 @@ describe('the code font in a generated page', () => {
 
   test('sentence-type text is set in the text font: the scope line, evidence result, edge labels and dates', () => {
     for (const selector of ['.meta', '.ev .rs', '.verb', '.tl time', '.log time']) {
-      const rule = css.split('}').find((item) => item.trim().startsWith(selector));
+      const rule = css.split('}').find((item) => {
+        return item.trim().startsWith(selector);
+      });
 
       expect(rule, selector).toBeDefined();
       expect(rule, selector).toContain('var(--font)');

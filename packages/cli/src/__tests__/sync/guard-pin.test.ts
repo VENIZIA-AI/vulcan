@@ -1,10 +1,10 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { HooksGuardStates } from '../../agents/common/constants.ts';
 import { GuardWrapper } from '../../agents/guard-wrapper.ts';
 import { HooksFolder } from '../../agents/hooks-folder.ts';
 import { LegacyGuards } from '../../sync/legacy-guards.ts';
-import { HooksGuardStates } from '../../agents/common/constants.ts';
 import oldGuards from '../fixtures/claude-guards-0.5.0-18.json';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -12,13 +12,16 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const FOLDER = '.agents/guard';
+
 const INSTALLED = `${FOLDER}/node_modules/@venizia/vulcan`;
+
 const SETTINGS = '.claude/settings.json';
 
 interface IEntry {
   matcher?: string;
   hooks: { command: string }[];
 }
+
 interface ISettings {
   hooks: { PreToolUse: IEntry[] };
 }
@@ -51,12 +54,18 @@ const sync = (opts: { root: string }): { code: number; stderr: string } => {
   return { code: result.code, stderr: result.stderr };
 };
 
-const settingsOf = (opts: { root: string }): ISettings =>
-  JSON.parse(readFileSync(join(opts.root, SETTINGS), 'utf8'));
-const guardsOf = (opts: { root: string }): IEntry[] =>
-  settingsOf(opts).hooks.PreToolUse.filter((entry) =>
-    entry.hooks.some((hook) => hook.command.includes('base/hooks/guard')),
-  );
+const settingsOf = (opts: { root: string }): ISettings => {
+  return JSON.parse(readFileSync(join(opts.root, SETTINGS), 'utf8'));
+};
+
+const guardsOf = (opts: { root: string }): IEntry[] => {
+  return settingsOf(opts).hooks.PreToolUse.filter((entry) => {
+    return entry.hooks.some((hook) => {
+      return hook.command.includes('base/hooks/guard');
+    });
+  });
+};
+
 /** The settings of the release before this step, as sync of that release left them, with a hook of the user beside the guards. */
 const OLD_SETTINGS = JSON.stringify({
   hooks: {
@@ -67,11 +76,14 @@ const OLD_SETTINGS = JSON.stringify({
   },
 });
 
-const OLD_ENTRIES = (opts: { hooksFolder: string | undefined }): IEntry[] =>
-  JSON.parse(
+const OLD_ENTRIES = (opts: { hooksFolder: string | undefined }): IEntry[] => {
+  return JSON.parse(
     HooksFolder.rewrite({ text: JSON.stringify(oldGuards), hooksFolder: opts.hooksFolder }),
   );
+};
+
 const MANAGED = '.claude/vulcan-managed.json';
+
 /** What the release before this step left as its managed file: its guard entries. */
 const OLD_MANAGED = JSON.stringify({ hooks: { PreToolUse: oldGuards } });
 
@@ -137,8 +149,14 @@ describe('the pin of the guards: the wiring depends on the pin alone', () => {
     expect(first.stderr).toContain(
       `guards: ${FOLDER} is pinned to an older release with no base/hooks/guard.ts; the three guard entries of that release are used`,
     );
-    expect(guardsOf({ root }).map((entry) => entry.hooks[0]?.command)).toEqual(
-      OLD_ENTRIES({ hooksFolder: FOLDER }).map((entry) => entry.hooks[0]?.command),
+    expect(
+      guardsOf({ root }).map((entry) => {
+        return entry.hooks[0]?.command;
+      }),
+    ).toEqual(
+      OLD_ENTRIES({ hooksFolder: FOLDER }).map((entry) => {
+        return entry.hooks[0]?.command;
+      }),
     );
     expect(after).toContain('echo mine');
     expect(after).not.toContain('base/hooks/guard.ts');
@@ -167,7 +185,9 @@ describe('the pin of the guards: the wiring depends on the pin alone', () => {
     expect(sync({ root }).code).toBe(0);
     expect(guardsOf({ root })).toHaveLength(3);
 
-    for (const entry of guardsOf({ root })) {
+    const guardEntries = guardsOf({ root });
+
+    for (const entry of guardEntries) {
       expect(entry.hooks[0]?.command).toContain(`${INSTALLED}/base/hooks/guard-`);
     }
 

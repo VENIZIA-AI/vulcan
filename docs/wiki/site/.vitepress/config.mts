@@ -1,4 +1,4 @@
-import { defineConfig, type DefaultTheme } from 'vitepress';
+import { type DefaultTheme, defineConfig } from 'vitepress';
 import { changelogPageData } from './theme/shared/changelog-entries.ts';
 import { writeChangelogFeed } from './theme/shared/changelog-loader.ts';
 import { venziaCodeTheme } from './theme/shared/code-theme.ts';
@@ -55,11 +55,23 @@ const referencesSidebar: DefaultTheme.SidebarItem[] = [
     text: 'References',
     items: [
       { text: 'Overview', link: '/references/' },
-      { text: 'vulcan.config', link: '/references/configuration/' },
       { text: 'Presets', link: '/references/presets' },
       { text: 'Interactive prompts', link: '/references/prompts' },
       { text: 'Coding agents', link: '/references/agents' },
       { text: 'Shipped skills', link: '/references/skills' },
+    ],
+  },
+  {
+    text: 'Configuration',
+    items: [
+      { text: 'Overview', link: '/references/configuration/' },
+      { text: 'project', link: '/references/configuration/project' },
+      { text: 'agent', link: '/references/configuration/agent' },
+      { text: 'guard', link: '/references/configuration/guard' },
+      { text: 'board', link: '/references/configuration/board' },
+      { text: 'knowledge', link: '/references/configuration/knowledge' },
+      { text: 'check', link: '/references/configuration/check' },
+      { text: 'common', link: '/references/configuration/common' },
     ],
   },
   {
@@ -69,27 +81,58 @@ const referencesSidebar: DefaultTheme.SidebarItem[] = [
       { text: 'init', link: '/references/commands/init' },
       { text: 'add', link: '/references/commands/add' },
       { text: 'sync', link: '/references/commands/sync' },
+      { text: 'upgrade', link: '/references/commands/upgrade' },
+      { text: 'okf and atlas', link: '/references/commands/okf-and-atlas' },
+      { text: 'make targets', link: '/references/commands/make-targets' },
       { text: 'agents', link: '/references/commands/agents' },
       { text: 'doctor', link: '/references/commands/doctor' },
+      { text: 'doctor project checks', link: '/references/commands/doctor/project-checks' },
+      { text: 'doctor runtime checks', link: '/references/commands/doctor/runtime-checks' },
+      {
+        text: 'doctor repo hygiene checks',
+        link: '/references/commands/doctor/repo-hygiene-checks',
+      },
       { text: 'commit-check', link: '/references/commands/commit-check' },
       { text: 'event', link: '/references/commands/event' },
+      { text: 'event commands', link: '/references/commands/event/commands' },
+      { text: 'event hooks', link: '/references/commands/event/hooks' },
       { text: 'flow', link: '/references/commands/flow' },
       { text: 'board', link: '/references/commands/board' },
       { text: 'config', link: '/references/commands/config' },
       { text: 'clean', link: '/references/commands/clean' },
       { text: 'changelog', link: '/references/commands/changelog' },
       { text: 'migrate', link: '/references/commands/migrate' },
+      { text: 'rules', link: '/references/commands/rules' },
       { text: 'runners', link: '/references/commands/runners' },
       { text: 'layout', link: '/references/commands/layout' },
+      { text: 'codemod', link: '/references/commands/codemod' },
       { text: 'preset', link: '/references/commands/preset' },
       { text: 'profile', link: '/references/commands/profile' },
       { text: 'visualize', link: '/references/commands/visualize' },
     ],
   },
-  { text: 'Rules', items: [{ text: 'Base rules and slots', link: '/references/rules' }] },
+  {
+    text: 'Rules',
+    items: [
+      { text: 'Overview', link: '/references/rules' },
+      { text: 'Base rules', link: '/references/rules/base-rules' },
+      { text: 'Rule packs', link: '/references/rules/packs' },
+      { text: 'Rule slots', link: '/references/rules/slots' },
+    ],
+  },
   {
     text: 'Hooks',
-    items: [{ text: 'Overview', link: '/references/hooks/' }],
+    items: [
+      { text: 'Overview', link: '/references/hooks/' },
+      { text: 'guard-git', link: '/references/hooks/guard-git' },
+      { text: 'guard-writes', link: '/references/hooks/guard-writes' },
+      { text: 'guard-outside', link: '/references/hooks/guard-outside' },
+      {
+        text: 'What the guards do not stop',
+        link: '/references/hooks/what-the-guards-do-not-stop',
+      },
+      { text: 'Hooks on other agents', link: '/references/hooks/other-agents' },
+    ],
   },
   {
     text: 'okf',
@@ -102,8 +145,10 @@ const referencesSidebar: DefaultTheme.SidebarItem[] = [
     text: 'atlas',
     items: [
       { text: 'Overview', link: '/references/atlas/' },
+      { text: 'Server', link: '/references/atlas/server' },
       { text: 'Tools', link: '/references/atlas/tools' },
       { text: 'Sources', link: '/references/atlas/sources' },
+      { text: 'Atlas API commands', link: '/references/atlas/api-reference' },
       { text: 'Prebuilt index', link: '/references/atlas/prebuilt-index' },
     ],
   },
@@ -130,6 +175,9 @@ export default defineConfig({
   title: 'VULCAN',
   description: 'The agentic-coding toolkit for VENIZIA projects',
   cleanUrls: true,
+  // The frozen changelog of 0.5.0 keeps the address `event` had before it became a folder page; the host answers it with a redirect to
+  // `/references/commands/event/`, so readers arrive. The one address is named, so every other dead link still fails the build.
+  ignoreDeadLinks: ['/references/commands/event'],
   // The changelog feed (RSS 2.0) is written next to the pages; the changelog has no sidebar, its index is the way in.
   buildEnd: async (config) => {
     await writeChangelogFeed({

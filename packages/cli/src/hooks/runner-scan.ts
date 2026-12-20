@@ -23,27 +23,37 @@ export interface IRunnerUse {
 
 /** What may stand before a runner for the text to be a command and not a sentence about one. */
 const COMMAND_START = /(?:^|[\s&|;(`"':>$=])$|(?:^|\s)[@+-]+$/;
+
 const COMMAND_WORDS =
   /(?:^|\s)(?:sudo|time|exec|env|command|nohup|then|do|else|RUN|CMD|ENTRYPOINT)$/;
+
 const ENVIRONMENT = /(?:^|\s)[A-Za-z_][A-Za-z0-9_]*=\S*\s+$/;
+
 /** Every program that may start a runner command; `PackageRunners.find` decides whether the words after it make one. */
 const PROGRAM = /(?<![\w./-])(bunx|pnpx|npx|bun|npm|pnpm|yarn|corepack)(?![\w.-])/g;
+
 /** An array of quoted words, the form a script or a test spells a command in. */
 const ARRAY_FORM = /\[\s*(['"][^'"]*['"](?:\s*,\s*['"][^'"]*['"])*)/g;
+
 const QUOTED = /['"]([^'"]*)['"]/g;
+
 /** A comment that marks the line or the fenced block after it as an example of a command that is refused (Markdown only). */
 const EXAMPLE_MARKER = /^\s*<!--\s*runners:\s*example\s*-->\s*$/;
+
 const FENCE = /^\s*(`{3,}|~{3,})/;
 
 /** A version, a tag or a range: no `:` (so no `npm:` or `github:` alias), no `/`. */
 const VERSION = '[\\w.^~*<>=+-]+';
+
 /** `@scope/name`, any scope, with a version, or a shell placeholder for one (the pinned form of a workflow). */
 const SCOPED = new RegExp(`^@[a-z0-9][\\w.-]*/[\\w.-]+(?:@${VERSION})?$`, 'i');
+
 /** The same, with the pinned form of a workflow: `$(...)` or `${...}` after the `@`. A file may carry it, a typed command may not (a variable could print `npm:<name>`). */
 const SCOPED_PINNED = new RegExp(
   `^@[a-z0-9][\\w.-]*/[\\w.-]+(?:@(?:${VERSION}|\\$\\(.*|\\$\\{.*))?$`,
   'i',
 );
+
 const SPEC_VERSION = new RegExp(`^${VERSION}$`);
 
 /**
@@ -158,10 +168,14 @@ export class RunnerScan {
       opts.isMarkdown === true ? RunnerScan.exampleLines({ text: opts.text }) : undefined;
     const lines = RunnerScan.logicalLines({ text: opts.text });
 
-    for (const [at, { text, line }] of lines.entries()) {
+    const indexedLines = lines.entries();
+
+    for (const [at, { text, line }] of indexedLines) {
       const isExample = examples?.has(line) ?? false;
 
-      for (const match of text.matchAll(PROGRAM)) {
+      const programMatches = text.matchAll(PROGRAM);
+
+      for (const match of programMatches) {
         const index = match.index ?? 0;
 
         if (!RunnerScan.isCommandPosition({ before: text.slice(0, index) })) {
@@ -200,10 +214,12 @@ export class RunnerScan {
         }
       }
 
-      for (const array of text.matchAll(ARRAY_FORM)) {
-        const [program, ...args] = [...(array[1] ?? '').matchAll(QUOTED)].map(
-          (word) => word[1] ?? '',
-        );
+      const arrayMatches = text.matchAll(ARRAY_FORM);
+
+      for (const array of arrayMatches) {
+        const [program, ...args] = [...(array[1] ?? '').matchAll(QUOTED)].map((word) => {
+          return word[1] ?? '';
+        });
         const call = PackageRunners.find({ program: program ?? '', args });
         const use = call === undefined ? undefined : RunnerScan.useOf({ call, line, isExample });
 

@@ -2,11 +2,11 @@ import { Database } from 'bun:sqlite';
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, sep } from 'node:path';
 import { Fallback } from '../common/fallback.ts';
-import { EventStoreConstants } from '../events/common/index.ts';
 import { AliasChecks } from '../events/alias-checks.ts';
+import { EventStoreConstants } from '../events/common/index.ts';
 import { EventLog } from '../events/log.ts';
 import { EventStore } from '../events/store.ts';
-import { ShipStatuses, ShipperConstants, TransportLimits } from './constants.ts';
+import { ShipperConstants, ShipStatuses, TransportLimits } from './constants.ts';
 import { ShipperSpawner } from './spawner.ts';
 import type { IShipDead, IShipRow, IShipSender, TShipOutcome } from './types.ts';
 
@@ -112,7 +112,9 @@ export class ParentSender implements IShipSender {
     }
 
     const own = Fallback.of({
-      read: () => realpathSync(EventStore.fileOf({ root })),
+      read: () => {
+        return realpathSync(EventStore.fileOf({ root }));
+      },
       orElse: undefined,
     });
 

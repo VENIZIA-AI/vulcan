@@ -1,27 +1,32 @@
+import { ReleaseStore } from '#src/releases/index';
+import { ChunkStore } from '#src/search/store';
+import { SymbolStore } from '#src/symbols/index';
+import { ChangesTool, GetTool, SearchTool, SymbolTool, VersionTool } from '#src/tools/index';
 import { describe, expect, test } from 'bun:test';
-import { ChangesTool, GetTool, SearchTool, SymbolTool, VersionTool } from '@/tools';
-import { ReleaseStore } from '@/releases';
-import { ChunkStore } from '@/search/store';
-import { SymbolStore } from '@/symbols';
 
 // The descriptions are the only text an agent reads before it chooses a tool: each names when to call it.
 // None of the builders runs a tool here, so the stores are empty.
 const chunks = new ChunkStore();
+
 const symbols = new SymbolStore({ symbols: [] });
+
 const releases = new ReleaseStore({
   table: { livePackages: [], packageMap: [], releases: {}, changelogs: [] },
 });
+
 const PROJECTS = 'acme and ignis';
 
-const descriptionsOf = (opts: { projects?: string }): Record<string, string> => ({
-  symbol: SymbolTool.build({ store: chunks, symbols, projects: opts.projects }).definition
-    .description,
-  search: SearchTool.build({ store: chunks, symbols, projects: opts.projects }).definition
-    .description,
-  get: GetTool.build({ store: chunks }).definition.description,
-  version: VersionTool.build({ releases, projects: opts.projects }).definition.description,
-  changes: ChangesTool.build({ releases, projects: opts.projects }).definition.description,
-});
+const descriptionsOf = (opts: { projects?: string }): Record<string, string> => {
+  return {
+    symbol: SymbolTool.build({ store: chunks, symbols, projects: opts.projects }).definition
+      .description,
+    search: SearchTool.build({ store: chunks, symbols, projects: opts.projects }).definition
+      .description,
+    get: GetTool.build({ store: chunks }).definition.description,
+    version: VersionTool.build({ releases, projects: opts.projects }).definition.description,
+    changes: ChangesTool.build({ releases, projects: opts.projects }).definition.description,
+  };
+};
 
 describe('tool descriptions open with when to call the tool', () => {
   const descriptions = descriptionsOf({ projects: PROJECTS });

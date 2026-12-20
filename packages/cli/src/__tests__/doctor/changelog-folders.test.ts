@@ -11,8 +11,8 @@ const CONFIG = `export default { project: { packages: [{ dir: 'core', name: '@a/
 
 const LOG = "---\ntitle: 0.4.9\nversion: 0.4.9\npackages: ['@a/core']\n---\nNo change.\n";
 
-const projectWith = (opts: { vulcan?: string; folder?: boolean }): string =>
-  createProject({
+const projectWith = (opts: { vulcan?: string; folder?: boolean }): string => {
+  return createProject({
     files: {
       '.configs/vulcan.config.mts': CONFIG,
       ...(opts.folder === false ? {} : { 'docs/changelogs/0.4.9/log.md': LOG }),
@@ -26,11 +26,14 @@ const projectWith = (opts: { vulcan?: string; folder?: boolean }): string =>
           }),
     },
   });
+};
 
 const violationsOf = async (opts: { root: string }) => {
   const checks = await DoctorRunner.runChecks({ root: opts.root });
 
-  return checks.filter((violation) => violation.check === DoctorChecks.CHANGELOG_FOLDERS);
+  return checks.filter((violation) => {
+    return violation.check === DoctorChecks.CHANGELOG_FOLDERS;
+  });
 };
 
 test('version folders with an installed vulcan older than the atlas that reads them is a violation naming both', async () => {

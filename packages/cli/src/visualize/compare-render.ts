@@ -1,3 +1,4 @@
+import type { ISectionContext } from './common/index.ts';
 import { EdgeSides } from './compare-schema.ts';
 import type { TCompare } from './compare-schema.ts';
 import { ChangeKinds } from './constants.ts';
@@ -5,7 +6,6 @@ import type { TChrome } from './constants.ts';
 import type { IDrawing } from './diagrams.ts';
 import { FigureLayout } from './layout.ts';
 import { SpecSections } from './sections.ts';
-import type { ISectionContext } from './common/index.ts';
 import { SourceRefs } from './sources.ts';
 
 type TCompareEdge = TCompare['edges'][number];
@@ -61,14 +61,16 @@ export class CompareView {
 
     return {
       nodes: compare.nodes,
-      edges: compare.edges.map((edge) => ({
-        from: edge.from,
-        to: edge.to,
-        label: CompareView.signedLabel({ edge }),
-        ...(CompareView.variantOf({ edge }) === undefined
-          ? {}
-          : { variant: CompareView.variantOf({ edge }) }),
-      })),
+      edges: compare.edges.map((edge) => {
+        return {
+          from: edge.from,
+          to: edge.to,
+          label: CompareView.signedLabel({ edge }),
+          ...(CompareView.variantOf({ edge }) === undefined
+            ? {}
+            : { variant: CompareView.variantOf({ edge }) }),
+        };
+      }),
       steps: [],
     };
   }
@@ -78,10 +80,9 @@ export class CompareView {
     const { compare, chrome } = opts;
     const svg = FigureLayout.render({ flow: CompareView.flowOf({ compare }) });
     // A function as the replacement: a string would read `$&`, `$'` and `` $` `` in the spec's text as patterns.
-    let named = svg.replace(
-      'aria-label="flow"',
-      () => `aria-label="${FigureLayout.escapeText({ value: chrome.compareView })}"`,
-    );
+    let named = svg.replace('aria-label="flow"', () => {
+      return `aria-label="${FigureLayout.escapeText({ value: chrome.compareView })}"`;
+    });
 
     // A changed arrow says its words when it is hovered or read by a screen reader, with the verb after them.
     for (const edge of compare.edges) {
@@ -95,7 +96,9 @@ export class CompareView {
 
         named = named.replace(
           `data-edge="${name}"><title>${FigureLayout.escapeText({ value: CompareView.signedLabel({ edge }) })}</title>`,
-          () => `data-edge="${name}"><title>${word}</title>`,
+          () => {
+            return `data-edge="${name}"><title>${word}</title>`;
+          },
         );
       }
     }
@@ -110,8 +113,16 @@ export class CompareView {
   /** What replaces the figure on a phone: the arrows in three groups, then the boxes that have more to say. */
   private static listOf(opts: { compare: TCompare; chrome: TChrome }): string {
     const { compare, chrome } = opts;
-    const names = new Map(compare.nodes.map((node) => [node.id, node.label]));
-    const nameOf = (id: string): string => FigureLayout.escapeText({ value: names.get(id) ?? id });
+    const names = new Map(
+      compare.nodes.map((node) => {
+        return [node.id, node.label];
+      }),
+    );
+
+    const nameOf = (id: string): string => {
+      return FigureLayout.escapeText({ value: names.get(id) ?? id });
+    };
+
     const groups: { side: string; head: string; cls: string }[] = [
       { side: EdgeSides.BOTH, head: chrome.inBoth, cls: 'same' },
       {
@@ -127,24 +138,26 @@ export class CompareView {
     ];
     const lists = groups
       .map((group) => {
-        const edges = compare.edges.filter((edge) => CompareView.sideOf({ edge }) === group.side);
+        const edges = compare.edges.filter((edge) => {
+          return CompareView.sideOf({ edge }) === group.side;
+        });
 
         return edges.length === 0
           ? ''
           : `<p class="cg ${group.cls}">${FigureLayout.escapeText({ value: group.head })}</p><ol>${edges
-              .map(
-                (edge) =>
-                  `<li><b>${nameOf(edge.from)}</b><span class="verb ${group.cls}">${FigureLayout.escapeText({ value: edge.label })}</span><b>${nameOf(edge.to)}</b></li>`,
-              )
+              .map((edge) => {
+                return `<li><b>${nameOf(edge.from)}</b><span class="verb ${group.cls}">${FigureLayout.escapeText({ value: edge.label })}</span><b>${nameOf(edge.to)}</b></li>`;
+              })
               .join('')}</ol>`;
       })
       .join('');
     const details = compare.nodes
-      .filter((node) => node.sublabel !== undefined || node.source !== undefined)
-      .map(
-        (node) =>
-          `<li><b>${FigureLayout.escapeText({ value: node.label })}</b>${node.sublabel === undefined ? '' : FigureLayout.escapeText({ value: node.sublabel })}${node.source === undefined ? '' : SourceRefs.html({ source: node.source })}</li>`,
-      )
+      .filter((node) => {
+        return node.sublabel !== undefined || node.source !== undefined;
+      })
+      .map((node) => {
+        return `<li><b>${FigureLayout.escapeText({ value: node.label })}</b>${node.sublabel === undefined ? '' : FigureLayout.escapeText({ value: node.sublabel })}${node.source === undefined ? '' : SourceRefs.html({ source: node.source })}</li>`;
+      })
       .join('');
 
     return `<div class="path cmp">${lists}</div>${details === '' ? '' : `<ul class="path-detail">${details}</ul>`}`;
@@ -164,10 +177,9 @@ export class CompareView {
         word: CompareView.wordOf({ compare, chrome, side: EdgeSides.A }),
       },
     ]
-      .map(
-        (item) =>
-          `<li>${CompareView.swatch({ variant: item.variant })}<span>${FigureLayout.escapeText({ value: item.word })}</span></li>`,
-      )
+      .map((item) => {
+        return `<li>${CompareView.swatch({ variant: item.variant })}<span>${FigureLayout.escapeText({ value: item.word })}</span></li>`;
+      })
       .join('');
 
     return {
@@ -186,8 +198,12 @@ export class CompareView {
       return '';
     }
 
-    const count = (side: string): number =>
-      compare.edges.filter((edge) => CompareView.sideOf({ edge }) === side).length;
+    const count = (side: string): number => {
+      return compare.edges.filter((edge) => {
+        return CompareView.sideOf({ edge }) === side;
+      }).length;
+    };
+
     const caption =
       compare.caption ??
       `${CompareView.wordOf({ compare, chrome, side: EdgeSides.B })} (${count(EdgeSides.B)}), ${CompareView.wordOf({ compare, chrome, side: EdgeSides.A })} (${count(EdgeSides.A)})`;

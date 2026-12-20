@@ -1,36 +1,40 @@
-import { createHash } from 'node:crypto';
 import { VulcanError } from '@venizia/vulcan-okf';
+import { createHash } from 'node:crypto';
 import { Assets, HEAD_JS, PAGE_JS } from './assets.ts';
-import type { TChrome } from './constants.ts';
-import { IconSet } from './icons.ts';
+import type { ISectionContext } from './common/index.ts';
 import { COMPARE_CSS } from './compare-css.ts';
 import { CompareView } from './compare-render.ts';
+import type { TChrome } from './constants.ts';
+import { GridSpans } from './grid-span.ts';
+import { IconSet } from './icons.ts';
 import { NEW_KINDS_CSS } from './kinds-css.ts';
 import { KindsRender } from './kinds-render.ts';
-import { GridSpans } from './grid-span.ts';
 import { Labels } from './labels.ts';
 import { FIGURE_FIT, FigureLayout } from './layout.ts';
+import { ReportSectionsBuilder } from './report-sections.ts';
 import type { TVisualizeSpec } from './schema.ts';
+import { SpecSections } from './sections.ts';
 import { PageTerms, SourceRefs } from './sources.ts';
 import { ProjectTheme } from './theme.ts';
 import type { IResolvedTheme } from './theme.ts';
-import { SpecSections } from './sections.ts';
-import { ReportSectionsBuilder } from './report-sections.ts';
-import type { ISectionContext } from './common/index.ts';
 
 /** A figure is drawn at most this much larger than its natural width, so a short flow does not turn into a poster. */
 const FIGURE_MAX = 1.25;
+
 /** The page becomes one column at and below this viewport width. */
 const STACKED_AT = 860;
+
 /**
  * The widest a figure can be drawn: a part with a figure is 1120 px wide, 1088 inside its padding; the explainer's step
  * diagrams (the only figures with an inset beside them) sit in the 960 px text column, 928 inside its padding.
  */
 const WIDE_COLUMN = 1088;
+
 const TEXT_COLUMN = 928;
 
-const sha256 = (opts: { text: string }): string =>
-  `'sha256-${createHash('sha256').update(opts.text).digest('base64')}'`;
+const sha256 = (opts: { text: string }): string => {
+  return `'sha256-${createHash('sha256').update(opts.text).digest('base64')}'`;
+};
 
 /** The state each status of the spec reads as: a shape, a colour and a word. */
 const BANNER_STATE: Record<string, string> = {
@@ -47,9 +51,11 @@ const BANNER_STATE: Record<string, string> = {
  * the inset: the space a figure shares with something beside it (the numeral of an explainer step) while the page
  * is wide enough for the two columns; at and below 860 px the page is one column and the inset is gone.
  */
-const figureFitCss = (opts: { keys: Set<string> }): string =>
-  [...opts.keys]
-    .sort((a, b) => Number.parseInt(a, 10) - Number.parseInt(b, 10))
+const figureFitCss = (opts: { keys: Set<string> }): string => {
+  return [...opts.keys]
+    .sort((a, b) => {
+      return Number.parseInt(a, 10) - Number.parseInt(b, 10);
+    })
     .map((key) => {
       const [widthText = '0', insetText = '0', frameText = '0'] = key.split(':');
       const width = Number(widthText);
@@ -76,6 +82,7 @@ const figureFitCss = (opts: { keys: Set<string> }): string =>
       return `.fig.${name} svg{min-width:${least}px;max-width:${most}px}\n${rules.join('\n')}`;
     })
     .join('\n');
+};
 
 /** The state of the spec as the page says it: a minimap state for the icon, and the word. */
 const stateOf = (opts: {
@@ -120,15 +127,20 @@ const ownerHtml = (opts: { spec: TVisualizeSpec; chrome: TChrome }): string => {
     return '';
   }
 
-  const fact = (label: string, value: string | undefined): string =>
-    value === undefined
+  const fact = (label: string, value: string | undefined): string => {
+    return value === undefined
       ? ''
       : `<p class="fact"><b>${FigureLayout.escapeText({ value: label })}</b> ${FigureLayout.escapeText({ value })}</p>`;
+  };
 
   let list = '';
 
   if (spec.actions !== undefined) {
-    list = `<ol class="check">${spec.actions.map((action) => `<li>${FigureLayout.escapeText({ value: action })}</li>`).join('')}</ol>`;
+    list = `<ol class="check">${spec.actions
+      .map((action) => {
+        return `<li>${FigureLayout.escapeText({ value: action })}</li>`;
+      })
+      .join('')}</ol>`;
   } else if (strip !== undefined) {
     list = `<p class="ask">${FigureLayout.escapeText({ value: strip.next })}</p>`;
   }
@@ -169,10 +181,9 @@ export class PageShell {
     };
     const sources = SourceRefs.entries({ spec, chrome });
     const links = SpecSections.sectionLinks({ spec, chrome })
-      .map(
-        (link) =>
-          `<a href="#${link.id}">${FigureLayout.escapeText({ value: link.title })}${link.count === undefined ? '' : ` <span>· ${FigureLayout.escapeText({ value: link.count })}</span>`}</a>`,
-      )
+      .map((link) => {
+        return `<a href="#${link.id}">${FigureLayout.escapeText({ value: link.title })}${link.count === undefined ? '' : ` <span>· ${FigureLayout.escapeText({ value: link.count })}</span>`}</a>`;
+      })
       .join('');
     const toc =
       links === ''

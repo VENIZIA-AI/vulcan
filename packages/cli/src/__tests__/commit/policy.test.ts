@@ -1,6 +1,6 @@
-import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
-import { VulcanConfigSchema } from '../../config/index.ts';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { AgentSignaturePolicies, CommitPolicy } from '../../commit/index.ts';
+import { VulcanConfigSchema } from '../../config/index.ts';
 import { ProjectManifest } from '../../manifest/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { CapturedStderr } from '../helpers/stderr.helper.ts';
@@ -13,13 +13,17 @@ beforeEach(() => {
 
 afterAll(removeProjects);
 
-const manifestOf = (opts: { root: string; config: object }): Record<string, unknown> =>
-  JSON.parse(
+const manifestOf = (opts: { root: string; config: object }): Record<string, unknown> => {
+  return JSON.parse(
     ProjectManifest.render({ root: opts.root, config: VulcanConfigSchema.parse(opts.config) }),
   );
+};
 
-const projectWithManifest = (opts: { manifest: object }): string =>
-  createProject({ files: { '.agents/local/vulcan.manifest.json': JSON.stringify(opts.manifest) } });
+const projectWithManifest = (opts: { manifest: object }): string => {
+  return createProject({
+    files: { '.agents/local/vulcan.manifest.json': JSON.stringify(opts.manifest) },
+  });
+};
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
 afterEach(() => {

@@ -1,13 +1,13 @@
-import { BaseHelper } from '@/common/helper';
-import { DirectoryPath } from '@/common/paths';
-import { TextValue } from '@/common/text';
+import { VersionFolders } from '#src/changelogs/version-folder';
+import { BaseHelper } from '#src/common/helper';
+import { Corpora } from '#src/common/index';
+import { DirectoryPath } from '#src/common/paths';
+import { TextValue } from '#src/common/text';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { Corpora } from '@/common';
 import { join } from 'node:path';
-import { VersionFolders } from '@/changelogs/version-folder';
-import { CorpusFrontmatter } from './frontmatter';
-import { CorpusExclusion } from './common';
-import type { ICorpusRoot, IDocument, ISkippedDocument } from './common';
+import { CorpusExclusion } from './common/index.ts';
+import type { ICorpusRoot, IDocument, ISkippedDocument } from './common/index.ts';
+import { CorpusFrontmatter } from './frontmatter.ts';
 
 const H1_PATTERN = /^#\s+(.+?)\s*$/m;
 
@@ -41,7 +41,9 @@ export class CorpusLoader extends BaseHelper {
   load(opts: { roots: ICorpusRoot[]; within?: string }): IDocument[] {
     this.skipped = [];
 
-    return opts.roots.flatMap((root) => this.loadRoot({ root, within: opts.within }));
+    return opts.roots.flatMap((root) => {
+      return this.loadRoot({ root, within: opts.within });
+    });
   }
 
   private isOutside(opts: { path: string; within?: string }): boolean {
@@ -70,11 +72,14 @@ export class CorpusLoader extends BaseHelper {
     }
 
     const exclude = root.exclude ?? [];
+    const { packs } = root;
     const relativePaths = [...new Bun.Glob('**/*.md').scanSync({ cwd: root.directory })]
-      .filter((relativePath) => !CorpusExclusion.isExcluded({ relativePath, exclude }))
-      .filter(
-        (relativePath) => !this.isOutside({ path: join(root.directory, relativePath), within }),
-      )
+      .filter((relativePath) => {
+        return !CorpusExclusion.isExcluded({ relativePath, exclude });
+      })
+      .filter((relativePath) => {
+        return !this.isOutside({ path: join(root.directory, relativePath), within });
+      })
       .sort();
 
     const documents: IDocument[] = [];
@@ -82,12 +87,25 @@ export class CorpusLoader extends BaseHelper {
     for (const relativePath of relativePaths) {
       const document = this.loadDocument({ root, relativePath, within });
 
-      if (document) {
+      if (document && CorpusLoader.isFollowed({ document, packs })) {
         documents.push(document);
       }
     }
 
     return documents;
+  }
+
+  /** A document with no `packs` in its frontmatter is for every project; with some, only for a project that follows one of them. Without `packs` on the root, nothing is filtered. */
+  private static isFollowed(opts: { document: IDocument; packs?: string[] }): boolean {
+    const tagged = opts.document.frontmatter.packs;
+
+    if (opts.packs === undefined || !Array.isArray(tagged) || tagged.length === 0) {
+      return true;
+    }
+
+    return tagged.some((pack) => {
+      return opts.packs?.includes(String(pack));
+    });
   }
 
   /** A version folder's `log.md` carries the `migration.yaml` beside it: the chunker attaches each item's block. */

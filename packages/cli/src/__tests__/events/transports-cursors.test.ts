@@ -6,34 +6,48 @@ import { EventLog } from '../../events/log.ts';
 import { EventRetention } from '../../events/retention.ts';
 import { EventStore } from '../../events/store.ts';
 import { ActiveTransports } from '../../transports/active.ts';
-import { TransportCursors } from '../../transports/cursors.ts';
 import type { ITransportSet } from '../../transports/active.ts';
+import { TransportCursors } from '../../transports/cursors.ts';
 import { EventRows } from '../helpers/event-rows.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
 const KEY = 'ACME';
+
 const NOW = Date.parse('2026-12-01T00:00:00.000Z');
-const eventOf = (summary: string) =>
-  EventLog.build({ type: 'commit', actor: 'a', source: 'cli', summary, now: NOW });
+
+const eventOf = (summary: string) => {
+  return EventLog.build({ type: 'commit', actor: 'a', source: 'cli', summary, now: NOW });
+};
+
 const set = (opts: {
   names?: string[];
   active: { name: string; destination: string }[];
   loadedMs?: number;
-}): ITransportSet => ({
-  names: opts.names ?? opts.active.map((one) => one.name),
-  active: opts.active.map((one) => ({ ...one, type: 'http' })),
-  loadedMs: opts.loadedMs ?? Date.now(),
-  isReadable: true,
-});
+}): ITransportSet => {
+  return {
+    names:
+      opts.names ??
+      opts.active.map((one) => {
+        return one.name;
+      }),
+    active: opts.active.map((one) => {
+      return { ...one, type: 'http' };
+    }),
+    loadedMs: opts.loadedMs ?? Date.now(),
+    isReadable: true,
+  };
+};
 
 const append = (opts: { root: string; summaries: string[]; transports?: ITransportSet }): void => {
   using store = EventStore.open({ root: opts.root });
 
   store.append({
     project: KEY,
-    events: opts.summaries.map((summary) => eventOf(summary)),
+    events: opts.summaries.map((summary) => {
+      return eventOf(summary);
+    }),
     ...(opts.transports === undefined ? {} : { transports: opts.transports }),
   });
 };
@@ -51,10 +65,15 @@ const cursors = (root: string) => {
   return rows;
 };
 
-const notes = (root: string): string[] =>
-  EventStore.readAll({ root })
-    .events.filter((event) => event.type === 'needs-owner')
-    .map((event) => event.summary);
+const notes = (root: string): string[] => {
+  return EventStore.readAll({ root })
+    .events.filter((event) => {
+      return event.type === 'needs-owner';
+    })
+    .map((event) => {
+      return event.summary;
+    });
+};
 
 const write2 = (root: string, file: string, value: unknown): void => {
   mkdirSync(dirname(join(root, file)), { recursive: true });
@@ -62,7 +81,10 @@ const write2 = (root: string, file: string, value: unknown): void => {
 };
 
 describe('ActiveTransports reads the manifest and the profile as plain JSON', () => {
-  const manifest = (list: unknown[]) => ({ events: { log: true, transports: list } });
+  const manifest = (list: unknown[]) => {
+    return { events: { log: true, transports: list } };
+  };
+
   const http = {
     name: 'central',
     type: 'http',
@@ -103,7 +125,11 @@ describe('ActiveTransports reads the manifest and the profile as plain JSON', ()
     const read = ActiveTransports.read({ root });
 
     expect(read.names).toEqual(['central', 'off', 'pd']);
-    expect(read.active.map((one) => [one.name, one.destination])).toEqual([
+    expect(
+      read.active.map((one) => {
+        return [one.name, one.destination];
+      }),
+    ).toEqual([
       ['central', 'https://c.example.com/in'],
       ['pd', '/p/vulz.db'],
     ]);
@@ -152,7 +178,11 @@ describe('ActiveTransports reads the manifest and the profile as plain JSON', ()
       },
     });
 
-    expect(ActiveTransports.read({ root }).active.map((one) => one.name)).toEqual(['a']);
+    expect(
+      ActiveTransports.read({ root }).active.map((one) => {
+        return one.name;
+      }),
+    ).toEqual(['a']);
   });
 });
 
@@ -198,7 +228,11 @@ describe('the writer creates the cursor of every active transport before its eve
     });
 
     append({ root, summaries: ['one'], transports: both });
-    expect(cursors(root).map((row) => row.transport)).toEqual(['a', 'b']);
+    expect(
+      cursors(root).map((row) => {
+        return row.transport;
+      }),
+    ).toEqual(['a', 'b']);
   });
 
   test('a destination change rebinds at the end of the log and says so; an older reader does not undo it', () => {
@@ -244,7 +278,11 @@ describe('the writer creates the cursor of every active transport before its eve
       transports: set({ names: ['new'], active: [{ name: 'new', destination: 'https://x/' }] }),
     });
 
-    expect(cursors(root).find((row) => row.transport === 'new')?.ackedSeq).toBe(1);
+    expect(
+      cursors(root).find((row) => {
+        return row.transport === 'new';
+      })?.ackedSeq,
+    ).toBe(1);
     expect(notes(root)).toEqual([]);
   });
 
@@ -288,11 +326,15 @@ describe('retention by the active names', () => {
     const root = createProject({ files: {} });
     EventRows.insert({
       root,
-      rows: Array.from({ length: opts.rows }, () => ({ ts: NOW - 1000, pad: 1000 })),
+      rows: Array.from({ length: opts.rows }, () => {
+        return { ts: NOW - 1000, pad: 1000 };
+      }),
     });
 
     // A fresh database numbers its rows from 1.
-    const seqs = Array.from({ length: opts.rows }, (_, index) => index + 1);
+    const seqs = Array.from({ length: opts.rows }, (_, index) => {
+      return index + 1;
+    });
 
     return { root, seqs };
   };
@@ -325,7 +367,11 @@ describe('retention by the active names', () => {
     db.close();
 
     expect(removed.rows).toBeGreaterThan(0);
-    expect(loss.map((row) => row.transport)).toEqual(['behind']);
+    expect(
+      loss.map((row) => {
+        return row.transport;
+      }),
+    ).toEqual(['behind']);
     expect(loss[0]?.count).toBeGreaterThan(0);
     expect(notes(root)).toHaveLength(1);
   });
@@ -347,6 +393,10 @@ describe('retention by the active names', () => {
       now: NOW + 60 * 86_400_000,
     });
 
-    expect(cursors(root).map((row) => row.transport)).toEqual(['kept']);
+    expect(
+      cursors(root).map((row) => {
+        return row.transport;
+      }),
+    ).toEqual(['kept']);
   });
 });

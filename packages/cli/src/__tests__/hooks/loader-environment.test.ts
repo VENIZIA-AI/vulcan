@@ -1,24 +1,27 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 import vulcanGuards from '../../../base/extensions/vulcan-guards.ts';
-import { CodexHooks, GuardHook, GUARD_HOOK_NAME } from '../../agents/index.ts';
+import { CodexHooks, GUARD_HOOK_NAME, GuardHook } from '../../agents/index.ts';
 import { LoaderEnvironment } from '../../hooks/loader-environment.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
+
 const NAMES_SEEN = /^(BUN_OPTIONS|NODE_OPTIONS|BUN_CONFIG_|BUN_INSPECT)/;
 
 /** The launch environment of an agent that was started with a loader variable set. */
-const loaderEnv = (opts: { preload: string }): Record<string, string> => ({
-  BUN_OPTIONS: `--preload=${opts.preload}`,
-  NODE_OPTIONS: '--max-old-space-size=256',
-  BUN_CONFIG_REGISTRY: 'https://registry.example.test',
-  BUN_CONFIG_VERBOSE_FETCH: 'curl',
-});
+const loaderEnv = (opts: { preload: string }): Record<string, string> => {
+  return {
+    BUN_OPTIONS: `--preload=${opts.preload}`,
+    NODE_OPTIONS: '--max-old-space-size=256',
+    BUN_CONFIG_REGISTRY: 'https://registry.example.test',
+    BUN_CONFIG_VERBOSE_FETCH: 'curl',
+  };
+};
 
 interface IProbe {
   root: string;
@@ -60,7 +63,7 @@ const shell = (opts: {
   env: Record<string, string>;
   stdin?: string;
 }) => {
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: ['/bin/sh', '-c', opts.command],
     cwd: opts.cwd,
     env: { ...process.env, GIT_CEILING_DIRECTORIES: dirname(opts.cwd), ...opts.env },
@@ -144,10 +147,14 @@ describe('LoaderEnvironment', () => {
       const source = readFileSync(join(PACKAGE_ROOT, 'base', 'extensions', file), 'utf8');
 
       expect(source).toContain(
-        `static readonly WHOLE = [${LoaderEnvironment.NAMES.map((name) => `'${name}'`).join(', ')}];`,
+        `static readonly WHOLE = [${LoaderEnvironment.NAMES.map((name) => {
+          return `'${name}'`;
+        }).join(', ')}];`,
       );
       expect(source).toContain(
-        `static readonly PREFIXES = [${LoaderEnvironment.PREFIXES.map((name) => `'${name}'`).join(', ')}];`,
+        `static readonly PREFIXES = [${LoaderEnvironment.PREFIXES.map((name) => {
+          return `'${name}'`;
+        }).join(', ')}];`,
       );
     },
   );
@@ -158,9 +165,13 @@ describe('LoaderEnvironment', () => {
         readFileSync(join(PACKAGE_ROOT, 'base', 'claude', name), 'utf8'),
       );
 
-      return Object.values(file.hooks).flatMap((entries) =>
-        entries.flatMap((entry) => entry.hooks.map((hook) => hook.command)),
-      );
+      return Object.values(file.hooks).flatMap((entries) => {
+        return entries.flatMap((entry) => {
+          return entry.hooks.map((hook) => {
+            return hook.command;
+          });
+        });
+      });
     });
     const codex = CodexHooks.merge({ text: undefined });
     const antigravity = GuardHook.merge({ text: undefined });
@@ -194,9 +205,13 @@ describe('BUN_OPTIONS and the other loader names do not reach a guard', () => {
     const file: { hooks: Record<string, { hooks: { command: string }[] }[]> } = JSON.parse(
       readFileSync(join(PACKAGE_ROOT, 'base', 'claude', 'events.json'), 'utf8'),
     );
-    const commands = Object.values(file.hooks).flatMap((entries) =>
-      entries.flatMap((entry) => entry.hooks.map((hook) => hook.command)),
-    );
+    const commands = Object.values(file.hooks).flatMap((entries) => {
+      return entries.flatMap((entry) => {
+        return entry.hooks.map((hook) => {
+          return hook.command;
+        });
+      });
+    });
 
     expect(commands.length).toBeGreaterThan(0);
 
@@ -268,16 +283,30 @@ describe('BUN_OPTIONS and the other loader names do not reach a guard', () => {
       scripts: ['guard'],
     });
     const handle = handlerOf();
-    const before = Object.fromEntries(Object.keys(env).map((name) => [name, process.env[name]]));
+    const before = Object.fromEntries(
+      Object.keys(env).map((name) => {
+        return [name, process.env[name]];
+      }),
+    );
 
     try {
       Object.assign(process.env, env);
       await handle(
         { toolName: 'bash', input: { command: 'ls' } },
-        { cwd: root, hasUI: false, ui: { confirm: async () => false } },
+        {
+          cwd: root,
+          hasUI: false,
+          ui: {
+            confirm: async () => {
+              return false;
+            },
+          },
+        },
       );
     } finally {
-      for (const [name, value] of Object.entries(before)) {
+      const beforeEntries = Object.entries(before);
+
+      for (const [name, value] of beforeEntries) {
         if (value === undefined) {
           delete process.env[name];
         } else {

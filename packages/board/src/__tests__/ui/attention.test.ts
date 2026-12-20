@@ -2,14 +2,16 @@ import { describe, expect, test } from 'bun:test';
 import { BoardAttention } from '../../ui/state/attention.ts';
 import type { INeedRow } from '../../ui/state/lists.ts';
 
-const need = (id: string, risk?: INeedRow['risk']): INeedRow => ({
-  id,
-  flow: 'F-1',
-  agent: 'Ana',
-  text: id,
-  since: '2026-11-03T10:00:00.000Z',
-  ...(risk === undefined ? {} : { risk }),
-});
+const need = (id: string, risk?: INeedRow['risk']): INeedRow => {
+  return {
+    id,
+    flow: 'F-1',
+    agent: 'Ana',
+    text: id,
+    since: '2026-11-03T10:00:00.000Z',
+    ...(risk === undefined ? {} : { risk }),
+  };
+};
 
 describe('what the tab says about the needs of the owner', () => {
   test('the title carries the count while something needs the owner, and is plain with nothing', () => {
@@ -26,10 +28,14 @@ describe('what the tab says about the needs of the owner', () => {
   });
 
   test('the icon is a round svg of the colour of the state, three different ones', () => {
-    const colours = BoardAttention.coloursOf({ read: (token) => `color-of(${token})` });
-    const icons = (['calm', 'asked', 'stuck'] as const).map((worst) =>
-      decodeURIComponent(BoardAttention.iconOf({ worst, colours })),
-    );
+    const colours = BoardAttention.coloursOf({
+      read: (token) => {
+        return `color-of(${token})`;
+      },
+    });
+    const icons = (['calm', 'asked', 'stuck'] as const).map((worst) => {
+      return decodeURIComponent(BoardAttention.iconOf({ worst, colours }));
+    });
 
     expect(icons[0]).toContain('fill="color-of(--ok)"');
     expect(icons[1]).toContain('fill="color-of(--wait)"');
@@ -47,9 +53,9 @@ describe('what the tab says about the needs of the owner', () => {
     const seen = new Set(['a', 'b']);
 
     expect(
-      BoardAttention.freshOf({ needs: [need('a'), need('b'), need('c')], seen }).map(
-        (one) => one.id,
-      ),
+      BoardAttention.freshOf({ needs: [need('a'), need('b'), need('c')], seen }).map((one) => {
+        return one.id;
+      }),
     ).toEqual(['c']);
     expect(BoardAttention.freshOf({ needs: [need('a')], seen })).toEqual([]);
   });

@@ -1,4 +1,3 @@
-import type { Database } from 'bun:sqlite';
 import { EventConstants, EventStoreConstants, RecordValue } from '@venizia/vulcan/board';
 import {
   AliasChecks,
@@ -8,6 +7,7 @@ import {
   ShipRejectReasons,
 } from '@venizia/vulcan/ingest';
 import type { IEvent } from '@venizia/vulcan/ingest';
+import type { Database } from 'bun:sqlite';
 import { IngestConstants, IngestStatuses } from './constants.ts';
 import { IngestDatabase } from './database.ts';
 import { IngestNumbers } from './numbers.ts';
@@ -70,14 +70,18 @@ export class IngestLines {
         const insert = db.query(
           'INSERT INTO event (line, received_ms) VALUES (?, ?) ON CONFLICT (project, id) DO NOTHING',
         );
-        const fresh = read.filter((one) => known.get(one.project, one.event.id) === null);
-        const left = fresh.filter((one) => !IngestLines.isKnownMove({ db, one }));
+        const fresh = read.filter((one) => {
+          return known.get(one.project, one.event.id) === null;
+        });
+        const left = fresh.filter((one) => {
+          return !IngestLines.isKnownMove({ db, one });
+        });
 
-        const isBehind = left.some(({ project, numbers }) =>
-          numbers.some(
-            (number) => IngestNumbers.movedTo({ db, project, origin, number }) !== undefined,
-          ),
-        );
+        const isBehind = left.some(({ project, numbers }) => {
+          return numbers.some((number) => {
+            return IngestNumbers.movedTo({ db, project, origin, number }) !== undefined;
+          });
+        });
 
         if (isBehind) {
           return { status: IngestStatuses.CONFLICT };
@@ -114,7 +118,9 @@ export class IngestLines {
 
         return {
           status: IngestStatuses.OK,
-          rejected: rejected.toSorted((first, second) => first.seq - second.seq),
+          rejected: rejected.toSorted((first, second) => {
+            return first.seq - second.seq;
+          }),
         };
       },
     });
@@ -197,7 +203,11 @@ export class IngestLines {
 
     const written = [event.flowId, event.ref, ...(event.queue ?? [])];
 
-    if (written.some((id) => id !== undefined && IngestLines.isOddNumber({ id }))) {
+    if (
+      written.some((id) => {
+        return id !== undefined && IngestLines.isOddNumber({ id });
+      })
+    ) {
       return ShipRejectReasons.BAD_EVENT;
     }
 
@@ -213,9 +223,9 @@ export class IngestLines {
       line: stored,
       event,
       project,
-      numbers: named.flatMap((id) =>
-        id === undefined ? [] : (IngestLines.numberOf({ id, project }) ?? []),
-      ),
+      numbers: named.flatMap((id) => {
+        return id === undefined ? [] : (IngestLines.numberOf({ id, project }) ?? []);
+      }),
     };
   }
 

@@ -1,11 +1,11 @@
-import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { CommandView, GitGuard, ProjectGuards, WriteGuard } from '../../hooks/index.ts';
-import type { TGitRunner, IProjectCommandCheck } from '../../hooks/index.ts';
+import type { IProjectCommandCheck, TGitRunner } from '../../hooks/index.ts';
+import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 import { fileToolEvent } from '../helpers/hook-event.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { CapturedStderr } from '../helpers/stderr.helper.ts';
-import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -29,21 +29,24 @@ afterAll(removeProjects);
 
 // A downstream project's own commands, which no fixed list could know.
 const MIGRATE: IProjectCommandCheck = {
-  rule: 'V-W-02',
+  rule: 'V-W01-001',
   what: 'running a migration',
   pattern: /\bbun run migrate:/,
 };
+
 const DEPLOY: IProjectCommandCheck = {
-  rule: 'V-W-03',
+  rule: 'V-W01-002',
   what: 'deploying',
   pattern: /\bmake deploy-/,
 };
+
 const PROJECT = [MIGRATE, DEPLOY];
 
-const hitsOf = (opts: { command: string; extra?: IProjectCommandCheck[] }): string[] =>
-  WriteGuard.inspectCommand({ command: opts.command, extra: opts.extra }).map(
-    (hit) => `${hit.rule}: ${hit.message}`,
-  );
+const hitsOf = (opts: { command: string; extra?: IProjectCommandCheck[] }): string[] => {
+  return WriteGuard.inspectCommand({ command: opts.command, extra: opts.extra }).map((hit) => {
+    return `${hit.rule}: ${hit.message}`;
+  });
+};
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
 afterEach(() => {
@@ -51,15 +54,15 @@ afterEach(() => {
 });
 
 describe("guard-writes asks on the project's own commands", () => {
-  test("a project's migrate and deploy commands: nothing without the patterns, a V-W-02 and a V-W-03 ask with them", () => {
+  test("a project's migrate and deploy commands: nothing without the patterns, a V-W01-001 and a V-W01-002 ask with them", () => {
     expect(hitsOf({ command: 'bun run migrate:up' })).toEqual([]);
     expect(hitsOf({ command: 'make deploy-develop-x' })).toEqual([]);
 
     expect(hitsOf({ command: 'bun run migrate:up', extra: PROJECT })).toEqual([
-      expect.stringContaining('V-W-02: running a migration'),
+      expect.stringContaining('V-W01-001: running a migration'),
     ]);
     expect(hitsOf({ command: 'make deploy-develop-x', extra: PROJECT })).toEqual([
-      expect.stringContaining('V-W-03: deploying'),
+      expect.stringContaining('V-W01-002: deploying'),
     ]);
   });
 
@@ -111,18 +114,20 @@ describe("guard-writes asks on the project's own commands", () => {
   });
 });
 
-const runner =
-  (opts: { current?: string }): TGitRunner =>
-  (call) =>
-    [call.program, ...call.args].join(' ').includes('rev-parse') ? opts.current : undefined;
+const runner = (opts: { current?: string }): TGitRunner => {
+  return (call) => {
+    return [call.program, ...call.args].join(' ').includes('rev-parse') ? opts.current : undefined;
+  };
+};
 
-const gitHits = (opts: { command: string; askPush?: string[]; current?: string }) =>
-  GitGuard.inspect({
+const gitHits = (opts: { command: string; askPush?: string[]; current?: string }) => {
+  return GitGuard.inspect({
     command: opts.command,
     cwd: '/p',
     run: runner({ current: opts.current ?? 'topic' }),
     askPush: opts.askPush,
   });
+};
 
 // A project can list the commands that write a GitHub setting or secret. The arguments of `gh pr` and `gh issue` are messages
 // (data, so a body that quotes a command is quiet); the arguments of `gh api`, `gh secret` and `gh variable` are the request,
@@ -130,12 +135,12 @@ const gitHits = (opts: { command: string; askPush?: string[]; current?: string }
 describe("the project's patterns see the request of gh api, gh secret and gh variable, and not a message", () => {
   const GH: IProjectCommandCheck[] = [
     {
-      rule: 'V-W-03',
+      rule: 'V-W01-002',
       what: 'writing a GitHub secret',
       pattern: /\bgh\s+(?:secret|variable)\s+(?:set|delete|remove)\b/,
     },
     {
-      rule: 'V-W-03',
+      rule: 'V-W01-002',
       what: 'approving a deployment',
       pattern: /\bgh\s+api\b.*pending_deployments.*\s-f\b/,
     },
@@ -153,7 +158,7 @@ describe("the project's patterns see the request of gh api, gh secret and gh var
     ['under sudo', 'sudo gh secret delete X'],
   ])('%s asks with the pattern', (_label, command) => {
     expect(hitsOf({ command, extra: GH })).toContainEqual(
-      expect.stringMatching(/^V-W-03: .*\(this project's pattern\)$/),
+      expect.stringMatching(/^V-W01-002: .*\(this project's pattern\)$/),
     );
   });
 
@@ -205,8 +210,12 @@ describe('guard-git asks for the push targets the project lists', () => {
 
     const hits = gitHits({ command: 'git push origin develop', askPush: ['develop'] });
 
-    expect(hits.map((hit) => hit.decision)).toEqual(['ask']);
-    expect(hits[0].rule).toBe('V-W-06');
+    expect(
+      hits.map((hit) => {
+        return hit.decision;
+      }),
+    ).toEqual(['ask']);
+    expect(hits[0].rule).toBe('V-W00-001');
     expect(hits[0].message).toContain("'develop'");
     expect(hits[0].message).toContain('guard.git.askPush');
   });
@@ -243,14 +252,20 @@ describe('guard-git asks for the push targets the project lists', () => {
   test('a force-push to a protected branch is still denied once, not also asked about', () => {
     const hits = gitHits({ command: 'git push --force origin develop', askPush: ['develop'] });
 
-    expect(hits.map((hit) => hit.decision)).toEqual(['deny']);
+    expect(
+      hits.map((hit) => {
+        return hit.decision;
+      }),
+    ).toEqual(['deny']);
   });
 
   test('a push to a listed branch that is also deleting asks only through the base rules', () => {
     const decisions = gitHits({
       command: 'git push origin --delete develop',
       askPush: ['develop'],
-    }).map((hit) => hit.decision);
+    }).map((hit) => {
+      return hit.decision;
+    });
 
     expect(decisions).toEqual(['deny']);
   });
@@ -271,12 +286,13 @@ describe('ProjectGuards.matchesBranch', () => {
   });
 });
 
-const manifestWith = (opts: { guard: unknown }): string =>
-  createProject({
+const manifestWith = (opts: { guard: unknown }): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify({ schemaVersion: 1, guard: opts.guard }),
     },
   });
+};
 
 describe('ProjectGuards.readPolicy', () => {
   test('reads what guard-outside needs: outside and tool-owned paths', () => {
@@ -332,7 +348,7 @@ describe('ProjectGuards.readPolicy', () => {
       guard: {
         writes: {
           commands: [
-            { rule: 'V-W-03', what: 'deploying', pattern: '\\bmake deploy-', ignoreCase: true },
+            { rule: 'V-W01-002', what: 'deploying', pattern: '\\bmake deploy-', ignoreCase: true },
           ],
         },
         git: { askPush: ['develop'] },
@@ -346,7 +362,25 @@ describe('ProjectGuards.readPolicy', () => {
     expect(policy.askPush).toEqual(['develop']);
     expect(policy.commands).toHaveLength(1);
     expect(policy.commands[0].pattern.test('MAKE DEPLOY-x')).toBe(true);
-    expect(policy.commands[0].rule).toBe('V-W-03');
+    expect(policy.commands[0].rule).toBe('V-W01-002');
+  });
+
+  test('reads the earlier IDs of the two rules as the current ones', () => {
+    const root = manifestWith({
+      guard: {
+        writes: {
+          commands: [
+            { rule: 'V-W-02', what: 'migrating', pattern: 'migrate' },
+            { rule: 'V-W-03', what: 'deploying', pattern: 'deploy' },
+          ],
+        },
+      },
+    });
+    const rules = ProjectGuards.readPolicy({ root }).commands.map((command) => {
+      return command.rule;
+    });
+
+    expect(rules).toEqual(['V-W01-001', 'V-W01-002']);
   });
 
   test('the launch environment tightens the manifest and never loosens it', () => {
@@ -470,10 +504,10 @@ describe('ProjectGuards.readPolicy', () => {
       guard: {
         writes: {
           commands: [
-            { rule: 'V-W-03', what: 'bad regex', pattern: '(' },
+            { rule: 'V-W01-002', what: 'bad regex', pattern: '(' },
             { rule: 'V-W-99', what: 'unknown rule', pattern: 'x' },
-            { rule: 'V-W-02', pattern: 'no what' },
-            { rule: 'V-W-02', what: 'good', pattern: 'good-one' },
+            { rule: 'V-W01-001', pattern: 'no what' },
+            { rule: 'V-W01-001', what: 'good', pattern: 'good-one' },
           ],
         },
         git: { askPush: ['develop', 7, ''] },
@@ -481,7 +515,11 @@ describe('ProjectGuards.readPolicy', () => {
     });
     const policy = ProjectGuards.readPolicy({ root });
 
-    expect(policy.commands.map((check) => check.what)).toEqual(['good']);
+    expect(
+      policy.commands.map((check) => {
+        return check.what;
+      }),
+    ).toEqual(['good']);
     expect(policy.askPush).toEqual(['develop']);
 
     stderr.claim({
@@ -499,10 +537,10 @@ describe('ProjectGuards.readPolicy', () => {
 });
 
 const hookRun = (opts: { root: string; command: string }) => {
-  const child = SpawnUtility.spawnSyncBounded({
+  const child = Spawn.syncBounded({
     cmd: CLAUDE_GUARD_COMMAND,
     env: { ...process.env, CLAUDE_PROJECT_DIR: opts.root, VULCAN_GUARDS: '' },
-    // The wire names are snake_case: tuples keep them out of our own property names (V-C-14).
+    // The wire names are snake_case: tuples keep them out of our own property names (V-C08-003).
     stdin: Buffer.from(
       JSON.stringify(
         Object.fromEntries([
@@ -527,8 +565,8 @@ describe('the hooks read the manifest', () => {
   const guard = {
     writes: {
       commands: [
-        { rule: 'V-W-02', what: 'running a migration', pattern: '\\bbun run migrate:' },
-        { rule: 'V-W-03', what: 'deploying', pattern: '\\bmake deploy-' },
+        { rule: 'V-W01-001', what: 'running a migration', pattern: '\\bbun run migrate:' },
+        { rule: 'V-W01-002', what: 'deploying', pattern: '\\bmake deploy-' },
       ],
     },
     git: { askPush: ['develop'] },
@@ -576,8 +614,8 @@ describe('the hooks read the manifest', () => {
       guard: {
         writes: {
           commands: [
-            { rule: 'V-W-03', what: 'broken', pattern: '(' },
-            { rule: 'V-W-03', what: 'deploying', pattern: '\\bmake deploy-' },
+            { rule: 'V-W01-002', what: 'broken', pattern: '(' },
+            { rule: 'V-W01-002', what: 'deploying', pattern: '\\bmake deploy-' },
           ],
         },
       },
@@ -592,8 +630,10 @@ describe('the hooks read the manifest', () => {
 
 describe('a project with a config and no local manifest is a clone that did not sync', () => {
   const CONFIG = '.configs/vulcan.config.mts';
-  const policyOf = (files: Record<string, string>) =>
-    ProjectGuards.readPolicy({ root: createProject({ files }), env: {} });
+
+  const policyOf = (files: Record<string, string>) => {
+    return ProjectGuards.readPolicy({ root: createProject({ files }), env: {} });
+  };
 
   test('every ask and every outside write is a deny, with the note that names the repair', () => {
     const policy = policyOf({ [CONFIG]: 'export default {};\n' });
@@ -609,7 +649,7 @@ describe('a project with a config and no local manifest is a clone that did not 
       [CONFIG]: 'export default {};\n',
       '.agents/vulcan.manifest.json': JSON.stringify({
         guard: {
-          writes: { commands: [{ rule: 'V-W-03', what: 'x', pattern: 'make deploy' }] },
+          writes: { commands: [{ rule: 'V-W01-002', what: 'x', pattern: 'make deploy' }] },
         },
       }),
     });
@@ -635,7 +675,7 @@ describe('a project with a config and no local manifest is a clone that did not 
   test('the guard-outside hook denies a write outside the project in such a clone, and `vulcan project sync` passes', () => {
     const root = createProject({ files: { [CONFIG]: 'export default {};\n' } });
     const input = fileToolEvent({ tool: 'Write', path: '/srv/vulcan-fixture/x.txt', cwd: root });
-    const run = SpawnUtility.spawnSyncBounded({
+    const run = Spawn.syncBounded({
       cmd: CLAUDE_GUARD_COMMAND,
       cwd: root,
       env: {

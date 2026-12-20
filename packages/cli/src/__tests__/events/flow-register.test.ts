@@ -9,15 +9,15 @@ import { FlowAllocator } from '../../transports/allocator.ts';
 import { ShipStatuses } from '../../transports/constants.ts';
 import { Shipper } from '../../transports/shipper.ts';
 import {
-  KEY,
-  TEMP,
   faithful,
+  KEY,
   next,
   notes,
   project,
   read,
   resolve,
   server,
+  TEMP,
 } from '../helpers/allocate-fixtures.helper.ts';
 import { removeProjects } from '../helpers/project.helper.ts';
 import { clock } from '../helpers/ship-fixtures.helper.ts';
@@ -25,18 +25,26 @@ import { clock } from '../helpers/ship-fixtures.helper.ts';
 afterAll(removeProjects);
 
 const HREF = 'https://localhost/in/';
-const aliases = (root: string) =>
-  read<{ alias: string; to: string }>({
+
+const aliases = (root: string) => {
+  return read<{ alias: string; to: string }>({
     root,
     sql: 'SELECT alias, flow_id AS "to" FROM flow_alias ORDER BY alias',
   });
-const held = (root: string) =>
-  read<{ id: string }>({
+};
+
+const held = (root: string) => {
+  return read<{ id: string }>({
     root,
     sql: 'SELECT id FROM flow WHERE registered_to IS NOT NULL ORDER BY num',
-  }).map((row) => row.id);
-const registeredFor = (root: string) =>
-  read({ root, sql: "SELECT value FROM meta WHERE key LIKE 'flows%'" });
+  }).map((row) => {
+    return row.id;
+  });
+};
+
+const registeredFor = (root: string) => {
+  return read({ root, sql: "SELECT value FROM meta WHERE key LIKE 'flows%'" });
+};
 
 const mint = (root: string, count: number): void => {
   for (let made = 0; made < count; made += 1) {
@@ -59,11 +67,13 @@ const ship = async (root: string, afterSent: () => Promise<void>): Promise<numbe
     root,
     name: 'central',
     sender: {
-      send: async ({ rows }) => ({
-        status: ShipStatuses.SENT,
-        ackedSeq: rows.at(-1)?.seq ?? 0,
-        dead: [],
-      }),
+      send: async ({ rows }) => {
+        return {
+          status: ShipStatuses.SENT,
+          ackedSeq: rows.at(-1)?.seq ?? 0,
+          dead: [],
+        };
+      },
     },
     afterSent,
     clock: clock(),
@@ -83,7 +93,11 @@ describe('one register of a database at a time', () => {
       FlowAllocator.next({ root, key: KEY, fetcher: fake.fetcher }),
     ]);
 
-    expect(fake.calls.filter((call) => call.path.endsWith('/register'))).toHaveLength(1);
+    expect(
+      fake.calls.filter((call) => {
+        return call.path.endsWith('/register');
+      }),
+    ).toHaveLength(1);
     expect(aliases(root)).toEqual([]);
     expect(notes(root)).toEqual([]);
   });
@@ -105,8 +119,16 @@ describe('one register of a database at a time', () => {
       FlowAllocator.resolve({ root, key: KEY, fetcher: fake.fetcher }),
     ]);
 
-    expect(fake.calls.filter((call) => call.path.endsWith('/register'))).toHaveLength(1);
-    expect(aliases(root).filter((row) => !row.alias.includes('-T'))).toEqual([]);
+    expect(
+      fake.calls.filter((call) => {
+        return call.path.endsWith('/register');
+      }),
+    ).toHaveLength(1);
+    expect(
+      aliases(root).filter((row) => {
+        return !row.alias.includes('-T');
+      }),
+    ).toEqual([]);
   });
 
   test('a lease that is held gives a local number; one past its time does not stop the next', async () => {
@@ -176,14 +198,19 @@ describe('what counts as registered', () => {
     expect(fake.calls[0]?.body['numbers']).toEqual([1, 3]);
   });
 
-  const body = (over: Record<string, unknown>) => ({
-    v: 1,
-    status: 200,
-    taken: [1],
-    aliased: [],
-    ...over,
-  });
-  const pair = (from: string, to: string) => body({ taken: [], aliased: [{ from, to }] });
+  const body = (over: Record<string, unknown>) => {
+    return {
+      v: 1,
+      status: 200,
+      taken: [1],
+      aliased: [],
+      ...over,
+    };
+  };
+
+  const pair = (from: string, to: string) => {
+    return body({ taken: [], aliased: [{ from, to }] });
+  };
 
   test.each([
     ['a page that is not JSON', '<html>ok</html>'],
@@ -202,7 +229,9 @@ describe('what counts as registered', () => {
     const result = await FlowAllocator.next({
       root,
       key: KEY,
-      fetcher: async () => new Response(text, { status: 200 }),
+      fetcher: async () => {
+        return new Response(text, { status: 200 });
+      },
     });
 
     expect(result.id).toBe('VULZ-ACME-2');
@@ -243,9 +272,9 @@ describe('a number a flow can have', () => {
     fake.state.status = 200;
     fake.given.set(temp.id, 'VULZ-ACME-0');
 
-    const result2 = await ship(root, () =>
-      FlowAllocator.resolve({ root, key: KEY, fetcher: fake.fetcher }),
-    );
+    const result2 = await ship(root, () => {
+      return FlowAllocator.resolve({ root, key: KEY, fetcher: fake.fetcher });
+    });
     expect(result2).toBe(0);
     expect(read({ root, sql: 'SELECT * FROM shipper_lock' })).toEqual([]);
   });
@@ -257,7 +286,11 @@ describe('a number a flow can have', () => {
     });
 
     expect(code).toBe(0);
-    expect(notes(root).filter((note) => note.includes('broken follow-up'))).toHaveLength(1);
+    expect(
+      notes(root).filter((note) => {
+        return note.includes('broken follow-up');
+      }),
+    ).toHaveLength(1);
     expect(read({ root, sql: 'SELECT * FROM shipper_lock' })).toEqual([]);
   });
 });
@@ -269,8 +302,10 @@ describe('which numbers a server holds', () => {
     using store = EventStore.open({ root });
 
     const db = store.database();
-    const sends = (url: string) =>
-      AliasStore.toRegister({ db, project: KEY, server: url, claimed: [] });
+
+    const sends = (url: string) => {
+      return AliasStore.toRegister({ db, project: KEY, server: url, claimed: [] });
+    };
 
     AliasStore.take({ db, project: KEY, id: 'VULZ-ACME-4', server: 'https://old/' });
 
@@ -324,17 +359,26 @@ describe('which numbers a server holds', () => {
     fake.calls.length = 0;
     await resolve({ root, fake });
 
-    expect(fake.calls.map((call) => call.path)).toEqual(['/in/flow']);
+    expect(
+      fake.calls.map((call) => {
+        return call.path;
+      }),
+    ).toEqual(['/in/flow']);
     expect(aliases(root)).toEqual([{ alias: temp.id, to: 'VULZ-ACME-12' }]);
     expect(notes(root)).toEqual([]);
   });
 });
 
 describe('what register sends', () => {
-  const registered = (fake: ReturnType<typeof server>): unknown[] =>
-    fake.calls
-      .filter((call) => call.path.endsWith('/register'))
-      .map((call) => call.body['numbers']);
+  const registered = (fake: ReturnType<typeof server>): unknown[] => {
+    return fake.calls
+      .filter((call) => {
+        return call.path.endsWith('/register');
+      })
+      .map((call) => {
+        return call.body['numbers'];
+      });
+  };
 
   /** A number given out here makes the next call register again. */
   const again = async (opts: { root: string; fake: ReturnType<typeof server> }): Promise<void> => {
@@ -458,7 +502,11 @@ describe('after the delta review', () => {
       throw new TypeError('broken follow-up');
     };
 
-    const said = () => notes(root).filter((note) => note.includes('broken follow-up'));
+    const said = () => {
+      return notes(root).filter((note) => {
+        return note.includes('broken follow-up');
+      });
+    };
 
     await ship(root, broken);
     await ship(root, broken);
@@ -491,7 +539,11 @@ describe('after the delta review', () => {
 
     expect(result.note).toContain('took over');
     expect(held(root)).toEqual([]);
-    expect(registeredFor(root).map((row) => JSON.stringify(row))).not.toContain(HREF);
+    expect(
+      registeredFor(root).map((row) => {
+        return JSON.stringify(row);
+      }),
+    ).not.toContain(HREF);
   });
 
   test('a link that leads nowhere among the claims is skipped', async () => {

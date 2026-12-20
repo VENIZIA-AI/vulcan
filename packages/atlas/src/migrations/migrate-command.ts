@@ -1,6 +1,6 @@
-import { MigrateApply } from './apply';
-import { MigrateReport } from './report';
-import type { IMigrationResult } from './plan';
+import { MigrateApply } from './apply.ts';
+import type { IMigrationResult } from './plan.ts';
+import { MigrateReport } from './report.ts';
 
 const USAGE = [
   'usage: vulcan atlas migrate plan [--package <name>] [--from <version>] --to <version|latest|next> [--app <dir>] [--format md|json] [--verbose] [--root <dir>] [--source <owner/repo>@<ref>]... [--cache-dir <dir>] [--no-prebuilt]',
@@ -18,7 +18,9 @@ const VALUE_FLAGS = new Set([
   '--source',
   '--cache-dir',
 ]);
+
 const SWITCH_FLAGS = new Set(['--no-prebuilt']);
+
 const FORMATS = new Set(['md', 'json']);
 
 interface IParsed {

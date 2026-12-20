@@ -3,8 +3,11 @@ import type { IFlowEvent, IFoldedFlow } from '@venizia/vulcan/board/shared';
 import type { BoardAgentStatuses, BoardLanguages, BoardLiveStates } from './constants.ts';
 
 export type TBoardLanguage = TConstValue<typeof BoardLanguages>;
+
 export type TLiveState = TConstValue<typeof BoardLiveStates>;
+
 export type TAgentStatus = TConstValue<typeof BoardAgentStatuses>;
+
 export type TTranslate = (key: string) => string;
 
 /** What the list, the detail and the graph draw of one flow. */

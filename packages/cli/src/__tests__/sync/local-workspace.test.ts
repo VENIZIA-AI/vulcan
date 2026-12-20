@@ -12,7 +12,9 @@ afterAll(removeProjects);
 const CONFIG = VulcanConfigSchema.parse({});
 
 const apply = (opts: { root: string }): void => {
-  for (const action of LocalPlan.planWorkspace(opts)) {
+  const plannedActions = LocalPlan.planWorkspace(opts);
+
+  for (const action of plannedActions) {
     action.apply();
   }
 };
@@ -37,7 +39,9 @@ describe('the launch file of an earlier release', () => {
       root,
       config: CONFIG,
       configFile: '',
-    }).filter((entry) => entry.file === LAUNCH);
+    }).filter((entry) => {
+      return entry.file === LAUNCH;
+    });
 
     expect(found).toHaveLength(1);
     expect(found[0]?.message).toContain('no longer used');
@@ -100,10 +104,11 @@ describe('LocalPlan.planWorkspace', () => {
 
     apply({ root });
 
-    expect(LocalPlan.planWorkspace({ root }).map((action) => action.status)).toEqual([
-      'unchanged',
-      'unchanged',
-    ]);
+    expect(
+      LocalPlan.planWorkspace({ root }).map((action) => {
+        return action.status;
+      }),
+    ).toEqual(['unchanged', 'unchanged']);
   });
 
   test('a project without a .gitignore keeps none, and still gets the directories', () => {
@@ -121,8 +126,12 @@ describe('LocalPlan.planWorkspace', () => {
     // The directories are made; the .gitignore line is already there and is left alone, and only the Claude settings line is new.
     expect(
       LocalPlan.planWorkspace({ root })
-        .filter((action) => action.path.endsWith('.gitignore'))
-        .map((action) => action.note),
+        .filter((action) => {
+          return action.path.endsWith('.gitignore');
+        })
+        .map((action) => {
+          return action.note;
+        }),
     ).toEqual(['added /.claude/settings.json', 'added /.agents/tmp/']);
 
     const covered = createProject({
@@ -130,19 +139,25 @@ describe('LocalPlan.planWorkspace', () => {
     });
 
     expect(
-      LocalPlan.planWorkspace({ root: covered }).filter((action) =>
-        action.path.endsWith('.gitignore'),
-      ),
+      LocalPlan.planWorkspace({ root: covered }).filter((action) => {
+        return action.path.endsWith('.gitignore');
+      }),
     ).toEqual([]);
   });
 
   test('a custom local.tmp outside .agents is not covered by an .agents line; one under .agents is', () => {
     const outside = createProject({ files: { '.gitignore': '.agents/\n.agents\n/.agents/\n' } });
     const inside = createProject({ files: { '.gitignore': '.agents/\n' } });
-    const notes = (root: string, tmp: string) =>
-      LocalPlan.planTmp({ root, tmp })
-        .filter((action) => action.path.endsWith('.gitignore'))
-        .map((action) => action.note);
+
+    const notes = (root: string, tmp: string) => {
+      return LocalPlan.planTmp({ root, tmp })
+        .filter((action) => {
+          return action.path.endsWith('.gitignore');
+        })
+        .map((action) => {
+          return action.note;
+        });
+    };
 
     expect(notes(outside, 'tmp')).toEqual(['added /tmp/']);
     expect(notes(inside, '.agents/work')).toEqual([]);
@@ -151,10 +166,16 @@ describe('LocalPlan.planWorkspace', () => {
   test('.agents/* with a negation does not cover the tmp folder, and the bare name without a slash does', () => {
     const negated = createProject({ files: { '.gitignore': '.agents/*\n!.agents/tmp/\n' } });
     const bare = createProject({ files: { '.gitignore': '.agents/tmp\n' } });
-    const notes = (root: string) =>
-      LocalPlan.planTmp({ root })
-        .filter((action) => action.path.endsWith('.gitignore'))
-        .map((action) => action.note);
+
+    const notes = (root: string) => {
+      return LocalPlan.planTmp({ root })
+        .filter((action) => {
+          return action.path.endsWith('.gitignore');
+        })
+        .map((action) => {
+          return action.note;
+        });
+    };
 
     expect(notes(negated)).toEqual(['added /.agents/tmp/']);
     expect(notes(bare)).toEqual([]);
@@ -168,8 +189,12 @@ describe('LocalPlan.planWorkspace', () => {
 
       expect(
         LocalPlan.planWorkspace({ root })
-          .filter((action) => action.path.endsWith('.gitignore'))
-          .map((action) => action.note),
+          .filter((action) => {
+            return action.path.endsWith('.gitignore');
+          })
+          .map((action) => {
+            return action.note;
+          }),
         line,
       ).toEqual([]);
     }
@@ -177,7 +202,9 @@ describe('LocalPlan.planWorkspace', () => {
 
   test('every directory declares when it goes, and the agent-created ones are removed', () => {
     const lifetimes = Object.fromEntries(
-      ProjectLayout.LOCAL_LAYOUT.map((entry) => [entry.name, entry.lifetime]),
+      ProjectLayout.LOCAL_LAYOUT.map((entry) => {
+        return [entry.name, entry.lifetime];
+      }),
     );
 
     expect(lifetimes).toEqual({

@@ -1,13 +1,13 @@
+import { VersionFolders } from '#src/changelogs/version-folder';
+import { ProjectConfig } from '#src/common/project-config';
+import { FolderStates, MigratePlan, MigrateReport } from '#src/migrations/index';
+import { FolderAtStatuses, FolderHistory, ReleaseCompute, ReleaseStore } from '#src/releases/index';
+import type { IFolderHistory } from '#src/releases/index';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { VersionFolders } from '@/changelogs/version-folder';
-import { ProjectConfig } from '@/common/project-config';
-import { FolderStates, MigratePlan, MigrateReport } from '@/migrations';
-import { FolderAtStatuses, FolderHistory, ReleaseCompute, ReleaseStore } from '@/releases';
-import type { IFolderHistory } from '@/releases';
 
 const roots: string[] = [];
 
@@ -22,10 +22,11 @@ const PACKAGES = [
   { name: '@a/web', dir: 'web', aliases: [], retired: false },
 ];
 
-const block = (opts: { n: number; reorder?: boolean }): string =>
-  opts.reorder === true
+const block = (opts: { n: number; reorder?: boolean }): string => {
+  return opts.reorder === true
     ? `  downgrade: { steps: ["Down${opts.n}"] }\n  upgrade: { after: "Up${opts.n}()", before: "Thing.make()" }\n  symbols: [Thing.make]\n`
     : `  symbols: [Thing.make]\n  upgrade: { before: "Thing.make()", after: "Up${opts.n}()" }\n  downgrade: { steps: ["Down${opts.n}"] }\n`;
+};
 
 interface IItem {
   section: string;
@@ -38,21 +39,29 @@ interface IItem {
 const folderOf = (opts: { version: string; released?: string; items: IItem[] }) => {
   const sections = ['Breaking', 'Deprecated', 'Added'];
   const body = sections
-    .filter((section) => opts.items.some((item) => item.section === section))
-    .map(
-      (section) =>
-        `## ${section}\n${opts.items
-          .filter((item) => item.section === section)
-          .map(
-            (item) =>
-              `- **${item.id}** \`${item.id}\`${item.packages === undefined ? '' : ` (\`${item.packages}\`)`}: ${item.prose ?? 'text'}.\n`,
-          )
-          .join('')}`,
-    )
+    .filter((section) => {
+      return opts.items.some((item) => {
+        return item.section === section;
+      });
+    })
+    .map((section) => {
+      return `## ${section}\n${opts.items
+        .filter((item) => {
+          return item.section === section;
+        })
+        .map((item) => {
+          return `- **${item.id}** \`${item.id}\`${item.packages === undefined ? '' : ` (\`${item.packages}\`)`}: ${item.prose ?? 'text'}.\n`;
+        })
+        .join('')}`;
+    })
     .join('\n');
   const migration = opts.items
-    .filter((item) => item.block !== undefined)
-    .map((item) => `${item.id}:\n${item.block}`)
+    .filter((item) => {
+      return item.block !== undefined;
+    })
+    .map((item) => {
+      return `${item.id}:\n${item.block}`;
+    })
     .join('');
 
   return {
@@ -71,16 +80,19 @@ const S13: IItem[] = [
   },
   { section: 'Added', id: 'a-note' },
 ];
+
 const S14: IItem[] = [
   ...S13,
   { section: 'Deprecated', id: 'old-flag', packages: '@a/kernel', block: block({ n: 2 }) },
   { section: 'Breaking', id: 'web-thing', packages: '@a/web', block: block({ n: 3 }) },
 ];
+
 const S15: IItem[] = [
   ...S14,
   { section: 'Breaking', id: 'temp-item', packages: '@a/kernel', block: block({ n: 4 }) },
   { section: 'Breaking', id: 'late-item', packages: '@a/kernel', block: block({ n: 5 }) },
 ];
+
 const S16: IItem[] = [
   {
     section: 'Breaking',
@@ -160,21 +172,26 @@ const planOf = (opts: {
   package?: string;
   from: string;
   to: string;
-}) =>
-  MigratePlan.plans({
+}) => {
+  return MigratePlan.plans({
     releases: opts.made.releases,
     app: opts.made.app,
     package: opts.package ?? '@a/kernel',
     from: opts.from,
     to: opts.to,
   }).plans[0];
+};
 
 const stepsOf = (opts: {
   made: { app: string; releases: ReleaseStore };
   package?: string;
   from: string;
   to: string;
-}) => planOf(opts).steps.map((step) => `${step.direction}:${step.id}`);
+}) => {
+  return planOf(opts).steps.map((step) => {
+    return `${step.direction}:${step.id}`;
+  });
+};
 
 describe('migrate reads the folder state at each end (A2)', () => {
   const made = repo();
@@ -182,12 +199,18 @@ describe('migrate reads the folder state at each end (A2)', () => {
   test('C5: an item added in -15 and removed in -16 shows nothing for -14 to -16', () => {
     const steps = stepsOf({ made, from: '0.4.5-14', to: '0.4.5-16' });
 
-    expect(steps.some((step) => step.endsWith('temp-item'))).toBe(false);
+    expect(
+      steps.some((step) => {
+        return step.endsWith('temp-item');
+      }),
+    ).toBe(false);
   });
 
   test('C6: -15 to -16 undoes the item -16 removed, as a downgrade step of its -15 block', () => {
     const plan = planOf({ made, from: '0.4.5-15', to: '0.4.5-16' });
-    const temp = plan.steps.find((step) => step.id === 'temp-item');
+    const temp = plan.steps.find((step) => {
+      return step.id === 'temp-item';
+    });
 
     expect(plan.direction).toBe('upgrade');
     expect(temp?.direction).toBe('downgrade');
@@ -199,7 +222,11 @@ describe('migrate reads the folder state at each end (A2)', () => {
 
     expect(steps).toContain('downgrade:old-flag');
     expect(steps).toContain('upgrade:old-flag');
-    expect(steps.some((step) => step.endsWith('thing-factory'))).toBe(false);
+    expect(
+      steps.some((step) => {
+        return step.endsWith('thing-factory');
+      }),
+    ).toBe(false);
   });
 
   test('every downgrade comes before every upgrade, in file order for what is applied', () => {
@@ -226,9 +253,15 @@ describe('migrate reads the folder state at each end (A2)', () => {
 
   test('a changed item is flagged and appears twice, once per direction', () => {
     const plan = planOf({ made, from: '0.4.5-14', to: '0.4.5-16' });
-    const old = plan.steps.filter((step) => step.id === 'old-flag');
+    const old = plan.steps.filter((step) => {
+      return step.id === 'old-flag';
+    });
 
-    expect(old.map((step) => step.changed)).toEqual([true, true]);
+    expect(
+      old.map((step) => {
+        return step.changed;
+      }),
+    ).toEqual([true, true]);
     expect(old[0].change).toEqual({ steps: ['Down2'] });
     expect(old[1].change).toEqual({ before: 'Thing.make()', after: 'Up2()' });
   });
@@ -236,7 +269,11 @@ describe('migrate reads the folder state at each end (A2)', () => {
   test('a package reads its own tag: web at -13 is not what kernel was at -14', () => {
     const plan = planOf({ made, package: '@a/web', from: '0.4.5-13', to: '0.4.5-16' });
 
-    expect(plan.steps.map((step) => `${step.direction}:${step.id}`)).toEqual(['upgrade:web-thing']);
+    expect(
+      plan.steps.map((step) => {
+        return `${step.direction}:${step.id}`;
+      }),
+    ).toEqual(['upgrade:web-thing']);
   });
 
   test('equal states are a real answer: entries counted, no step, no empty-window warning', () => {
@@ -262,19 +299,30 @@ describe('migrate reads the folder state at each end (A2)', () => {
 });
 
 describe('FolderStates over a history that cannot read a tag (C11)', () => {
-  const folder = (opts: { items: IItem[] }) =>
-    VersionFolders.parse({ name: '0.4.5', ...folderOf({ version: '0.4.5', items: opts.items }) });
-  const history = (opts: { unreadable: string[] }): IFolderHistory => ({
-    folders: () => [folder({ items: S16 })],
-    at: ({ version }) =>
-      opts.unreadable.includes(version)
-        ? { status: FolderAtStatuses.UNREADABLE, reason: `no blob at ${version}` }
-        : {
-            status: FolderAtStatuses.FOLDER,
-            tag: `kernel-v${version}`,
-            folder: folder({ items: S15 }),
-          },
-  });
+  const folder = (opts: { items: IItem[] }) => {
+    return VersionFolders.parse({
+      name: '0.4.5',
+      ...folderOf({ version: '0.4.5', items: opts.items }),
+    });
+  };
+
+  const history = (opts: { unreadable: string[] }): IFolderHistory => {
+    return {
+      folders: () => {
+        return [folder({ items: S16 })];
+      },
+      at: ({ version }) => {
+        return opts.unreadable.includes(version)
+          ? { status: FolderAtStatuses.UNREADABLE, reason: `no blob at ${version}` }
+          : {
+              status: FolderAtStatuses.FOLDER,
+              tag: `kernel-v${version}`,
+              folder: folder({ items: S15 }),
+            };
+      },
+    };
+  };
+
   const versions = ['0.4.5-16', '0.4.5-15', '0.4.5-14', '0.4.4'];
 
   test('the state falls back to the nearest earlier tag of the line and names it', () => {
@@ -285,7 +333,11 @@ describe('FolderStates over a history that cannot read a tag (C11)', () => {
       versions,
     });
 
-    expect(state.items.some((item) => item.id === 'temp-item')).toBe(true);
+    expect(
+      state.items.some((item) => {
+        return item.id === 'temp-item';
+      }),
+    ).toBe(true);
     expect(state.notes[0]).toContain('kernel-v0.4.5-15');
     expect(state.notes[0]).toContain('0.4.5-16');
   });
@@ -343,7 +395,7 @@ const foldedRepo = () => {
   release('kernel-v0.4.7-1');
   release('kernel-v0.4.7');
 
-  for (const [version, items] of [
+  const versionItems = [
     [
       '0.4.6',
       [{ section: 'Breaking', id: 'six-break', packages: '@a/kernel', block: block({ n: 61 }) }],
@@ -352,7 +404,9 @@ const foldedRepo = () => {
       '0.4.7',
       [{ section: 'Breaking', id: 'seven-break', packages: '@a/kernel', block: block({ n: 71 }) }],
     ],
-  ] as const) {
+  ] as const;
+
+  for (const [version, items] of versionItems) {
     mkdirSync(join(root, 'changes', version));
 
     const files = folderOf({ version, released: '2026-11-10', items: [...items] });
@@ -402,10 +456,16 @@ describe('folded lines (C9, C10)', () => {
     const plan = planOf({ made, from: '0.4.6-3', to: '0.4.7' });
 
     // The dated entry inside the line has no block: listed, never a clean answer; the folded line's items are not repeated.
-    expect(plan.steps.map((step) => `${step.direction}:${step.id}`)).toEqual([
-      'upgrade:seven-break',
-    ]);
-    expect(plan.unstructured.map((entry) => entry.id)).toEqual(['changelog:2026-11-02-six']);
+    expect(
+      plan.steps.map((step) => {
+        return `${step.direction}:${step.id}`;
+      }),
+    ).toEqual(['upgrade:seven-break']);
+    expect(
+      plan.unstructured.map((entry) => {
+        return entry.id;
+      }),
+    ).toEqual(['changelog:2026-11-02-six']);
     expect(plan.note).toContain('prerelease of 0.4.6');
     expect(plan.note).toContain('changelog:0.4.6');
   });
@@ -452,12 +512,14 @@ describe('a folder that came into a line mid-cycle', () => {
       });
     };
 
-    const item = (id: string, n: number): IItem => ({
-      section: 'Breaking',
-      id,
-      packages: '@a/kernel',
-      block: block({ n }),
-    });
+    const item = (id: string, n: number): IItem => {
+      return {
+        section: 'Breaking',
+        id,
+        packages: '@a/kernel',
+        block: block({ n }),
+      };
+    };
 
     const tagged = (tag: string, items?: IItem[]): void => {
       if (items !== undefined) {
@@ -517,43 +579,60 @@ describe('a folder that came into a line mid-cycle', () => {
       const made = lineRepo({ stable });
       const plan = planOf({ made, from: '0.4.5-1', to: '0.4.5-3' });
 
-      expect(plan.steps.map((step) => `${step.direction}:${step.id}`)).toEqual([
-        'upgrade:aa',
-        'upgrade:bb',
-      ]);
+      expect(
+        plan.steps.map((step) => {
+          return `${step.direction}:${step.id}`;
+        }),
+      ).toEqual(['upgrade:aa', 'upgrade:bb']);
       expect(plan.note).toContain('before the folder of 0.4.5 existed');
     }
   });
 });
 
 describe('the state of an item', () => {
-  const folderWith = (opts: { packages: string[]; section?: string; id?: string }) =>
-    VersionFolders.parse({
+  const folderWith = (opts: { packages: string[]; section?: string; id?: string }) => {
+    return VersionFolders.parse({
       name: '0.4.5',
-      log: `---\ntitle: x\nversion: 0.4.5\npackages: [${opts.packages.map((name) => `'${name}'`).join(', ')}]\n---\n\n## ${opts.section ?? 'Added'}\n- **X** \`${opts.id ?? 'xx'}\`: text.\n`,
+      log: `---\ntitle: x\nversion: 0.4.5\npackages: [${opts.packages
+        .map((name) => {
+          return `'${name}'`;
+        })
+        .join(
+          ', ',
+        )}]\n---\n\n## ${opts.section ?? 'Added'}\n- **X** \`${opts.id ?? 'xx'}\`: text.\n`,
     });
+  };
+
   const historyOf = (opts: {
     at: IFolderHistory['at'];
     head: ReturnType<typeof folderWith>;
-  }): IFolderHistory => ({
-    folders: () => [opts.head],
-    at: opts.at,
-  });
+  }): IFolderHistory => {
+    return {
+      folders: () => {
+        return [opts.head];
+      },
+      at: opts.at,
+    };
+  };
 
   test('a package joining the folder does not make the items it inherits look changed', () => {
     const history = historyOf({
       head: folderWith({ packages: ['@a/kernel', '@a/web'] }),
-      at: ({ version }) => ({
-        status: FolderAtStatuses.FOLDER,
-        tag: `kernel-v${version}`,
-        folder: folderWith({
-          packages: version === '0.4.5-2' ? ['@a/kernel'] : ['@a/kernel', '@a/web'],
-        }),
-      }),
+      at: ({ version }) => {
+        return {
+          status: FolderAtStatuses.FOLDER,
+          tag: `kernel-v${version}`,
+          folder: folderWith({
+            packages: version === '0.4.5-2' ? ['@a/kernel'] : ['@a/kernel', '@a/web'],
+          }),
+        };
+      },
     });
     const versions = ['0.4.5-3', '0.4.5-2'];
-    const state = (version: string) =>
-      FolderStates.stateOf({ history, package: '@a/kernel', version, versions }).items;
+
+    const state = (version: string) => {
+      return FolderStates.stateOf({ history, package: '@a/kernel', version, versions }).items;
+    };
 
     expect(FolderStates.diff({ from: state('0.4.5-2'), to: state('0.4.5-3') })).toEqual([]);
   });
@@ -561,18 +640,23 @@ describe('the state of an item', () => {
   test('an item with no block that changes section is listed once among the breaking changes without steps', () => {
     const history = historyOf({
       head: folderWith({ packages: ['@a/kernel'], section: 'Breaking' }),
-      at: ({ version }) => ({
-        status: FolderAtStatuses.FOLDER,
-        tag: `kernel-v${version}`,
-        folder: folderWith({
-          packages: ['@a/kernel'],
-          section: version === '0.4.5-2' ? 'Deprecated' : 'Breaking',
-        }),
-      }),
+      at: ({ version }) => {
+        return {
+          status: FolderAtStatuses.FOLDER,
+          tag: `kernel-v${version}`,
+          folder: folderWith({
+            packages: ['@a/kernel'],
+            section: version === '0.4.5-2' ? 'Deprecated' : 'Breaking',
+          }),
+        };
+      },
     });
     const versions = ['0.4.5-3', '0.4.5-2'];
-    const state = (version: string) =>
-      FolderStates.stateOf({ history, package: '@a/kernel', version, versions }).items;
+
+    const state = (version: string) => {
+      return FolderStates.stateOf({ history, package: '@a/kernel', version, versions }).items;
+    };
+
     const moves = FolderStates.diff({ from: state('0.4.5-2'), to: state('0.4.5-3') });
     const releases = new ReleaseStore({
       table: {
@@ -596,17 +680,26 @@ describe('the state of an item', () => {
       to: '0.4.5-3',
     }).plans[0];
 
-    expect(moves.map((move) => move.direction)).toEqual(['downgrade', 'upgrade']);
-    expect(plan.unstructured.map((entry) => entry.id)).toEqual(['changelog:0.4.5#xx']);
+    expect(
+      moves.map((move) => {
+        return move.direction;
+      }),
+    ).toEqual(['downgrade', 'upgrade']);
+    expect(
+      plan.unstructured.map((entry) => {
+        return entry.id;
+      }),
+    ).toEqual(['changelog:0.4.5#xx']);
   });
 
   test('a tag that cannot be read before one with no folder is said, not folded silently', () => {
     const history = historyOf({
       head: folderWith({ packages: ['@a/kernel'] }),
-      at: ({ version }) =>
-        version === '0.4.5-3'
+      at: ({ version }) => {
+        return version === '0.4.5-3'
           ? { status: FolderAtStatuses.UNREADABLE, reason: 'no blob' }
-          : { status: FolderAtStatuses.ABSENT, tag: `kernel-v${version}` },
+          : { status: FolderAtStatuses.ABSENT, tag: `kernel-v${version}` };
+      },
     });
     const state = FolderStates.stateOf({
       history,
@@ -665,26 +758,31 @@ describe('FolderHistory in a project below the top of its repository', () => {
 
 describe('migrate points at the upgrade guide', () => {
   const made = repo();
-  const withSite = (opts: { siteUrl?: string }) => ({
-    ...made,
-    releases: new ReleaseStore({
-      table: ReleaseCompute.compute({ project: made.project }),
-      folderHistory: new FolderHistory({ project: made.project }),
-      codemodPackages: ['@a/kernel'],
-      siteUrl: opts.siteUrl,
-    }),
-  });
+
+  const withSite = (opts: { siteUrl?: string }) => {
+    return {
+      ...made,
+      releases: new ReleaseStore({
+        table: ReleaseCompute.compute({ project: made.project }),
+        folderHistory: new FolderHistory({ project: made.project }),
+        codemodPackages: ['@a/kernel'],
+        siteUrl: opts.siteUrl,
+      }),
+    };
+  };
 
   test('with knowledge.siteUrl each folder step names its guide, and the report prints it', () => {
     const site = withSite({ siteUrl: 'https://wiki.example.test' });
     const plan = planOf({ made: site, from: '0.4.5-14', to: '0.4.5-16' });
-    const step = plan.steps.find((entry) => entry.id === 'new-api');
+    const step = plan.steps.find((entry) => {
+      return entry.id === 'new-api';
+    });
 
     expect(step?.guide).toBe('https://wiki.example.test/changelogs/0.4.5/upgrade#new-api');
     expect(
-      plan.steps.every(
-        (entry) => entry.guide === `https://wiki.example.test/changelogs/0.4.5/upgrade#${entry.id}`,
-      ),
+      plan.steps.every((entry) => {
+        return entry.guide === `https://wiki.example.test/changelogs/0.4.5/upgrade#${entry.id}`;
+      }),
     ).toBe(true);
     expect(
       MigrateReport.markdown({
@@ -697,7 +795,11 @@ describe('migrate points at the upgrade guide', () => {
     const plain = withSite({});
     const plan = planOf({ made: plain, from: '0.4.5-14', to: '0.4.5-16' });
 
-    expect(plan.steps.some((entry) => entry.guide !== undefined)).toBe(false);
+    expect(
+      plan.steps.some((entry) => {
+        return entry.guide !== undefined;
+      }),
+    ).toBe(false);
     expect(
       MigrateReport.markdown({
         result: { app: plain.app, plans: [plan], skipped: [], unserved: [] },

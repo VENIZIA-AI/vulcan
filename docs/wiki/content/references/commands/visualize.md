@@ -78,7 +78,7 @@ The page uses Inter when it is installed, and system fonts when it is not, plus 
 The accent is the project's. The page takes the first of these that exists:
 
 1. the `accent` of the spec;
-2. the [`theme`](/references/configuration/#common-theme) of the project. `vulcan project sync` copies it into `.agents/local/vulcan.manifest.json`, and the generator reads that file. When that file is missing, or cannot be read as a small regular file, the generator reads `.agents/atlas.manifest.json` instead. A local manifest that can be read but holds bad JSON or no `theme` does not fall back to that second file. A theme that holds only resolved tokens gives the accent from those tokens. A manifest that is not valid JSON, or a theme without a usable hex accent, prints a warning and uses the default colour;
+2. the [`theme`](/references/configuration/common#common-theme) of the project. `vulcan project sync` copies it into `.agents/local/vulcan.manifest.json`, and the generator reads that file. When that file is missing, or cannot be read as a small regular file, the generator reads `.agents/atlas.manifest.json` instead. A local manifest that can be read but holds bad JSON or no `theme` does not fall back to that second file. A theme that holds only resolved tokens gives the accent from those tokens. A manifest that is not valid JSON, or a theme without a usable hex accent, prints a warning and uses the default colour;
 3. the `venizia` preset.
 
 A page about another project gives `accent` in its spec. `accentDark` and `accentText` work only together with `accent`. Done and blocked have fixed colours. Waiting uses the accent.

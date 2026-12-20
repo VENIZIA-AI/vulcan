@@ -1,13 +1,13 @@
+import { ModeArguments, ModeUsageError } from '#src/cli/modes';
+import { AtlasGit } from '#src/common/constants';
+import { VulcanError } from '@venizia/vulcan-okf';
 import { spawnSync } from 'node:child_process';
-import { AtlasGit } from '@/common/constants';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { ModeArguments, ModeUsageError } from '@/cli/modes';
-import { VulcanError } from '@venizia/vulcan-okf';
-import { IndexPair } from './build';
-import { IndexPublish } from './publish';
-import { PrebuiltConstants } from './constants';
-import { PrebuiltKeys } from './keys';
+import { IndexPair } from './build.ts';
+import { PrebuiltConstants } from './constants.ts';
+import { PrebuiltKeys } from './keys.ts';
+import { IndexPublish } from './publish.ts';
 
 export class IndexKeygen {
   /**
@@ -69,7 +69,12 @@ export const runIndexCommand = async (opts: {
   const root = ModeArguments.readRoot({ argv: opts.argv }).value;
 
   if (opts.argv[1] === 'keygen') {
-    IndexKeygen.run({ root, print: (line) => console.log(line) });
+    IndexKeygen.run({
+      root,
+      print: (line) => {
+        return console.log(line);
+      },
+    });
 
     return 0;
   }

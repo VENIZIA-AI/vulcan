@@ -1,4 +1,4 @@
-import type { CapturedStderr } from './stderr.helper';
+import type { CapturedStderr } from './stderr.helper.ts';
 
 /** The fixture corpus holds one broken page, which every load of it skips and reports. */
 export class BrokenPage {

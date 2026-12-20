@@ -1,14 +1,15 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { ExitCodes } from '../common/constants.ts';
-import type { ICommandContext } from '../common/index.ts';
-import { VULCAN_VERSION } from '../common/paths.ts';
 import { Fallback } from '../common/fallback.ts';
-import { JsonValue } from '../common/json.ts';
+import type { ICommandContext } from '../common/index.ts';
+import { JSONValue } from '../common/json.ts';
+import { VULCAN_VERSION } from '../common/paths.ts';
 import { RecordValue } from '../common/record.ts';
 
 /** The package that holds the board; the cli never imports it, so it runs it as a child process. */
 const PACKAGE = '@venizia/vulcan-board';
+
 const BIN = 'vulcan-board';
 
 /**
@@ -61,18 +62,25 @@ export class BoardDispatch {
    */
   static binOf(opts: { from: string[] }): { path: string } | string {
     const install = `run bun add -d --exact ${PACKAGE}@${VULCAN_VERSION}`;
-    const resolveFrom = (directory: string): string | undefined =>
-      Fallback.of({
-        read: () => Bun.resolveSync(`${PACKAGE}/package.json`, directory),
+
+    const resolveFrom = (directory: string): string | undefined => {
+      return Fallback.of({
+        read: () => {
+          return Bun.resolveSync(`${PACKAGE}/package.json`, directory);
+        },
         orElse: undefined,
       });
-    const manifestPath = opts.from.map(resolveFrom).find((path) => path !== undefined);
+    };
+
+    const manifestPath = opts.from.map(resolveFrom).find((path) => {
+      return path !== undefined;
+    });
 
     if (manifestPath === undefined) {
       return `${PACKAGE} is not installed: ${install}`;
     }
 
-    const manifest = JsonValue.parse({ text: readFileSync(manifestPath, 'utf8') });
+    const manifest = JSONValue.parse({ text: readFileSync(manifestPath, 'utf8') });
 
     if (!RecordValue.isRecord(manifest)) {
       return `${PACKAGE} has a package.json that is not JSON: ${install}`;

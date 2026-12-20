@@ -1,6 +1,6 @@
+import { VulcanError } from '@venizia/vulcan-okf';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, parse } from 'node:path';
-import { VulcanError } from '@venizia/vulcan-okf';
 
 // The npm package name, not `AtlasConstants.SERVER_NAME` (`vulcan-atlas`, the bin/MCP server name) -
 // this is what identifies the package directory itself, from its own `package.json`.
@@ -30,8 +30,9 @@ const readManifest = (opts: { directory: string }): IPackageManifest | undefined
   return JSON.parse(readFileSync(manifestPath, 'utf8'));
 };
 
-const readPackageName = (opts: { directory: string }): string | undefined =>
-  readManifest(opts)?.name;
+const readPackageName = (opts: { directory: string }): string | undefined => {
+  return readManifest(opts)?.name;
+};
 
 /** `startDirectory` and every directory above it, up to and including the filesystem root. */
 const ancestorsOf = (opts: { startDirectory: string }): string[] => {
@@ -57,9 +58,9 @@ export class ModeArguments {
    * `package.json` names this package. Never guesses from path shape; always reads and compares.
    */
   static findPackageDirectory(opts: { startDirectory: string }): string {
-    const found = ancestorsOf({ startDirectory: opts.startDirectory }).find(
-      (directory) => readPackageName({ directory }) === PACKAGE_NAME,
-    );
+    const found = ancestorsOf({ startDirectory: opts.startDirectory }).find((directory) => {
+      return readPackageName({ directory }) === PACKAGE_NAME;
+    });
 
     if (!found) {
       throw VulcanError.of({
@@ -80,7 +81,9 @@ export class ModeArguments {
     allowEmpty?: boolean;
   }): string | undefined {
     const prefix = `${opts.name}=`;
-    const joined = opts.argv.find((argument) => argument.startsWith(prefix));
+    const joined = opts.argv.find((argument) => {
+      return argument.startsWith(prefix);
+    });
 
     if (joined !== undefined) {
       const value = joined.slice(prefix.length);

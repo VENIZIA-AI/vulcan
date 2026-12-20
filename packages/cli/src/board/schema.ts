@@ -3,7 +3,9 @@ import { BoardAgentSetting } from './agent-setting.ts';
 import { BoardConstants, BoardShapes } from './common/index.ts';
 
 const ShapeSchema = z.custom<string>(
-  (value) => typeof value === 'string' && BoardShapes.isValid(value),
+  (value) => {
+    return typeof value === 'string' && BoardShapes.isValid(value);
+  },
   {
     message: `one of ${BoardShapes.values().join(', ')}`,
   },
@@ -26,7 +28,9 @@ export const BoardAgentSettingSchema = z.union([
 export const BoardAgentsSchema = z
   .record(z.string().min(1), BoardAgentSettingSchema)
   .superRefine((settings, context) => {
-    for (const name of Object.keys(settings)) {
+    const settingsKeys = Object.keys(settings);
+
+    for (const name of settingsKeys) {
       const message = BoardAgentSetting.problemOf({ settings, name });
 
       if (message !== undefined) {

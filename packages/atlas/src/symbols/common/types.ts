@@ -1,4 +1,4 @@
-import type { IPackageMapEntry } from '@/common/package-map';
+import type { IPackageMapEntry } from '#src/common/package-map';
 
 /** Where the symbols of a package were read from, in a remote source. */
 export interface ISymbolOrigin {

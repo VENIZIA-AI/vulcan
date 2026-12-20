@@ -2,30 +2,19 @@
  * A frozen copy of the config schema as it stood before it was split into sections (issue #1112), with the doctor and
  * owner sections inlined: the pin that `schema-pin.test.ts` compares the live schema to.
  */
+
+import { SiteURL } from '@venizia/vulcan-atlas';
+import { DurationUnits, SizeUnits } from '@venizia/vulcan-okf';
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
-import { SiteUrl } from '@venizia/vulcan-atlas';
-import { RemovedKeySchema } from '../../config/common/schema.ts';
-import { LayoutFolder } from '../../common/layout-folder.ts';
-import { PrivateValueKinds } from '../../doctor/common/constants.ts';
-import type { TPrivateValueKind } from '../../doctor/common/types.ts';
-import { GuardDecisions } from '../../hooks/common/constants.ts';
-import { LoaderEnvironment } from '../../hooks/loader-environment.ts';
-import { LayoutConstants } from '../../layout/common/constants.ts';
-import { OwnerConstants, OwnerEnforcement, OwnerSections } from '../../owner/constants.ts';
-import { OwnerLabelSetSchema } from '../../owner/schema.ts';
-import { RulePacks } from '../../rules/packs.ts';
+import { BoardConstants, BoardServe, ProviderTypes } from '../../board/common/constants.ts';
+import { BoardLogo } from '../../board/logo.ts';
+import { BoardAgentsSchema } from '../../board/schema.ts';
 import { AgentSignaturePolicies } from '../../commit/common/index.ts';
 import type { TAgentSignaturePolicy } from '../../commit/common/index.ts';
 import { SubjectShape } from '../../commit/subject.ts';
-import { BoardConstants, BoardServe, ProviderTypes } from '../../board/common/constants.ts';
-import { ProjectKey } from '../../events/project-key.ts';
-import { ThemeTokens } from '../../theme/index.ts';
-import { ProjectTheme } from '../../visualize/theme.ts';
-import { BoardLogo } from '../../board/logo.ts';
-import { BoardAgentsSchema } from '../../board/schema.ts';
-import { EventRetention } from '../../events/retention.ts';
-import { TransportsSchema } from '../../config/sections/events/transports.ts';
+import { Fallback } from '../../common/fallback.ts';
+import { LayoutFolder } from '../../common/layout-folder.ts';
 import {
   CodingAgents,
   ConfigConstants,
@@ -33,10 +22,24 @@ import {
   PackageTypes,
   TemplatePlaceholders,
 } from '../../config/common/index.ts';
-import { Fallback } from '../../common/fallback.ts';
+import { QuantitySchemas, RemovedKeySchema } from '../../config/common/schema.ts';
+import { TransportsSchema } from '../../config/sections/events/transports.ts';
+import { PrivateValueKinds } from '../../doctor/common/constants.ts';
+import type { TPrivateValueKind } from '../../doctor/common/types.ts';
+import { ProjectKey } from '../../events/project-key.ts';
+import { GuardDecisions } from '../../hooks/common/constants.ts';
+import { LoaderEnvironment } from '../../hooks/loader-environment.ts';
+import { LayoutConstants } from '../../layout/common/constants.ts';
+import { OwnerConstants, OwnerEnforcement, OwnerSections } from '../../owner/constants.ts';
+import { OwnerLabelSetSchema } from '../../owner/schema.ts';
+import { RulePacks } from '../../rules/packs.ts';
+import { ThemeTokens } from '../../theme/index.ts';
+import { ProjectTheme } from '../../visualize/theme.ts';
 
 const KIND = z.custom<TPrivateValueKind>(
-  (value) => typeof value === 'string' && PrivateValueKinds.isValid(value),
+  (value) => {
+    return typeof value === 'string' && PrivateValueKinds.isValid(value);
+  },
   { message: `one of ${PrivateValueKinds.values().join(', ')}` },
 );
 
@@ -44,9 +47,14 @@ const ACKNOWLEDGEMENT = z.strictObject({
   path: z
     .string()
     .min(1)
-    .refine((value) => !isAbsolute(value) && !value.split(/[\\/]/).includes('..'), {
-      message: 'a glob relative to the repo root, without ..',
-    }),
+    .refine(
+      (value) => {
+        return !isAbsolute(value) && !value.split(/[\\/]/).includes('..');
+      },
+      {
+        message: 'a glob relative to the repo root, without ..',
+      },
+    ),
   types: z.array(KIND).min(1).optional(),
   reason: z.string().trim().min(1),
   standing: z.boolean().optional(),
@@ -69,29 +77,44 @@ const DOCTOR_SCHEMA = z.strictObject({
 const TEXT = z.string().regex(OwnerConstants.LABEL_PATTERN, {
   message: 'one line of at most 80 characters, with no backtick, pipe or quote',
 });
+
 const LANGUAGE = z.string().regex(OwnerConstants.LANGUAGE_PATTERN, {
   message: 'a language code such as en or pt-BR',
 });
-const choice = (opts: { isValid: (value: string) => boolean; set: Iterable<string> }) =>
-  z.string().refine((value) => opts.isValid(value), {
-    message: `one of: ${[...opts.set].join(', ')}`,
-  });
+
+const choice = (opts: { isValid: (value: string) => boolean; set: Iterable<string> }) => {
+  return z.string().refine(
+    (value) => {
+      return opts.isValid(value);
+    },
+    {
+      message: `one of: ${[...opts.set].join(', ')}`,
+    },
+  );
+};
 
 const SECTION = choice({
-  isValid: (value) => OwnerSections.isValid(value),
+  isValid: (value) => {
+    return OwnerSections.isValid(value);
+  },
   set: OwnerSections.values(),
 });
+
 const ENFORCE = choice({
-  isValid: (value) => OwnerEnforcement.isValid(value),
+  isValid: (value) => {
+    return OwnerEnforcement.isValid(value);
+  },
   set: OwnerEnforcement.values(),
 });
-const REMOVED_KEY = (opts: { fix: string }) =>
-  z
+
+const REMOVED_KEY = (opts: { fix: string }) => {
+  return z
     .unknown()
     .superRefine((_value, context) => {
       context.addIssue({ code: 'custom', message: `removed: ${opts.fix}` });
     })
     .optional();
+};
 
 const DEFAULTS = OwnerConstants.DEFAULT_LABELS;
 
@@ -121,9 +144,14 @@ const OWNER_SCHEMA = z
   })
   .prefault({});
 
-const CODING_AGENT = z.string().refine((value) => CodingAgents.isValid(value), {
-  message: `one of: ${[...CodingAgents.SCHEME_SET].join(', ')}`,
-});
+const CODING_AGENT = z.string().refine(
+  (value) => {
+    return CodingAgents.isValid(value);
+  },
+  {
+    message: `one of: ${[...CodingAgents.SCHEME_SET].join(', ')}`,
+  },
+);
 
 const INDEX_PUBLIC_KEY = z.string().refine(
   (value) => {
@@ -136,13 +164,15 @@ const INDEX_PUBLIC_KEY = z.string().refine(
 
 const compiles = (value: string): boolean => {
   return Fallback.of({
-    read: () => new RegExp(value) instanceof RegExp,
+    read: () => {
+      return new RegExp(value) instanceof RegExp;
+    },
     orElse: false,
   });
 };
 
 const GUARD_COMMAND = z.strictObject({
-  rule: z.enum(['V-W-02', 'V-W-03']),
+  rule: z.enum(['V-W01-001', 'V-W01-002', 'V-W-02', 'V-W-03']),
   what: z.string().min(1).max(120),
   pattern: z
     .string()
@@ -156,13 +186,14 @@ const PUSH_TARGET = z
   .string()
   .regex(/^[A-Za-z0-9._/*-]+$/, { message: 'a branch name, with * for any run of characters' });
 
-const REMOVED_OKF_KEY = (opts: { fix: string }) =>
-  z
+const REMOVED_OKF_KEY = (opts: { fix: string }) => {
+  return z
     .unknown()
     .superRefine((_value, context) => {
       context.addIssue({ code: 'custom', message: `removed: ${opts.fix}` });
     })
     .optional();
+};
 
 const LAYOUT_FOLDER = z.string().superRefine((value, context) => {
   const problem = LayoutFolder.layoutFolderProblem({ folder: value });
@@ -175,11 +206,13 @@ const LAYOUT_FOLDER = z.string().superRefine((value, context) => {
 const LAYOUT_VALUE = z.union([LAYOUT_FOLDER, z.array(LAYOUT_FOLDER).min(1)]);
 
 const MIN_DOWNLOAD_BYTES = 1024 * 1024;
+
 const MAX_DOWNLOAD_BYTES = 1024 * 1024 * 1024;
 
 const SOURCE_TRANSPORT = /^(?:(http|git):\/\/|[a-z][a-z0-9+.-]*::)/i;
 
 const NPM_NAME_PATTERN = /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/;
+
 const NPM_NAME_MAX_LENGTH = 214;
 
 const NPM_PACKAGE_NAME = z.string().superRefine((value, context) => {
@@ -205,8 +238,9 @@ const PROJECT_PACKAGE = z.strictObject({
   presetType: z.enum([LibraryTypes.LIB, LibraryTypes.SHARED]).optional(),
 });
 
-const pathKeyOf = (opts: { path: string }): string =>
-  opts.path.replace(/^\.\//, '').replace(/\/+$/, '');
+const pathKeyOf = (opts: { path: string }): string => {
+  return opts.path.replace(/^\.\//, '').replace(/\/+$/, '');
+};
 
 const checkPackagesUnique = (
   packages: z.infer<typeof PROJECT_PACKAGE>[],
@@ -214,7 +248,9 @@ const checkPackagesUnique = (
 ): void => {
   const seen = { dir: new Set<string>(), name: new Set<string>(), path: new Set<string>() };
 
-  for (const [index, entry] of packages.entries()) {
+  const indexedPackages = packages.entries();
+
+  for (const [index, entry] of indexedPackages) {
     const path = pathKeyOf({ path: entry.path ?? `packages/${entry.dir}` });
     const repeated = [
       seen.dir.has(entry.dir)
@@ -241,9 +277,14 @@ const checkPackagesUnique = (
 
 const RELEASE_TEMPLATE = z
   .string()
-  .refine((value) => value.includes('<version>'), {
-    message: 'a template with <version> (and <dir> for per-package releases)',
-  })
+  .refine(
+    (value) => {
+      return value.includes('<version>');
+    },
+    {
+      message: 'a template with <version> (and <dir> for per-package releases)',
+    },
+  )
   .superRefine((value, context) => {
     const unknown = TemplatePlaceholders.unknownIn({ template: value });
 
@@ -256,7 +297,9 @@ const RELEASE_TEMPLATE = z
   });
 
 const OKF_RENDERER = z.union([
-  z.string().transform((id) => ({ id, options: {} })),
+  z.string().transform((id) => {
+    return { id, options: {} };
+  }),
   z.strictObject({
     id: z.string(),
     module: z.string().optional(),
@@ -279,17 +322,30 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
   rules: z.record(z.string().regex(ConfigConstants.RULE_ID_PATTERN), z.string()).default({}),
   packs: z
     .array(
-      z.string().refine((name) => RulePacks.names().includes(name), {
-        error: () => `a rule pack VULCAN ships: ${RulePacks.names().join(', ')}`,
-      }),
+      z.string().refine(
+        (name) => {
+          return RulePacks.names().includes(name);
+        },
+        {
+          error: () => {
+            return `a rule pack VULCAN ships: ${RulePacks.names().join(', ')}`;
+          },
+        },
+      ),
     )
     .default([]),
   remove: z
     .record(
-      z.string().refine((key) => Object.hasOwn(ConfigConstants.LAYERED_ARRAYS, key), {
-        error: () =>
-          `an array that shipped defaults can add to: ${Object.keys(ConfigConstants.LAYERED_ARRAYS).join(', ')}`,
-      }),
+      z.string().refine(
+        (key) => {
+          return Object.hasOwn(ConfigConstants.LAYERED_ARRAYS, key);
+        },
+        {
+          error: () => {
+            return `an array that shipped defaults can add to: ${Object.keys(ConfigConstants.LAYERED_ARRAYS).join(', ')}`;
+          },
+        },
+      ),
       z.array(z.string().min(1)),
     )
     .optional(),
@@ -301,7 +357,9 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
       other: LAYOUT_VALUE.optional(),
     })
     .superRefine((layout, context) => {
-      for (const problem of LayoutFolder.layoutOverlapProblems({ layout })) {
+      const overlapProblems = LayoutFolder.layoutOverlapProblems({ layout });
+
+      for (const problem of overlapProblems) {
         context.addIssue({ code: 'custom', message: problem });
       }
     })
@@ -338,7 +396,7 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
       siteUrl: z
         .string()
         .transform((value, context) => {
-          const parsed = SiteUrl.parse({ value });
+          const parsed = SiteURL.parse({ value });
 
           if ('problem' in parsed) {
             context.addIssue({ code: 'custom', message: parsed.problem });
@@ -369,8 +427,8 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
         .default([]),
       denylist: z.array(z.string()).default([]),
       contents: z
-        .strictObject({ files: z.array(z.string()).default(['AGENTS.md', '.agents/rules.md']) })
-        .default({ files: ['AGENTS.md', '.agents/rules.md'] }),
+        .strictObject({ files: z.array(z.string()).default(['AGENTS.md']) })
+        .default({ files: ['AGENTS.md'] }),
       brand: z.string().optional(),
       viz: REMOVED_OKF_KEY({
         fix: 'delete this key; `vulcan okf viz` and `make okf-viz` are gone with no replacement, and the brand it carried is now `knowledge.okf.brand`',
@@ -382,7 +440,7 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
       regions: [],
       coverage: [],
       denylist: [],
-      contents: { files: ['AGENTS.md', '.agents/rules.md'] },
+      contents: { files: ['AGENTS.md'] },
     }),
   atlas: z
     .strictObject({
@@ -398,14 +456,24 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
                   /^[A-Za-z0-9][\w.-]*$/,
                   'a name of letters, digits, _ . and -, starting with a letter or a digit',
                 ),
-              repo: z.string().refine((value) => !value.trimStart().startsWith('-'), {
-                message: "a repository, not an option: it must not start with '-'",
-              }),
+              repo: z.string().refine(
+                (value) => {
+                  return !value.trimStart().startsWith('-');
+                },
+                {
+                  message: "a repository, not an option: it must not start with '-'",
+                },
+              ),
               ref: z
                 .string()
-                .refine((value) => !value.trimStart().startsWith('-'), {
-                  message: "a ref, not an option: it must not start with '-'",
-                })
+                .refine(
+                  (value) => {
+                    return !value.trimStart().startsWith('-');
+                  },
+                  {
+                    message: "a ref, not an option: it must not start with '-'",
+                  },
+                )
                 .default('develop'),
               pin: z.enum(['installed', 'ref']).optional(),
             })
@@ -439,9 +507,14 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
     .strictObject({
       preset: z
         .string()
-        .refine((name) => Object.hasOwn(ThemeTokens.PRESETS, name), {
-          message: `one of ${Object.keys(ThemeTokens.PRESETS).join(', ')}`,
-        })
+        .refine(
+          (name) => {
+            return Object.hasOwn(ThemeTokens.PRESETS, name);
+          },
+          {
+            message: `one of ${Object.keys(ThemeTokens.PRESETS).join(', ')}`,
+          },
+        )
         .optional(),
       accent: z.string().regex(ProjectTheme.HEX, 'a six-digit hex colour like #8a5a20').optional(),
       accentDark: z
@@ -489,9 +562,15 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
       logo: z
         .string()
         .min(1)
-        .refine((value) => BoardLogo.isPath({ path: value }), {
-          message: 'a path inside the project to an .svg file, with no leading / and no .. segment',
-        })
+        .refine(
+          (value) => {
+            return BoardLogo.isPath({ path: value });
+          },
+          {
+            message:
+              'a path inside the project to an .svg file, with no leading / and no .. segment',
+          },
+        )
         .optional(),
       agents: BoardAgentsSchema.default({}),
     })
@@ -507,10 +586,15 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
         )
         .optional(),
     })
-    .refine((provider) => provider.host === undefined || provider.type === ProviderTypes.GITLAB, {
-      message: 'host is only for type "gitlab"',
-      path: ['host'],
-    })
+    .refine(
+      (provider) => {
+        return provider.host === undefined || provider.type === ProviderTypes.GITLAB;
+      },
+      {
+        message: 'host is only for type "gitlab"',
+        path: ['host'],
+      },
+    )
     .default({ type: ProviderTypes.GITHUB }),
   doctor: DOCTOR_SCHEMA.prefault({}),
   claude: z
@@ -524,14 +608,22 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
             return;
           }
 
-          for (const name of Object.keys(env).filter((key) => /^VULCAN_GUARD/.test(key))) {
+          const guardNames = Object.keys(env).filter((key) => {
+            return /^VULCAN_GUARD/.test(key);
+          });
+
+          for (const name of guardNames) {
             context.addIssue({
               code: 'custom',
               message: `${name} is the owner's choice and belongs in the environment that launches the agent, not in the project's Claude settings, which an agent can edit`,
             });
           }
 
-          for (const name of Object.keys(env).filter((key) => LoaderEnvironment.isStripped(key))) {
+          const strippedNames = Object.keys(env).filter((key) => {
+            return LoaderEnvironment.isStripped(key);
+          });
+
+          for (const name of strippedNames) {
             context.addIssue({
               code: 'custom',
               message: `${name} changes what bun loads before a guard runs, and every hook inherits the \`env\` of these settings: it is refused here, and the hooks remove it from their own environment`,
@@ -596,7 +688,9 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
             .strictObject({
               signature: z
                 .custom<TAgentSignaturePolicy>(
-                  (value) => typeof value === 'string' && AgentSignaturePolicies.isValid(value),
+                  (value) => {
+                    return typeof value === 'string' && AgentSignaturePolicies.isValid(value);
+                  },
                   { message: `one of ${AgentSignaturePolicies.values().join(', ')}` },
                 )
                 .default(AgentSignaturePolicies.ALLOW),
@@ -641,17 +735,21 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
         message:
           'gone: the events folder is gone: the event log is the database .agents/local/vulz.db of the project; before you delete the key, copy <dir>/.flow-ids (and the day files, if you want them as an archive) into .agents/local/events/ so the flow numbers go on',
       }),
-      maxSize: z
-        .string()
-        .refine((value) => EventRetention.parseSize({ text: value }) !== undefined, {
-          message: 'a size such as 50MB, 200MB or 1GB',
-        })
-        .optional(),
+      maxSize: QuantitySchemas.size({
+        example: `{ value: 50, unit: '${SizeUnits.MEGABYTE}' }`,
+      }).optional(),
       maxFiles: RemovedKeySchema.of({
         message:
-          'gone: the event log is one database whose rows go by maxSize and maxAgeDays; `bun node_modules/.bin/vulcan config codemod events-store . --write` (or `bun node_modules/.bin/vulcan migrate apply`) deletes the key',
+          'gone: the event log is one database whose rows go by maxSize and maxAge; `bun node_modules/.bin/vulcan config codemod events-store . --write` (or `bun node_modules/.bin/vulcan migrate apply`) deletes the key',
       }),
-      maxAgeDays: z.number().int().min(1).optional(),
+      maxAge: QuantitySchemas.duration({
+        min: { value: 1, unit: DurationUnits.DAY },
+        example: `{ value: 30, unit: '${DurationUnits.DAY}' }`,
+      }).optional(),
+      maxAgeDays: RemovedKeySchema.of({
+        message:
+          "renamed: write `maxAge: { value: <the same number>, unit: 'day' }`; `bun node_modules/.bin/vulcan config codemod quantities . --write` (or `bun node_modules/.bin/vulcan migrate apply`) rewrites the file",
+      }),
       postCommit: z.strictObject({ use: z.boolean() }).default({ use: false }),
       transports: TransportsSchema,
     })

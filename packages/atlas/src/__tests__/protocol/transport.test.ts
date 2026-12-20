@@ -1,8 +1,8 @@
-import { AtlasConstants } from '@/common';
-import { Transport } from '@/protocol';
-import type { IToolHandler } from '@/protocol';
-import { describe, expect, spyOn, test, afterEach, beforeEach } from 'bun:test';
-import { CapturedStderr } from '../helpers/stderr.helper';
+import { AtlasConstants } from '#src/common/index';
+import { Transport } from '#src/protocol/index';
+import type { IToolHandler } from '#src/protocol/index';
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -16,17 +16,25 @@ const echo: IToolHandler = {
     description: 'echo',
     inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
   },
-  call: async ({ args }) => args,
+  call: async ({ args }) => {
+    return args;
+  },
 };
+
 const failing: IToolHandler = {
   definition: { ...echo.definition, name: 'fail' },
   call: async () => {
     throw new Error('boom');
   },
 };
-const buildTransport = () =>
-  new Transport({ tools: [echo], serverName: 'atlas-test', serverVersion: '0.0.0' });
-const parse = (line: string | null) => JSON.parse(line ?? 'null');
+
+const buildTransport = () => {
+  return new Transport({ tools: [echo], serverName: 'atlas-test', serverVersion: '0.0.0' });
+};
+
+const parse = (line: string | null) => {
+  return JSON.parse(line ?? 'null');
+};
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
 afterEach(() => {
@@ -84,7 +92,11 @@ describe('Transport', () => {
     });
     const reply = parse(result2);
 
-    expect(reply.result.tools.map((tool: { name: string }) => tool.name)).toEqual(['echo']);
+    expect(
+      reply.result.tools.map((tool: { name: string }) => {
+        return tool.name;
+      }),
+    ).toEqual(['echo']);
   });
 
   test('tools/call dispatches and wraps the result in a text content block', async () => {
@@ -160,7 +172,9 @@ describe('Transport', () => {
       serverName: 'atlas-test',
       serverVersion: '0.0.0',
     });
-    const writeSpy = spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const writeSpy = spyOn(process.stdout, 'write').mockImplementation(() => {
+      return true;
+    });
 
     try {
       await transport.handleLine({

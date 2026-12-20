@@ -2,48 +2,54 @@ import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { BASE_DIRECTORY } from '../../common/index.ts';
+import { RuleStore } from '../../rules/index.ts';
 import { SkillFrontmatter } from '../../skills/index.ts';
 
-const RULE_ID = /\bV-[A-Z]-\d\d\b/g;
+const RULE_ID = /\bV-[A-Z]\d{2}-\d{3}\b/g;
+
 const TEXT_FILE = /\.(md|json|ts|mk)$/;
 
-const filesUnder = (opts: { directory: string }): string[] =>
-  readdirSync(opts.directory, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && TEXT_FILE.test(entry.name))
-    .map((entry) => join(entry.parentPath, entry.name));
+const filesUnder = (opts: { directory: string }): string[] => {
+  return readdirSync(opts.directory, { recursive: true, withFileTypes: true })
+    .filter((entry) => {
+      return entry.isFile() && TEXT_FILE.test(entry.name);
+    })
+    .map((entry) => {
+      return join(entry.parentPath, entry.name);
+    });
+};
 
-const rulesText = readFileSync(join(BASE_DIRECTORY, 'rules.md'), 'utf8');
-const packsDirectory = join(BASE_DIRECTORY, 'packs');
-const packsText = readdirSync(packsDirectory).map((name) =>
-  readFileSync(join(packsDirectory, name), 'utf8'),
-);
+const rulesText = Object.values(RuleStore.read()).join('\n');
+
 const definedRules = new Set(
-  [rulesText, ...packsText].flatMap((text) =>
-    [...text.matchAll(/^\| (V-[A-Z]-\d\d) \|/gm)].map((match) => match[1]),
-  ),
+  RuleStore.files().map((rule) => {
+    return rule.id;
+  }),
 );
 
 describe('the base text agrees with the base rules', () => {
-  test('the rules table defines each id once', () => {
-    const rows = [...rulesText.matchAll(/^\| (V-[A-Z]-\d\d) \|/gm)].map((match) => match[1]);
+  test('the rules define each id once, in the group of its letter', () => {
+    const ids = RuleStore.files().map((rule) => {
+      return rule.id;
+    });
 
-    const inPacks = packsText.flatMap((text) =>
-      [...text.matchAll(/^\| (V-[A-Z]-\d\d) \|/gm)].map((match) => match[1]),
-    );
-
-    expect(rows.length).toBeGreaterThanOrEqual(35);
-    expect(new Set([...rows, ...inPacks]).size).toBe(rows.length + inPacks.length);
+    expect(ids.length).toBeGreaterThanOrEqual(47);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   // A skill, a reference or a hook that cites a rule that does not exist sends the agent to nothing.
   test('every rule id cited anywhere under base/ is defined', () => {
     const cited: string[] = [];
 
-    for (const file of filesUnder({ directory: BASE_DIRECTORY })) {
-      // The rules file also lists, on purpose, the ids it does not carry: a bullet that opens with one.
-      const text = readFileSync(file, 'utf8').replace(/^- `V-[A-Z]-\d\d`.*$/gm, '');
+    const baseFiles = filesUnder({ directory: BASE_DIRECTORY });
 
-      for (const match of text.matchAll(RULE_ID)) {
+    for (const file of baseFiles) {
+      // The rules file also lists, on purpose, the ids it does not carry: a bullet that opens with one.
+      const text = readFileSync(file, 'utf8').replace(/^- `V-[A-Z]\d{2}-\d{3}`.*$/gm, '');
+
+      const ruleIdMatches = text.matchAll(RULE_ID);
+
+      for (const match of ruleIdMatches) {
         if (!definedRules.has(match[0])) {
           cited.push(`${relative(BASE_DIRECTORY, file)}: ${match[0]}`);
         }
@@ -56,7 +62,9 @@ describe('the base text agrees with the base rules', () => {
   test('every skill has frontmatter that parses, a name equal to its folder and a description', () => {
     const skillsDirectory = join(BASE_DIRECTORY, 'skills');
 
-    for (const name of readdirSync(skillsDirectory)) {
+    const skillNames = readdirSync(skillsDirectory);
+
+    for (const name of skillNames) {
       const { data } = SkillFrontmatter.frontmatterOf({
         text: readFileSync(join(skillsDirectory, name, 'SKILL.md'), 'utf8'),
       });
@@ -72,7 +80,9 @@ describe('the base text agrees with the base rules', () => {
 
     const references = join(BASE_DIRECTORY, 'references');
 
-    for (const name of readdirSync(references)) {
+    const referenceNames = readdirSync(references);
+
+    for (const name of referenceNames) {
       expect(readFileSync(join(references, name), 'utf8').split('\n').length, name).toBeLessThan(
         250,
       );
@@ -80,7 +90,9 @@ describe('the base text agrees with the base rules', () => {
 
     const skills = join(BASE_DIRECTORY, 'skills');
 
-    for (const name of readdirSync(skills)) {
+    const skillFolderNames = readdirSync(skills);
+
+    for (const name of skillFolderNames) {
       const path = join(skills, name, 'SKILL.md');
 
       expect(statSync(path).size, name).toBeLessThan(24 * 1024);

@@ -1,19 +1,21 @@
-import { afterAll, describe, expect, test } from 'bun:test';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { Database } from 'bun:sqlite';
+import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { EventHook, EventLog, EventStore, VulzLogger } from '../../events/index.ts';
+import { RulesLookups } from '../../rules/common/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { wire } from './wire.helper.ts';
 
 afterAll(removeProjects);
 
 const SCRIPT = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'event.ts');
+
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
 
-const project = (opts: { events?: object; files?: Record<string, string> }): string =>
-  createProject({
+const project = (opts: { events?: object; files?: Record<string, string> }): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify({
         project: { key: 'ACME' },
@@ -22,8 +24,11 @@ const project = (opts: { events?: object; files?: Record<string, string> }): str
       ...opts.files,
     },
   });
+};
 
-const eventsOf = (opts: { root: string }) => EventStore.readAll({ root: opts.root }).events;
+const eventsOf = (opts: { root: string }) => {
+  return EventStore.readAll({ root: opts.root }).events;
+};
 
 describe('EventHook.run: who a message went to', () => {
   const sentTo = (to: string): string | undefined => {
@@ -62,7 +67,9 @@ describe('EventHook.run: who a message went to', () => {
 });
 
 describe('EventHook.map', () => {
-  const map = (input: unknown) => EventHook.map({ input: wire(input) });
+  const map = (input: unknown) => {
+    return EventHook.map({ input: wire(input) });
+  };
 
   test('SessionStart: the source and the model', () => {
     expect(
@@ -154,12 +161,13 @@ describe('EventHook.map', () => {
   });
 
   test('a recipient that is an address keeps its scheme and the last part, not the folders of the machine', () => {
-    const refOf = (to: string) =>
-      map({
+    const refOf = (to: string) => {
+      return map({
         hookEventName: 'PostToolUse',
         toolName: 'SendMessage',
         toolInput: { to, summary: 's', message: 'm' },
       })?.ref;
+    };
 
     expect(refOf('veni-forge')).toBe('to:veni-forge');
     expect(refOf('worker [3fa9c1]')).toBe('to:worker [3fa9c1]');
@@ -204,11 +212,13 @@ describe('EventHook.run: what is no longer logged', () => {
   test('a turn that ends and a tool that is used write no line, no stamp and no folder, with the log on', () => {
     const root = project({ events: { log: true } });
 
-    for (const input of [
+    const hookInputs = [
       wire({ hookEventName: 'Stop', sessionId: SESSION }),
       wire({ hookEventName: 'PostToolUse', toolName: 'Bash', sessionId: SESSION }),
       wire({ hookEventName: 'PostToolUse', toolName: 'Read', sessionId: SESSION }),
-    ]) {
+    ];
+
+    for (const input of hookInputs) {
       expect(
         EventHook.run({ root, input, env, now: Date.parse('2026-11-03T09:00:00Z') }),
       ).toBeUndefined();
@@ -240,11 +250,13 @@ describe('EventHook.run', () => {
   const env = { VULCAN_ACTOR: 'pnt-vulcan-1' };
 
   test('log off or manifest missing: nothing is written, nowhere', () => {
-    for (const root of [
+    const projectRoots = [
       project({}),
       project({ events: { log: false } }),
       createProject({ files: {} }),
-    ]) {
+    ];
+
+    for (const root of projectRoots) {
       expect(
         EventHook.run({
           root,
@@ -276,7 +288,7 @@ describe('EventHook.run', () => {
     });
     const [event] = eventsOf({ root });
 
-    expect(event).toEqual(written!);
+    expect(written).toEqual(event);
     expect(event).toMatchObject({
       type: 'session-start',
       actor: 'pnt-vulcan-1',
@@ -360,7 +372,9 @@ describe('EventHook.run', () => {
     const lines = db
       .query<{ line: string }, []>('SELECT line FROM event ORDER BY seq')
       .all()
-      .map((row) => row.line);
+      .map((row) => {
+        return row.line;
+      });
     const text = lines.join('\n');
 
     expect(lines).toHaveLength(3);
@@ -372,8 +386,8 @@ describe('EventHook.run', () => {
 });
 
 describe('the hook script', () => {
-  const run = (opts: { root: string; input: string; env?: Record<string, string> }) =>
-    SpawnUtility.spawnSyncBounded({
+  const run = (opts: { root: string; input: string; env?: Record<string, string> }) => {
+    return Spawn.syncBounded({
       cmd: [process.execPath, SCRIPT],
       cwd: opts.root,
       env: { ...process.env, CLAUDE_PROJECT_DIR: opts.root, VULCAN_ACTOR: 'a-1', ...opts.env },
@@ -381,6 +395,7 @@ describe('the hook script', () => {
       stdout: 'pipe',
       stderr: 'pipe',
     });
+  };
 
   test('writes the line from stdin, prints nothing, exits 0', () => {
     const root = project({ events: { log: true } });
@@ -423,6 +438,64 @@ describe('the hook script', () => {
     expect(eventsOf({ root })).toHaveLength(0);
   });
 
+  test('a rules lookup in a Bash call logs one rules-read line; the command is nowhere in the log', () => {
+    const root = project({ events: { log: true } });
+    const child = run({
+      root,
+      input: JSON.stringify(
+        wire({
+          hookEventName: 'PostToolUse',
+          toolName: 'Bash',
+          sessionId: SESSION,
+          cwd: root,
+          toolInput: {
+            command: 'bun node_modules/.bin/vulcan rules get V-C06-001 # SECRET-COMMAND',
+          },
+        }),
+      ),
+    });
+    const events = eventsOf({ root });
+
+    expect(child.exitCode).toBe(0);
+    expect(child.stdout.toString()).toBe('');
+    expect(
+      events.map((event) => {
+        return [event.type, event.summary];
+      }),
+    ).toEqual([['rules-read', 'get']]);
+    expect(JSON.stringify(events)).not.toContain('SECRET-COMMAND');
+  });
+
+  test('a search with --get logs search-get; a search without it and git status log nothing', () => {
+    const root = project({ events: { log: true } });
+
+    const bash = (command: string) => {
+      return JSON.stringify(
+        wire({
+          hookEventName: 'PostToolUse',
+          toolName: 'Bash',
+          sessionId: SESSION,
+          cwd: root,
+          toolInput: { command },
+        }),
+      );
+    };
+
+    run({ root, input: bash('bun node_modules/.bin/vulcan rules search "x" --get 3') });
+
+    const before = eventsOf({ root }).length;
+
+    run({ root, input: bash('bun node_modules/.bin/vulcan rules search "x"') });
+    run({ root, input: bash('git status') });
+
+    expect(
+      eventsOf({ root }).map((event) => {
+        return event.summary;
+      }),
+    ).toEqual(['search-get']);
+    expect(eventsOf({ root })).toHaveLength(before);
+  });
+
   test('is fast: the median of 20 runs stays far under a second even on a slow runner', () => {
     const root = project({ events: { log: true } });
     const input = JSON.stringify(
@@ -437,7 +510,9 @@ describe('the hook script', () => {
       times.push(performance.now() - started);
     }
 
-    times.sort((left, right) => left - right);
+    times.sort((left, right) => {
+      return left - right;
+    });
 
     // The target is 50 ms on a developer machine; the number is printed so a slow run can be read, not guessed.
     console.log(`event hook median ${times[10].toFixed(1)} ms, p95 ${times[18].toFixed(1)} ms`);
@@ -517,5 +592,108 @@ describe('EventHook.run: the notification type is kept, so a title does not hide
         ?.notification,
     ).toBe('idle_prompt');
     expect(EventLog.parse({ line: JSON.stringify({ ...built, notification: 7 }) })).toBeUndefined();
+  });
+});
+
+describe('EventHook.run: a shell call that reads the rules', () => {
+  const env = { VULCAN_ACTOR: 'pnt-vulcan-1' };
+
+  const bash = (opts: { root: string; result?: Record<string, unknown> }) => {
+    return wire({
+      hookEventName: 'PostToolUse',
+      toolName: 'Bash',
+      sessionId: SESSION,
+      cwd: opts.root,
+      toolInput: { command: 'bun node_modules/.bin/vulcan rules get V-C06-001 # SECRET-COMMAND' },
+      ...(opts.result === undefined ? {} : { toolResponse: opts.result }),
+    });
+  };
+
+  test('a get logs one rules-read line whose summary is get, the command nowhere in the log', () => {
+    const root = project({ events: { log: true } });
+    const written = EventHook.run({
+      root,
+      input: bash({ root }),
+      env,
+      lookup: RulesLookups.GET,
+      now: Date.parse('2026-11-03T09:00:00Z'),
+    });
+    const events = eventsOf({ root });
+
+    expect(written).toEqual(events[0]);
+    expect(events[0]).toMatchObject({
+      type: 'rules-read',
+      summary: 'get',
+      actor: 'pnt-vulcan-1',
+      source: 'claude-hook',
+    });
+    expect(JSON.stringify(events)).not.toContain('SECRET-COMMAND');
+  });
+
+  test('a lookup chained with a pull request logs both lines, and the call is the pull request', () => {
+    const root = project({ events: { log: true } });
+    const written = EventHook.run({
+      root,
+      input: bash({ root }),
+      env,
+      lookup: RulesLookups.GET,
+      activity: 'pr-open',
+      isOver: () => {
+        return false;
+      },
+    });
+
+    expect(
+      eventsOf({ root }).map((entry) => {
+        return entry.type;
+      }),
+    ).toEqual(['rules-read', 'pr']);
+    expect(written).toMatchObject({ type: 'pr' });
+  });
+
+  test('a session with no name is no count: no line', () => {
+    const root = project({ events: { log: true } });
+
+    expect(
+      EventHook.run({
+        root,
+        input: wire({ hookEventName: 'PostToolUse', toolName: 'Bash', cwd: root, toolInput: {} }),
+        env: {},
+        lookup: RulesLookups.GET,
+      }),
+    ).toBeUndefined();
+  });
+
+  test('a search with --get logs its summary as search-get', () => {
+    const root = project({ events: { log: true } });
+    const written = EventHook.run({
+      root,
+      input: bash({ root }),
+      env,
+      lookup: RulesLookups.SEARCH_GET,
+    });
+
+    expect(written).toMatchObject({ type: 'rules-read', summary: 'search-get' });
+  });
+
+  test('a failed or interrupted call read nothing: no line', () => {
+    const root = project({ events: { log: true } });
+
+    for (const result of [{ exitCode: 1 }, { interrupted: true }]) {
+      expect(
+        EventHook.run({ root, input: bash({ root, result }), env, lookup: RulesLookups.GET }),
+      ).toBeUndefined();
+    }
+
+    expect(EventStore.exists({ root })).toBe(false);
+  });
+
+  test('log off: no line and no store', () => {
+    const root = project({});
+
+    expect(
+      EventHook.run({ root, input: bash({ root }), env, lookup: RulesLookups.GET }),
+    ).toBeUndefined();
+    expect(EventStore.exists({ root })).toBe(false);
   });
 });

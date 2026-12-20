@@ -1,16 +1,15 @@
-import { VersionFolders } from '@/changelogs/version-folder';
-import { Corpora } from '@/common';
-import { Chunker, CorpusLoader } from '@/corpus';
+import { VersionFolders } from '#src/changelogs/version-folder';
+import { Corpora } from '#src/common/index';
+import { Chunker, CorpusLoader } from '#src/corpus/index';
 import { describe, expect, spyOn, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 /** Past the oversized limit, so the section pages at a blank line. */
-const LONG = Array.from({ length: 80 }, (_, index) => [
-  `paragraph ${index} ${'word '.repeat(20)}`,
-  '',
-]).flat();
+const LONG = Array.from({ length: 80 }, (_, index) => {
+  return [`paragraph ${index} ${'word '.repeat(20)}`, ''];
+}).flat();
 
 const BODY = [
   '## Before',
@@ -57,22 +56,28 @@ const BROKEN = [
   'run();',
 ];
 
-const chunksOf = (opts: { body: string }) =>
-  Chunker.getInstance().chunk({
+const chunksOf = (opts: { body: string }) => {
+  return Chunker.getInstance().chunk({
     document: { corpus: Corpora.WIKI, path: 'doc.md', title: 'Doc', frontmatter: {}, ...opts },
   });
+};
 
 /** Every other line ends in CRLF. */
-const mixedOf = (opts: { lines: string[] }): string =>
-  opts.lines
-    .map((line, index) => `${line}${index % 2 === 0 ? '\r\n' : '\n'}`)
+const mixedOf = (opts: { lines: string[] }): string => {
+  return opts.lines
+    .map((line, index) => {
+      return `${line}${index % 2 === 0 ? '\r\n' : '\n'}`;
+    })
     .join('')
     .trimEnd();
+};
 
 /** The open-fence warnings of one file, read from disk and chunked. */
 const fenceWarningsOf = (opts: { text: string }): string[] => {
   const root = mkdtempSync(join(tmpdir(), 'atlas-line-endings-'));
-  const warnSpy = spyOn(console, 'error').mockImplementation(() => undefined);
+  const warnSpy = spyOn(console, 'error').mockImplementation(() => {
+    return undefined;
+  });
 
   try {
     writeFileSync(join(root, 'broken.md'), opts.text);
@@ -84,8 +89,12 @@ const fenceWarningsOf = (opts: { text: string }): string[] => {
     Chunker.getInstance().chunk({ document });
 
     return warnSpy.mock.calls
-      .map((call) => String(call[0]))
-      .filter((line) => line.includes('open fence'));
+      .map((call) => {
+        return String(call[0]);
+      })
+      .filter((line) => {
+        return line.includes('open fence');
+      });
   } finally {
     warnSpy.mockRestore();
     rmSync(root, { recursive: true, force: true });
@@ -93,18 +102,28 @@ const fenceWarningsOf = (opts: { text: string }): string[] => {
 };
 
 describe.each([
-  { ending: 'LF', textOf: (opts: { lines: string[] }) => opts.lines.join('\n') },
-  { ending: 'CRLF', textOf: (opts: { lines: string[] }) => opts.lines.join('\r\n') },
+  {
+    ending: 'LF',
+    textOf: (opts: { lines: string[] }) => {
+      return opts.lines.join('\n');
+    },
+  },
+  {
+    ending: 'CRLF',
+    textOf: (opts: { lines: string[] }) => {
+      return opts.lines.join('\r\n');
+    },
+  },
   { ending: 'mixed', textOf: mixedOf },
 ])('$ending line ends read as LF', ({ textOf }) => {
   test('Chunker: the same chunks, ids and contents', () => {
     const expected = chunksOf({ body: BODY.join('\n').trimEnd() });
 
-    expect(expected.map((chunk) => chunk.id)).toEqual([
-      'wiki:doc.md#before',
-      'wiki:doc.md#long',
-      'wiki:doc.md#long-part2',
-    ]);
+    expect(
+      expected.map((chunk) => {
+        return chunk.id;
+      }),
+    ).toEqual(['wiki:doc.md#before', 'wiki:doc.md#long', 'wiki:doc.md#long-part2']);
     expect(chunksOf({ body: textOf({ lines: BODY }).trimEnd() })).toEqual(expected);
   });
 
@@ -114,7 +133,11 @@ describe.each([
     const fileLines = text.split('\n');
 
     expect(folder).toEqual(VersionFolders.parse({ name: '1.0.0', log: LOG.join('\n') }));
-    expect(folder.items.map((item) => [item.id, item.line])).toEqual([
+    expect(
+      folder.items.map((item) => {
+        return [item.id, item.line];
+      }),
+    ).toEqual([
       ['before-item', 9],
       ['after-item', 14],
     ]);
@@ -123,9 +146,11 @@ describe.each([
       expect(fileLines[item.line - 1]).toContain(item.id);
     }
 
-    expect(folder.problems.map((problem) => problem.message)).toEqual([
-      'line 15: an item reads "- **Title** `item-id`: prose"',
-    ]);
+    expect(
+      folder.problems.map((problem) => {
+        return problem.message;
+      }),
+    ).toEqual(['line 15: an item reads "- **Title** `item-id`: prose"']);
     expect(fileLines[14]).toContain('a bullet that is no item');
   });
 
@@ -144,9 +169,11 @@ describe('a lone CR is not a line end, as before', () => {
   test('Chunker: a body split by lone CRs stays one chunk', () => {
     const body = BODY.join('\r').trimEnd();
 
-    expect(chunksOf({ body }).map((chunk) => [chunk.id, chunk.body])).toEqual([
-      ['wiki:doc.md#', body],
-    ]);
+    expect(
+      chunksOf({ body }).map((chunk) => {
+        return [chunk.id, chunk.body];
+      }),
+    ).toEqual([['wiki:doc.md#', body]]);
   });
 
   test('VersionFolders: a log body split by lone CRs holds no item', () => {

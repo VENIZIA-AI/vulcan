@@ -1,11 +1,12 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { readFileSync, existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ConfigCodemod } from '../../config/codemod.ts';
 import { ConfigFormat } from '../../config/format.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 const CONFIG = '.configs/vulcan.config.mts';
+
 /** A made-up value: no refusal may repeat it, or any part of a statement or a key that holds it. */
 const FAKE = 'fake9137';
 
@@ -13,17 +14,24 @@ afterAll(removeProjects);
 
 const reasonOf = (opts: { files: Record<string, string>; split?: boolean }): string => {
   const root = createProject({ files: opts.files });
-  const read = (path: string): string | undefined =>
-    existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : undefined;
+
+  const read = (path: string): string | undefined => {
+    return existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : undefined;
+  };
+
   const result = ConfigCodemod.run({ root, read, split: opts.split });
 
   return result.ok ? '' : result.reason;
 };
 
-const lines = (...text: string[]): string => `${text.join('\n')}\n`;
+const lines = (...text: string[]): string => {
+  return `${text.join('\n')}\n`;
+};
 
 /** A config that exports an object with these lines inside. */
-const config = (...inside: string[]): string => lines('export default {', ...inside, '};');
+const config = (...inside: string[]): string => {
+  return lines('export default {', ...inside, '};');
+};
 
 /** A config that takes `agents` from a module of the old split. */
 const FOLDING = lines(
@@ -33,10 +41,15 @@ const FOLDING = lines(
   `  agents: ${FAKE}List,`,
   '};',
 );
+
 const INDEX = '.configs/vulcan/index.mts';
+
 const MODULE = '.configs/vulcan/list.mts';
+
 const LIST = `export const ${FAKE}List = ['claude'];\n`;
+
 const APPS_START = '// vulcan:apps:start';
+
 const APPS_END = '// vulcan:apps:end';
 
 interface ICase {
@@ -355,11 +368,13 @@ describe('a fold refusal says which key of the config failed', () => {
 });
 
 describe('config format shares those refusals', () => {
-  for (const [name, text] of [
+  const refusalCases = [
     ['a spread', config(`  ...{ a: '${FAKE}' },`)],
     ['a computed key', config(`  ['${FAKE}']: 1,`)],
     ['two keys on one line', config(`  ${FAKE}B: 2, agents: 1,`)],
-  ]) {
+  ];
+
+  for (const [name, text] of refusalCases) {
     test(name, () => {
       const root = createProject({ files: {} });
       const result = ConfigFormat.format({ text, root });

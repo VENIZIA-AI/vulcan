@@ -9,23 +9,26 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+
 const BOARD = 'node_modules/@venizia/vulcan-board';
 
 /** A project whose own `@venizia/vulcan-board` is `manifest`, with `bin` as its entry when given. */
-const projectWith = (opts: { manifest: string; bin?: string }): string =>
-  createProject({
+const projectWith = (opts: { manifest: string; bin?: string }): string => {
+  return createProject({
     files: {
       [`${BOARD}/package.json`]: opts.manifest,
       ...(opts.bin === undefined ? {} : { [`${BOARD}/dist/cli.js`]: opts.bin }),
     },
   });
+};
 
-const manifestOf = (opts: { version?: string }): string =>
-  JSON.stringify({
+const manifestOf = (opts: { version?: string }): string => {
+  return JSON.stringify({
     name: '@venizia/vulcan-board',
     version: opts.version ?? VULCAN_VERSION,
     bin: { 'vulcan-board': './dist/cli.js' },
   });
+};
 
 // A stand-in board: it records the flags bun got and its arguments, then exits 3.
 const RECORDING_BIN =

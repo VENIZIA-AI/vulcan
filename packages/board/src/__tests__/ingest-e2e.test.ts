@@ -19,31 +19,42 @@ import { IngestTokens } from '../ingest/tokens.ts';
 import { IngestUdpKey } from '../ingest/udp-key.ts';
 
 const CLI = join(import.meta.dir, '../../../cli/src/entry/cli.ts');
+
 /** More than one batch of a stream, and one event too long for a datagram, in characters of more than one byte. */
 const SHORT = 250;
+
 const LONG = 'é€𝄞'.repeat(900);
 
 const fronts: { stop: (force: boolean) => Promise<void> }[] = [];
+
 const databases: { close: () => void }[] = [];
+
 const shippers: { kill: () => void; exited: Promise<number> }[] = [];
 
 afterAll(async () => {
-  for (const shipper of shippers.splice(0)) {
+  const openShippers = shippers.splice(0);
+
+  for (const shipper of openShippers) {
     shipper.kill();
     await shipper.exited;
   }
 
-  for (const database of databases.splice(0)) {
+  const openDatabases = databases.splice(0);
+
+  for (const database of openDatabases) {
     database.close();
   }
 
-  for (const front of fronts.splice(0)) {
+  const openFronts = fronts.splice(0);
+
+  for (const front of openFronts) {
     await front.stop(true);
   }
 
   await IngestServer.stop();
   await removeProjects();
 });
+
 setDefaultTimeout(60_000);
 
 const pair = await certificate();
@@ -94,7 +105,9 @@ const serve = async () => {
 
   databases.push(store);
 
-  const portOf = (address: string | undefined) => Number(new URL(address ?? '').port);
+  const portOf = (address: string | undefined) => {
+    return Number(new URL(address ?? '').port);
+  };
 
   return {
     db,
@@ -141,16 +154,16 @@ const client = (opts: {
 
     store.append({
       project: 'ACME',
-      events: summaries.map((summary) =>
-        EventLog.build({
+      events: summaries.map((summary) => {
+        return EventLog.build({
           type: 'commit',
           actor: 'a',
           source: 'cli',
           summary,
           // Each text is cut to its own length, so a long line takes several of them.
           ...(summary === LONG ? { why: LONG, context: LONG, next: LONG } : {}),
-        }),
-      ),
+        });
+      }),
       transports: ActiveTransports.read({ root }),
     });
   };
@@ -161,13 +174,14 @@ const client = (opts: {
     return db.query<TRow, []>(sql).all();
   };
 
-  const spawn = (args: string[]) =>
-    Bun.spawn([process.execPath, CLI, ...args], {
+  const spawn = (args: string[]) => {
+    return Bun.spawn([process.execPath, CLI, ...args], {
       cwd: root,
       env,
       stdout: 'pipe',
       stderr: 'inherit',
     });
+  };
 
   /** The shipper as a process of its own; `until` waits for `isDone`, or for it to leave, 30 s at most. */
   const ship = () => {
@@ -208,41 +222,53 @@ const client = (opts: {
 };
 
 const ENTRIES = {
-  http: (server: { httpPort: number | undefined }) => ({
-    tracked: {
-      type: 'http',
-      url: `https://127.0.0.1:${server.httpPort}/`,
-      tls: { ca: { file: '.agents/local/ca.pem' } },
-    },
-    local: (secret: { file: string }) => ({
-      type: 'http',
-      use: true,
-      token: { use: true, secret, sendTo: '127.0.0.1' },
-    }),
-  }),
-  tcp: (server: { tcpPort: number }) => ({
-    tracked: {
-      type: 'tcp',
-      host: '127.0.0.1',
-      port: server.tcpPort,
-      tls: { ca: { file: '.agents/local/ca.pem' } },
-    },
-    local: (secret: { file: string }) => ({
-      type: 'tcp',
-      use: true,
-      token: { use: true, secret, sendTo: '127.0.0.1' },
-    }),
-  }),
-  udp: (server: { udpPort: number; serverKey: string }) => ({
-    tracked: { type: 'udp', host: '127.0.0.1', port: server.udpPort, family: 'ip4' },
-    local: (secret: { file: string }) => ({
-      type: 'udp',
-      use: true,
-      token: secret,
-      sendTo: '127.0.0.1',
-      serverKey: server.serverKey,
-    }),
-  }),
+  http: (server: { httpPort: number | undefined }) => {
+    return {
+      tracked: {
+        type: 'http',
+        url: `https://127.0.0.1:${server.httpPort}/`,
+        tls: { ca: { file: '.agents/local/ca.pem' } },
+      },
+      local: (secret: { file: string }) => {
+        return {
+          type: 'http',
+          use: true,
+          token: { use: true, secret, sendTo: '127.0.0.1' },
+        };
+      },
+    };
+  },
+  tcp: (server: { tcpPort: number }) => {
+    return {
+      tracked: {
+        type: 'tcp',
+        host: '127.0.0.1',
+        port: server.tcpPort,
+        tls: { ca: { file: '.agents/local/ca.pem' } },
+      },
+      local: (secret: { file: string }) => {
+        return {
+          type: 'tcp',
+          use: true,
+          token: { use: true, secret, sendTo: '127.0.0.1' },
+        };
+      },
+    };
+  },
+  udp: (server: { udpPort: number; serverKey: string }) => {
+    return {
+      tracked: { type: 'udp', host: '127.0.0.1', port: server.udpPort, family: 'ip4' },
+      local: (secret: { file: string }) => {
+        return {
+          type: 'udp',
+          use: true,
+          token: secret,
+          sendTo: '127.0.0.1',
+          serverKey: server.serverKey,
+        };
+      },
+    };
+  },
 };
 
 describe('vulcan event ship against an ingest server', () => {
@@ -273,17 +299,35 @@ describe('vulcan event ship against an ingest server', () => {
         local: entry.local,
         token,
       });
+
       // As written out again by the server, a line holds the same event.
-      const eventsOf = (rows: { line: string }[]) =>
-        rows.map((row) => JSON.stringify(JSON.parse(row.line))).toSorted();
-      const stored = () =>
-        eventsOf(server.db.query<{ line: string }, []>('SELECT line FROM event').all());
-      const summaries = [...Array.from({ length: SHORT }, (_, at) => `event ${at}`), LONG];
+      const eventsOf = (rows: { line: string }[]) => {
+        return rows
+          .map((row) => {
+            return JSON.stringify(JSON.parse(row.line));
+          })
+          .toSorted();
+      };
+
+      const stored = () => {
+        return eventsOf(server.db.query<{ line: string }, []>('SELECT line FROM event').all());
+      };
+
+      const summaries = [
+        ...Array.from({ length: SHORT }, (_, at) => {
+          return `event ${at}`;
+        }),
+        LONG,
+      ];
 
       one.write(summaries);
 
       const written = eventsOf(one.read<{ line: string }>('SELECT line FROM event'));
-      const longest = Math.max(...written.map((line) => Buffer.byteLength(line)));
+      const longest = Math.max(
+        ...written.map((line) => {
+          return Buffer.byteLength(line);
+        }),
+      );
       const shipper = one.ship();
 
       // Still running: the revoke below meets this shipper at its next request, connection or datagram.
@@ -299,7 +343,9 @@ describe('vulcan event ship against an ingest server', () => {
       IngestTokens.revoke({ db: server.db, id });
       one.write(['after the revoke']);
 
-      const refused = await shipper.until(() => false);
+      const refused = await shipper.until(() => {
+        return false;
+      });
 
       // 1 is also the code for a lock another shipper holds, so the halt itself is read.
       expect(refused).toBe(1);

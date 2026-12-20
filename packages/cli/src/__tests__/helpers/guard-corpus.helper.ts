@@ -1,6 +1,6 @@
+import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 import { mkdirSync, symlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 import { GUARD_MANIFEST_FILE, guardManifest } from './guard-manifest.helper.ts';
 import { createProject } from './project.helper.ts';
 
@@ -32,7 +32,7 @@ const MANIFESTS = new Map<TProjectKind, string | undefined>([
       guard: {
         writes: {
           commands: [
-            { rule: 'V-W-03', what: 'a deploy to production', pattern: 'make deploy-prod' },
+            { rule: 'V-W01-002', what: 'a deploy to production', pattern: 'make deploy-prod' },
           ],
         },
       },
@@ -58,19 +58,23 @@ export interface IGuardCase {
   event: string;
 }
 
-const wire = (opts: { tool: string; input: Record<string, string> }): string =>
-  JSON.stringify(
+const wire = (opts: { tool: string; input: Record<string, string> }): string => {
+  return JSON.stringify(
     Object.fromEntries([
       ['tool_name', opts.tool],
       ['tool_input', opts.input],
       ['cwd', '__ROOT__'],
     ]),
   );
+};
 
-const bash = (command: string): string => wire({ tool: 'Bash', input: { command } });
+const bash = (command: string): string => {
+  return wire({ tool: 'Bash', input: { command } });
+};
 
-const file = (opts: { tool: string; key: string; path: string }): string =>
-  wire({ tool: opts.tool, input: { [opts.key]: opts.path } });
+const file = (opts: { tool: string; key: string; path: string }): string => {
+  return wire({ tool: opts.tool, input: { [opts.key]: opts.path } });
+};
 
 const caseOf = (opts: {
   name: string;
@@ -79,7 +83,9 @@ const caseOf = (opts: {
   project?: IGuardCase['project'];
   env?: Record<string, string>;
   isRootUnset?: boolean;
-}): IGuardCase => ({ ...opts, project: opts.project ?? 'plain' });
+}): IGuardCase => {
+  return { ...opts, project: opts.project ?? 'plain' };
+};
 
 export const GUARD_CORPUS: IGuardCase[] = [
   caseOf({
@@ -316,7 +322,9 @@ export const GUARD_CORPUS: IGuardCase[] = [
     name: 'writes: more than twenty hits are counted',
     bin: 'writes',
     event: bash(
-      Array.from({ length: 25 }, (_, index) => `kubectl apply -f a${index}.yaml`).join('; '),
+      Array.from({ length: 25 }, (_, index) => {
+        return `kubectl apply -f a${index}.yaml`;
+      }).join('; '),
     ),
   }),
   caseOf({
@@ -347,30 +355,34 @@ export const corpusProject = (opts: { kind: TProjectKind }): string => {
 };
 
 /** Every project of the corpus, made once, by kind. */
-export const corpusProjects = (): Record<string, string> =>
-  Object.fromEntries([...MANIFESTS.keys()].map((kind) => [kind, corpusProject({ kind })]));
+export const corpusProjects = (): Record<string, string> => {
+  return Object.fromEntries(
+    [...MANIFESTS.keys()].map((kind) => {
+      return [kind, corpusProject({ kind })];
+    }),
+  );
+};
 
 /** The environment of a case: the session's own guard switches are cleared, so a run in a held session cannot change an answer. */
 const scriptEnv = (opts: { guard: IGuardCase; root: string }): Record<string, string> => {
   const own = Object.fromEntries(
-    Object.entries(process.env).flatMap(([key, value]) =>
-      value === undefined ||
-      [
-        'VULCAN_GUARDS',
-        'VULCAN_GUARD_ASKS',
-        'VULCAN_GUARD_OUTSIDE',
-        'CURSOR_PROJECT_DIR',
-        'CLAUDE_PROJECT_DIR',
-      ].includes(key)
+    Object.entries(process.env).flatMap(([key, value]) => {
+      return value === undefined ||
+        [
+          'VULCAN_GUARDS',
+          'VULCAN_GUARD_ASKS',
+          'VULCAN_GUARD_OUTSIDE',
+          'CURSOR_PROJECT_DIR',
+          'CLAUDE_PROJECT_DIR',
+        ].includes(key)
         ? []
-        : [[key, value]],
-    ),
+        : [[key, value]];
+    }),
   );
   const given = Object.fromEntries(
-    Object.entries(opts.guard.env ?? {}).map(([key, value]) => [
-      key,
-      value.replaceAll('__ROOT__', opts.root),
-    ]),
+    Object.entries(opts.guard.env ?? {}).map(([key, value]) => {
+      return [key, value.replaceAll('__ROOT__', opts.root)];
+    }),
   );
 
   return {

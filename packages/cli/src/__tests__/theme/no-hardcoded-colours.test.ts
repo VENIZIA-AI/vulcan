@@ -4,13 +4,17 @@ import { join, relative } from 'node:path';
 import { ThemeTokens } from '../../theme/index.ts';
 
 const ROOT = join(import.meta.dir, '../../../../..');
+
 const FOLDERS = [
   'packages/board/src/ui',
   'packages/cli/src/visualize',
   'docs/wiki/site/.vitepress',
 ];
+
 const SKIPPED = ['__tests__', 'shared', 'node_modules', 'dist', 'cache'];
+
 const SOURCES = /\.(?:ts|tsx|html|css|vue|mts)$/;
+
 const COLOUR = /#[0-9a-fA-F]{8}\b|#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g;
 
 /** The consumers that still hold colours of their own, each with the colours it may keep. A new colour fails the test; a colour that left a file must leave this list. */
@@ -116,8 +120,8 @@ const normalise = (colour: string): string => {
     : lower;
 };
 
-const walk = (folder: string): string[] =>
-  readdirSync(join(ROOT, folder), { withFileTypes: true }).flatMap((entry) => {
+const walk = (folder: string): string[] => {
+  return readdirSync(join(ROOT, folder), { withFileTypes: true }).flatMap((entry) => {
     const path = join(folder, entry.name);
 
     if (SKIPPED.includes(entry.name)) {
@@ -126,23 +130,41 @@ const walk = (folder: string): string[] =>
 
     return entry.isDirectory() ? walk(path) : SOURCES.test(entry.name) ? [path] : [];
   });
+};
+
 const presetColours = new Set<string>(
-  Object.values(ThemeTokens.PRESETS).flatMap((preset) =>
-    [preset.light, preset.dark].flatMap((side) =>
-      Object.values(side)
-        .filter((value) => value.startsWith('#'))
-        .map((value) => normalise(value)),
-    ),
-  ),
+  Object.values(ThemeTokens.PRESETS).flatMap((preset) => {
+    return [preset.light, preset.dark].flatMap((side) => {
+      return Object.values(side)
+        .filter((value) => {
+          return value.startsWith('#');
+        })
+        .map((value) => {
+          return normalise(value);
+        });
+    });
+  }),
 );
-const coloursOf = (opts: { text: string }): string[] => [
-  ...new Set([...opts.text.matchAll(COLOUR)].map((match) => normalise(match[0]))),
-];
-const strayOf = (opts: { text: string; allowed: string[] }): string[] =>
-  coloursOf({ text: opts.text }).filter(
-    (colour) => !presetColours.has(colour) && !opts.allowed.includes(colour),
-  );
-const files = FOLDERS.flatMap((folder) => walk(folder));
+
+const coloursOf = (opts: { text: string }): string[] => {
+  return [
+    ...new Set(
+      [...opts.text.matchAll(COLOUR)].map((match) => {
+        return normalise(match[0]);
+      }),
+    ),
+  ];
+};
+
+const strayOf = (opts: { text: string; allowed: string[] }): string[] => {
+  return coloursOf({ text: opts.text }).filter((colour) => {
+    return !presetColours.has(colour) && !opts.allowed.includes(colour);
+  });
+};
+
+const files = FOLDERS.flatMap((folder) => {
+  return walk(folder);
+});
 
 describe('a consumer of the design tokens hard-codes no colour that is not a token or listed', () => {
   test('the consumers are found', () => {
@@ -153,12 +175,17 @@ describe('a consumer of the design tokens hard-codes no colour that is not a tok
   });
 
   test('every colour in a consumer is a value of a preset or is allowed for that file', () => {
-    const stray = files.flatMap((file) =>
-      strayOf({
+    const stray = files.flatMap((file) => {
+      return strayOf({
         text: readFileSync(join(ROOT, file), 'utf8'),
-        allowed: ALLOWED.find((row) => row.file === file)?.colours ?? [],
-      }).map((colour) => `${file}: ${colour}`),
-    );
+        allowed:
+          ALLOWED.find((row) => {
+            return row.file === file;
+          })?.colours ?? [],
+      }).map((colour) => {
+        return `${file}: ${colour}`;
+      });
+    });
 
     expect(stray).toEqual([]);
   });
@@ -168,8 +195,12 @@ describe('a consumer of the design tokens hard-codes no colour that is not a tok
       const present = coloursOf({ text: readFileSync(join(ROOT, row.file), 'utf8') });
 
       return row.colours
-        .filter((colour) => !present.includes(colour))
-        .map((colour) => `${row.file}: ${colour}`);
+        .filter((colour) => {
+          return !present.includes(colour);
+        })
+        .map((colour) => {
+          return `${row.file}: ${colour}`;
+        });
     });
 
     expect(gone).toEqual([]);

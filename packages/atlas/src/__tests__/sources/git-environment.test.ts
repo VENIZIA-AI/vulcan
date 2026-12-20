@@ -1,10 +1,10 @@
+import { AtlasGit } from '#src/common/constants';
+import { GitRepository } from '#src/sources/git';
+import { GithubTarball } from '#src/sources/tarball';
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { chmodSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { AtlasGit } from '@/common/constants';
-import { GitRepository } from '@/sources/git';
-import { GithubTarball } from '@/sources/tarball';
-import { makeTempDirectory, TEMP_DIRECTORIES } from './source-repo.helper';
+import { makeTempDirectory, TEMP_DIRECTORIES } from './source-repo.helper.ts';
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {
@@ -42,10 +42,13 @@ const fakeGit = (): { log: string; seen: () => string[] } => {
 
   return {
     log,
-    seen: () =>
-      readFileSync(log, 'utf8')
+    seen: () => {
+      return readFileSync(log, 'utf8')
         .split('\n')
-        .filter((line) => line !== ''),
+        .filter((line) => {
+          return line !== '';
+        });
+    },
   };
 };
 
@@ -91,8 +94,8 @@ describe('a local git call of atlas takes the environment too', () => {
 });
 
 /** Every `.ts` file under `directory`, tests and fixtures left out. */
-const sourcesUnder = (directory: string): string[] =>
-  readdirSync(directory).flatMap((name) => {
+const sourcesUnder = (directory: string): string[] => {
+  return readdirSync(directory).flatMap((name) => {
     const path = join(directory, name);
 
     if (statSync(path).isDirectory()) {
@@ -101,6 +104,7 @@ const sourcesUnder = (directory: string): string[] =>
 
     return path.endsWith('.ts') ? [path] : [];
   });
+};
 
 /** The text of the call that starts at `start` (the opening parenthesis of `spawnSync(`), to its closing one. */
 const callAt = (text: string, start: number): string => {
@@ -126,10 +130,14 @@ describe('every git call in the atlas source', () => {
     const missing: string[] = [];
     let calls = 0;
 
-    for (const file of sourcesUnder(join(__dirname, '..', '..'))) {
+    const sourceFiles = sourcesUnder(join(__dirname, '..', '..'));
+
+    for (const file of sourceFiles) {
       const text = readFileSync(file, 'utf8');
 
-      for (const match of text.matchAll(/spawnSync\(\s*'git'/g)) {
+      const gitCalls = text.matchAll(/spawnSync\(\s*'git'/g);
+
+      for (const match of gitCalls) {
         calls += 1;
 
         const call = callAt(text, match.index + 'spawnSync'.length);

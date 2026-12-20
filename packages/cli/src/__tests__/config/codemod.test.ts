@@ -20,7 +20,7 @@ export default {
   project: { key: 'DEMO' },
   name: 'demo',
   agents: ['claude'], // the agents
-  rules: { 'V-W-01': 'on-user-word' },
+  rules: { 'V-W02-001': 'on-user-word' },
   packs: ['venizia'],
   board: {
     // The page.
@@ -56,8 +56,9 @@ const files = (
 
   return {
     root,
-    read: (path) =>
-      existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : undefined,
+    read: (path) => {
+      return existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : undefined;
+    },
   };
 };
 
@@ -82,8 +83,13 @@ const ok = (result: TCodemodResult): { changes: IFileChange[]; notes: string[] }
   return result;
 };
 
-const textOf = (opts: { changes: IFileChange[]; path: string }): string =>
-  opts.changes.find((change) => change.path === opts.path)?.text ?? '';
+const textOf = (opts: { changes: IFileChange[]; path: string }): string => {
+  return (
+    opts.changes.find((change) => {
+      return change.path === opts.path;
+    })?.text ?? ''
+  );
+};
 
 /** The resolved config the loader makes of the files under `root`, as JSON text. */
 const loaded = async (root: string): Promise<string> => {
@@ -102,7 +108,11 @@ describe('config-groups: a flat single file to groups', () => {
     const { changes } = ok(ConfigCodemod.run({ root: before.root, read: before.read }));
     const text = textOf({ changes, path: CONFIG });
 
-    expect(changes.map((change) => change.path)).toEqual([CONFIG]);
+    expect(
+      changes.map((change) => {
+        return change.path;
+      }),
+    ).toEqual([CONFIG]);
     expect(text).toContain("name: 'demo',\n    // The tools.\n    key: 'DEMO',");
     expect(text).toContain("list: ['claude'], // the agents");
     expect(text).toContain('page: {\n      // The page.\n      owner');
@@ -139,9 +149,25 @@ describe('config-groups: a flat single file to groups', () => {
   });
 
   test('a file with no config, or an empty one, has nothing to do', () => {
-    expect(ok(ConfigCodemod.run({ root: '/x', read: () => undefined })).changes).toEqual([]);
     expect(
-      ok(ConfigCodemod.run({ root: '/x', read: () => 'export default {\n};\n' })).changes,
+      ok(
+        ConfigCodemod.run({
+          root: '/x',
+          read: () => {
+            return undefined;
+          },
+        }),
+      ).changes,
+    ).toEqual([]);
+    expect(
+      ok(
+        ConfigCodemod.run({
+          root: '/x',
+          read: () => {
+            return 'export default {\n};\n';
+          },
+        }),
+      ).changes,
     ).toEqual([]);
   });
 
@@ -149,7 +175,9 @@ describe('config-groups: a flat single file to groups', () => {
     const inline = ok(
       ConfigCodemod.run({
         root: '/x',
-        read: () => "export default {\n  project: { key: 'A' },\n  agents: ['claude'],\n};\n",
+        read: () => {
+          return "export default {\n  project: { key: 'A' },\n  agents: ['claude'],\n};\n";
+        },
       }),
     );
 
@@ -159,7 +187,9 @@ describe('config-groups: a flat single file to groups', () => {
 
     const commented = ConfigCodemod.run({
       root: '/x',
-      read: () => "export default {\n  agents: [],\n  project: { key: 'A' /* the key */ },\n};\n",
+      read: () => {
+        return "export default {\n  agents: [],\n  project: { key: 'A' /* the key */ },\n};\n";
+      },
     });
 
     expect(commented.ok).toBe(false);
@@ -168,7 +198,13 @@ describe('config-groups: a flat single file to groups', () => {
 
 describe('config-groups: what it refuses, with nothing written', () => {
   const refused = (text: string, opts: { split?: boolean } = {}): string => {
-    const result = ConfigCodemod.run({ root: '/x', read: () => text, ...opts });
+    const result = ConfigCodemod.run({
+      root: '/x',
+      read: () => {
+        return text;
+      },
+      ...opts,
+    });
 
     return result.ok ? '' : result.reason;
   };
@@ -244,7 +280,7 @@ import { claude, doctor, okf, packages } from './vulcan/index.mts';
 export default {
   project: { key: 'DEMO' },
   agents: ['claude'],
-  rules: { 'V-W-01': 'on-user-word' },
+  rules: { 'V-W02-001': 'on-user-word' },
   packages,
   okf,
   claude,
@@ -302,7 +338,11 @@ describe('config-groups: a split of the 0.5.0 scaffold', () => {
     const { changes } = ok(
       ConfigCodemod.run({ root: before.root, read: before.read, split: true }),
     );
-    const paths = changes.map((change) => change.path).sort();
+    const paths = changes
+      .map((change) => {
+        return change.path;
+      })
+      .sort();
 
     expect(paths).toEqual(
       [
@@ -320,8 +360,12 @@ describe('config-groups: a split of the 0.5.0 scaffold', () => {
     );
     expect(
       changes
-        .filter((change) => change.text === undefined)
-        .map((change) => change.path)
+        .filter((change) => {
+          return change.text === undefined;
+        })
+        .map((change) => {
+          return change.path;
+        })
         .sort(),
     ).toEqual([
       '.configs/vulcan/claude.mts',
@@ -333,7 +377,7 @@ describe('config-groups: a split of the 0.5.0 scaffold', () => {
       'export default { project, agent, knowledge, check } satisfies VulcanConfigType;',
     );
     expect(textOf({ changes, path: '.configs/vulcan/agent.mts' })).toContain(
-      "export const agent = {\n  list: ['claude'],\n  rules: { 'V-W-01': 'on-user-word' },\n  // What Claude may run.\n  claude: {\n    settings: { env: {} },\n  },\n} satisfies VulcanConfig.AgentType;",
+      "export const agent = {\n  list: ['claude'],\n  rules: { 'V-W02-001': 'on-user-word' },\n  // What Claude may run.\n  claude: {\n    settings: { env: {} },\n  },\n} satisfies VulcanConfig.AgentType;",
     );
     expect(textOf({ changes, path: '.configs/vulcan/knowledge.mts' })).toContain(
       "okf: { brand: 'Demo' }",
@@ -396,7 +440,9 @@ describe('config-groups: a split of the 0.5.0 scaffold', () => {
     const { changes } = ok(
       ConfigCodemod.run({
         root: '/x',
-        read: (path) => (path === CONFIG ? text : undefined),
+        read: (path) => {
+          return path === CONFIG ? text : undefined;
+        },
         split: true,
       }),
     );
@@ -409,14 +455,15 @@ describe('config-groups: a split of the 0.5.0 scaffold', () => {
 });
 
 describe('vulcan config codemod', () => {
-  const run = (root: string, args: string[]) =>
-    runCli({ args: ['config', 'codemod', ...args], cwd: root });
+  const run = (root: string, args: string[]) => {
+    return runCli({ args: ['config', 'codemod', ...args], cwd: root });
+  };
 
   test('--list names the codemod; an unknown name or option is a usage error', () => {
     const root = createProject({ files: {} });
 
     expect(run(root, ['--list']).stdout).toBe(
-      'config-groups\ntype-names\nconfig-types\nevents-use\nevents-store\n',
+      'config-groups\ntype-names\nconfig-types\nevents-use\nevents-store\nquantities\nrules-tree\nrule-ids\n',
     );
     expect(run(root, ['nope']).code).toBe(2);
     expect(run(root, ['type-names', '--split']).code).toBe(2);
@@ -478,8 +525,11 @@ describe('vulcan config codemod', () => {
 });
 
 /** The number of comment lines (`//` and block comments) in the given texts: what a codemod must not lose. */
-const commentsIn = (texts: (string | undefined)[]): number =>
-  texts.reduce((sum, text) => sum + (text?.match(/(^|\s)\/\/|\/\*/g)?.length ?? 0), 0);
+const commentsIn = (texts: (string | undefined)[]): number => {
+  return texts.reduce((sum, text) => {
+    return sum + (text?.match(/(^|\s)\/\/|\/\*/g)?.length ?? 0);
+  }, 0);
+};
 
 describe('config-groups --split: nothing a user wrote is lost or deleted', () => {
   const FIXTURE = {
@@ -510,7 +560,13 @@ export default {
     const { changes } = ok(
       ConfigCodemod.run({ root: before.root, read: before.read, split: true }),
     );
-    const out = changes.filter((change) => change.text !== undefined).map((change) => change.text);
+    const out = changes
+      .filter((change) => {
+        return change.text !== undefined;
+      })
+      .map((change) => {
+        return change.text;
+      });
     const text = out.join('\n');
     const inCount = commentsIn(Object.values(FIXTURE));
 
@@ -524,7 +580,9 @@ export default {
   test('a single file keeps every comment too', () => {
     const before = files(FIXTURE);
     const { changes } = ok(ConfigCodemod.run({ root: before.root, read: before.read }));
-    const after = changes.map((change) => change.text);
+    const after = changes.map((change) => {
+      return change.text;
+    });
 
     // Only the main file and the type of each module change: the modules' comments stay in their files.
     expect(commentsIn(after)).toBe(commentsIn([FIXTURE[CONFIG], ...Object.values(SPLIT).slice(1)]));
@@ -636,8 +694,12 @@ describe('config-groups --split: an index that uses export *', () => {
     );
     expect(
       changes
-        .filter((change) => change.text === undefined)
-        .map((change) => change.path)
+        .filter((change) => {
+          return change.text === undefined;
+        })
+        .map((change) => {
+          return change.path;
+        })
         .sort(),
     ).toEqual([
       '.configs/vulcan/claude.mts',
@@ -732,7 +794,11 @@ describe('config-groups --split: an index that uses export *', () => {
   test('the notes call an index that is written again written, not deleted', () => {
     const { notes } = ok(run({}));
 
-    expect(notes.filter((note) => note.startsWith('.configs/vulcan/index.mts'))).toEqual([]);
+    expect(
+      notes.filter((note) => {
+        return note.startsWith('.configs/vulcan/index.mts');
+      }),
+    ).toEqual([]);
   });
 
   test('into one file: every module the config reaches is retyped, through any index', () => {
@@ -752,7 +818,11 @@ describe('config-groups --split: an index that uses export *', () => {
     expect(textOf({ changes, path: '.configs/vulcan/claude.mts' })).toContain(
       "VulcanConfig.AgentType['claude']",
     );
-    expect(changes.map((change) => change.path)).not.toContain('.configs/vulcan/unused.mts');
+    expect(
+      changes.map((change) => {
+        return change.path;
+      }),
+    ).not.toContain('.configs/vulcan/unused.mts');
   });
 
   test('a module with a local const stays refused', () => {
@@ -847,8 +917,9 @@ export default {
 });
 
 describe('vulcan config codemod --split --write: what it deletes', () => {
-  const run = (root: string, args: string[]) =>
-    runCli({ args: ['config', 'codemod', ...args], cwd: root });
+  const run = (root: string, args: string[]) => {
+    return runCli({ args: ['config', 'codemod', ...args], cwd: root });
+  };
 
   test('a file outside the project that an import names is left alone, exit 2, nothing written', () => {
     const parent = createProject({
@@ -899,7 +970,9 @@ export default {
 `;
     const result = ConfigCodemod.run({
       root: '/x',
-      read: (path) => (path === CONFIG ? text : undefined),
+      read: (path) => {
+        return path === CONFIG ? text : undefined;
+      },
       split: true,
     });
 
@@ -926,7 +999,9 @@ const apps = { "layout": {}, "packages": [], "presets": [], "sources": [] };
   const split = (text: string) => {
     const result = ConfigCodemod.run({
       root: '/x',
-      read: (path) => (path === CONFIG ? text : undefined),
+      read: (path) => {
+        return path === CONFIG ? text : undefined;
+      },
       split: true,
     });
 
@@ -957,7 +1032,9 @@ const apps = { "layout": {}, "packages": [], "presets": [], "sources": [] };
     const text = `// The header.\n${BLOCK}\n\n// Above the default.\n${TYPE}\n${DEFAULT}`;
     const result = ConfigCodemod.run({
       root: '/x',
-      read: (path) => (path === CONFIG ? text : undefined),
+      read: (path) => {
+        return path === CONFIG ? text : undefined;
+      },
       split: true,
     });
     const reason = result.ok ? '' : result.reason;
@@ -988,10 +1065,16 @@ const apps = { "layout": {}, "packages": [], "presets": [], "sources": [] };
 });
 
 describe('config-groups on a config that is in groups already', () => {
-  const configOf = (opts: { text: string }) => files({ [CONFIG]: opts.text, 'package.json': '{}' });
+  const configOf = (opts: { text: string }) => {
+    return files({ [CONFIG]: opts.text, 'package.json': '{}' });
+  };
 
-  const runGroups = (opts: { root: string; args: string[] }) =>
-    runCli({ args: ['config', 'codemod', 'config-groups', '.', ...opts.args], cwd: opts.root });
+  const runGroups = (opts: { root: string; args: string[] }) => {
+    return runCli({
+      args: ['config', 'codemod', 'config-groups', '.', ...opts.args],
+      cwd: opts.root,
+    });
+  };
 
   /** Grouped, with the first key on the line of `{`: the layout `config-groups` cannot cut, and need not. */
   const GROUPED = `export default { project: { key: 'DEMO' },

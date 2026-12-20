@@ -1,10 +1,10 @@
-import { JsonValue } from '../common/json.ts';
+import { JSONValue } from '../common/json.ts';
 import { RecordValue } from '../common/record.ts';
 import {
   ClaudeHookEvents,
   EventConstants,
-  EventTypes,
   EventStatuses,
+  EventTypes,
   FlowStateRules,
   FlowStates,
 } from './common/index.ts';
@@ -12,10 +12,10 @@ import type {
   IEvent,
   IEventItem,
   IEventMark,
-  IFlowSaid,
   IEventUsage,
-  TEventType,
+  IFlowSaid,
   TEventStatus,
+  TEventType,
 } from './common/index.ts';
 import { EventText } from './text.ts';
 
@@ -100,10 +100,14 @@ export class EventLog {
     const checks = EventLog.keptItems({ items: opts.checks ?? [] });
     const placed = EventLog.orderOf({ value: opts.order });
     const apps = EventText.items({
-      items: (opts.apps ?? []).map((text) => ({ text, done: false })),
+      items: (opts.apps ?? []).map((text) => {
+        return { text, done: false };
+      }),
       max: EventConstants.APP_TEXT_MAX,
       count: EventConstants.APP_COUNT_MAX,
-    }).map((app) => app.text);
+    }).map((app) => {
+      return app.text;
+    });
     const model =
       opts.model === undefined
         ? ''
@@ -274,12 +278,14 @@ export class EventLog {
   private static textsOf(opts: { value: unknown }): string[] {
     return Array.isArray(opts.value)
       ? EventText.items({
-          items: opts.value.flatMap((text): IEventItem[] =>
-            typeof text === 'string' ? [{ text, done: false }] : [],
-          ),
+          items: opts.value.flatMap((text): IEventItem[] => {
+            return typeof text === 'string' ? [{ text, done: false }] : [];
+          }),
           max: EventConstants.ITEM_TEXT_MAX,
           count: EventConstants.ITEM_COUNT_MAX,
-        }).map((item) => item.text)
+        }).map((item) => {
+          return item.text;
+        })
       : [];
   }
 
@@ -289,9 +295,9 @@ export class EventLog {
 
     return [
       ...new Set(
-        ids.filter(
-          (id): id is string => typeof id === 'string' && EventConstants.FLOW_EXACT.test(id),
-        ),
+        ids.filter((id): id is string => {
+          return typeof id === 'string' && EventConstants.FLOW_EXACT.test(id);
+        }),
       ),
     ];
   }
@@ -330,29 +336,33 @@ export class EventLog {
   /** The items as a line holds them: each text cleaned and cut like every text of the log, with its number. */
   private static keptItems(opts: { items: IEventItem[] }): IEventItem[] {
     return opts.items
-      .flatMap(({ n, ...item }) =>
-        EventText.items({ items: [item], max: EventConstants.ITEM_TEXT_MAX, count: 1 }).map(
-          (kept) => (n === undefined ? kept : { ...kept, n }),
-        ),
-      )
+      .flatMap(({ n, ...item }) => {
+        return EventText.items({ items: [item], max: EventConstants.ITEM_TEXT_MAX, count: 1 }).map(
+          (kept) => {
+            return n === undefined ? kept : { ...kept, n };
+          },
+        );
+      })
       .slice(0, EventConstants.ITEM_COUNT_MAX);
   }
 
   private static appsOf(opts: { value: unknown }): string[] {
     return Array.isArray(opts.value)
       ? EventText.items({
-          items: opts.value.flatMap((app): IEventItem[] =>
-            typeof app === 'string' ? [{ text: app, done: false }] : [],
-          ),
+          items: opts.value.flatMap((app): IEventItem[] => {
+            return typeof app === 'string' ? [{ text: app, done: false }] : [];
+          }),
           max: EventConstants.APP_TEXT_MAX,
           count: EventConstants.APP_COUNT_MAX,
-        }).map((app) => app.text)
+        }).map((app) => {
+          return app.text;
+        })
       : [];
   }
 
   /** One line as an event, or `undefined` when it is not the shape this writes. */
   static parse(opts: { line: string }): IEvent | undefined {
-    const value = JsonValue.parse({ text: opts.line });
+    const value = JSONValue.parse({ text: opts.line });
 
     if (value === undefined) {
       return undefined;
@@ -416,10 +426,16 @@ export class EventLog {
     }
 
     // A reader prints these: whatever a writer put there, no control character reaches a terminal.
-    const clean = (field: string): string => EventText.stripControl({ text: field });
+    const clean = (field: string): string => {
+      return EventText.stripControl({ text: field });
+    };
+
     // The free text is cleaned the way `build` cleans it: one line, secrets redacted, the same length cap. A line written by
     // hand, or by an older version, cannot put a huge string or a token on a page.
-    const text = (field: string, max: number): string => EventText.oneLine({ text: field, max });
+    const text = (field: string, max: number): string => {
+      return EventText.oneLine({ text: field, max });
+    };
+
     const keptSteps = EventLog.itemsOf({ value: steps });
     const keptChecks = EventLog.itemsOf({ value: checks });
     const keptApps = EventLog.appsOf({ value: apps });

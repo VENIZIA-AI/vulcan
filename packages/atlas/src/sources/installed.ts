@@ -1,6 +1,6 @@
+import { ProjectConfig } from '#src/common/project-config';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ProjectConfig } from '@/common/project-config';
 
 /** One installed copy of a package: its folder, and its version when its package.json gives one. */
 export interface IInstalledCopy {
@@ -21,7 +21,9 @@ export class InstalledPackages {
       return roots;
     }
 
-    for (const entry of ProjectConfig.readAtlasProject({ root: opts.cwd }).packages) {
+    const declaredPackages = ProjectConfig.readAtlasProject({ root: opts.cwd }).packages;
+
+    for (const entry of declaredPackages) {
       const directory = join(opts.cwd, entry.path);
 
       if (!entry.retired && existsSync(directory) && !roots.includes(directory)) {
@@ -39,8 +41,12 @@ export class InstalledPackages {
    */
   static copiesOf(opts: { roots: string[]; name: string }): IInstalledCopy[] {
     return opts.roots
-      .map((root) => join(root, 'node_modules', opts.name))
-      .filter((directory) => existsSync(join(directory, 'package.json')))
+      .map((root) => {
+        return join(root, 'node_modules', opts.name);
+      })
+      .filter((directory) => {
+        return existsSync(join(directory, 'package.json'));
+      })
       .map((directory) => {
         try {
           const manifest = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'));

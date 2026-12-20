@@ -1,4 +1,4 @@
-import { WireValue } from '@/common/wire';
+import { WireValue } from '#src/common/wire';
 
 /** One request the fake saw: which of its two servers, the method, the path and whether it carried a credential. */
 export interface IFakeRequest {
@@ -35,6 +35,7 @@ export interface IFakeGithub {
 }
 
 const RELEASE_ID = 7;
+
 const EPOCH = '2026-01-01T00:00:00Z';
 
 /**
@@ -70,8 +71,11 @@ export const startFakeGithub = (opts: { owner: string; repo: string }): IFakeGit
     return nextId;
   };
 
-  const nameOf = (id: number): string | undefined =>
-    [...assets.keys()].find((name) => idOf(name) === id);
+  const nameOf = (id: number): string | undefined => {
+    return [...assets.keys()].find((name) => {
+      return idOf(name) === id;
+    });
+  };
 
   const storage = Bun.serve({
     port: 0,
@@ -86,7 +90,9 @@ export const startFakeGithub = (opts: { owner: string; repo: string }): IFakeGit
       });
 
       if (options.hangStorage) {
-        await new Promise(() => undefined);
+        await new Promise(() => {
+          return undefined;
+        });
       }
 
       const name = nameOf(Number(path.split('/').pop()));
@@ -102,8 +108,9 @@ export const startFakeGithub = (opts: { owner: string; repo: string }): IFakeGit
       const url = new URL(request.url);
       const apiUrl = url.origin;
       const storageUrl = `http://127.0.0.1:${storage.port}`;
-      const release = (): Response =>
-        Response.json(
+
+      const release = (): Response => {
+        return Response.json(
           Object.fromEntries([
             ['id', RELEASE_ID],
             [
@@ -112,6 +119,7 @@ export const startFakeGithub = (opts: { owner: string; repo: string }): IFakeGit
             ],
           ]),
         );
+      };
 
       requests.push({
         server: 'api',
@@ -141,8 +149,8 @@ export const startFakeGithub = (opts: { owner: string; repo: string }): IFakeGit
       if (url.pathname === `${base}/releases/${RELEASE_ID}/assets` && request.method === 'GET') {
         const perPage = Number(url.searchParams.get('per_page') ?? 30);
         const page = Number(url.searchParams.get('page') ?? 1);
-        const listed = [...assets.keys()].sort().map((name) =>
-          Object.fromEntries([
+        const listed = [...assets.keys()].sort().map((name) => {
+          return Object.fromEntries([
             ['id', idOf(name)],
             ['name', name],
             ['created_at', createdAt.get(name) ?? EPOCH],
@@ -152,8 +160,8 @@ export const startFakeGithub = (opts: { owner: string; repo: string }): IFakeGit
                 ? `${storageUrl}/direct/${idOf(name)}`
                 : `${apiUrl}${base}/releases/assets/${idOf(name)}`,
             ],
-          ]),
-        );
+          ]);
+        });
 
         return Response.json(listed.slice((page - 1) * perPage, page * perPage));
       }

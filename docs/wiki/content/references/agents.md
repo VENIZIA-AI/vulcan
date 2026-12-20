@@ -22,16 +22,16 @@ On your machine, each of these, when valid, replaces the committed value of the 
 
 `AGENTS.md` is the one file every project commits. All of these agents read it, except Claude Code, which reads it through a `CLAUDE.md` shim.
 
-The table below is the content of `base/agents.json`, the table `sync` is driven by.
+The table below follows the table `sync` is driven by; the Guards column also notes the hosts documented to read Claude's hooks.
 
 | Agent | Name | Instructions | Atlas MCP entry | Skills | Guards | The atlas server's own text |
 |---|---|---|---|---|---|---|
 | `claude` | Claude Code | `AGENTS.md` through the shim `CLAUDE.md` (`@AGENTS.md`) | `.mcp.json` (shared) | `.claude/skills` | hooks in `.claude/settings.json` | shown to the model |
 | `omp` | omp (oh-my-pi) | `AGENTS.md` | `.mcp.json` (shared) | `.agents/skills` | `.omp/hooks/pre/vulcan-guards.ts` | shown to the model |
 | `codex` | Codex | `AGENTS.md` | `.codex/config.toml` | `.agents/skills` | `.codex/hooks.json` | shown to the model (documented) |
-| `cursor` | Cursor | `AGENTS.md` | `.cursor/mcp.json` | `.agents/skills` | not yet | not documented |
-| `copilot-cli` | Copilot CLI | `AGENTS.md` | `.mcp.json` (shared) | `.agents/skills` | not yet | not documented |
-| `copilot-vscode` | Copilot in VS Code | `AGENTS.md` | `.vscode/mcp.json` | `.agents/skills` | not yet | not documented |
+| `cursor` | Cursor | `AGENTS.md` | `.cursor/mcp.json` | `.agents/skills` | `sync` writes nothing; reads Claude's hooks (not verified) | not documented |
+| `copilot-cli` | Copilot CLI | `AGENTS.md` | `.mcp.json` (shared) | `.agents/skills` | `sync` writes nothing; reads Claude's hooks (not verified) | not documented |
+| `copilot-vscode` | Copilot in VS Code | `AGENTS.md` | `.vscode/mcp.json` | `.agents/skills` | `sync` writes nothing; reads Claude's hooks (not verified) | not documented |
 | `antigravity` | Antigravity CLI | `AGENTS.md` | `.agents/mcp_config.json` | `.agents/skills` | `.agents/hooks.json` | not shown: it keeps the text in files and lists only the tool names |
 | `pi` | Pi | `AGENTS.md` | `.pi/mcp.json` | `.agents/skills` | `.pi/extensions/vulcan-guards.ts` | one line only, as a server summary |
 
@@ -39,7 +39,7 @@ The table below is the content of `base/agents.json`, the table `sync` is driven
 
 ### The rules and the Atlas block
 
-- Every agent reads `AGENTS.md`. It routes to the rules and the knowledge bundle, and it carries the [Atlas block](/references/commands/sync#the-atlas-block-in-agents-md) (the corpora, rule `V-P-07`, the four triggers: `symbol`, `search` then `get`, `version` or `changes`, `presets`).
+- Every agent reads `AGENTS.md`. It routes to the rules and the knowledge bundle, and it carries the [Atlas block](/references/commands/sync#the-atlas-block-in-agents-md) (the corpora, rule `V-P00-002`, the four triggers: `symbol`, `search` then `get`, `version` or `changes`, `presets`).
 - The block exists because not every agent shows the model what the atlas server says about itself, as the last column shows.
 
 ### Atlas
@@ -75,13 +75,11 @@ The guards reach four more agents, through a file `sync` writes for them. All fo
 - Antigravity reads a hook in `.agents/hooks.json`
 - Codex reads one in `.codex/hooks.json`
 
-See [omp and pi](/references/hooks/#the-guards-on-omp-and-pi), [Antigravity](/references/hooks/#the-guards-on-antigravity) and [Codex, Cursor and Copilot](/references/hooks/#the-guards-on-codex-cursor-and-copilot). The Codex hook was built from the documentation and not run.
+See [omp and pi](/references/hooks/other-agents#the-guards-on-omp-and-pi), [Antigravity](/references/hooks/other-agents#the-guards-on-antigravity) and [Codex, Cursor and Copilot](/references/hooks/other-agents#the-guards-on-codex-cursor-and-copilot). The Codex hook was built from the documentation and not run.
 
 ### Cursor and the Copilots
 
-Cursor and both Copilots read the Claude hooks of `.claude/settings.json` themselves, so `sync` writes nothing for them. For those the rules in `AGENTS.md` are still written, and the guards run only as far as the section on Cursor and Copilot says.
-
-For the other agents the rules in `AGENTS.md` are still written, but nothing enforces `V-W-02`, `V-W-03`, `V-W-06` or the package guard yet.
+Cursor and both Copilots are documented to read the Claude hooks of `.claude/settings.json` themselves (not verified), so `sync` writes nothing for them. For those the rules in `AGENTS.md` are still written, and the guards run only as far as the section on Cursor and Copilot says.
 
 ## Things only you can do
 
@@ -95,7 +93,7 @@ For the other agents the rules in `AGENTS.md` are still written, but nothing enf
 
 ### The rule
 
-Rule `V-B-08` keeps everything an agent makes inside the project, in `.agents/tmp/`, or in the folder `common.local.tmp` names (read `tmp/` below as that folder). A command that makes a temporary file (`mktemp`, a script, bun, node) uses the folder in `TMPDIR`, so that variable is what moves the files.
+Rule `V-B01-001` keeps everything an agent makes inside the project, in `.agents/tmp/`, or in the folder `common.local.tmp` names (read `tmp/` below as that folder). A command that makes a temporary file (`mktemp`, a script, bun, node) uses the folder in `TMPDIR`, so that variable is what moves the files.
 
 ### Where `TMPDIR` can come from
 

@@ -1,9 +1,8 @@
+import { BunFormatter, ContentsList } from '@venizia/vulcan-okf';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ContentsList } from '@venizia/vulcan-okf';
 import { RulesBlock } from '../../agents/index.ts';
-import { BunFormatter } from '../../common/index.ts';
 import { DoctorRunner } from '../../doctor/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -15,34 +14,40 @@ const MCP = JSON.stringify({
     atlas: { command: 'bun', args: ['x', '--no-install', 'vulcan', 'x', 'atlas', 'mcp'] }, // retired-form: the entry an earlier release wrote, which a sync still recognises
   },
 });
+
 const CONFIG = [
   'export default {',
   "  project: { name: 'acme' },",
-  "  agent: { rules: { 'V-W-01': 'read-only' } },",
+  "  agent: { rules: { 'V-W02-001': 'read-only' } },",
   "  knowledge: { atlas: { sources: [{ name: 'ignis', repo: 'VENIZIA-AI/ignis', ref: 'develop' }] } },",
   '};',
   '',
 ].join('\n');
+
 const AGENTS_MD = '# AGENTS.md\n\n## Must read first\n\n| a | b |\n\n## Commands\n\n| c | d |\n';
 
-const project = (opts: { mcp?: boolean; agents?: string } = {}) =>
-  createProject({
+const project = (opts: { mcp?: boolean; agents?: string } = {}) => {
+  return createProject({
     files: {
       '.configs/vulcan.config.mts': CONFIG,
       'AGENTS.md': AGENTS_MD,
       ...(opts.mcp === false ? {} : { '.mcp.json': MCP }),
     },
   });
+};
 
 /** Short enough to need no contents list until the two blocks make it long. */
 const LONG_AGENTS_MD = [
   '# AGENTS.md',
   '',
-  ...Array.from({ length: 20 }, (_, index) => `## Part ${index}\n\nText of part ${index}.\n`),
+  ...Array.from({ length: 20 }, (_, index) => {
+    return `## Part ${index}\n\nText of part ${index}.\n`;
+  }),
 ].join('\n');
 
-const sync = (opts: { root: string; agents?: string }) =>
-  runCli({ args: ['project', 'sync', '--agents', opts.agents ?? 'omp'], cwd: opts.root });
+const sync = (opts: { root: string; agents?: string }) => {
+  return runCli({ args: ['project', 'sync', '--agents', opts.agents ?? 'omp'], cwd: opts.root });
+};
 
 describe('the Atlas and rules blocks in AGENTS.md', () => {
   test('sync inserts it for every agent, built from the config', () => {
@@ -66,7 +71,9 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
     );
     const root = project();
 
-    const own = Array.from({ length: parts }, (_, index) => `\n## Part ${index}\n\nText.\n`);
+    const own = Array.from({ length: parts }, (_, index) => {
+      return `\n## Part ${index}\n\nText.\n`;
+    });
 
     writeFileSync(join(root, 'AGENTS.md'), template.replaceAll('{{name}}', 'acme') + own.join(''));
     sync({ root });
@@ -74,7 +81,7 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
     const text = readFileSync(join(root, 'AGENTS.md'), 'utf8');
 
     expect(sync({ root }).stderr).toContain('unchanged AGENTS.md');
-    expect(BunFormatter.format({ text, file: 'AGENTS.md' })).toBe(text);
+    expect(BunFormatter.format({ text, file: 'AGENTS.md', root })).toBe(text);
   });
 
   test('the rules block sits before the Atlas block, built from the config, with no path of this machine', () => {
@@ -90,7 +97,7 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
 
     expect(text.indexOf('vulcan:rules:start')).toBeLessThan(text.indexOf('vulcan:atlas:start'));
     expect(text.indexOf('vulcan:atlas:end')).toBeLessThan(text.indexOf('## Commands'));
-    expect(block).toContain('- V-W-01: this project: `read-only`');
+    expect(block).toContain('- V-W02-001: this project: `read-only`');
     expect(block).toContain('`.agents/tmp`');
     expect(block).not.toContain(root);
     expect(Buffer.byteLength(block)).toBeLessThanOrEqual(RulesBlock.MAX_BYTES);
@@ -104,7 +111,7 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
       join(root, '.configs/vulcan.config.mts'),
       CONFIG.replace("'read-only'", "'on-user-word'").replace(
         '  knowledge:',
-        "  common: { remove: { 'agent.digest.oftenDropped': ['V-P-07'] } },\n  knowledge:",
+        "  common: { remove: { 'agent.digest.oftenDropped': ['V-P00-002'] } },\n  knowledge:",
       ),
     );
     sync({ root });
@@ -115,9 +122,9 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
       text.indexOf('<!-- vulcan:rules:end'),
     );
 
-    expect(block).toContain('- V-W-01: this project: `on-user-word`');
-    expect(block).toContain('- V-B-03:');
-    expect(block).not.toContain('- V-P-07:');
+    expect(block).toContain('- V-W02-001: this project: `on-user-word`');
+    expect(block).toContain('- V-B00-001:');
+    expect(block).not.toContain('- V-P00-002:');
     expect(text).toContain('acme (this repository), ignis');
   });
 
@@ -135,13 +142,11 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
     const withPack = readFileSync(join(on, 'AGENTS.md'), 'utf8');
     const without = readFileSync(join(off, 'AGENTS.md'), 'utf8');
 
-    expect(withPack).toContain(
-      '- Pack `venizia` (`node_modules/@venizia/vulcan/base/packs/venizia.md`)',
-    );
-    expect(withPack).toContain('V-B-05, V-B-09, V-C-07, V-C-08, V-C-20');
-    expect(withPack).toContain('- V-B-09: Agent scripting uses bun by default.');
+    expect(withPack).toContain('- Pack `venizia` (`node_modules/@venizia/vulcan/base/rules`)');
+    expect(withPack).toContain('V-B02-001, V-B02-002, V-B03-004, V-C00-001, V-C00-002, V-C00-003');
+    expect(withPack).toContain('- V-B02-002: Agent scripting uses bun by default.');
     expect(without).not.toContain('Pack `venizia`');
-    expect(without).not.toContain('- V-B-09:');
+    expect(without).not.toContain('- V-B02-002:');
   });
 
   test('doctor says the rules block is out of date after the config changes', async () => {
@@ -155,7 +160,11 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
 
     const result = await DoctorRunner.runNotes({ root });
 
-    expect(result.map((note) => note.file)).toContain('AGENTS.md');
+    expect(
+      result.map((note) => {
+        return note.file;
+      }),
+    ).toContain('AGENTS.md');
   });
 
   test('the skills block lists every skill sync links with its "Use when" text, a project skill included', () => {
@@ -230,7 +239,9 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
 
     const row = readFileSync(join(root, 'AGENTS.md'), 'utf8')
       .split('\n')
-      .find((line) => line.includes('| `acme-long` '));
+      .find((line) => {
+        return line.includes('| `acme-long` ');
+      });
 
     const cell = row?.split('|')[1]?.trim() ?? '';
 
@@ -241,10 +252,12 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
 
   describe('a broken project skill never stops sync or doctor', () => {
     const isRoot = process.getuid?.() === 0;
-    const broken = (opts: { files: Record<string, string> }) =>
-      createProject({
+
+    const broken = (opts: { files: Record<string, string> }) => {
+      return createProject({
         files: { '.configs/vulcan.config.mts': CONFIG, 'AGENTS.md': AGENTS_MD, ...opts.files },
       });
+    };
 
     const expectRuns = async (opts: { root: string }) => {
       const result = sync({ root: opts.root, agents: 'claude' });
@@ -387,15 +400,27 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
     const root = project();
     const before = await DoctorRunner.runNotes({ root });
 
-    expect(before.map((note) => note.file)).toContain('AGENTS.md');
-    expect(before.find((note) => note.file === 'AGENTS.md')?.message).toBe(
+    expect(
+      before.map((note) => {
+        return note.file;
+      }),
+    ).toContain('AGENTS.md');
+    expect(
+      before.find((note) => {
+        return note.file === 'AGENTS.md';
+      })?.message,
+    ).toBe(
       "the Atlas, rules or skills block of AGENTS.md is missing or out of date - run 'bun node_modules/.bin/vulcan project sync'",
     );
 
     sync({ root });
 
     const result = await DoctorRunner.runNotes({ root });
-    expect(result.map((note) => note.file)).not.toContain('AGENTS.md');
+    expect(
+      result.map((note) => {
+        return note.file;
+      }),
+    ).not.toContain('AGENTS.md');
     expect(runCli({ args: ['project', 'doctor'], cwd: root }).stderr).not.toContain('rules block');
   });
 
@@ -403,7 +428,11 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
     const root = project({ mcp: false });
 
     const result = await DoctorRunner.runNotes({ root });
-    expect(result.map((note) => note.file)).toContain('AGENTS.md');
+    expect(
+      result.map((note) => {
+        return note.file;
+      }),
+    ).toContain('AGENTS.md');
   });
 
   test('the blocks that make AGENTS.md long come with its contents list, so okf check --strict finds it fresh', () => {

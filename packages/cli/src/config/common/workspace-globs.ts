@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { JsonValue } from '../../common/json.ts';
 import { Fallback } from '../../common/fallback.ts';
+import { JSONValue } from '../../common/json.ts';
 
 /** The workspace globs of a root `package.json`, from either form: the one reader of them, for `init`, `add`, the scaffold check and the derived `packages`. */
 export class WorkspaceGlobs {
@@ -10,13 +10,15 @@ export class WorkspaceGlobs {
     return Fallback.of({
       read: () => {
         const file: unknown = JSON.parse(readFileSync(join(opts.root, 'package.json'), 'utf8'));
-        const workspaces = JsonValue.readProperty({ value: file, key: 'workspaces' });
+        const workspaces = JSONValue.readProperty({ value: file, key: 'workspaces' });
         const list = Array.isArray(workspaces)
           ? workspaces
-          : JsonValue.readProperty({ value: workspaces, key: 'packages' });
+          : JSONValue.readProperty({ value: workspaces, key: 'packages' });
 
         return Array.isArray(list)
-          ? list.filter((glob: unknown): glob is string => typeof glob === 'string')
+          ? list.filter((glob: unknown): glob is string => {
+              return typeof glob === 'string';
+            })
           : [];
       },
       orElse: [],

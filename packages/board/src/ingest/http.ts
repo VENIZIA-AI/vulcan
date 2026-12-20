@@ -1,13 +1,20 @@
-import type { Database } from 'bun:sqlite';
 import { LoggerFactory } from '@venizia/ignis-helpers';
-import { EventConstants, EventStoreConstants, RecordValue, TextValue } from '@venizia/vulcan/board';
-import { Fallback } from '@venizia/vulcan/board/shared';
+import { DurationMultipliers } from '@venizia/vulcan-okf';
+import type { IDuration } from '@venizia/vulcan-okf';
+import {
+  EventConstants,
+  EventStoreConstants,
+  JSONValue,
+  RecordValue,
+  TextValue,
+} from '@venizia/vulcan/board';
 import { ProjectKey, TransportLimits } from '@venizia/vulcan/ingest';
+import type { Database } from 'bun:sqlite';
 import { IngestBatchWire } from './batch-wire.ts';
 import type { IngestBatches } from './batches.ts';
 import { IngestConstants, IngestRoutes, IngestStatuses } from './constants.ts';
-import { IngestFailure } from './failure.ts';
 import type { TIngestRoute } from './constants.ts';
+import { IngestFailure } from './failure.ts';
 import { IngestNumbers } from './numbers.ts';
 import { IngestTokens } from './tokens.ts';
 import type { IIngestGrant } from './types.ts';
@@ -18,7 +25,7 @@ const logger = LoggerFactory.getLogger(['ingest']);
  * The http side of an ingest server: a request in, the answer of the contract out. The body is judged by hand, in the order the
  * client's shipper counts on: the token, the size, the JSON, the version, the shape.
  */
-export class IngestHttp {
+export class IngestHTTP {
   /** The bodies being read, in all and of each token. */
   private reading = 0;
   private readonly readingOf = new Map<string, number>();
@@ -45,7 +52,7 @@ export class IngestHttp {
 
       return answer;
     } catch (error) {
-      return IngestHttp.said({ status: IngestFailure.statusOf({ error, what: 'a request' }) });
+      return IngestHTTP.said({ status: IngestFailure.statusOf({ error, what: 'a request' }) });
     }
   }
 
@@ -53,18 +60,22 @@ export class IngestHttp {
   static said(opts: {
     status: number;
     body?: Record<string, unknown>;
-    retryMs?: number;
+    retry?: IDuration;
   }): Response {
-    const { status, retryMs } = opts;
+    const { status, retry } = opts;
 
     return Response.json(
       { v: IngestConstants.VERSION, status, ...opts.body },
       {
         status,
         headers:
-          retryMs === undefined
+          retry === undefined
             ? {}
-            : { 'retry-after': String(Math.max(1, Math.ceil(retryMs / 1000))) },
+            : {
+                'retry-after': String(
+                  Math.max(1, Math.ceil(DurationMultipliers.toMilliseconds(retry) / 1000)),
+                ),
+              },
       },
     );
   }
@@ -73,41 +84,41 @@ export class IngestHttp {
     const { request, route } = opts;
 
     if (this.isClosed) {
-      return IngestHttp.said({ status: IngestStatuses.BUSY });
+      return IngestHTTP.said({ status: IngestStatuses.BUSY });
     }
 
     const token = /^Bearer (.+)$/i.exec(request.headers.get('authorization') ?? '')?.[1];
     const grant = token === undefined ? undefined : IngestTokens.find({ db: this.opts.db, token });
 
     if (grant === undefined) {
-      return IngestHttp.said({ status: IngestStatuses.UNAUTHORIZED });
+      return IngestHTTP.said({ status: IngestStatuses.UNAUTHORIZED });
     }
 
     if (Number(request.headers.get('content-length')) > TransportLimits.MAX_FRAME_BYTES) {
-      return IngestHttp.said({ status: IngestStatuses.TOO_LARGE });
+      return IngestHTTP.said({ status: IngestStatuses.TOO_LARGE });
     }
 
     const read = await this.bodyOf({ request, id: grant.id });
 
     // Closed while the body arrived.
     if (this.isClosed) {
-      return IngestHttp.said({ status: IngestStatuses.BUSY });
+      return IngestHTTP.said({ status: IngestStatuses.BUSY });
     }
 
     if (read.text === undefined) {
-      return IngestHttp.said({ status: read.status });
+      return IngestHTTP.said({ status: read.status });
     }
 
     const { text } = read;
 
-    const body: unknown = Fallback.of({ read: () => JSON.parse(text), orElse: undefined });
+    const body = JSONValue.parse({ text });
 
     if (!RecordValue.isRecord(body)) {
-      return IngestHttp.said({ status: IngestStatuses.BAD_REQUEST });
+      return IngestHTTP.said({ status: IngestStatuses.BAD_REQUEST });
     }
 
     if (body['v'] !== IngestConstants.VERSION) {
-      return IngestHttp.said({
+      return IngestHTTP.said({
         status: IngestStatuses.OTHER_VERSION,
         body: { supported: [IngestConstants.VERSION] },
       });
@@ -116,7 +127,7 @@ export class IngestHttp {
     const { origin } = body;
 
     if (typeof origin !== 'string' || !EventStoreConstants.ORIGIN.test(origin)) {
-      return IngestHttp.said({ status: IngestStatuses.BAD_REQUEST });
+      return IngestHTTP.said({ status: IngestStatuses.BAD_REQUEST });
     }
 
     return route === IngestRoutes.EVENTS
@@ -139,20 +150,20 @@ export class IngestHttp {
     const sent = IngestBatchWire.read({ body: opts.body });
 
     if (sent === undefined) {
-      return IngestHttp.said({ status: IngestStatuses.BAD_REQUEST });
+      return IngestHTTP.said({ status: IngestStatuses.BAD_REQUEST });
     }
 
     const now = (this.opts.now ?? Date.now)();
     const answer = this.opts.batches.accept({ grant, origin, entries: sent.entries, now });
 
     if (answer.status !== IngestStatuses.OK) {
-      return IngestHttp.said({
+      return IngestHTTP.said({
         status: answer.status,
-        retryMs: answer.retryMs,
+        retry: answer.retry,
       });
     }
 
-    return IngestHttp.said({
+    return IngestHTTP.said({
       status: IngestStatuses.OK,
       body: IngestBatchWire.ack({ batch: sent.batch, rejected: answer.rejected ?? [] }),
     });
@@ -171,21 +182,21 @@ export class IngestHttp {
     const { project, key, numbers } = opts.body;
 
     if (typeof project !== 'string' || !ProjectKey.PATTERN.test(project)) {
-      return IngestHttp.said({ status: IngestStatuses.BAD_REQUEST });
+      return IngestHTTP.said({ status: IngestStatuses.BAD_REQUEST });
     }
 
     // A key is looked up across the server, so only a temporary id of this project is one.
-    const named = isRegister ? IngestHttp.numbersOf({ numbers }) : undefined;
+    const named = isRegister ? IngestHTTP.numbersOf({ numbers }) : undefined;
     const isShaped = isRegister
       ? named !== undefined
       : typeof key === 'string' && IngestConstants.TEMP_ID.exec(key)?.[1] === project;
 
     if (!isShaped) {
-      return IngestHttp.said({ status: IngestStatuses.BAD_REQUEST });
+      return IngestHTTP.said({ status: IngestStatuses.BAD_REQUEST });
     }
 
     if (!grant.projects.includes(project) || !IngestTokens.isOf({ db, grant, origin })) {
-      return IngestHttp.said({ status: IngestStatuses.FORBIDDEN });
+      return IngestHTTP.said({ status: IngestStatuses.FORBIDDEN });
     }
 
     const now = (this.opts.now ?? Date.now)();
@@ -193,7 +204,7 @@ export class IngestHttp {
 
     // A flow call writes rows that stay for good, so it takes from the day like a line does.
     if (room.isFull) {
-      return IngestHttp.said({ status: IngestStatuses.SLOW_DOWN, retryMs: room.retryMs });
+      return IngestHTTP.said({ status: IngestStatuses.SLOW_DOWN, retry: room.retry });
     }
 
     room.count();
@@ -201,12 +212,12 @@ export class IngestHttp {
     if (named !== undefined) {
       const registered = IngestNumbers.register({ db, project, origin, numbers: named });
 
-      return IngestHttp.said({ status: IngestStatuses.OK, body: { ...registered } });
+      return IngestHTTP.said({ status: IngestStatuses.OK, body: { ...registered } });
     }
 
     const given = IngestNumbers.allocate({ db, project, origin, key: String(key) });
 
-    return IngestHttp.said({ status: given.status, body: { id: given.id } });
+    return IngestHTTP.said({ status: given.status, body: { id: given.id } });
   }
 
   /** The numbers a register takes: whole ones a flow can have, none twice; `undefined` for anything else. */
@@ -215,14 +226,14 @@ export class IngestHttp {
       return undefined;
     }
 
-    const numbers = opts.numbers.flatMap((one: unknown) =>
-      typeof one === 'number' &&
-      Number.isInteger(one) &&
-      one >= 1 &&
-      one <= EventConstants.ITEM_NUMBER_MAX
+    const numbers = opts.numbers.flatMap((one: unknown) => {
+      return typeof one === 'number' &&
+        Number.isInteger(one) &&
+        one >= 1 &&
+        one <= EventConstants.ITEM_NUMBER_MAX
         ? [one]
-        : [],
-    );
+        : [];
+    });
 
     return new Set(numbers).size === opts.numbers.length ? numbers : undefined;
   }
@@ -247,7 +258,7 @@ export class IngestHttp {
     this.readingOf.set(id, held + 1);
 
     try {
-      const read = await IngestHttp.textOf({
+      const read = await IngestHTTP.textOf({
         request: opts.request,
         ms: limits.bodyMs ?? IngestConstants.BODY_MS,
       });

@@ -1,6 +1,6 @@
 import { FlowId } from '../events/flow-id.ts';
-import { EventStore } from '../events/store.ts';
 import { StatedLines } from '../events/fold/stated-lines.ts';
+import { EventStore } from '../events/store.ts';
 
 /** What `@venizia/vulcan-board` reads of vulz.db: never migrated, never written. */
 export class BoardStore {

@@ -1,23 +1,25 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RulesBlock } from '../../agents/index.ts';
 import { SessionDigest, SubagentCard } from '../../hooks/index.ts';
-import { BASE_DIRECTORY } from '../../common/index.ts';
+import { RuleStore } from '../../rules/index.ts';
 import { isolateOwnerReplySwitch } from '../helpers/owner-reply-env.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
+
 isolateOwnerReplySwitch();
 
-const SUBAGENT_CARD = SubagentCard.buildStartOutput().hookSpecificOutput.additionalContext;
+const SUBAGENT_CARD = SubagentCard.buildStartOutput({ root: '/nowhere' }).hookSpecificOutput
+  .additionalContext;
+
 const SUBAGENT_CARD_MAX_CHARACTERS = 1600;
 
 const HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'session-start.ts');
 
 describe('SessionDigest.build', () => {
-  const CONFIG = "export default { agent: { rules: { 'V-W-01': 'on-user-word' } } };\n";
+  const CONFIG = "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } } };\n";
 
   test('prints what only the session knows and points to the rules, which are in AGENTS.md', async () => {
     const digest = await SessionDigest.build({
@@ -26,7 +28,7 @@ describe('SessionDigest.build', () => {
 
     expect(digest).toContain('# VULCAN session');
     expect(digest).toContain('"Rules that must not be skipped"');
-    expect(digest).toContain('node_modules/@venizia/vulcan/base/rules.md');
+    expect(digest).toContain('node_modules/@venizia/vulcan/base/rules/');
   });
 
   test('a project with no local manifest says so once, with the command; with the manifest there is no such section', async () => {
@@ -101,10 +103,10 @@ test('the session-start hook prints the digest for CLAUDE_PROJECT_DIR', () => {
   const root = createProject({
     files: {
       '.configs/vulcan.config.mts':
-        "export default { agent: { rules: { 'V-W-01': 'on-user-word' } } };\n",
+        "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } } };\n",
     },
   });
-  const child = SpawnUtility.spawnSyncBounded({
+  const child = Spawn.syncBounded({
     cmd: [process.execPath, HOOK],
     env: { ...process.env, CLAUDE_PROJECT_DIR: root },
     stdout: 'pipe',
@@ -117,7 +119,7 @@ test('the session-start hook prints the digest for CLAUDE_PROJECT_DIR', () => {
 });
 
 describe('the owner cards in the digest', () => {
-  const CONFIG = "export default { agent: { rules: { 'V-W-01': 'on-user-word' } } };\n";
+  const CONFIG = "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } } };\n";
 
   test('every session gets the English shape card, with no profile card', async () => {
     const root = createProject({ files: { '.configs/vulcan.config.mts': CONFIG } });
@@ -132,7 +134,7 @@ describe('the owner cards in the digest', () => {
     const root = createProject({
       files: {
         '.configs/vulcan.config.mts':
-          "export default { agent: { rules: { 'V-W-01': 'on-user-word' }, owner: { report: { enforce: 'off' } } } };\n",
+          "export default { agent: { rules: { 'V-W02-001': 'on-user-word' }, owner: { report: { enforce: 'off' } } } };\n",
         '.agents/local/profile.json': JSON.stringify({
           schemaVersion: 1,
           address: { you: 'Sam' },
@@ -166,6 +168,24 @@ describe('the owner cards in the digest', () => {
     expect(result).toContain('## How to answer the owner');
   });
 
+  test('the digest and the subagent card name the rules layout the project has', async () => {
+    const tree = createProject({ files: { '.agents/rules/write/general/W-09.md': 'x' } });
+    const file = createProject({ files: { '.agents/rules.md': 'x' } });
+
+    const cardOf = (root: string): string => {
+      return SubagentCard.buildStartOutput({ root }).hookSpecificOutput.additionalContext;
+    };
+
+    const treeDigest = await SessionDigest.build({ projectRoot: tree });
+    const fileDigest = await SessionDigest.build({ projectRoot: file });
+
+    expect(cardOf(tree)).toContain('this project: `.agents/rules/`');
+    expect(cardOf(file)).toContain('this project: `.agents/rules.md`');
+    expect(treeDigest).toContain('`.agents/rules/`');
+    expect(fileDigest).toContain('`.agents/rules.md`');
+    expect(cardOf(tree)).toContain('under `.agents/tmp`');
+  });
+
   test('a subagent gets the small card, with neither the owner shape nor the profile', () => {
     expect(SUBAGENT_CARD).not.toContain('How to answer the owner');
     expect(SUBAGENT_CARD).not.toContain('Working with this person');
@@ -177,11 +197,15 @@ describe('the owner cards in the digest', () => {
   });
 
   test('the card, the rule and the rules block all say the scratchpad an agent tool offers is a temp folder to avoid', () => {
-    const rules = readFileSync(join(BASE_DIRECTORY, 'rules.md'), 'utf8');
-    const row = rules.split('\n').find((line) => line.startsWith('| V-B-08 |')) ?? '';
+    const rules = Object.values(RuleStore.read()).join('\n');
+    const row =
+      rules.split('\n').find((line) => {
+        return line.startsWith('| V-B01-001 |');
+      }) ?? '';
     const block = RulesBlock.render({
       rows: [],
       slotLines: [],
+      ownRules: '.agents/rules.md',
       tmp: '.agents/tmp',
       oftenDropped: [],
     });
@@ -193,14 +217,23 @@ describe('the owner cards in the digest', () => {
   });
 
   test('every rule the subagent card cites exists in the base rules, and the safety gates are all there', () => {
-    const rules = readFileSync(join(BASE_DIRECTORY, 'rules.md'), 'utf8');
-    const cited = [...SUBAGENT_CARD.matchAll(/\bV-[A-Z]-\d\d\b/g)].map((match) => match[0]);
+    const rules = Object.values(RuleStore.read()).join('\n');
+    const cited = [...SUBAGENT_CARD.matchAll(/\bV-[A-Z]\d{2}-\d{3}\b/g)].map((match) => {
+      return match[0];
+    });
 
     for (const id of cited) {
       expect(rules, id).toContain(`| ${id} |`);
     }
 
-    for (const id of ['V-B-08', 'V-W-01', 'V-P-08', 'V-C-11', 'V-B-07', 'V-P-11']) {
+    for (const id of [
+      'V-B01-001',
+      'V-W02-001',
+      'V-P00-003',
+      'V-C06-002',
+      'V-B00-002',
+      'V-P02-001',
+    ]) {
       expect(cited, id).toContain(id);
     }
   });

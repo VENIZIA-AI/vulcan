@@ -9,18 +9,23 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const FLOW = 'VULZ-ACME-1';
+
 const ACTOR = 'pnt-vulcan-1';
+
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
+
 const PASS: TFlowState[] = ['doing', 'ask'];
+
 const REFUSE: TFlowState[] = ['todo', 'waiting', 'done', 'dropped'];
 
-const project = (manifest?: string): string =>
-  createProject({
+const project = (manifest?: string): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json':
         manifest ?? JSON.stringify({ project: { key: 'ACME' }, events: { log: true } }),
     },
   });
+};
 
 const add = (opts: {
   root: string;
@@ -56,8 +61,8 @@ const inspect = (
   root: string,
   command = 'git commit -m x',
   sessionId: string | undefined = SESSION,
-) =>
-  FlowGuard.inspect({
+) => {
+  return FlowGuard.inspect({
     root,
     command,
     cwd: root,
@@ -65,8 +70,9 @@ const inspect = (
     env: { VULCAN_ACTOR: ACTOR },
     isOver: FlowState.isOver,
   });
+};
 
-describe('V-P-13 with a stated state', () => {
+describe('V-P02-002 with a stated state', () => {
   test('every state is covered', () => {
     expect([...PASS, ...REFUSE].sort()).toEqual([...FlowStates.values()].sort());
   });
@@ -90,7 +96,7 @@ describe('V-P-13 with a stated state', () => {
     const [hit] = inspect(root);
 
     expect(hit?.decision).toBe('deny');
-    expect(hit?.rule).toBe('V-P-13');
+    expect(hit?.rule).toBe('V-P02-002');
     // A flow that is over is not offered as a ready command to state `doing` on.
     const named = FlowStateRules.OF[state].isClosed ? '<id>' : FLOW;
 
@@ -130,10 +136,12 @@ describe('V-P-13 with a stated state', () => {
   });
 
   test('log off, no project key and an unknown name still mean no rule', () => {
-    for (const manifest of [
+    const manifests = [
       JSON.stringify({ project: { key: 'ACME' }, events: { log: false } }),
       JSON.stringify({ events: { log: true } }),
-    ]) {
+    ];
+
+    for (const manifest of manifests) {
       const root = project();
 
       add({ root, state: 'done' });

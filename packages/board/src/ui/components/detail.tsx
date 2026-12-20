@@ -1,17 +1,18 @@
 import { useState } from 'react';
+
 import type { IBoardData } from '@venizia/vulcan/board/shared';
+import { BoardURL } from '../app/url.ts';
 import { BoardTables } from '../common/constants.ts';
 import type { IFlowView, TAgentStatus } from '../common/types.ts';
 import { useUi } from '../i18n/context.ts';
 import { BoardAgentInfo } from '../state/agent-info.ts';
 import { BoardCards } from '../state/cards.ts';
+import { BoardFlowChanges } from '../state/flow-changes.ts';
 import { BoardTime } from '../state/time.ts';
 import { BoardWork } from '../state/work.ts';
-import { BoardUrl } from '../app/url.ts';
 import { BoardFace, Mascot } from './face.tsx';
-import { CI_WORDS } from './work.tsx';
-import { BoardFlowChanges } from '../state/flow-changes.ts';
 import { Block, Checklist, EventLine, KeyValue, Milestones, Tokens } from './flow-parts.tsx';
+import { CI_WORDS } from './work.tsx';
 
 /** The due day and how far off it is, as a person counts days; inside two days, or past, it is an alert. */
 const Due = (props: { due: string | undefined }) => {
@@ -49,10 +50,16 @@ const FlowBody = (props: {
   const step = BoardWork.stepOf({ flow });
   const stale = BoardWork.isStale({ flow, now });
   const updated = BoardWork.updatedAt({ view });
-  const prs = BoardAgentInfo.prsOf({ events: view.evs }).filter((pr) => !pr.closed);
+  const prs = BoardAgentInfo.prsOf({ events: view.evs }).filter((pr) => {
+    return !pr.closed;
+  });
   const all = BoardFlowChanges.linesOf({ events: flow.events, translate: t })
-    .filter((event) => !event.plumbing)
-    .sort((left, right) => right.ts.localeCompare(left.ts));
+    .filter((event) => {
+      return !event.plumbing;
+    })
+    .sort((left, right) => {
+      return right.ts.localeCompare(left.ts);
+    });
   const commands = BoardWork.setCommandsOf({ id: flow.id });
   const answer = BoardWork.answerCommandOf({ id: flow.id });
   const who = [doc?.harness, doc?.model, data.roles?.[view.holder]].filter(Boolean).join(' · ');
@@ -111,9 +118,9 @@ const FlowBody = (props: {
           {flow.apps ? (
             <KeyValue name={t('it.apps')}>
               <span className="c-chips">
-                {flow.apps.map((app) => (
-                  <span key={app}>{app}</span>
-                ))}
+                {flow.apps.map((app) => {
+                  return <span key={app}>{app}</span>;
+                })}
               </span>
             </KeyValue>
           ) : null}
@@ -141,7 +148,9 @@ const FlowBody = (props: {
               className="mini"
               title={answer}
               aria-label={`${t('dt.copy')}: ${answer}`}
-              onClick={() => props.onCopy(answer)}
+              onClick={() => {
+                return props.onCopy(answer);
+              }}
             >
               {t('nd.copyAnswer')}
             </button>
@@ -150,26 +159,28 @@ const FlowBody = (props: {
       ) : null}
       <Block title={t('dt.delivery')}>
         {prs.length === 0 ? <p className="dim">{t('dt.noPr')}</p> : null}
-        {prs.map((pr) => (
-          <div key={`${pr.repo}#${pr.n}`} className="prh">
-            <a
-              className="pa"
-              href={BoardUrl.safe({ value: BoardAgentInfo.prHref({ pr }) })}
-              target="_blank"
-              rel="noopener"
-              translate="no"
-            >
-              {BoardAgentInfo.labelOf({ pr })}
-            </a>
-            <span className={pr.ci === 'fail' ? 'bad' : undefined}>
-              <span
-                className={`lamp ci-${pr.merged ? 'merged' : (pr.ci ?? 'none')}`}
-                aria-hidden="true"
-              />{' '}
-              {t(pr.merged ? 'ci.merged' : (CI_WORDS[pr.ci ?? ''] ?? 'ci.none'))}
-            </span>
-          </div>
-        ))}
+        {prs.map((pr) => {
+          return (
+            <div key={`${pr.repo}#${pr.n}`} className="prh">
+              <a
+                className="pa"
+                href={BoardURL.safe({ value: BoardAgentInfo.prHref({ pr }) })}
+                target="_blank"
+                rel="noopener"
+                translate="no"
+              >
+                {BoardAgentInfo.labelOf({ pr })}
+              </a>
+              <span className={pr.ci === 'fail' ? 'bad' : undefined}>
+                <span
+                  className={`lamp ci-${pr.merged ? 'merged' : (pr.ci ?? 'none')}`}
+                  aria-hidden="true"
+                />{' '}
+                {t(pr.merged ? 'ci.merged' : (CI_WORDS[pr.ci ?? ''] ?? 'ci.none'))}
+              </span>
+            </div>
+          );
+        })}
         <KeyValue name={t('it.deploys')} className={card.deploys.length === 0 ? 'dim' : undefined}>
           {card.deploys.length === 0 ? t('dt.none') : card.deploys.join(', ')}
         </KeyValue>
@@ -181,30 +192,36 @@ const FlowBody = (props: {
           type="button"
           className="tgl d-all"
           aria-expanded={everything}
-          onClick={() => setEverything(!everything)}
+          onClick={() => {
+            return setEverything(!everything);
+          }}
         >
           {t(everything ? 'dt.hide' : 'dt.show')}
         </button>
         {everything ? (
           <ul className="ev evs">
-            {all.map((event) => (
-              <EventLine key={event.id} event={event} />
-            ))}
+            {all.map((event) => {
+              return <EventLine key={event.id} event={event} />;
+            })}
           </ul>
         ) : null}
       </Block>
       {commands.length === 0 ? null : (
         <Block title={t('dt.commands')} className="cmds">
-          {commands.map(({ state, command }) => (
-            <button
-              key={state}
-              type="button"
-              aria-label={`${t('dt.copy')}: ${command}`}
-              onClick={() => props.onCopy(command)}
-            >
-              {`vulcan flow set ${flow.id} ${state}`}
-            </button>
-          ))}
+          {commands.map(({ state, command }) => {
+            return (
+              <button
+                key={state}
+                type="button"
+                aria-label={`${t('dt.copy')}: ${command}`}
+                onClick={() => {
+                  return props.onCopy(command);
+                }}
+              >
+                {`vulcan flow set ${flow.id} ${state}`}
+              </button>
+            );
+          })}
         </Block>
       )}
     </div>
@@ -241,7 +258,9 @@ export const DetailPanel = (props: {
               className="mini"
               data-copy={view.flow.id}
               title={t('dt.copyKey')}
-              onClick={() => props.onCopy(view.flow.id)}
+              onClick={() => {
+                return props.onCopy(view.flow.id);
+              }}
             >
               {t('dt.copyCode')}
             </button>

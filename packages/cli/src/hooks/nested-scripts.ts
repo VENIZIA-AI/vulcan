@@ -1,4 +1,4 @@
-import type { ISimpleCommand, IShellLayout, TCommandsOf } from './common/index.ts';
+import type { IShellLayout, ISimpleCommand, TCommandsOf } from './common/index.ts';
 import { ShellModes } from './common/index.ts';
 import { ShellFeeds } from './shell-feeds.ts';
 import { ShellPrograms } from './shell-programs.ts';
@@ -87,7 +87,9 @@ export class NestedScripts {
 
     if (
       ShellPrograms.basenameOf({ word: first }) === 'parallel' &&
-      others.every((word) => word.startsWith('-'))
+      others.every((word) => {
+        return word.startsWith('-');
+      })
     ) {
       scripts.push(...ShellFeeds.feedOf({ command, isRebound, printed, parse }));
     }
@@ -106,11 +108,14 @@ export class NestedScripts {
       if (call.mode === ShellModes.COMMAND) {
         if (call.word !== undefined) {
           scripts.push(call.word);
+        }
 
-          // The shell makes part of the script before the shell that runs it sees it: `bash -c "ls $DIR"`.
-          if (ShellFeeds.isLive({ word: call.word, command, isGlob: false })) {
-            scripts.push(ShellFeeds.UNREADABLE);
-          }
+        // The shell makes part of the script before the shell that runs it sees it: `bash -c "ls $DIR"`.
+        if (
+          call.word !== undefined &&
+          ShellFeeds.isLive({ word: call.word, command, isGlob: false })
+        ) {
+          scripts.push(ShellFeeds.UNREADABLE);
         }
 
         // `xargs bash -c` with no script, or one that is the replace string, runs the lines it is fed.
@@ -162,7 +167,9 @@ export class NestedScripts {
     }
 
     // `bun exec` hands its string to a shell.
-    const [subcommand, script] = program.args.filter((word) => !word.startsWith('-'));
+    const [subcommand, script] = program.args.filter((word) => {
+      return !word.startsWith('-');
+    });
 
     if (name === 'bun' && subcommand === 'exec' && script !== undefined) {
       scripts.push(script);
@@ -176,9 +183,9 @@ export class NestedScripts {
 
     if (
       /\s/.test(program.name) &&
-      command.words
-        .slice(0, program.index)
-        .some((word) => ['watch', 'parallel'].includes(ShellPrograms.basenameOf({ word })))
+      command.words.slice(0, program.index).some((word) => {
+        return ['watch', 'parallel'].includes(ShellPrograms.basenameOf({ word }));
+      })
     ) {
       scripts.push([program.name, ...program.args].join(' '));
     }
@@ -198,7 +205,9 @@ export class NestedScripts {
     const strings: string[] = [];
     const last = opts.program.index === -1 ? words.length : opts.program.index;
 
-    for (const [at, word] of words.entries()) {
+    const indexedWords = words.entries();
+
+    for (const [at, word] of indexedWords) {
       if (at > last || !COMMAND_STRING_PROGRAMS.has(ShellPrograms.basenameOf({ word }))) {
         continue;
       }
@@ -207,12 +216,7 @@ export class NestedScripts {
         const option = words[index] ?? '';
 
         if (option === '--command' || /^-[A-Za-z]*c$/.test(option)) {
-          const script = words[index + 1];
-
-          if (script !== undefined) {
-            strings.push(script);
-          }
-
+          strings.push(...words.slice(index + 1, index + 2));
           index += 1;
         } else if (option.startsWith('--command=')) {
           strings.push(option.slice('--command='.length));

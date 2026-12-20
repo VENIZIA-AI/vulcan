@@ -1,4 +1,4 @@
-import type { TCorpus } from '@/common';
+import type { TCorpus } from '#src/common/index';
 
 /** One markdown file after its frontmatter has been split from the body. */
 export interface IDocument {
@@ -34,6 +34,8 @@ export interface ICorpusRoot {
   corpus: TCorpus;
   directory: string;
   exclude?: string[];
+  /** The packs the project follows: a document whose frontmatter `packs` is not empty is read only when one of them is listed. */
+  packs?: string[];
 }
 
 /** A document `CorpusLoader` could not parse - its frontmatter was invalid YAML. */

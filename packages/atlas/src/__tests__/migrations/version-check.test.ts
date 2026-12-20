@@ -1,11 +1,11 @@
+import { VersionFolders } from '#src/changelogs/version-folder';
+import { ProjectConfig } from '#src/common/project-config';
+import { ChangelogCheck, ChangelogHistory } from '#src/migrations/index';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ProjectConfig } from '@/common/project-config';
-import { VersionFolders } from '@/changelogs/version-folder';
-import { ChangelogCheck, ChangelogHistory } from '@/migrations';
 
 const roots: string[] = [];
 
@@ -36,7 +36,15 @@ const log = (opts: {
   const highlights =
     opts.highlights === undefined ? (owes ? ['One thing changed'] : null) : opts.highlights;
 
-  return `---\ntitle: ${opts.version}\nversion: ${opts.version}\npackages: ['@a/kernel']\n${summary === null ? '' : `summary: ${summary}\n`}${highlights === null ? '' : `highlights:\n${highlights.map((line) => `  - ${line}`).join('\n')}\n`}${opts.released === undefined ? '' : `released: ${opts.released}\n`}---\n${opts.body}`;
+  return `---\ntitle: ${opts.version}\nversion: ${opts.version}\npackages: ['@a/kernel']\n${summary === null ? '' : `summary: ${summary}\n`}${
+    highlights === null
+      ? ''
+      : `highlights:\n${highlights
+          .map((line) => {
+            return `  - ${line}`;
+          })
+          .join('\n')}\n`
+  }${opts.released === undefined ? '' : `released: ${opts.released}\n`}---\n${opts.body}`;
 };
 
 interface IFolderFiles {
@@ -62,7 +70,9 @@ const projectWith = (opts: {
     JSON.stringify({ name: '@a/kernel', version: opts.version ?? '0.4.2-3' }),
   );
 
-  for (const [name, files] of Object.entries(opts.folders ?? {})) {
+  const versionFolders = Object.entries(opts.folders ?? {});
+
+  for (const [name, files] of versionFolders) {
     mkdirSync(join(root, 'changes', name));
     writeFileSync(join(root, 'changes', name, 'log.md'), files.log);
 
@@ -71,7 +81,9 @@ const projectWith = (opts: {
     }
   }
 
-  for (const [file, text] of Object.entries(opts.dated ?? {})) {
+  const datedFiles = Object.entries(opts.dated ?? {});
+
+  for (const [file, text] of datedFiles) {
     writeFileSync(join(root, 'changes', file), text);
   }
 
@@ -99,10 +111,11 @@ const projectWith = (opts: {
   };
 };
 
-const problemsOf = (opts: Parameters<typeof projectWith>[0]): string[] =>
-  ChangelogCheck.scan({ project: projectWith(opts).project }).map(
-    (problem) => `${problem.file}: ${problem.message}`,
-  );
+const problemsOf = (opts: Parameters<typeof projectWith>[0]): string[] => {
+  return ChangelogCheck.scan({ project: projectWith(opts).project }).map((problem) => {
+    return `${problem.file}: ${problem.message}`;
+  });
+};
 
 const BREAKING_LOG = log({
   version: '0.4.2',
@@ -132,7 +145,9 @@ describe('the version folder gate: blocks and ids (C1, C2)', () => {
       const found = problemsOf({ folders: { '0.4.2': { log: text } } });
 
       expect(
-        found.some((line) => line.startsWith('0.4.2/migration.yaml:') && line.includes(id)),
+        found.some((line) => {
+          return line.startsWith('0.4.2/migration.yaml:') && line.includes(id);
+        }),
       ).toBe(true);
     }
   });
@@ -147,11 +162,15 @@ describe('the version folder gate: blocks and ids (C1, C2)', () => {
       },
     });
 
-    expect(found.some((line) => line.includes("'ghost' has a block but no item in log.md"))).toBe(
-      true,
-    );
     expect(
-      found.some((line) => line.includes("'a-flag' is not a Breaking or Deprecated item")),
+      found.some((line) => {
+        return line.includes("'ghost' has a block but no item in log.md");
+      }),
+    ).toBe(true);
+    expect(
+      found.some((line) => {
+        return line.includes("'a-flag' is not a Breaking or Deprecated item");
+      }),
     ).toBe(true);
   });
 
@@ -175,19 +194,81 @@ describe('the version folder gate: blocks and ids (C1, C2)', () => {
     });
 
     expect(
-      found.some(
-        (line) => line.startsWith('0.4.2/log.md') && line.includes("'same-id' is used twice"),
-      ),
+      found.some((line) => {
+        return line.startsWith('0.4.2/log.md') && line.includes("'same-id' is used twice");
+      }),
     ).toBe(true);
     expect(
-      found.some(
-        (line) =>
-          line.startsWith('0.4.3/migration.yaml') && line.includes("'x-item' is used 2 times"),
-      ),
+      found.some((line) => {
+        return line.startsWith('0.4.3/migration.yaml') && line.includes("'x-item' is used 2 times");
+      }),
     ).toBe(true);
     expect(
-      found.some((line) => line.startsWith('0.4.4/migration.yaml') && line.includes('y-item.')),
+      found.some((line) => {
+        return line.startsWith('0.4.4/migration.yaml') && line.includes('y-item.');
+      }),
     ).toBe(true);
+  });
+
+  test('C2: a second item glued to an item line fails, with its line', () => {
+    const glued = (item: string): string[] => {
+      return problemsOf({
+        folders: {
+          '0.4.2': {
+            log: log({
+              version: '0.4.2',
+              body: `\n## Added\n${item}\n- **Three** \`three-item\`: c.\n`,
+            }),
+          },
+        },
+      });
+    };
+
+    for (const item of [
+      '- **One** `one-item`: a. - **Two** `one-item`: b.',
+      '- **One** `one-item` - **Two** `two-item`: b.',
+      '- **One** `one-item`: write ``- **A** `a`: x`` here. - **Two** `two-item`: b.',
+    ]) {
+      expect(
+        glued(item).some((line) => {
+          return (
+            line.startsWith('0.4.2/log.md') &&
+            /line \d+: a second item starts on this line/.test(line)
+          );
+        }),
+      ).toBe(true);
+    }
+  });
+
+  test('C2: a marker inside a code span, a code block or a line that is not an item is not a glued item', () => {
+    const found = problemsOf({
+      folders: {
+        '0.4.2': {
+          log: log({
+            version: '0.4.2',
+            body: [
+              '',
+              '## Added',
+              '- **One** `one-item`: a line such as ``- **A** `a`: text - **B** `a`: text`` is read as one item.',
+              '- **Two** `two-item`: write `x - **Y** `y`` in a list.',
+              '',
+              '> a quote - **A** `a` - **B** `b`',
+              '',
+              '```md',
+              '- **A** `a-item`: b - **C** `c-item`: d',
+              '```',
+              '',
+            ].join('\n'),
+          }),
+        },
+      },
+    });
+
+    expect(
+      found.some((line) => {
+        return line.includes('a second item starts on this line');
+      }),
+    ).toBe(false);
   });
 
   test('C2: sections out of order, an unknown section, a name that is not the version fail', () => {
@@ -205,9 +286,21 @@ describe('the version folder gate: blocks and ids (C1, C2)', () => {
       },
     });
 
-    expect(found.some((line) => line.includes("section 'Breaking' is out of order"))).toBe(true);
-    expect(found.some((line) => line.includes("section 'Removed' is not one of"))).toBe(true);
-    expect(found.some((line) => line.includes("version: must be '0.4.4'"))).toBe(true);
+    expect(
+      found.some((line) => {
+        return line.includes("section 'Breaking' is out of order");
+      }),
+    ).toBe(true);
+    expect(
+      found.some((line) => {
+        return line.includes("section 'Removed' is not one of");
+      }),
+    ).toBe(true);
+    expect(
+      found.some((line) => {
+        return line.includes("version: must be '0.4.4'");
+      }),
+    ).toBe(true);
   });
 
   test('C13: no migration.yaml, an empty one and `{}` all mean no blocks; a log with no items is valid', () => {
@@ -220,13 +313,15 @@ describe('the version folder gate: blocks and ids (C1, C2)', () => {
 });
 
 describe('the version folder gate: the line in progress (C3)', () => {
-  const folder = (opts: { version: string; released?: string }): IFolderFiles => ({
-    log: log({
-      version: opts.version,
-      released: opts.released,
-      body: '\n## Added\n- **A** `a-item`: a.\n',
-    }),
-  });
+  const folder = (opts: { version: string; released?: string }): IFolderFiles => {
+    return {
+      log: log({
+        version: opts.version,
+        released: opts.released,
+        body: '\n## Added\n- **A** `a-item`: a.\n',
+      }),
+    };
+  };
 
   test('C3: two folders without released fail; one in progress above the released ones is valid', () => {
     const two = problemsOf({
@@ -235,7 +330,9 @@ describe('the version folder gate: the line in progress (C3)', () => {
     });
 
     expect(
-      two.some((line) => line.includes('more than one version folder has no `released:`')),
+      two.some((line) => {
+        return line.includes('more than one version folder has no `released:`');
+      }),
     ).toBe(true);
     expect(
       problemsOf({
@@ -257,7 +354,11 @@ describe('the version folder gate: the line in progress (C3)', () => {
       version: '0.4.1-1',
     });
 
-    expect(found.some((line) => line.includes('is in progress but 0.4.2 is released'))).toBe(true);
+    expect(
+      found.some((line) => {
+        return line.includes('is in progress but 0.4.2 is released');
+      }),
+    ).toBe(true);
   });
 
   test('C3: the in-progress folder must be the stable the installable package heads to', () => {
@@ -270,10 +371,42 @@ describe('the version folder gate: the line in progress (C3)', () => {
       version: '0.4.3-1',
     });
 
-    expect(wrong.some((line) => line.includes('heading to 0.4.3'))).toBe(true);
-    expect(missing.some((line) => line.includes('its line 0.4.3 needs a version folder'))).toBe(
-      true,
-    );
+    expect(
+      wrong.some((line) => {
+        return line.includes('heading to 0.4.3');
+      }),
+    ).toBe(true);
+    expect(
+      missing.some((line) => {
+        return line.includes('its line 0.4.3 needs a version folder');
+      }),
+    ).toBe(true);
+  });
+
+  test('C3: after a stable release the in-progress folder may be the next one above it', () => {
+    const next = problemsOf({
+      folders: {
+        '0.5.0': folder({ version: '0.5.0', released: '2026-12-13' }),
+        '0.5.1': folder({ version: '0.5.1' }),
+      },
+      version: '0.5.0',
+    });
+    const same = problemsOf({
+      folders: { '0.5.0': folder({ version: '0.5.0' }) },
+      version: '0.5.0',
+    });
+    const below = problemsOf({
+      folders: { '0.4.9': folder({ version: '0.4.9' }) },
+      version: '0.5.0',
+    });
+
+    expect(next).toEqual([]);
+    expect(same).toEqual([]);
+    expect(
+      below.some((line) => {
+        return line.includes('heading to 0.5.0');
+      }),
+    ).toBe(true);
   });
 
   test('C3: a bad released date fails', () => {
@@ -281,7 +414,11 @@ describe('the version folder gate: the line in progress (C3)', () => {
       folders: { '0.4.2': folder({ version: '0.4.2', released: 'yesterday' }) },
     });
 
-    expect(found.some((line) => line.includes('released: must be a date'))).toBe(true);
+    expect(
+      found.some((line) => {
+        return line.includes('released: must be a date');
+      }),
+    ).toBe(true);
   });
 });
 
@@ -323,8 +460,9 @@ describe('dated files in dual mode (C16)', () => {
   });
 });
 
-const run = (opts: { root: string; args: string[] }): string =>
-  spawnSync('git', opts.args, { cwd: opts.root, encoding: 'utf8' }).stdout;
+const run = (opts: { root: string; args: string[] }): string => {
+  return spawnSync('git', opts.args, { cwd: opts.root, encoding: 'utf8' }).stdout;
+};
 
 describe('the history gate (C4)', () => {
   const released = log({
@@ -354,10 +492,11 @@ describe('the history gate (C4)', () => {
     return made;
   };
 
-  const history = (opts: { made: ReturnType<typeof repo> }): string[] =>
-    ChangelogHistory.scan({ project: opts.made.project, base: 'HEAD' }).map(
-      (problem) => `${problem.file}: ${problem.message}`,
-    );
+  const history = (opts: { made: ReturnType<typeof repo> }): string[] => {
+    return ChangelogHistory.scan({ project: opts.made.project, base: 'HEAD' }).map((problem) => {
+      return `${problem.file}: ${problem.message}`;
+    });
+  };
 
   test('C4: nothing changed since the base is clean', () => {
     expect(history({ made: repo() })).toEqual([]);
@@ -380,8 +519,9 @@ describe('the history gate (C4)', () => {
   });
 
   describe('a replacement pattern in the frontmatter is text', () => {
-    const fm = (opts: { title: string; extra?: string }): string =>
-      `---\ntitle: ${opts.title}\nversion: 0.4.1\npackages: ['@a/kernel']\n${opts.extra ?? ''}released: 2026-11-01\n---\n\n## Added\n- **A** \`a-item\`: a.\n`;
+    const fm = (opts: { title: string; extra?: string }): string => {
+      return `---\ntitle: ${opts.title}\nversion: 0.4.1\npackages: ['@a/kernel']\n${opts.extra ?? ''}released: 2026-11-01\n---\n\n## Added\n- **A** \`a-item\`: a.\n`;
+    };
 
     const edit = (opts: { before: string; after: string }): string[] => {
       const root = mkdtempSync(join(tmpdir(), 'atlas-dollar-'));
@@ -413,7 +553,9 @@ describe('the history gate (C4)', () => {
           },
         }),
         base: 'HEAD',
-      }).map((problem) => problem.message);
+      }).map((problem) => {
+        return problem.message;
+      });
     };
 
     test('a title edited from $$ to $ is a change; a $-pattern in a title does not stop a backfill', () => {
@@ -462,8 +604,12 @@ describe('the history gate (C4)', () => {
           release: { tagPattern: '<dir>-v<version>', ignoreTags: [] },
         },
       });
-      const scan = (): string[] =>
-        ChangelogHistory.scan({ project, base: 'HEAD' }).map((problem) => problem.message);
+
+      const scan = (): string[] => {
+        return ChangelogHistory.scan({ project, base: 'HEAD' }).map((problem) => {
+          return problem.message;
+        });
+      };
 
       writeFileSync(
         join(root, 'changes', '0.4.1', 'log.md'),
@@ -477,8 +623,9 @@ describe('the history gate (C4)', () => {
   });
 
   describe('the display keys of a released folder', () => {
-    const logPath = (made: ReturnType<typeof repo>): string =>
-      join(made.root, 'changes', '0.4.1', 'log.md');
+    const logPath = (made: ReturnType<typeof repo>): string => {
+      return join(made.root, 'changes', '0.4.1', 'log.md');
+    };
 
     test('adding or editing summary and highlights is not a change of the release', () => {
       const made = repo();
@@ -504,22 +651,26 @@ describe('the history gate (C4)', () => {
 
     test('an item, the released date, the body or migration.yaml still freeze the folder', () => {
       for (const change of [
-        (made: ReturnType<typeof repo>) =>
-          writeFileSync(logPath(made), released.replace('a.', 'changed.')),
-        (made: ReturnType<typeof repo>) =>
-          writeFileSync(logPath(made), released.replace('2026-11-01', '2026-11-02')),
-        (made: ReturnType<typeof repo>) =>
-          writeFileSync(
+        (made: ReturnType<typeof repo>) => {
+          return writeFileSync(logPath(made), released.replace('a.', 'changed.'));
+        },
+        (made: ReturnType<typeof repo>) => {
+          return writeFileSync(logPath(made), released.replace('2026-11-01', '2026-11-02'));
+        },
+        (made: ReturnType<typeof repo>) => {
+          return writeFileSync(
             logPath(made),
             released
               .replace('released: 2026-11-01', 'summary: S.\nreleased: 2026-11-01')
               .replace('a-item', 'b-item'),
-          ),
-        (made: ReturnType<typeof repo>) =>
-          writeFileSync(
+          );
+        },
+        (made: ReturnType<typeof repo>) => {
+          return writeFileSync(
             join(made.root, 'changes', '0.4.1', 'migration.yaml'),
             'x:\n  symbols: [A]\n',
-          ),
+          );
+        },
       ]) {
         const made = repo();
 
@@ -547,9 +698,11 @@ describe('the history gate (C4)', () => {
       '---\ntitle: T\npackages: []\n---\n',
     );
 
-    expect(history({ made }).some((line) => line.includes('a dated entry added or edited'))).toBe(
-      true,
-    );
+    expect(
+      history({ made }).some((line) => {
+        return line.includes('a dated entry added or edited');
+      }),
+    ).toBe(true);
   });
 
   test('C4: a dated file on or before datedUntil is the old changelog, not a new entry; a later one still fails', () => {
@@ -559,9 +712,9 @@ describe('the history gate (C4)', () => {
       writeFileSync(join(made.root, 'changes', name), '---\ntitle: T\npackages: []\n---\n');
     }
 
-    const found = history({ made }).filter((line) =>
-      line.includes('a dated entry added or edited'),
-    );
+    const found = history({ made }).filter((line) => {
+      return line.includes('a dated entry added or edited');
+    });
 
     expect(found).toHaveLength(1);
     expect(found[0]).toStartWith('2026-11-20-new.md');
@@ -575,7 +728,9 @@ describe('the history gate (C4)', () => {
     }
 
     expect(
-      history({ made }).filter((line) => line.includes('a dated entry added or edited')),
+      history({ made }).filter((line) => {
+        return line.includes('a dated entry added or edited');
+      }),
     ).toHaveLength(2);
   });
 
@@ -585,9 +740,9 @@ describe('the history gate (C4)', () => {
     run({ root: made.root, args: ['tag', 'kernel-v0.4.2'] });
 
     expect(
-      history({ made }).some(
-        (line) => line.startsWith('0.4.2/log.md') && line.includes('has no version folder'),
-      ),
+      history({ made }).some((line) => {
+        return line.startsWith('0.4.2/log.md') && line.includes('has no version folder');
+      }),
     ).toBe(true);
   });
 
@@ -607,13 +762,21 @@ describe('findings of the review of the gate', () => {
     });
     const found = problemsOf({ folders: { '0.4.2': { log: text } } });
 
-    expect(found.some((line) => line.includes('line 11: an item reads'))).toBe(true);
+    expect(
+      found.some((line) => {
+        return line.includes('line 11: an item reads');
+      }),
+    ).toBe(true);
   });
 
   test('a project that adopted the folders and is on a prerelease with none is told its line needs one', () => {
     const found = problemsOf({ migrationFrom: '0.4.5', version: '0.4.5-0' });
 
-    expect(found.some((line) => line.includes('its line 0.4.5 needs a version folder'))).toBe(true);
+    expect(
+      found.some((line) => {
+        return line.includes('its line 0.4.5 needs a version folder');
+      }),
+    ).toBe(true);
     expect(problemsOf({ version: '0.4.5-0' })).toEqual([]);
   });
 
@@ -628,7 +791,11 @@ describe('findings of the review of the gate', () => {
       },
     });
 
-    expect(found.some((line) => line.includes("'thing-factory' is used 2 times"))).toBe(true);
+    expect(
+      found.some((line) => {
+        return line.includes("'thing-factory' is used 2 times");
+      }),
+    ).toBe(true);
   });
 
   test('an unreadable package.json is a problem, not a silent pass', () => {
@@ -640,7 +807,11 @@ describe('findings of the review of the gate', () => {
 
     const found = ChangelogCheck.scan({ project: made.project });
 
-    expect(found.some((problem) => problem.message.includes('cannot read the version'))).toBe(true);
+    expect(
+      found.some((problem) => {
+        return problem.message.includes('cannot read the version');
+      }),
+    ).toBe(true);
   });
 });
 
@@ -684,9 +855,9 @@ describe('the history gate: dual mode and edge cases', () => {
     mkdirSync(join(made.root, 'changes', 'archive'));
     writeFileSync(join(made.root, 'changes', 'archive', '2026-11-20-old.md'), dated);
 
-    const found = ChangelogHistory.scan({ project: made.project, base: 'HEAD' }).map(
-      (problem) => problem.file,
-    );
+    const found = ChangelogHistory.scan({ project: made.project, base: 'HEAD' }).map((problem) => {
+      return problem.file;
+    });
 
     expect(found).toEqual(['2026-11-20-new.md']);
   });
@@ -718,12 +889,14 @@ describe('the codemod runner of the project', () => {
 
 describe('review round 2: a moved base, a strict runner, parser edges', () => {
   const dated = '---\ntitle: T\npackages: []\n---\n';
-  const releasedLog = (opts: { released?: string }): string =>
-    log({
+
+  const releasedLog = (opts: { released?: string }): string => {
+    return log({
       version: '0.4.1',
       released: opts.released,
       body: '\n## Added\n- **A** `a-item`: a.\n',
     });
+  };
 
   const git = (opts: { root: string; args: string[] }): void => {
     for (const args of [opts.args]) {
@@ -806,12 +979,14 @@ describe('review round 2: a moved base, a strict runner, parser edges', () => {
   });
 
   test('a codemodCommand word that is not allowed throws and names the word', () => {
-    const manifest = (command: unknown) => ({
-      schemaVersion: 1,
-      packages: [],
-      knowledge: { changelogs: 'changes', codemodCommand: command },
-      release: { tagPattern: '<dir>-v<version>', ignoreTags: [] },
-    });
+    const manifest = (command: unknown) => {
+      return {
+        schemaVersion: 1,
+        packages: [],
+        knowledge: { changelogs: 'changes', codemodCommand: command },
+        release: { tagPattern: '<dir>-v<version>', ignoreTags: [] },
+      };
+    };
 
     const cases: Array<[unknown[], string]> = [
       [['./x'], './x'],
@@ -821,14 +996,14 @@ describe('review round 2: a moved base, a strict runner, parser edges', () => {
     ];
 
     for (const [command, word] of cases) {
-      expect(() =>
-        ProjectConfig.toAtlasProject({ root: '/tmp/x', manifest: manifest(command) }),
-      ).toThrow(word);
+      expect(() => {
+        return ProjectConfig.toAtlasProject({ root: '/tmp/x', manifest: manifest(command) });
+      }).toThrow(word);
     }
 
-    expect(() => ProjectConfig.toAtlasProject({ root: '/tmp/x', manifest: manifest([]) })).toThrow(
-      'non-empty',
-    );
+    expect(() => {
+      return ProjectConfig.toAtlasProject({ root: '/tmp/x', manifest: manifest([]) });
+    }).toThrow('non-empty');
     expect(
       ProjectConfig.toAtlasProject({ root: '/tmp/x', manifest: manifest(['ardor', 'codemod']) })
         .knowledge.codemodCommand,
@@ -853,12 +1028,20 @@ describe('review round 2: a moved base, a strict runner, parser edges', () => {
         release: { tagPattern: '<dir>-v<version>', ignoreTags: [] },
       },
     });
-    const found = ChangelogCheck.scan({ project, codemods: ['namespace'] }).map(
-      (problem) => problem.message,
-    );
+    const found = ChangelogCheck.scan({ project, codemods: ['namespace'] }).map((problem) => {
+      return problem.message;
+    });
 
-    expect(found.some((message) => message.includes('`ardor codemod --list`'))).toBe(true);
-    expect(found.some((message) => message.includes('devz'))).toBe(false);
+    expect(
+      found.some((message) => {
+        return message.includes('`ardor codemod --list`');
+      }),
+    ).toBe(true);
+    expect(
+      found.some((message) => {
+        return message.includes('devz');
+      }),
+    ).toBe(false);
   });
 
   test('a codemod name the runner does not list fails in the folder gate', () => {
@@ -875,11 +1058,53 @@ describe('review round 2: a moved base, a strict runner, parser edges', () => {
     });
 
     expect(
-      found.some(
-        (problem) =>
-          problem.file === '0.4.2/migration.yaml' && problem.message.includes('missing-one'),
-      ),
+      found.some((problem) => {
+        return problem.file === '0.4.2/migration.yaml' && problem.message.includes('missing-one');
+      }),
     ).toBe(true);
+  });
+
+  const RELEASED_LOG = log({
+    version: '0.4.1',
+    released: '2026-11-10',
+    body: '\n## Breaking\n- **Factory only** `thing-factory` (`@a/kernel`): call the factory.\n',
+  });
+
+  const GONE_BLOCK = 'thing-factory:\n' + BLOCK + '  codemod: gone\n';
+
+  test('a released folder may name a codemod the runner no longer lists; a folder in progress may not', () => {
+    const released = ChangelogCheck.scan({
+      project: projectWith({
+        folders: { '0.4.1': { log: RELEASED_LOG, migration: GONE_BLOCK } },
+        version: '0.4.1',
+      }).project,
+      codemods: ['namespace'],
+    });
+    const inProgress = ChangelogCheck.scan({
+      project: projectWith({ folders: { '0.4.2': { log: BREAKING_LOG, migration: GONE_BLOCK } } })
+        .project,
+      codemods: ['namespace'],
+    });
+
+    expect(released).toEqual([]);
+    expect(inProgress.length).toBeGreaterThan(0);
+  });
+
+  test('a project with no runner passes when only its released folders name codemods', () => {
+    const made = projectWith({
+      folders: { '0.4.1': { log: RELEASED_LOG, migration: GONE_BLOCK } },
+      version: '0.4.1',
+    });
+    const lines: string[] = [];
+    const code = ChangelogCheck.run({
+      project: made.project,
+      write: (text) => {
+        return lines.push(text);
+      },
+    });
+
+    expect(lines.join('')).not.toContain('cannot be checked');
+    expect(code).toBe(0);
   });
 
   test('a Deprecated item with no block fails; with one it passes', () => {
@@ -967,7 +1192,11 @@ describe('review round 3: the parser', () => {
       }),
     });
 
-    expect(folder.items.map((item) => item.id)).toEqual(['one', 'two']);
+    expect(
+      folder.items.map((item) => {
+        return item.id;
+      }),
+    ).toEqual(['one', 'two']);
     expect(folder.items[0].body).toContain('- **Fake** `fake`');
   });
 
@@ -980,7 +1209,11 @@ describe('review round 3: the parser', () => {
       }),
     });
 
-    expect(folder.items.map((item) => item.title)).toEqual(['One']);
+    expect(
+      folder.items.map((item) => {
+        return item.title;
+      }),
+    ).toEqual(['One']);
     expect(folder.problems).toHaveLength(1);
   });
 });
@@ -988,12 +1221,14 @@ describe('review round 3: the parser', () => {
 describe('the version folder gate: summary, highlights and upgrade.steps (changelog reading)', () => {
   const ADDED = '\n## Added\n- **A** `a-item`: a.\n';
   const FIVE = ['One', 'Two', 'Three', 'Four', 'Five'];
-  const found = (opts: { log: string; migration?: string; version?: string }): string[] =>
-    problemsOf({
+
+  const found = (opts: { log: string; migration?: string; version?: string }): string[] => {
+    return problemsOf({
       folders: { '0.4.2': { log: opts.log, migration: opts.migration } },
       // a package on a stable has no line in progress: its released folder stands alone
       version: opts.version ?? (opts.log.includes('released:') ? '0.4.2' : '0.4.2-3'),
     });
+  };
 
   test('an in-progress folder with a summary and one to five highlights is valid', () => {
     expect(found({ log: log({ version: '0.4.2', body: ADDED }) })).toEqual([]);
@@ -1001,11 +1236,15 @@ describe('the version folder gate: summary, highlights and upgrade.steps (change
   });
 
   test('a summary is required, one line, at most 200 characters', () => {
-    for (const summary of [null, 'x'.repeat(201), '"two\\nlines"']) {
+    const summaries = [null, 'x'.repeat(201), '"two\\nlines"'];
+
+    for (const summary of summaries) {
       const problems = found({ log: log({ version: '0.4.2', body: ADDED, summary }) });
 
       expect(
-        problems.some((line) => line.startsWith('0.4.2/log.md:') && line.includes('summary')),
+        problems.some((line) => {
+          return line.startsWith('0.4.2/log.md:') && line.includes('summary');
+        }),
       ).toBe(true);
     }
 
@@ -1015,11 +1254,15 @@ describe('the version folder gate: summary, highlights and upgrade.steps (change
   });
 
   test('highlights are required, five at most, one line of at most 110 characters each', () => {
-    for (const highlights of [null, [], [...FIVE, 'Six'], ['y'.repeat(111)]]) {
+    const highlightLists = [null, [], [...FIVE, 'Six'], ['y'.repeat(111)]];
+
+    for (const highlights of highlightLists) {
       const problems = found({ log: log({ version: '0.4.2', body: ADDED, highlights }) });
 
       expect(
-        problems.some((line) => line.startsWith('0.4.2/log.md:') && line.includes('highlights')),
+        problems.some((line) => {
+          return line.startsWith('0.4.2/log.md:') && line.includes('highlights');
+        }),
       ).toBe(true);
     }
 
@@ -1033,7 +1276,9 @@ describe('the version folder gate: summary, highlights and upgrade.steps (change
 
     expect(
       found({ log: log({ version: '0.4.2', body: three, highlights: ['One', 'Two'] }) }).some(
-        (line) => line.includes('highlights'),
+        (line) => {
+          return line.includes('highlights');
+        },
       ),
     ).toBe(true);
     expect(
@@ -1047,7 +1292,9 @@ describe('the version folder gate: summary, highlights and upgrade.steps (change
     expect(found({ log: released })).toEqual([]);
     expect(
       found({ log: released.replace('released:', 'highlights: not-a-list\nreleased:') }).some(
-        (line) => line.includes('highlights'),
+        (line) => {
+          return line.includes('highlights');
+        },
       ),
     ).toBe(true);
   });
@@ -1058,12 +1305,13 @@ describe('the version folder gate: summary, highlights and upgrade.steps (change
     const problems = found({ log: log({ version: '0.4.2', body }), migration: withoutSteps });
 
     expect(
-      problems.some(
-        (line) =>
+      problems.some((line) => {
+        return (
           line.startsWith('0.4.2/migration.yaml:') &&
           line.includes('thing-factory') &&
-          line.includes('upgrade.steps'),
-      ),
+          line.includes('upgrade.steps')
+        );
+      }),
     ).toBe(true);
     expect(
       found({
@@ -1078,8 +1326,11 @@ describe('the version folder gate: summary, highlights and upgrade.steps (change
 
   test('upgrade: steps alone, steps with before and after, and before and after alone all parse; before alone does not', () => {
     const body = '\n## Breaking\n- **Thing** `thing-factory`: renamed.\n';
-    const block = (upgrade: string): string =>
-      `thing-factory:\n  symbols: [Thing.make]\n  upgrade: ${upgrade}\n  downgrade: { steps: ["back"] }\n`;
+
+    const block = (upgrade: string): string => {
+      return `thing-factory:\n  symbols: [Thing.make]\n  upgrade: ${upgrade}\n  downgrade: { steps: ["back"] }\n`;
+    };
+
     const released = log({ version: '0.4.2', released: '2026-11-01', body });
 
     for (const upgrade of [
@@ -1103,9 +1354,9 @@ describe('the version folder gate: summary, highlights and upgrade.steps (change
     );
 
     expect(
-      found({ log: named }).some(
-        (line) => line.startsWith('0.4.2/log.md:') && line.includes('migration.yaml'),
-      ),
+      found({ log: named }).some((line) => {
+        return line.startsWith('0.4.2/log.md:') && line.includes('migration.yaml');
+      }),
     ).toBe(true);
     expect(
       found({
@@ -1129,16 +1380,19 @@ describe('the version folder gate: summary, highlights and upgrade.steps (change
   test('an empty highlight is refused', () => {
     expect(
       found({ log: log({ version: '0.4.2', body: ADDED, highlights: ['One', '""'] }) }).some(
-        (line) => line.includes('highlights'),
+        (line) => {
+          return line.includes('highlights');
+        },
       ),
     ).toBe(true);
   });
 
   test('each fault is reported once: a wrong type, and a frontmatter that does not parse', () => {
-    const bad = (opts: { extra: string; released?: boolean }): string[] =>
-      found({
+    const bad = (opts: { extra: string; released?: boolean }): string[] => {
+      return found({
         log: `---\ntitle: 0.4.2\nversion: 0.4.2\npackages: ['@a/kernel']\n${opts.extra}${opts.released === true ? 'released: 2026-11-01\n' : ''}---\n${ADDED}`,
       });
+    };
 
     for (const extra of [
       'summary: 5\nhighlights:\n  - One\n',
@@ -1148,7 +1402,9 @@ describe('the version folder gate: summary, highlights and upgrade.steps (change
       const problems = bad({ extra });
 
       expect(
-        problems.filter((line) => line.includes('summary') || line.includes('highlights')),
+        problems.filter((line) => {
+          return line.includes('summary') || line.includes('highlights');
+        }),
       ).toHaveLength(1);
     }
 

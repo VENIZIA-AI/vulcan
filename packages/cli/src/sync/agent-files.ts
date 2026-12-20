@@ -1,6 +1,5 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE_DIRECTORY } from '../common/index.ts';
 import {
   AgentConstants,
   AgentGuardKinds,
@@ -14,9 +13,10 @@ import {
   McpConfig,
 } from '../agents/index.ts';
 import type { TAgentEntry } from '../agents/index.ts';
+import { Fallback } from '../common/fallback.ts';
+import { BASE_DIRECTORY } from '../common/index.ts';
 import { SyncActions, SyncStatuses } from './common/index.ts';
 import type { ISyncAction, TGitTrackState } from './common/index.ts';
-import { Fallback } from '../common/fallback.ts';
 
 const merge = (opts: { entry: TAgentEntry; root: string; text: string | undefined }) => {
   const server = McpConfig.atlasServerEntry({ root: opts.root });
@@ -114,7 +114,9 @@ export class AgentFiles {
       {
         path,
         status: text === undefined ? SyncStatuses.CREATED : SyncStatuses.REPLACED,
-        apply: () => writeFileSync(path, merged.text),
+        apply: () => {
+          return writeFileSync(path, merged.text);
+        },
       },
     ];
   }
@@ -189,7 +191,7 @@ export class AgentFiles {
    * The guard hook in an agent's hooks file (Antigravity): one entry under a key of VULCAN's own, merged into
    * what is there, every other hook left as written. A file that is not JSON, or that git tracks, is left alone.
    */
-  private static planGuardHooksJson(opts: {
+  private static planGuardHooksJSON(opts: {
     root: string;
     entry: TAgentEntry;
     hooksFolder?: string | undefined;
@@ -283,7 +285,9 @@ export class AgentFiles {
               {
                 path,
                 status: SyncStatuses.REMOVED,
-                apply: () => rmSync(path, { force: true }),
+                apply: () => {
+                  return rmSync(path, { force: true });
+                },
               },
             ];
     }
@@ -326,7 +330,7 @@ export class AgentFiles {
   }): ISyncAction[] {
     return opts.entry.guards?.kind === AgentGuardKinds.HOOKS_JSON ||
       opts.entry.guards?.kind === AgentGuardKinds.CODEX_HOOKS
-      ? AgentFiles.planGuardHooksJson(opts)
+      ? AgentFiles.planGuardHooksJSON(opts)
       : AgentFiles.planGuardExtension(opts);
   }
 
@@ -365,7 +369,9 @@ export class AgentFiles {
     let sharedPlanned = false;
 
     return AgentTable.read()
-      .filter((entry) => opts.agents.includes(entry.id))
+      .filter((entry) => {
+        return opts.agents.includes(entry.id);
+      })
       .flatMap((entry) => {
         const wiring = {
           root: opts.root,
@@ -395,7 +401,13 @@ export class AgentFiles {
   /** One line per note of a chosen agent (a trust prompt only the user can answer). */
   static agentNotes(opts: { agents: string[] }): { agent: string; note: string }[] {
     return AgentTable.read()
-      .filter((entry) => opts.agents.includes(entry.id))
-      .flatMap((entry) => entry.notes.map((note) => ({ agent: entry.id, note })));
+      .filter((entry) => {
+        return opts.agents.includes(entry.id);
+      })
+      .flatMap((entry) => {
+        return entry.notes.map((note) => {
+          return { agent: entry.id, note };
+        });
+      });
   }
 }

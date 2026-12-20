@@ -48,8 +48,14 @@ export class UdpSender implements IShipSender {
     const { dead } = packed;
     const refused = new Map<number, TShipDeadReason>();
     let units: TUdpUnit[] | undefined = packed.units;
-    const unsendable = new Set(dead.map((one) => one.row.seq));
-    let left = opts.rows.filter((row) => !unsendable.has(row.seq));
+    const unsendable = new Set(
+      dead.map((one) => {
+        return one.row.seq;
+      }),
+    );
+    let left = opts.rows.filter((row) => {
+      return !unsendable.has(row.seq);
+    });
     let barren = 0;
     let turned = 0;
 
@@ -73,7 +79,9 @@ export class UdpSender implements IShipSender {
       }
 
       // Only what the cursor rule passes, or what was refused, is done with; the rest goes again.
-      const after = left.filter((row) => row.seq > drained.ackedSeq && !refused.has(row.seq));
+      const after = left.filter((row) => {
+        return row.seq > drained.ackedSeq && !refused.has(row.seq);
+      });
 
       // A number never answered would stop the server's `base` for whatever came after it.
       if (!drained.isDone) {
@@ -106,7 +114,9 @@ export class UdpSender implements IShipSender {
 
     return BatchAck.sent({
       batch: { ...batch, dead },
-      refused: [...refused].map(([seq, reason]) => ({ seq, reason })),
+      refused: [...refused].map(([seq, reason]) => {
+        return { seq, reason };
+      }),
     });
   }
 
@@ -164,7 +174,10 @@ export class UdpSender implements IShipSender {
     const { link } = opts;
     const { origin, window } = this.opts;
     const batches = new UdpBatches({ units: opts.units, first: link.nextBatch, window });
-    const fresh = (): number[] => (this.isDue({ link }) ? [] : batches.due());
+
+    const fresh = (): number[] => {
+      return this.isDue({ link }) ? [] : batches.due();
+    };
 
     const transmit = (numbers: number[]): void => {
       for (const batch of numbers) {
@@ -220,7 +233,7 @@ export class UdpSender implements IShipSender {
           outcome: BatchAck.refused({
             status: ack.status,
             said: `status ${ack.status}`,
-            ...(ack.retryMs > 0 ? { retryMs: BatchAck.clampWait({ ms: ack.retryMs }) } : {}),
+            ...BatchAck.waitOf({ retry: ack.retry }),
           }),
         };
       }

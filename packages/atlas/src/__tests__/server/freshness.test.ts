@@ -1,8 +1,8 @@
-import { ignisProjectAt } from '../fixtures/ignis-packages';
-import { Corpora } from '@/common';
-import { CorpusLoader, RepositoryRoots } from '@/corpus';
-import type { ICorpusRoot } from '@/corpus';
-import { FreshnessGuard } from '@/server/index';
+import { Corpora } from '#src/common/index';
+import { CorpusLoader, RepositoryRoots } from '#src/corpus/index';
+import type { ICorpusRoot } from '#src/corpus/index';
+import { FreshnessGuard } from '#src/server/index';
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import {
   cpSync,
   mkdirSync,
@@ -15,10 +15,10 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, spyOn, test, beforeEach } from 'bun:test';
-import { IGNIS_IS_PRESENT, IGNIS_ROOT } from '../helpers/ignis-root.helper';
-import { BrokenPage } from '../helpers/broken-page.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
+import { ignisProjectAt } from '../fixtures/ignis-packages.ts';
+import { BrokenPage } from '../helpers/broken-page.helper.ts';
+import { IGNIS_IS_PRESENT, IGNIS_ROOT } from '../helpers/ignis-root.helper.ts';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -27,7 +27,9 @@ beforeEach(() => {
 });
 
 const REPOSITORY_ROOT = IGNIS_ROOT;
+
 const FIXTURES = join(__dirname, '../fixtures/corpus');
+
 const FRESHNESS_MARKER = 'zzzfreshnessmarkerzzz';
 
 const tempDirectories: string[] = [];

@@ -2,16 +2,16 @@ import { statSync } from 'node:fs';
 import { relative } from 'node:path';
 import { BoardDispatch } from '../board/dispatch.ts';
 import { ProjectLayout, TextValue } from '../common/index.ts';
-import { ConfigGroups, ConfigLayers } from '../config/index.ts';
+import { LocalSettings } from '../common/local-settings.ts';
 import { ConfigImports } from '../config/imports.ts';
+import { ConfigGroups, ConfigLayers } from '../config/index.ts';
+import { EventLimitsConfig } from '../config/sections/events/limits.ts';
+import { EventStoreConstants } from '../events/common/index.ts';
 import { ProjectKey } from '../events/project-key.ts';
-import { EventConstants, EventStoreConstants } from '../events/common/index.ts';
 import { EventRetention } from '../events/retention.ts';
-import { EventSettings } from '../events/settings.ts';
 import { EventStoreError } from '../events/store-error.ts';
 import { EventStore } from '../events/store.ts';
 import { LocalFormat } from '../local/index.ts';
-import { LocalSettings } from '../common/local-settings.ts';
 import { DoctorChecks } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
 import { Violations } from './violations.ts';
@@ -20,11 +20,13 @@ import { Violations } from './violations.ts';
 export class SettingsChecks {
   /** The modules of the config the guards cannot protect, one warning each. A warning. */
   static checkConfigModules(opts: ICheckContext): IViolation[] {
-    return ConfigImports.scan({ root: opts.root }).problems.map((problem) => ({
-      check: DoctorChecks.CONFIG_MODULES,
-      file: problem.file,
-      message: problem.message,
-    }));
+    return ConfigImports.scan({ root: opts.root }).problems.map((problem) => {
+      return {
+        check: DoctorChecks.CONFIG_MODULES,
+        file: problem.file,
+        message: problem.message,
+      };
+    });
   }
 
   /**
@@ -47,13 +49,13 @@ export class SettingsChecks {
       ...(typeof bin === 'string'
         ? [`board.serve.autoStart is on in .agents/local/profile.json, but ${bin}`]
         : []),
-    ].map((message) =>
-      Violations.createViolation({
+    ].map((message) => {
+      return Violations.createViolation({
         check: DoctorChecks.BOARD_AUTOSTART,
         file: opts.configFile,
         message,
-      }),
-    );
+      });
+    });
   }
 
   /** Lines of the config that repeat what the shipped layers give: how many, and the command that lists them. A note. */
@@ -77,13 +79,13 @@ export class SettingsChecks {
 
   /** A `remove` entry that takes out nothing (the item is not in the merged array, or the array is not one a layer fills): a stale opt-out. A warning. */
   static checkStaleRemove(opts: ICheckContext): IViolation[] {
-    return (opts.layers?.merge.unmatched ?? []).map((entry) =>
-      Violations.createViolation({
+    return (opts.layers?.merge.unmatched ?? []).map((entry) => {
+      return Violations.createViolation({
         check: DoctorChecks.CONFIG_REMOVE,
         file: opts.configFile,
         message: `remove: ${ConfigGroups.groupedEntryOf({ entry })} matches nothing, so it does nothing: delete it`,
-      }),
-    );
+      });
+    });
   }
 
   /**
@@ -91,7 +93,7 @@ export class SettingsChecks {
    * with the automatic clean, once a day; `vulcan project clean --events --yes` runs it now. A warning.
    */
   static checkEventsSize(opts: ICheckContext): IViolation[] {
-    const settings = EventSettings.fromConfig({ events: opts.config.events });
+    const settings = EventLimitsConfig.settingsOf({ events: opts.config.events });
 
     if (!EventRetention.isActive({ settings }) || !EventStore.exists(opts)) {
       return [];
@@ -103,7 +105,7 @@ export class SettingsChecks {
     const file = relative(opts.root, EventStore.fileOf(opts));
     // Read only when the file is over: it takes a pass over every row.
     const kept = live > limits.maxBytes ? EventRetention.keptBytes(opts) : 0;
-    const maxSize = settings.maxSize ?? EventConstants.DEFAULT_MAX_SIZE;
+    const maxSize = LocalFormat.formatBytes({ bytes: limits.maxBytes });
 
     return [
       ...(kept > limits.maxBytes

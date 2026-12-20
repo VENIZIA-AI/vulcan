@@ -1,3 +1,4 @@
+import { RepoTmp } from '@venizia/dev-configs/testing';
 import {
   existsSync,
   mkdirSync,
@@ -8,10 +9,9 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join, resolve as resolvePath } from 'node:path';
-import { RepoTmp } from '@venizia/dev-configs/testing';
+import { Fallback } from '../../common/fallback.ts';
 import { ProjectTmp } from '../../hooks/project-tmp.ts';
 import { BrowserSocket } from '../../local/browser-socket.ts';
-import { Fallback } from '../../common/fallback.ts';
 
 /** What a measuring run is asked: the page text, the width of the window, and the colour scheme. */
 export interface IBrowserRun {
@@ -75,9 +75,9 @@ export class BrowserPage {
       opts.folder,
     ];
 
-    return [...new Set(named)].filter(
-      (entry): entry is string => entry !== undefined && existsSync(entry),
-    );
+    return [...new Set(named)].filter((entry): entry is string => {
+      return entry !== undefined && existsSync(entry);
+    });
   }
 
   /**
@@ -104,7 +104,9 @@ export class BrowserPage {
       root: RepoTmp.findRoot({ start: import.meta.dir }),
       folder,
       override: process.env['VULCAN_BROWSER_TMPDIR'],
-    }).filter((entry) => BrowserSocket.fits({ folder: entry }));
+    }).filter((entry) => {
+      return BrowserSocket.fits({ folder: entry });
+    });
 
     for (const base of candidates) {
       // Where the path allows, Chrome gets a folder of this run alone: another run in the same folder is never
@@ -170,21 +172,10 @@ export class BrowserPage {
     for (let attempt = 0; attempt < 200; attempt += 1) {
       if (existsSync(portFile)) {
         const port = readFileSync(portFile, 'utf8').split('\n')[0];
+        const attached = await BrowserPage.attach({ port });
 
-        try {
-          const response = await fetch(`http://127.0.0.1:${port}/json/list`);
-          const body: unknown = await response.json();
-          const list = body as { type: string; webSocketDebuggerUrl: string }[];
-          const page = list.find((entry) => entry.type === 'page');
-
-          if (page !== undefined) {
-            const connected = await BrowserPage.connect({ url: page.webSocketDebuggerUrl });
-
-            return connected;
-          }
-          // eslint-disable-next-line @venizia/no-silent-catch -- Still starting
-        } catch {
-          // Still starting.
+        if (attached !== undefined) {
+          return attached;
         }
       }
 
@@ -197,10 +188,38 @@ export class BrowserPage {
     return false;
   }
 
+  /** Connects to the first page Chrome lists; undefined while Chrome is still starting. */
+  private static async attach(opts: { port: string | undefined }): Promise<boolean | undefined> {
+    try {
+      const response = await fetch(`http://127.0.0.1:${opts.port}/json/list`);
+      const body: unknown = await response.json();
+      const list = body as { type: string; webSocketDebuggerUrl: string }[];
+      const page = list.find((entry) => {
+        return entry.type === 'page';
+      });
+
+      if (page === undefined) {
+        return undefined;
+      }
+
+      const connected = await BrowserPage.connect({ url: page.webSocketDebuggerUrl });
+
+      return connected;
+      // eslint-disable-next-line @venizia/no-silent-catch -- Still starting
+    } catch {
+      // Still starting.
+      return undefined;
+    }
+  }
+
   private static async connect(opts: { url: string }): Promise<boolean> {
     const socket = new WebSocket(opts.url);
 
-    await new Promise<void>((resolve) => socket.addEventListener('open', () => resolve()));
+    await new Promise<void>((resolve) => {
+      return socket.addEventListener('open', () => {
+        return resolve();
+      });
+    });
     socket.addEventListener('message', (message) => {
       const data = JSON.parse(String(message.data)) as {
         id?: number;
@@ -408,8 +427,12 @@ export class BrowserPage {
       child.kill();
 
       const left = await Promise.race([
-        child.exited.then(() => true),
-        Bun.sleep(3000).then(() => false),
+        child.exited.then(() => {
+          return true;
+        }),
+        Bun.sleep(3000).then(() => {
+          return false;
+        }),
       ]);
 
       if (!left) {

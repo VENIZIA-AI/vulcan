@@ -24,6 +24,7 @@ const GRADES = [
   { label: 'Guards', grade: 'B' },
   { label: 'Knowledge', grade: 'A' },
 ];
+
 const METRICS = [
   {
     value: '2',

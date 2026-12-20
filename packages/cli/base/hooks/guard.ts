@@ -1,7 +1,7 @@
 /**
  * One process answers every guard for one tool call: `bun guard.ts <agent>`, with the agent's event on stdin. `<agent>` is `claude`, `antigravity`, `codex`
  * or `omp` (the omp extension hands it the Claude-shaped event it builds). The guards that cover the call run in the order of the three scripts it
- * replaces (writes V-W-02 and V-W-03, git, outside V-B-08), and the answer is printed in the agent's own shape.
+ * replaces (writes V-W01-001 and V-W01-002, git, outside V-B01-001), and the answer is printed in the agent's own shape.
  *
  * It never exits non-zero for a call it started: a guard that threw, or an input it could not read, is answered here (a shell call is denied, a write or
  * an edit asks, and is denied where every ask is held), so a non-zero exit means bun or this file did not get that far, which the agent's wrapper answers
@@ -16,8 +16,10 @@ export {};
 
 /** The agents of `GuardAgents`, spelt out: this file must name them before it loads anything (a test holds the two equal). */
 const AGENTS = ['claude', 'antigravity', 'codex', 'omp'];
+
 /** What an allow prints for every agent: the agent's supervisor or wrapper turns it into the agent's own allow, and reads an empty stdout as a failure. */
 const ALLOW = '{"decision":"allow"}';
+
 const agent = process.argv[2];
 
 if (agent === undefined || !AGENTS.includes(agent)) {
@@ -57,11 +59,14 @@ try {
   if (call?.name !== undefined && AntigravityTools.isSafe({ name: call.name, args: call.args })) {
     console.log(ALLOW);
   } else {
-    const { GuardInput } = await import('../../src/hooks/guard-pipeline/guard-input.ts');
-    const { GuardOutput } = await import('../../src/hooks/guard-pipeline/guard-output.ts');
-    const { GuardPipeline } = await import('../../src/hooks/guard-pipeline/guard-pipeline.ts');
-    const { GuardRoot } = await import('../../src/hooks/guard-pipeline/guard-root.ts');
-    const { dirname } = await import('node:path');
+    const [{ GuardInput }, { GuardOutput }, { GuardPipeline }, { GuardRoot }, { dirname }] =
+      await Promise.all([
+        import('../../src/hooks/guard-pipeline/guard-input.ts'),
+        import('../../src/hooks/guard-pipeline/guard-output.ts'),
+        import('../../src/hooks/guard-pipeline/guard-pipeline.ts'),
+        import('../../src/hooks/guard-pipeline/guard-root.ts'),
+        import('node:path'),
+      ]);
     const input = GuardInput.parse({ agent, text });
     const root = GuardRoot.of({
       env: process.env,
@@ -81,12 +86,19 @@ try {
   console.error(`vulcan: the guard failed (${message}); run bun install`);
 
   // The imports may be what failed, so the answer is written by hand, from node: modules only, by the same rule as `GuardFailure`.
-  const { existsSync, readFileSync, readdirSync, realpathSync } = await import('node:fs');
-  const { dirname } = await import('node:path');
-  const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value);
-  const field = (value: unknown, name: string): unknown =>
-    isRecord(value) ? value[name] : undefined;
+  const [{ existsSync, readFileSync, readdirSync, realpathSync }, { dirname }] = await Promise.all([
+    import('node:fs'),
+    import('node:path'),
+  ]);
+
+  const isRecord = (value: unknown): value is Record<string, unknown> => {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+  };
+
+  const field = (value: unknown, name: string): unknown => {
+    return isRecord(value) ? value[name] : undefined;
+  };
+
   let payload: unknown;
 
   try {
@@ -110,19 +122,28 @@ try {
     agent === 'antigravity'
       ? name === 'run_command'
       : name === 'Bash' || name === 'Shell' || name === 'shell' || name === 'bash';
+
   // Antigravity: every tool the shared list does not know to be harmless is covered, `run_workflow` and an unknown name included. With the list itself
   // unloadable nothing is known to be harmless: every named tool is covered.
-  let isSafe = (): boolean => false;
+  let isSafe = (): boolean => {
+    return false;
+  };
+
   let workflow: string | undefined;
 
   try {
     const { AntigravityTools } = await import('../../src/hooks/guard-tools.ts');
 
-    isSafe = () => typeof name === 'string' && AntigravityTools.isSafe({ name, args });
+    isSafe = () => {
+      return typeof name === 'string' && AntigravityTools.isSafe({ name, args });
+    };
+
     workflow = AntigravityTools.WORKFLOW;
     // eslint-disable-next-line @venizia/no-silent-catch -- the list cannot load: no tool is known to be harmless, which is what the defaults say
   } catch {
-    isSafe = () => false;
+    isSafe = () => {
+      return false;
+    };
   }
 
   const isCovered =
@@ -133,12 +154,6 @@ try {
         : ['Bash', 'Shell', 'shell', 'bash', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(
             String(name),
           );
-  const isRepair =
-    isShell &&
-    command !== undefined &&
-    /^\s*(bun (install|i)( (--frozen-lockfile|--production|-p|--no-save|--ignore-scripts|--force|--verbose|--silent))*|bun node_modules\/\.bin\/vulcan project sync( --?[a-z][a-z-]*( [\w./@-]+)?)*)\s*$/.test(
-      command,
-    );
   // The project is the event's (Antigravity: its first workspace, else the folder above the hooks file; never a folder the model names), then the nearest
   // folder up with the manifest, as `GuardRoot` does.
   const workspaces = field(payload, 'workspacePaths');
@@ -156,27 +171,25 @@ try {
   const isNamed = fromEnv !== undefined && fromEnv !== '';
   let root = isNamed ? fromEnv : seed;
 
-  if (!isNamed) {
-    // The links of the seed followed, from its nearest existing folder (a path that is gone is kept as text), as `GuardRoot` does.
-    let real = seed;
-
-    for (let directory = seed; ; directory = dirname(directory)) {
+  // The links of a path followed, from its nearest existing folder (a path that is gone is kept as text), as `GuardRoot` does.
+  const realOf = (path: string): string => {
+    for (let directory = path; ; directory = dirname(directory)) {
       if (existsSync(directory)) {
-        real = realpathSync(directory) + seed.slice(directory.length);
-        break;
+        return realpathSync(directory) + path.slice(directory.length);
       }
 
       if (dirname(directory) === directory) {
-        break;
+        return path;
       }
     }
+  };
 
-    // The manifest over the literal path first, then the real one: the project the session sits in governs, and a link never loosens it.
-    search: for (const start of [seed, real]) {
+  // The manifest over the literal path first, then the real one: the project the session sits in governs, and a link never loosens it.
+  const manifestRootOf = (starts: string[]): string | undefined => {
+    for (const start of starts) {
       for (let directory = start; ; directory = dirname(directory)) {
         if (existsSync(`${directory}/.agents/local/vulcan.manifest.json`)) {
-          root = directory;
-          break search;
+          return directory;
         }
 
         if (dirname(directory) === directory) {
@@ -184,7 +197,34 @@ try {
         }
       }
     }
+
+    return undefined;
+  };
+
+  if (!isNamed) {
+    root = manifestRootOf([seed, realOf(seed)]) ?? root;
   }
+
+  // `bun install --cwd .agents/guard` is a repair line only where this file itself runs from `<project>/.agents/guard` (the one folder a project may run its hooks
+  // from): that is read from where the file sits, never from the manifest, which may be what is broken.
+  const here = realOf(import.meta.dir);
+  const rawCallCwd = agent === 'antigravity' ? (field(args, 'Cwd') ?? eventCwd) : eventCwd;
+  // The line is relative to the folder the call runs in, so it passes only when that folder is the project (a call with no folder is refused).
+  const isInHooksFolder =
+    here.startsWith(`${realOf(`${root}/.agents/guard`)}/node_modules/`) &&
+    typeof rawCallCwd === 'string' &&
+    rawCallCwd.startsWith('/') &&
+    realOf(rawCallCwd) === realOf(root);
+  const isRepair =
+    isShell &&
+    command !== undefined &&
+    (/^\s*(bun (install|i)( (--frozen-lockfile|--production|-p|--no-save|--ignore-scripts|--force|--verbose|--silent))*|bun node_modules\/\.bin\/vulcan project sync( --?[a-z][a-z-]*( [\w./@-]+)?)*)\s*$/.test(
+      command,
+    ) ||
+      (isInHooksFolder &&
+        /^\s*bun (install|i) --cwd [.]agents\/guard( (--frozen-lockfile|--production|-p|--no-save|--ignore-scripts|--force|--verbose|--silent))*\s*$/.test(
+          command,
+        )));
 
   const manifest = `${root}/.agents/local/vulcan.manifest.json`;
   let isHeld = process.env.VULCAN_GUARD_ASKS === 'deny';
@@ -192,7 +232,9 @@ try {
   if (!isHeld && !existsSync(manifest)) {
     // No local manifest in a project that has a config: a clone that did not sync is held like an unreadable manifest.
     try {
-      isHeld = readdirSync(`${root}/.configs`).some((file) => file.startsWith('vulcan.config.'));
+      isHeld = readdirSync(`${root}/.configs`).some((file) => {
+        return file.startsWith('vulcan.config.');
+      });
       // eslint-disable-next-line @venizia/no-silent-catch -- no .configs folder: no config, nothing to hold
     } catch {
       isHeld = false;
@@ -219,13 +261,17 @@ try {
     decision = undefined;
   } else if (isWorkflow) {
     decision = 'deny';
-    reason = `A VULCAN guard failed (${message}), so run_workflow, which runs Python the guards cannot read, is denied until the guards run. Nothing was run: hand this to the owner (V-W-06).`;
+    reason = `A VULCAN guard failed (${message}), so run_workflow, which runs Python the guards cannot read, is denied until the guards run. Nothing was run: hand this to the owner (V-W00-001).`;
   } else if (isCovered && isShell && command !== undefined) {
     decision = 'deny';
-    reason = `A VULCAN guard failed (${message}), so this command was not checked, and a shell call is denied until the guards run. Nothing was run: run bun install to repair the install, or hand this to the owner (V-W-06).`;
+    reason = `A VULCAN guard failed (${message}), so this command was not checked, and a shell call is denied until the guards run. Nothing was run: run bun install to repair the install, or hand this to the owner (V-W00-001).`;
   } else if (!isRecord(payload) || typeof name !== 'string' || isCovered) {
-    decision = isHeld ? 'deny' : 'ask';
-    reason = `A VULCAN guard failed (${message}), so this call was not checked. Confirm only if the owner asked for exactly this; run bun install to repair the install.${isHeld ? '\n\nThis project denies every call that would need a human to confirm it (guard.asks: deny). Nothing was run: hand this to the owner.' : ''}`;
+    // Cursor does not enforce an ask on a tool call, so where it runs the hook an ask is a deny that says why; Codex and Antigravity have their own answer.
+    const isCursor =
+      (agent === 'claude' || agent === 'omp') && process.env.CURSOR_PROJECT_DIR !== undefined;
+
+    decision = isHeld || isCursor ? 'deny' : 'ask';
+    reason = `A VULCAN guard failed (${message}), so this call was not checked. Confirm only if the owner asked for exactly this; run bun install to repair the install.${isHeld ? '\n\nThis project denies every call that would need a human to confirm it (guard.asks: deny). Nothing was run: hand this to the owner.' : isCursor ? '\n(Cursor cannot ask about a tool call: hand this to the owner)' : ''}`;
   }
 
   if (decision === undefined) {

@@ -14,10 +14,15 @@ const windowOf = (...counters: number[]): UdpReplayWindow => {
   return window;
 };
 
-const fresh = (window: UdpReplayWindow, counter: number): boolean => window.isFresh({ counter });
+const fresh = (window: UdpReplayWindow, counter: number): boolean => {
+  return window.isFresh({ counter });
+};
 
-const range = (from: number, to: number): number[] =>
-  Array.from({ length: to - from + 1 }, (_, at) => from + at);
+const range = (from: number, to: number): number[] => {
+  return Array.from({ length: to - from + 1 }, (_, at) => {
+    return from + at;
+  });
+};
 
 /** The rule with nothing saved: every counter marked, and the highest of them. */
 class ReplayModel {
@@ -78,13 +83,16 @@ describe('the replay window of a udp session', () => {
   test('out of order inside the window: each counter once', () => {
     const window = windowOf(5, 2, 9, 3);
 
-    expect([2, 3, 5, 9].map((counter) => fresh(window, counter))).toEqual([
-      false,
-      false,
-      false,
-      false,
-    ]);
-    expect([0, 1, 4, 6, 7, 8, 10].every((counter) => fresh(window, counter))).toBe(true);
+    expect(
+      [2, 3, 5, 9].map((counter) => {
+        return fresh(window, counter);
+      }),
+    ).toEqual([false, false, false, false]);
+    expect(
+      [0, 1, 4, 6, 7, 8, 10].every((counter) => {
+        return fresh(window, counter);
+      }),
+    ).toBe(true);
   });
 
   test('1023 below the highest still comes, 1024 below does not', () => {
@@ -101,16 +109,28 @@ describe('the replay window of a udp session', () => {
 
     expect(fresh(window, 5000)).toBe(false);
     // 5000 has the same place in the bitmap as the counter 1024 below it.
-    expect(range(3977, 4999).every((counter) => fresh(window, counter))).toBe(true);
+    expect(
+      range(3977, 4999).every((counter) => {
+        return fresh(window, counter);
+      }),
+    ).toBe(true);
   });
 
   test('a step forward forgets what was at the places it takes', () => {
     const window = windowOf(...range(0, 1023), 1500);
 
-    expect(range(1024, 1499).every((counter) => fresh(window, counter))).toBe(true);
+    expect(
+      range(1024, 1499).every((counter) => {
+        return fresh(window, counter);
+      }),
+    ).toBe(true);
     expect(fresh(window, 1500)).toBe(false);
     expect(fresh(window, 476)).toBe(false);
-    expect(range(477, 1023).some((counter) => fresh(window, counter))).toBe(false);
+    expect(
+      range(477, 1023).some((counter) => {
+        return fresh(window, counter);
+      }),
+    ).toBe(false);
   });
 
   test.each([1024, 1025, 5 * 1024, 1_000_000_007])('a jump of %d resets the window', (jump) => {
@@ -118,7 +138,11 @@ describe('the replay window of a udp session', () => {
 
     expect(fresh(window, 5 + jump)).toBe(false);
     expect(fresh(window, 5)).toBe(false);
-    expect(range(5 + jump - 1023, 4 + jump).every((counter) => fresh(window, counter))).toBe(true);
+    expect(
+      range(5 + jump - 1023, 4 + jump).every((counter) => {
+        return fresh(window, counter);
+      }),
+    ).toBe(true);
   });
 
   test('the counters up to 2^32 - 1', () => {

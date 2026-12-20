@@ -1,12 +1,14 @@
+import { DeclarationProgram } from '#src/common/declaration-program';
 import { afterAll, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DeclarationProgram } from '@/common/declaration-program';
 
 const root = mkdtempSync(join(tmpdir(), 'atlas-program-'));
 
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => {
+  return rmSync(root, { recursive: true, force: true });
+});
 
 const write = (opts: { name: string; text: string }): string => {
   const file = join(root, opts.name);
@@ -29,7 +31,9 @@ test('one program serves every entry of a run', () => {
 
     return checker
       .getExportsOfModule(moduleSymbol)
-      .map((symbol) => symbol.getName())
+      .map((symbol) => {
+        return symbol.getName();
+      })
       .sort();
   };
 
@@ -38,14 +42,16 @@ test('one program serves every entry of a run', () => {
 });
 
 test('a missing entry fails before any parsing, naming the file and the fix', () => {
-  expect(() =>
-    DeclarationProgram.create({ files: [join(root, 'absent.d.ts')], scope: 'test' }),
-  ).toThrow('[test] ' + join(root, 'absent.d.ts') + ' does not exist - build the package first');
+  expect(() => {
+    return DeclarationProgram.create({ files: [join(root, 'absent.d.ts')], scope: 'test' });
+  }).toThrow('[test] ' + join(root, 'absent.d.ts') + ' does not exist - build the package first');
 });
 
 test('a file that is not a module is reported, never read as empty', () => {
   const script = write({ name: 'script.d.ts', text: 'declare const global: number;\n' });
   const program = DeclarationProgram.create({ files: [script], scope: 'test' });
 
-  expect(() => program.moduleOf({ file: script })).toThrow(`[test] ${script} is not a module`);
+  expect(() => {
+    return program.moduleOf({ file: script });
+  }).toThrow(`[test] ${script} is not a module`);
 });

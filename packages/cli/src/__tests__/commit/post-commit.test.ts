@@ -5,37 +5,57 @@ import { CommitHook, CommitHookPlan, CommitHookStates, GitHooks } from '../../co
 import { VulcanConfigSchema } from '../../config/index.ts';
 import { EventStore } from '../../events/index.ts';
 import { SyncStatuses } from '../../sync/index.ts';
-import { GitTestEnv, git, initRepo } from '../helpers/git-repo.helper.ts';
+import { git, GitTestEnv, initRepo } from '../helpers/git-repo.helper.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
+
 setDefaultTimeout(60_000);
 
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+
 const ON = VulcanConfigSchema.parse({ events: { postCommit: { use: true } } });
+
 const OFF = VulcanConfigSchema.parse({});
 
-const plan = (opts: { root: string; config?: typeof ON }) =>
-  CommitHookPlan.plan({
+const plan = (opts: { root: string; config?: typeof ON }) => {
+  return CommitHookPlan.plan({
     root: opts.root,
     config: opts.config ?? ON,
     hook: GitHooks.POST_COMMIT,
   });
-const hookFile = (opts: { root: string }): string => join(opts.root, '.git/hooks/post-commit');
+};
+
+const hookFile = (opts: { root: string }): string => {
+  return join(opts.root, '.git/hooks/post-commit');
+};
 
 /** The project's own commands, with no Claude Code session in the environment. */
-const run = (opts: { root: string; args: string[]; env?: Record<string, string> }) =>
-  runCli({
+const run = (opts: { root: string; args: string[]; env?: Record<string, string> }) => {
+  return runCli({
     args: opts.args,
     cwd: opts.root,
     env: { ...hermeticEnv(), VULCAN_ACTOR: 'owner-1', CLAUDECODE: '', ...opts.env },
   });
-const commitsOf = (root: string) =>
-  EventStore.readAll({ root }).events.filter((event) => event.type === 'commit');
-const refsOf = (root: string): (string | undefined)[] => commitsOf(root).map((event) => event.ref);
-const head = (root: string): string => git({ cwd: root, args: ['rev-parse', 'HEAD'] });
+};
+
+const commitsOf = (root: string) => {
+  return EventStore.readAll({ root }).events.filter((event) => {
+    return event.type === 'commit';
+  });
+};
+
+const refsOf = (root: string): (string | undefined)[] => {
+  return commitsOf(root).map((event) => {
+    return event.ref;
+  });
+};
+
+const head = (root: string): string => {
+  return git({ cwd: root, args: ['rev-parse', 'HEAD'] });
+};
 
 const commit = (root: string, ...more: string[]): void => {
   git({ cwd: root, args: ['commit', '--quiet', '--allow-empty', '-m', 'work', ...more] });
@@ -121,7 +141,7 @@ const tryGit = (opts: {
   });
 
   return {
-    code: result.exitCode,
+    code: result.exitCode ?? -1,
     stderr: result.stderr.toString(),
     stdout: result.stdout.toString(),
   };
@@ -165,10 +185,16 @@ describe('the post-commit hook file', () => {
     expect(text).toContain('event commit-hook --repo');
     expect(text.trimEnd().endsWith('exit 0')).toBe(true);
     expect(lstatSync(hookFile({ root })).mode & 0o111).not.toBe(0);
-    expect(plan({ root }).map((action) => action.status)).toEqual([SyncStatuses.UNCHANGED]);
-    expect(plan({ root, config: OFF }).map((action) => action.status)).toEqual([
-      SyncStatuses.REMOVED,
-    ]);
+    expect(
+      plan({ root }).map((action) => {
+        return action.status;
+      }),
+    ).toEqual([SyncStatuses.UNCHANGED]);
+    expect(
+      plan({ root, config: OFF }).map((action) => {
+        return action.status;
+      }),
+    ).toEqual([SyncStatuses.REMOVED]);
     plan({ root, config: OFF })[0]?.apply();
     expect(existsSync(hookFile({ root }))).toBe(false);
     expect(plan({ root, config: OFF })).toEqual([]);
@@ -287,7 +313,9 @@ describe('what the post-commit hook logs', () => {
     });
     await waitForRuns({ runs: found.runs, count: 3 });
 
-    const summaries = commitsOf(root).map((event) => event.summary);
+    const summaries = commitsOf(root).map((event) => {
+      return event.summary;
+    });
 
     expect(summaries[2]).toBe(`${'ab '.repeat(66)}😀…`);
 
@@ -310,7 +338,11 @@ describe('what the post-commit hook logs', () => {
     const first = flow({ root, state: 'doing' });
     const one = await sentinel({ project: found, runs: 2 });
 
-    expect(commitsOf(root).map((event) => [event.flowId, event.ref])).toEqual([[first, one]]);
+    expect(
+      commitsOf(root).map((event) => {
+        return [event.flowId, event.ref];
+      }),
+    ).toEqual([[first, one]]);
 
     flow({ root, state: 'doing' });
     await sentinel({ project: found, runs: 3 });
@@ -355,12 +387,14 @@ describe('what the post-commit hook logs', () => {
     const other = createProject({ files: {} });
     const again = head(root);
     const unseen = 'a'.repeat(40);
-    const call = (opts: { repo: string; env?: Record<string, string> }) =>
-      run({
+
+    const call = (opts: { repo: string; env?: Record<string, string> }) => {
+      return run({
         root,
         args: ['event', 'commit-hook', '--repo', opts.repo, '--sha', unseen, '--branch', ''],
         ...(opts.env === undefined ? {} : { env: opts.env }),
       });
+    };
 
     git({ cwd: other, args: ['init', '--quiet'] });
     call({ repo: other });

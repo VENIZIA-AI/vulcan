@@ -9,7 +9,7 @@
 [![Docs](https://img.shields.io/badge/Docs-vulcan.venizia.ai-2563EB.svg?style=flat-square)](https://vulcan.venizia.ai)
 [![npm](https://img.shields.io/npm/v/@venizia/vulcan.svg?style=flat-square&color=cb3837&label=@venizia/vulcan)](https://www.npmjs.com/package/@venizia/vulcan)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3DA639.svg?style=flat-square)](LICENSE.md)
-[![Bun](https://img.shields.io/badge/Bun-%E2%89%A51.4.4-f472b6.svg?style=flat-square&logo=bun&logoColor=white)](https://bun.sh)
+[![Bun](https://img.shields.io/badge/Bun-%E2%89%A51.5.0-f472b6.svg?style=flat-square&logo=bun&logoColor=white)](https://bun.sh)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.x-3178C6.svg?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
 [Documentation](https://vulcan.venizia.ai) &#8226;
@@ -30,7 +30,7 @@ build, deploy or run your code.
 ## Install
 
 ```bash
-bun add -d --exact @venizia/vulcan @venizia/dev-configs
+bun add -d --exact @venizia/vulcan@next @venizia/dev-configs@next
 bun node_modules/.bin/vulcan project init
 bun node_modules/.bin/vulcan project sync
 bun node_modules/.bin/vulcan project doctor
@@ -38,8 +38,8 @@ bun node_modules/.bin/vulcan project doctor
 
 `doctor` fails with `[scaffold]` until you describe the project in `.agents/knowledge/index.md` and delete the `vulcan:scaffold` line; it is the first item `init` lists under `left to do`.
 
-Needs Bun 1.4.4 or newer. `--no-install` matters: the unscoped npm name `vulcan` belongs to an unrelated
-package. A new project is one command: `bun x @venizia/vulcan project init --preset ignis`. Moving an existing
+Needs Bun 1.5.0 or newer. `--no-install` matters: the unscoped npm name `vulcan` belongs to an unrelated
+package. A new project is one command: `bun x @venizia/vulcan@next project init --preset ignis@next`. Moving an existing
 project: [Adopt VULCAN](https://vulcan.venizia.ai/guides/get-started/adopt-vulcan).
 
 ## A guard at work
@@ -52,16 +52,24 @@ echo '{"tool_name":"Bash","tool_input":{"command":"git push --force origin main"
 ```
 
 ```json
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"This command is refused by the base rules:\n  - V-W-06: force-pushing to 'main'\n\nHand the exact command to the owner instead (V-W-06); VULCAN_GUARDS=off switches the guards off for a session."},"permissionDecision":"deny","permissionDecisionReason":"..."}
+{
+  "hookSpecificOutput": {
+    "hookEventName": "PreToolUse",
+    "permissionDecision": "deny",
+    "permissionDecisionReason": "This command is refused by the base rules:\n  - V-W00-001: force-pushing to 'main'\n\nHand the exact command to the owner instead (V-W00-001); VULCAN_GUARDS=off switches the guards off for a session."
+  },
+  "permissionDecision": "deny",
+  "permissionDecisionReason": "..."
+}
 ```
 
 The guards stop accidental commands; they are not a sandbox.
 
 ## What you get
 
-- **36 base rules** that every agent reads at session start: [rules and slots](https://vulcan.venizia.ai/guides/core-concepts/rules-and-slots).
+- **48 base rules** that every agent reads at session start: [rules and slots](https://vulcan.venizia.ai/guides/core-concepts/rules-and-slots).
 - **Guards** that ask or refuse before a database write, a deploy or a force-push, on seven agents (Codex, Cursor and Copilot not yet verified): [hooks and guards](https://vulcan.venizia.ai/guides/core-concepts/hooks-and-guards).
-- **10 skills and a work item format** an agent loads when the task fits: [skills](https://vulcan.venizia.ai/references/skills) and [work items](https://vulcan.venizia.ai/guides/core-concepts/work-items).
+- **11 skills and a work item format** an agent loads when the task fits: [skills](https://vulcan.venizia.ai/references/skills) and [work items](https://vulcan.venizia.ai/guides/core-concepts/work-items).
 - **Replies that follow the reader**, in the owner's language: [the owner and the reply shape](https://vulcan.venizia.ai/guides/core-concepts/owner-and-replies).
 - **A knowledge bundle and a search server** for your docs and symbols: [knowledge bundle](https://vulcan.venizia.ai/guides/core-concepts/knowledge-bundle) and [atlas](https://vulcan.venizia.ai/guides/core-concepts/atlas).
 
@@ -73,11 +81,11 @@ The guards stop accidental commands; they are not a sandbox.
 
 The three always carry the same version. A project depends on `@venizia/vulcan` only.
 
-| Package | What it is | npm |
-| :--- | :--- | :--- |
-| [`@venizia/vulcan`](packages/cli/) | The `vulcan` CLI and the shipped base: rules, skills, hooks, templates | [![npm](https://img.shields.io/npm/v/@venizia/vulcan.svg?style=flat-square&color=cb3837)](https://www.npmjs.com/package/@venizia/vulcan) |
-| [`@venizia/vulcan-okf`](packages/okf/) | Knowledge-bundle tooling for the [Open Knowledge Format](https://github.com/GoogleCloudPlatform/open-knowledge-format) v0.2 | [![npm](https://img.shields.io/npm/v/@venizia/vulcan-okf.svg?style=flat-square&color=cb3837)](https://www.npmjs.com/package/@venizia/vulcan-okf) |
-| [`@venizia/vulcan-atlas`](packages/atlas/) | An MCP server that searches a project's wiki, changelogs and knowledge | [![npm](https://img.shields.io/npm/v/@venizia/vulcan-atlas.svg?style=flat-square&color=cb3837)](https://www.npmjs.com/package/@venizia/vulcan-atlas) |
+| Package                                    | What it is                                                                                                                  | npm                                                                                                                                                  |
+| :----------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`@venizia/vulcan`](packages/cli/)         | The `vulcan` CLI and the shipped base: rules, skills, hooks, templates                                                      | [![npm](https://img.shields.io/npm/v/@venizia/vulcan.svg?style=flat-square&color=cb3837)](https://www.npmjs.com/package/@venizia/vulcan)             |
+| [`@venizia/vulcan-okf`](packages/okf/)     | Knowledge-bundle tooling for the [Open Knowledge Format](https://github.com/GoogleCloudPlatform/open-knowledge-format) v0.2 | [![npm](https://img.shields.io/npm/v/@venizia/vulcan-okf.svg?style=flat-square&color=cb3837)](https://www.npmjs.com/package/@venizia/vulcan-okf)     |
+| [`@venizia/vulcan-atlas`](packages/atlas/) | An MCP server that searches a project's wiki, changelogs and knowledge                                                      | [![npm](https://img.shields.io/npm/v/@venizia/vulcan-atlas.svg?style=flat-square&color=cb3837)](https://www.npmjs.com/package/@venizia/vulcan-atlas) |
 
 ## Contributing
 

@@ -7,6 +7,7 @@ const PACKAGE_RENAMES: Readonly<Record<string, string>> = {
   kind: 'type',
   presetKind: 'presetType',
 };
+
 /** The keys of an acknowledgement of `check.doctor.privateValues.acknowledged` (an object with a `path` and a `reason`) that are renamed. */
 const ACKNOWLEDGEMENT_RENAMES: Readonly<Record<string, string>> = { kinds: 'types' };
 
@@ -46,13 +47,19 @@ export class ConfigTypeNames {
 
       const visit = (node: Parameters<typeof typescript.forEachChild>[0]): void => {
         if (typescript.isObjectLiteralExpression(node)) {
-          const keys = node.properties.flatMap((property) =>
-            typescript.isPropertyAssignment(property) &&
-            (typescript.isIdentifier(property.name) || typescript.isStringLiteral(property.name))
+          const keys = node.properties.flatMap((property) => {
+            return typescript.isPropertyAssignment(property) &&
+              (typescript.isIdentifier(property.name) || typescript.isStringLiteral(property.name))
               ? [{ property, key: property.name.text }]
-              : [],
-          );
-          const has = (name: string): boolean => keys.some(({ key }) => key === name);
+              : [];
+          });
+
+          const has = (name: string): boolean => {
+            return keys.some(({ key }) => {
+              return key === name;
+            });
+          };
+
           const renames =
             has('dir') && has('name')
               ? PACKAGE_RENAMES
@@ -89,11 +96,12 @@ export class ConfigTypeNames {
       }
 
       const renamed = edits
-        .sort((left, right) => right.start - left.start)
-        .reduce(
-          (result, edit) => `${result.slice(0, edit.start)}${edit.text}${result.slice(edit.end)}`,
-          text,
-        );
+        .sort((left, right) => {
+          return right.start - left.start;
+        })
+        .reduce((result, edit) => {
+          return `${result.slice(0, edit.start)}${edit.text}${result.slice(edit.end)}`;
+        }, text);
 
       changes.push({ path, text: renamed });
       notes.push(

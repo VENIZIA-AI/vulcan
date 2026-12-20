@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { CloneChecks } from '../../doctor/clone-checks.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
+import { CloneChecks } from '../../doctor/clone-checks.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
@@ -16,19 +16,25 @@ const MANIFEST = JSON.stringify({
     { name: 'ardor', repo: 'VENIZIA-AI/ardor', ref: 'develop' },
   ],
 });
+
 const STATUS = '.agents/local/cache/atlas/status.json';
-const context = (root: string) => ({
-  root,
-  config: VulcanConfigSchema.parse({}),
-  configFile: '.configs/vulcan.config.mts',
-});
-const recorded = (sources: Record<string, object>, at = STATUS): string =>
-  createProject({
+
+const context = (root: string) => {
+  return {
+    root,
+    config: VulcanConfigSchema.parse({}),
+    configFile: '.configs/vulcan.config.mts',
+  };
+};
+
+const recorded = (sources: Record<string, object>, at = STATUS): string => {
+  return createProject({
     files: {
       '.agents/vulcan.manifest.json': MANIFEST,
       [at]: JSON.stringify({ version: 1, sources }),
     },
   });
+};
 
 describe('doctor and the atlas sources the last server run recorded', () => {
   test('a failed source and a failed refresh are warnings; a ready one, a recent build and no record are quiet', () => {
@@ -52,11 +58,13 @@ describe('doctor and the atlas sources the last server run recorded', () => {
 
     expect(refresh[0]?.message).toContain('ignis: refresh-failed (offline)');
 
-    for (const root of [
+    const recordedSources = [
       recorded({ ignis: { state: 'ready', since: now, durationMs: 9000 } }),
       recorded({ ignis: { state: 'building', since: now - 30_000, pid: process.pid } }),
       createProject({ files: { '.agents/vulcan.manifest.json': MANIFEST } }),
-    ]) {
+    ];
+
+    for (const root of recordedSources) {
       expect(CloneChecks.checkAtlasSources(context(root))).toEqual([]);
     }
   });

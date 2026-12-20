@@ -9,9 +9,9 @@ import { VulcanConfigSchema } from '../../config/index.ts';
 import { EventLog, EventStore } from '../../events/index.ts';
 import { ActiveTransports } from '../../transports/active.ts';
 import { ShipStatuses } from '../../transports/constants.ts';
-import { HttpSender } from '../../transports/http-sender.ts';
-import { TransportResolver } from '../../transports/resolver.ts';
 import { HaltFingerprint } from '../../transports/fingerprint.ts';
+import { HTTPSender } from '../../transports/http-sender.ts';
+import { TransportResolver } from '../../transports/resolver.ts';
 import { TransportSecrets } from '../../transports/secrets.ts';
 import { TransportSenders } from '../../transports/senders.ts';
 import { Shipper } from '../../transports/shipper.ts';
@@ -19,27 +19,33 @@ import { ShipperSpawner } from '../../transports/spawner.ts';
 import type { IShipRow } from '../../transports/types.ts';
 import { certificate } from '../helpers/certificate.helper.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 import { clock } from '../helpers/ship-fixtures.helper.ts';
-import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
-const rowsOf = (count: number): IShipRow[] =>
-  Array.from({ length: count }, (_, index) => ({
-    seq: index + 1,
-    line: JSON.stringify({ id: `id-${index}`, type: 'commit', summary: `s${index}` }),
-  }));
+const rowsOf = (count: number): IShipRow[] => {
+  return Array.from({ length: count }, (_, index) => {
+    return {
+      seq: index + 1,
+      line: JSON.stringify({ id: `id-${index}`, type: 'commit', summary: `s${index}` }),
+    };
+  });
+};
 
-const serve = (handler: (request: Request) => Response | Promise<Response>) =>
-  Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: handler });
+const serve = (handler: (request: Request) => Response | Promise<Response>) => {
+  return Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: handler });
+};
 
 /** The batch number of a request body. */
-const batchOf = (body: unknown): number =>
-  RecordValue.isRecord(body) && typeof body['batch'] === 'number' ? body['batch'] : 0;
+const batchOf = (body: unknown): number => {
+  return RecordValue.isRecord(body) && typeof body['batch'] === 'number' ? body['batch'] : 0;
+};
 
-const ack = (body: Record<string, unknown>, init?: ResponseInit): Response =>
-  Response.json({ v: 1, status: 200, ...body }, init);
+const ack = (body: Record<string, unknown>, init?: ResponseInit): Response => {
+  return Response.json({ v: 1, status: 200, ...body }, init);
+};
 
 describe('the http sender answers every status of the contract', () => {
   const sendTo = async (opts: {
@@ -57,7 +63,7 @@ describe('the http sender answers every status of the contract', () => {
     });
 
     try {
-      const sender = new HttpSender({
+      const sender = new HTTPSender({
         url: `http://127.0.0.1:${server.port}/in`,
         origin: 'abc',
         timeoutMs: 5000,
@@ -76,7 +82,9 @@ describe('the http sender answers every status of the contract', () => {
   test('a 200 ack takes the batch; the request carries the token, the origin, a batch number and the events with their seq', async () => {
     const { outcome, seen } = await sendTo({
       token: 'T0KEN',
-      answer: (_request, body) => ack({ batch: batchOf(body), base: batchOf(body) }),
+      answer: (_request, body) => {
+        return ack({ batch: batchOf(body), base: batchOf(body) });
+      },
     });
 
     expect(outcome).toEqual({ status: ShipStatuses.SENT, ackedSeq: 3, dead: [] });
@@ -91,8 +99,8 @@ describe('the http sender answers every status of the contract', () => {
 
   test('rejected events become dead letters with their reason, an unknown reason is bad_event, and a scope one raises a notice once for good', async () => {
     const { outcome } = await sendTo({
-      answer: () =>
-        ack({
+      answer: () => {
+        return ack({
           batch: 1,
           base: 1,
           rejected: [
@@ -100,12 +108,16 @@ describe('the http sender answers every status of the contract', () => {
             { seq: 3, reason: 'strange' },
             { seq: 99, reason: 'scope' },
           ],
-        }),
+        });
+      },
     });
 
     expect(outcome).toMatchObject({ status: ShipStatuses.SENT, ackedSeq: 3, noticeKey: 'scope' });
     expect(
-      outcome.status === ShipStatuses.SENT && outcome.dead.map((one) => [one.row.seq, one.reason]),
+      outcome.status === ShipStatuses.SENT &&
+        outcome.dead.map((one) => {
+          return [one.row.seq, one.reason];
+        }),
     ).toEqual([
       [2, 'scope'],
       [3, 'bad_event'],
@@ -123,7 +135,9 @@ describe('the http sender answers every status of the contract', () => {
     [404, ShipStatuses.RETRY, undefined],
   ])('HTTP %i is %s', async (status, expected, reason) => {
     const { outcome } = await sendTo({
-      answer: () => new Response('the body is never kept', { status }),
+      answer: () => {
+        return new Response('the body is never kept', { status });
+      },
     });
 
     expect(String(outcome.status)).toBe(expected);
@@ -137,10 +151,14 @@ describe('the http sender answers every status of the contract', () => {
 
   test('a 429 waits what Retry-After says, capped at five minutes', async () => {
     const short = await sendTo({
-      answer: () => new Response('', { status: 429, headers: { 'retry-after': '7' } }),
+      answer: () => {
+        return new Response('', { status: 429, headers: { 'retry-after': '7' } });
+      },
     });
     const long = await sendTo({
-      answer: () => new Response('', { status: 429, headers: { 'retry-after': '99999' } }),
+      answer: () => {
+        return new Response('', { status: 429, headers: { 'retry-after': '99999' } });
+      },
     });
 
     expect(short.outcome).toMatchObject({ status: ShipStatuses.RETRY, retryMs: 7000 });
@@ -148,8 +166,16 @@ describe('the http sender answers every status of the contract', () => {
   });
 
   test('an ack of another batch, or an answer that is not an ack, is a retry', async () => {
-    const other = await sendTo({ answer: () => ack({ batch: 9, base: 9 }) });
-    const junk = await sendTo({ answer: () => new Response('not json', { status: 200 }) });
+    const other = await sendTo({
+      answer: () => {
+        return ack({ batch: 9, base: 9 });
+      },
+    });
+    const junk = await sendTo({
+      answer: () => {
+        return new Response('not json', { status: 200 });
+      },
+    });
 
     expect(other.outcome.status).toBe(ShipStatuses.RETRY);
     expect(junk.outcome.status).toBe(ShipStatuses.RETRY);
@@ -164,11 +190,12 @@ describe('the http sender answers every status of the contract', () => {
     });
     const { outcome } = await sendTo({
       token: 'T0KEN',
-      answer: () =>
-        new Response('', {
+      answer: () => {
+        return new Response('', {
           status: 302,
           headers: { location: `http://127.0.0.1:${target.port}/` },
-        }),
+        });
+      },
     });
 
     await target.stop(true);
@@ -178,7 +205,7 @@ describe('the http sender answers every status of the contract', () => {
 
   test('batch numbers count up, an unreadable line is a dead letter without a request, and a failure never prints the token', async () => {
     const calls: number[] = [];
-    const sender = new HttpSender({
+    const sender = new HTTPSender({
       url: 'http://127.0.0.1:1/in',
       origin: 'abc',
       timeoutMs: 5000,
@@ -204,7 +231,9 @@ describe('the http sender answers every status of the contract', () => {
 });
 
 describe('how the server is trusted', () => {
-  const ok = (body: unknown) => ack({ batch: batchOf(body), base: 1 });
+  const ok = (body: unknown) => {
+    return ack({ batch: batchOf(body), base: 1 });
+  };
 
   test('a CA file trusts a self-signed server, no CA does not, and a pin has to match as well', async () => {
     const pair = await certificate();
@@ -219,8 +248,10 @@ describe('how the server is trusted', () => {
       },
     });
     const url = `https://localhost:${server.port}/in`;
-    const send = (tls: { ca?: string; pins?: string[] }) =>
-      new HttpSender({ url, origin: 'abc', timeoutMs: 5000, tls }).send({ rows: rowsOf(1) });
+
+    const send = (tls: { ca?: string; pins?: string[] }) => {
+      return new HTTPSender({ url, origin: 'abc', timeoutMs: 5000, tls }).send({ rows: rowsOf(1) });
+    };
 
     try {
       const untrusted = await send({});
@@ -260,10 +291,17 @@ describe('how the server is trusted', () => {
       },
     });
     const url = `https://localhost:${server.port}/in`;
-    const send = (tls: { cert?: string; key?: string }) =>
-      new HttpSender({ url, origin: 'abc', timeoutMs: 5000, tls: { ca: pair.cert, ...tls } }).send({
+
+    const send = (tls: { cert?: string; key?: string }) => {
+      return new HTTPSender({
+        url,
+        origin: 'abc',
+        timeoutMs: 5000,
+        tls: { ca: pair.cert, ...tls },
+      }).send({
         rows: rowsOf(1),
       });
+    };
 
     try {
       const without = await send({});
@@ -340,9 +378,9 @@ describe('a shipper that sends to an http entry of the config', () => {
 
     store.append({
       project: 'ACME',
-      events: Array.from({ length: 3 }, (_, index) =>
-        EventLog.build({ type: 'commit', actor: 'a', source: 'cli', summary: `e${index}` }),
-      ),
+      events: Array.from({ length: 3 }, (_, index) => {
+        return EventLog.build({ type: 'commit', actor: 'a', source: 'cli', summary: `e${index}` });
+      }),
       transports: ActiveTransports.read({ root }),
     });
 
@@ -394,7 +432,9 @@ describe('a shipper that sends to an http entry of the config', () => {
   test('sends with the token from the secret file, moves the cursor, and leaves when idle', async () => {
     const world = await setup({
       token: 'file-token\n',
-      answer: () => ack({ batch: 1, base: 1 }),
+      answer: () => {
+        return ack({ batch: 1, base: 1 });
+      },
     });
 
     try {
@@ -414,7 +454,12 @@ describe('a shipper that sends to an http entry of the config', () => {
   });
 
   test('a 401 halts with the fingerprint of the entry; a replaced secret changes it, another entry does not', async () => {
-    const world = await setup({ token: 'old', answer: () => new Response('', { status: 401 }) });
+    const world = await setup({
+      token: 'old',
+      answer: () => {
+        return new Response('', { status: 401 });
+      },
+    });
 
     try {
       const first = built({ root: world.root, resolved: world.resolved });
@@ -444,7 +489,9 @@ describe('a shipper that sends to an http entry of the config', () => {
     let status = 401;
     const world = await setup({
       token: 'old',
-      answer: () => (status === 401 ? new Response('', { status }) : ack({ batch: 2, base: 1 })),
+      answer: () => {
+        return status === 401 ? new Response('', { status }) : ack({ batch: 2, base: 1 });
+      },
     });
 
     const due = () => {
@@ -454,13 +501,14 @@ describe('a shipper that sends to an http entry of the config', () => {
       return ShipperSpawner.due({ root: world.root, db: store.database(), set, now: Date.now() });
     };
 
-    const run = () =>
-      Shipper.run({
+    const run = () => {
+      return Shipper.run({
         root: world.root,
         name: 'central',
         ...built({ root: world.root, resolved: world.resolved }),
         clock: clock(),
       });
+    };
 
     try {
       const halted = await run();
@@ -486,7 +534,12 @@ describe('a shipper that sends to an http entry of the config', () => {
   });
 
   test('a secret that cannot be read halts instead of sending without it', async () => {
-    const world = await setup({ token: 'x', answer: () => ack({ batch: 1, base: 1 }) });
+    const world = await setup({
+      token: 'x',
+      answer: () => {
+        return ack({ batch: 1, base: 1 });
+      },
+    });
 
     try {
       writeFileSync(join(world.root, '.agents/local/secrets/central.token'), '');
@@ -527,20 +580,31 @@ describe('what the environment and the server cannot talk the sender into', () =
       },
     );
 
-    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    await new Promise<void>((done) => {
+      return server.listen(0, '127.0.0.1', done);
+    });
 
     const address = server.address();
     const port = typeof address === 'object' && address !== null ? address.port : 0;
-    const send = (tls: { ca?: string; pins?: string[] }) =>
-      new HttpSender({
+
+    const send = (tls: { ca?: string; pins?: string[] }) => {
+      return new HTTPSender({
         url: `https://localhost:${port}/in`,
         origin: 'abc',
         timeoutMs: 5000,
         token: 'T0KEN',
         tls,
       }).send({ rows: rowsOf(1) });
+    };
 
-    return { pair, seen, send, close: () => server.close() };
+    return {
+      pair,
+      seen,
+      send,
+      close: () => {
+        return server.close();
+      },
+    };
   };
 
   test('NODE_TLS_REJECT_UNAUTHORIZED=0 turns off neither verification nor the pin', async () => {
@@ -598,13 +662,13 @@ describe('what the environment and the server cannot talk the sender into', () =
     'an answer longer than an ack is dropped, not held (%#)',
     async (headers) => {
       let pulled = 0;
-      const sender = new HttpSender({
+      const sender = new HTTPSender({
         url: 'https://localhost/in',
         origin: 'abc',
         timeoutMs: 5000,
         tls: {},
-        fetcher: async () =>
-          new Response(
+        fetcher: async () => {
+          return new Response(
             new ReadableStream({
               pull: (controller) => {
                 pulled += 1;
@@ -616,7 +680,8 @@ describe('what the environment and the server cannot talk the sender into', () =
               },
             }),
             { headers },
-          ),
+          );
+        },
       });
       const outcome = await sender.send({ rows: rowsOf(1) });
 
@@ -626,12 +691,14 @@ describe('what the environment and the server cannot talk the sender into', () =
   );
 
   test('a Retry-After under a second waits a second', async () => {
-    const sender = new HttpSender({
+    const sender = new HTTPSender({
       url: 'https://localhost/in',
       origin: 'abc',
       timeoutMs: 5000,
       tls: {},
-      fetcher: async () => new Response('', { status: 429, headers: { 'retry-after': '0.001' } }),
+      fetcher: async () => {
+        return new Response('', { status: 429, headers: { 'retry-after': '0.001' } });
+      },
     });
     const outcome = await sender.send({ rows: rowsOf(1) });
 
@@ -757,7 +824,7 @@ describe('an entry the shipper cannot use halts with one note', () => {
   test('the same config as the sync saw is built', async () => {
     const { built } = await build(setup());
 
-    expect(built.sender).toBeInstanceOf(HttpSender);
+    expect(built.sender).toBeInstanceOf(HTTPSender);
   });
 
   test('a config that cannot be loaded', async () => {
@@ -809,9 +876,9 @@ describe('halts and refusals in a running shipper', () => {
 
     store.append({
       project: 'ACME',
-      events: Array.from({ length: count }, (_, index) =>
-        EventLog.build({ type: 'commit', actor: 'a', source: 'cli', summary: `e${index}` }),
-      ),
+      events: Array.from({ length: count }, (_, index) => {
+        return EventLog.build({ type: 'commit', actor: 'a', source: 'cli', summary: `e${index}` });
+      }),
       transports: ActiveTransports.read({ root: made }),
     });
 
@@ -828,8 +895,9 @@ describe('halts and refusals in a running shipper', () => {
     }
   };
 
-  const notes = (made: string): number =>
-    count({ root: made, sql: "SELECT count(*) AS n FROM event WHERE type = 'needs-owner'" });
+  const notes = (made: string): number => {
+    return count({ root: made, sql: "SELECT count(*) AS n FROM event WHERE type = 'needs-owner'" });
+  };
 
   test('a config that cannot be loaded writes one note and halts; the next run writes none', async () => {
     const made = root(1);
@@ -869,9 +937,14 @@ describe('halts and refusals in a running shipper', () => {
 
     store.append({
       project: 'ACME',
-      events: Array.from({ length: total }, (_, index) =>
-        EventLog.build({ type: 'commit', actor: 'a', source: 'cli', summary: `more${index}` }),
-      ),
+      events: Array.from({ length: total }, (_, index) => {
+        return EventLog.build({
+          type: 'commit',
+          actor: 'a',
+          source: 'cli',
+          summary: `more${index}`,
+        });
+      }),
       transports: ActiveTransports.read({ root: made }),
     });
   };
@@ -882,10 +955,11 @@ describe('halts and refusals in a running shipper', () => {
       root: opts.root,
       name: 'central',
       sender: {
-        send: async ({ rows }) =>
-          opts.isTaken === true
+        send: async ({ rows }) => {
+          return opts.isTaken === true
             ? { status: ShipStatuses.SENT, ackedSeq: rows.at(-1)?.seq ?? 0, dead: [] }
-            : { status: ShipStatuses.SPLIT, error: 'HTTP 400', reason: 'bad_event' },
+            : { status: ShipStatuses.SPLIT, error: 'HTTP 400', reason: 'bad_event' };
+        },
       },
       clock: clock(),
     });
@@ -893,8 +967,9 @@ describe('halts and refusals in a running shipper', () => {
     return code;
   };
 
-  const dead = (made: string): number =>
-    count({ root: made, sql: 'SELECT count(*) AS n FROM ship_dead' });
+  const dead = (made: string): number => {
+    return count({ root: made, sql: 'SELECT count(*) AS n FROM ship_dead' });
+  };
 
   test('the refused events are counted across shipper runs, so each new shipper does not drain ten more', async () => {
     const made = root(6);
@@ -931,7 +1006,9 @@ describe('halts and refusals in a running shipper', () => {
       root: made,
       name: 'central',
       sender: {
-        send: async () => ({ status: ShipStatuses.SPLIT, error: 'HTTP 400', reason: 'bad_event' }),
+        send: async () => {
+          return { status: ShipStatuses.SPLIT, error: 'HTTP 400', reason: 'bad_event' };
+        },
       },
       clock: clock(),
     });
@@ -977,7 +1054,11 @@ describe('halts and refusals in a running shipper', () => {
           root: made,
           name: 'central',
           fingerprint,
-          sender: { send: async () => ({ status: ShipStatuses.HALT, error: 'refused' }) },
+          sender: {
+            send: async () => {
+              return { status: ShipStatuses.HALT, error: 'refused' };
+            },
+          },
           clock: clock(),
         });
 
@@ -1045,7 +1126,7 @@ describe('the digest of a real sync', () => {
       origin: 'o',
     });
 
-    expect(built.sender).toBeInstanceOf(HttpSender);
+    expect(built.sender).toBeInstanceOf(HTTPSender);
   });
 });
 
@@ -1060,7 +1141,9 @@ describe('local TLS files that cannot be used', () => {
 
     mkdirSync(secrets, { recursive: true });
 
-    for (const [name, text] of Object.entries(opts.files)) {
+    const fileEntries = Object.entries(opts.files);
+
+    for (const [name, text] of fileEntries) {
       writeFileSync(join(secrets, name), text, { mode: 0o600 });
     }
 
@@ -1108,10 +1191,12 @@ describe('local TLS files that cannot be used', () => {
     return sent;
   };
 
-  const halted = (said: string) => ({
-    status: ShipStatuses.HALT,
-    error: expect.stringContaining(said),
-  });
+  const halted = (said: string) => {
+    return {
+      status: ShipStatuses.HALT,
+      error: expect.stringContaining(said),
+    };
+  };
 
   test('a CA that is no certificate', async () => {
     const sent = await made({

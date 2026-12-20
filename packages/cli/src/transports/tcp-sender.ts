@@ -7,8 +7,8 @@ import { BatchAck } from './batch-ack.ts';
 import type { IShipBatch } from './batch-ack.ts';
 import { ShipDeadReasons, ShipStatuses, TransportLimits } from './constants.ts';
 import { FrameReader } from './frame-reader.ts';
-import { Frames } from './frames.ts';
 import type { TFrame } from './frame-reader.ts';
+import { Frames } from './frames.ts';
 import { ServerPins } from './server-pins.ts';
 import type { ITlsTrust } from './server-pins.ts';
 import type { IShipRow, IShipSender, TShipOutcome } from './types.ts';
@@ -77,10 +77,9 @@ export class TcpSender implements IShipSender {
 
       const answers = new FrameReader({ socket });
 
-      deadline = setTimeout(
-        () => answers.stop({ reason: 'no answer in time' }),
-        this.opts.timeoutMs,
-      );
+      deadline = setTimeout(() => {
+        return answers.stop({ reason: 'no answer in time' });
+      }, this.opts.timeoutMs);
 
       const outcome = await this.exchange({ socket, answers, greeting, frame, batch, sent });
 
@@ -106,7 +105,6 @@ export class TcpSender implements IShipSender {
       port,
       // An address is not a server name (RFC 6066); the certificate is still checked against it.
       ...(isIP(host) === 0 ? { servername: host } : {}),
-      minVersion: TransportLimits.TLS_FLOOR.NAME,
       ...ServerPins.options({ tls, onMismatch: opts.onMismatch }),
     });
   }
@@ -206,14 +204,12 @@ export class TcpSender implements IShipSender {
 
   private refused(opts: { status: number; body: Record<string, unknown> }): TShipOutcome {
     const { status } = opts;
-    const { retryMs } = opts.body;
+    const retry = status === 429 ? BatchAck.RETRY_SCHEMA.safeParse(opts.body.retry) : undefined;
 
     return BatchAck.refused({
       status,
       said: `status ${status}`,
-      ...(status === 429 && typeof retryMs === 'number' && retryMs > 0
-        ? { retryMs: BatchAck.clampWait({ ms: retryMs }) }
-        : {}),
+      ...(retry?.success === true ? BatchAck.waitOf({ retry: retry.data }) : {}),
     });
   }
 

@@ -7,6 +7,8 @@ import { BrowserSocket } from '../../local/index.ts';
  */
 export class SocketWarning {
   static without<T extends { message: string }>(opts: { warnings: T[] }): T[] {
-    return opts.warnings.filter((warning) => !warning.message.includes(BrowserSocket.ERROR));
+    return opts.warnings.filter((warning) => {
+      return !warning.message.includes(BrowserSocket.ERROR);
+    });
   }
 }

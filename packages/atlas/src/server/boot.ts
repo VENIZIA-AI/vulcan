@@ -1,16 +1,17 @@
+import { TextValue } from '#src/common/text';
+import type { TConstValue } from '#src/common/types';
+import type { IAtlasSource, IResolvedSource, IUnavailableSource } from '#src/sources/common/index';
+import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
 import { existsSync } from 'node:fs';
 import { availableParallelism, freemem } from 'node:os';
 import { join } from 'node:path';
-import { StderrLogger } from '@venizia/vulcan-okf';
-import { VulcanError } from '@venizia/vulcan-okf';
-import { TextValue } from '@/common/text';
-import type { IAtlasSource, IResolvedSource, IUnavailableSource } from '@/sources/common';
-import type { TConstValue } from '@/common/types';
-import type { ISourceMemory } from './status';
+import type { ISourceMemory } from './status.ts';
 
 /** What one index build holds at its peak (460 MB measured on the largest source of a real project, rounded up); the builds at once are capped by free memory over it. */
 const SIGNAL_EXIT_CODES = { SIGTERM: 143, SIGINT: 130, SIGHUP: 129 } as const;
+
 const children = new Set<{ kill: () => void }>();
+
 let exitHooked = false;
 
 /** One `exit` handler for every child ever started: a server that ends takes its children with it. */
@@ -28,8 +29,11 @@ const killChildrenOnExit = (): void => {
 };
 
 const BUILD_MEMORY_BYTES = 640 * 1024 ** 2;
+
 const DEFAULT_CALL_WAIT_MS = 20_000;
+
 const DEFAULT_BUILD_TIMEOUT_MS = 600_000;
+
 /** How long a child that has printed its source may go on filling the symbol cache. */
 const EXIT_GRACE_MS = 60_000;
 
@@ -93,11 +97,9 @@ export class SourceBoot {
   private readonly staleAt = new Map<string, string>();
   private readonly refreshErrors = new Map<string, string>();
   private readonly expected = new Map<string, number | undefined>();
-  private readonly done: Promise<void>;
-  private readonly settledBy = new Map<string, { promise: Promise<void>; finish: () => void }>();
-  private finish!: () => void;
-  private readonly freshDone: Promise<void>;
-  private finishFresh!: () => void;
+  private readonly done = Promise.withResolvers<void>();
+  private readonly settledBy = new Map<string, PromiseWithResolvers<void>>();
+  private readonly freshDone = Promise.withResolvers<void>();
   private freshRemaining: number;
   private handlers: {
     /** `isReplacement`: the source was already served from its last good index and this is the fresh one. */
@@ -115,24 +117,12 @@ export class SourceBoot {
     this.freshRemaining = opts.sources.length;
 
     for (const source of opts.sources) {
-      let finish!: () => void;
-      const promise = new Promise<void>((resolve) => {
-        finish = resolve;
-      });
-
-      this.settledBy.set(source.name, { promise, finish });
+      this.settledBy.set(source.name, Promise.withResolvers<void>());
     }
 
-    this.done = new Promise((resolve) => {
-      this.finish = resolve;
-    });
-    this.freshDone = new Promise((resolve) => {
-      this.finishFresh = resolve;
-    });
-
     if (this.remaining === 0) {
-      this.finish();
-      this.finishFresh();
+      this.done.resolve();
+      this.freshDone.resolve();
     }
   }
 
@@ -173,9 +163,9 @@ export class SourceBoot {
     const base = join(import.meta.dir, '..');
 
     return (
-      [join(base, 'cli', 'main.ts'), join(base, 'cli', 'main.js')].find((path) =>
-        existsSync(path),
-      ) ?? ''
+      [join(base, 'cli', 'main.ts'), join(base, 'cli', 'main.js')].find((path) => {
+        return existsSync(path);
+      }) ?? ''
     );
   }
 
@@ -212,7 +202,9 @@ export class SourceBoot {
     children.add(child);
     killChildrenOnExit();
     child.exited
-      .then(() => children.delete(child))
+      .then(() => {
+        return children.delete(child);
+      })
       .catch((error: unknown) => {
         StderrLogger.get('SourceBoot.indexInChild').error(
           'the child exit was not tracked | error: %s',
@@ -226,7 +218,11 @@ export class SourceBoot {
         const text = errors.decode(chunk, { stream: true });
 
         process.stderr.write(text);
-        tail.push(...text.split('\n').filter((line) => line.trim() !== ''));
+        tail.push(
+          ...text.split('\n').filter((line) => {
+            return line.trim() !== '';
+          }),
+        );
       }
     })();
     let line: string | undefined;
@@ -248,7 +244,9 @@ export class SourceBoot {
     if (line !== undefined) {
       // The child may still be filling its caches (npm symbols): it is not waited for, only kept from running on for ever.
       clearTimeout(timer);
-      setTimeout(() => child.kill(), EXIT_GRACE_MS).unref();
+      setTimeout(() => {
+        return child.kill();
+      }, EXIT_GRACE_MS).unref();
 
       const source: IResolvedSource | null = JSON.parse(line).source;
 
@@ -309,15 +307,23 @@ export class SourceBoot {
 
     this.started = true;
 
-    this.options.memory?.prune({ keep: this.options.sources.map((source) => source.name) });
+    this.options.memory?.prune({
+      keep: this.options.sources.map((source) => {
+        return source.name;
+      }),
+    });
 
     for (const source of this.options.sources) {
       this.expected.set(source.name, this.options.memory?.expectedMs({ source }));
     }
 
     // A server stopped by a signal takes its children with it: the 'exit' handlers kill them.
-    for (const [signal, code] of Object.entries(SIGNAL_EXIT_CODES)) {
-      process.once(signal, () => process.exit(code));
+    const signalExits = Object.entries(SIGNAL_EXIT_CODES);
+
+    for (const [signal, code] of signalExits) {
+      process.once(signal, () => {
+        return process.exit(code);
+      });
     }
 
     const workers = Math.min(
@@ -334,11 +340,12 @@ export class SourceBoot {
 
   /** The sources not served yet and not failed, in the order the config lists them. A source served from its last good index is not among them. */
   indexing(): IAtlasSource[] {
-    return this.options.sources.filter(
-      (source) =>
+    return this.options.sources.filter((source) => {
+      return (
         !this.stale.has(source.name) &&
-        (this.waiting.includes(source) || [...this.running.values()].includes(source)),
-    );
+        (this.waiting.includes(source) || [...this.running.values()].includes(source))
+      );
+    });
   }
 
   /** Where every declared source stands: waiting, building (since when, how long it usually takes) or ready. */
@@ -350,7 +357,9 @@ export class SourceBoot {
       const began = this.startedAt.get(source.name);
       const isBuilding = [...this.running.values()].includes(source);
       const expectedMs = this.expected.get(source.name);
-      const isFailed = this.failed.some((entry) => entry.source.name === source.name);
+      const isFailed = this.failed.some((entry) => {
+        return entry.source.name === source.name;
+      });
       const isReady = this.handedOver.has(source.name) && !isBuilding && !isFailed;
 
       return {
@@ -374,12 +383,12 @@ export class SourceBoot {
 
   /** Resolves when every source is ready or failed, a source served from an older index counting as ready. */
   get settled(): Promise<void> {
-    return this.done;
+    return this.done.promise;
   }
 
   /** Resolves when every source's own build has finished, fresh or failed: what `migrate` and `tools` wait for, never an older index. */
   get fresh(): Promise<void> {
-    return this.freshDone;
+    return this.freshDone.promise;
   }
 
   /**
@@ -389,8 +398,8 @@ export class SourceBoot {
   async waitFor(opts: { ms: number; source?: string }): Promise<void> {
     const target =
       opts.source === undefined
-        ? this.done
-        : (this.settledBy.get(opts.source)?.promise ?? this.done);
+        ? this.done.promise
+        : (this.settledBy.get(opts.source)?.promise ?? this.done.promise);
 
     if (opts.source === undefined ? this.remaining === 0 : !this.settledBy.has(opts.source)) {
       return;
@@ -414,11 +423,11 @@ export class SourceBoot {
     }
 
     this.handedOver.add(opts.name);
-    this.settledBy.get(opts.name)?.finish();
+    this.settledBy.get(opts.name)?.resolve();
     this.remaining -= 1;
 
     if (this.remaining === 0) {
-      this.finish();
+      this.done.resolve();
     }
   }
 
@@ -502,7 +511,7 @@ export class SourceBoot {
       this.freshRemaining -= 1;
 
       if (this.freshRemaining === 0) {
-        this.finishFresh();
+        this.freshDone.resolve();
       }
     }
   }

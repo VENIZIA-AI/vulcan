@@ -1,9 +1,9 @@
+import { PublicSurface, SurfaceCommand, SurfaceVerdicts } from '#src/surface/index';
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PublicSurface, SurfaceCommand, SurfaceVerdicts } from '@/surface';
-import { clearAtlasProject, useAtlasProject } from '../helpers/project.helper';
+import { clearAtlasProject, useAtlasProject } from '../helpers/project.helper.ts';
 
 const tmpDirs: string[] = [];
 
@@ -92,7 +92,9 @@ describe('the package list', () => {
   afterEach(clearAtlasProject);
 
   test('no manifest, render stops with what to do', () => {
-    expect(() => PublicSurface.render({ repoRoot: makeRepoRoot() })).toThrow(
+    expect(() => {
+      return PublicSurface.render({ repoRoot: makeRepoRoot() });
+    }).toThrow(
       'atlas: no project manifest (.agents/atlas.manifest.json) - run `vulcan project sync`',
     );
   });
@@ -143,9 +145,9 @@ describe('the package list', () => {
       manifest: { packages: [{ dir: 'ui-kit', name: '@test/ui-kit', aliases: [], retired: true }] },
     });
 
-    expect(() => PublicSurface.render({})).toThrow(
-      'atlas: add packages to .configs/vulcan.config.*',
-    );
+    expect(() => {
+      return PublicSurface.render({});
+    }).toThrow('atlas: add packages to .configs/vulcan.config.*');
   });
 });
 

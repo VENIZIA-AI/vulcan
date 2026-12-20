@@ -1,5 +1,5 @@
-import type { IChunk } from '@/corpus';
-import type { TCorpus } from '@/common';
+import type { TCorpus } from '#src/common/index';
+import type { IChunk } from '#src/corpus/index';
 
 /** One search result: a chunk ranked by `bm25()`, with a query-context snippet from its body. */
 export interface IHit {

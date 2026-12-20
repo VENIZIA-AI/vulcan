@@ -1,8 +1,10 @@
-import { createHash } from 'node:crypto';
 import { describe, expect, test } from 'bun:test';
+import { createHash } from 'node:crypto';
 import { CodexHooks, GuardHook } from '../../agents/index.ts';
 
-const sha = (text: string): string => createHash('sha256').update(text).digest('hex');
+const sha = (text: string): string => {
+  return createHash('sha256').update(text).digest('hex');
+};
 
 interface ICodexFile {
   hooks: { PreToolUse: { hooks: { command: string }[] }[] };

@@ -1,6 +1,6 @@
+import type { IEvent, TEventStatus, TEventType } from '../../events/common/index.ts';
 import { EventLog } from '../../events/log.ts';
 import { EventStore } from '../../events/store.ts';
-import type { IEvent, TEventType, TEventStatus } from '../../events/common/index.ts';
 
 /**
  * Commits events to the vulz.db of a project under the key ACME. It does not go through the manifest's project key: a
@@ -12,8 +12,9 @@ export const writeEvents = (opts: { root: string; events: IEvent[] }): void => {
   store.append({ project: 'ACME', events: opts.events });
 };
 
-export const writeEvent = (opts: { root: string; event: IEvent }): void =>
-  writeEvents({ root: opts.root, events: [opts.event] });
+export const writeEvent = (opts: { root: string; event: IEvent }): void => {
+  return writeEvents({ root: opts.root, events: [opts.event] });
+};
 
 export const T0 = Date.parse('2026-11-03T08:00:00Z');
 
@@ -33,8 +34,8 @@ export const line = (opts: {
   order?: number | null;
   notification?: string;
   source?: string;
-}): IEvent =>
-  EventLog.build({
+}): IEvent => {
+  return EventLog.build({
     type: opts.kind,
     summary: opts.summary,
     actor: opts.actor,
@@ -49,6 +50,7 @@ export const line = (opts: {
     ...(opts.notification === undefined ? {} : { notification: opts.notification }),
     now: (opts.base ?? T0) + opts.minute * 60_000,
   });
+};
 
 const SAMPLE: Parameters<typeof line>[0][] = [
   { minute: 0, kind: 'session-start', actor: 'pnt-vulcan-1', summary: 'startup claude-sonnet-5-5' },
@@ -173,5 +175,8 @@ const SAMPLE: Parameters<typeof line>[0][] = [
 ];
 
 /** The day the board shows, as a list of realistic lines of five flows and four agents. */
-export const sampleLines = (opts: { base?: number } = {}): IEvent[] =>
-  SAMPLE.map((entry) => line({ ...entry, base: opts.base }));
+export const sampleLines = (opts: { base?: number } = {}): IEvent[] => {
+  return SAMPLE.map((entry) => {
+    return line({ ...entry, base: opts.base });
+  });
+};

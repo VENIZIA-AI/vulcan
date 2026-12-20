@@ -1,13 +1,14 @@
-import { RpcError } from '@/protocol/common';
-import { buildRepositoryServer } from '../helpers/server.helper';
+import { RpcError } from '#src/protocol/common/index';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, spyOn, test } from 'bun:test';
+import { buildRepositoryServer } from '../helpers/server.helper.ts';
 
 // A project read from its own committed
 // manifest; changes and symbol over a project are server/repo-releases and server/repo-symbols.
 const REPOSITORY_ROOT = join(__dirname, '..', 'fixtures', 'acme');
+
 const TEST_VERSION = '0.0.0-test';
 
 const tempDirectories: string[] = [];
@@ -37,7 +38,9 @@ const parseReply = (
     serverInfo?: { version?: string };
   };
   error?: { message: string };
-} => JSON.parse(line ?? 'null');
+} => {
+  return JSON.parse(line ?? 'null');
+};
 
 const listToolNames = async (opts: {
   transport: ReturnType<typeof buildRepositoryServer>;
@@ -47,7 +50,9 @@ const listToolNames = async (opts: {
   });
   const reply = parseReply(result2);
 
-  return (reply.result?.tools ?? []).map((tool) => tool.name);
+  return (reply.result?.tools ?? []).map((tool) => {
+    return tool.name;
+  });
 };
 
 describe('SourcesServer.build for one repository source', () => {
@@ -76,7 +81,9 @@ describe('SourcesServer.build for one repository source', () => {
 
   test('a root with no manifest throws a plain, RpcError-free error before any stdout write', () => {
     const root = makeTempDirectory();
-    const writeSpy = spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const writeSpy = spyOn(process.stdout, 'write').mockImplementation(() => {
+      return true;
+    });
 
     try {
       let caught: unknown;

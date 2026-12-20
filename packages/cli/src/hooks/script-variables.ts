@@ -74,7 +74,9 @@ interface IScriptCall {
 export class ScriptVariables {
   /** The commands the line runs, with each value a loop or a plain assignment gives put in. */
   static expand(opts: { commands: ISimpleCommand[]; text: string }): ISimpleCommand[] {
-    return ScriptVariables.callsOf(opts).flatMap((call) => ScriptVariables.copiesOf({ call }));
+    return ScriptVariables.callsOf(opts).flatMap((call) => {
+      return ScriptVariables.copiesOf({ call });
+    });
   }
 
   /**
@@ -98,7 +100,9 @@ export class ScriptVariables {
       const slots = command.words.flatMap((word, position) => {
         const match = WHOLE_VARIABLE.exec(word);
         const variable = match?.[1] ?? match?.[2];
-        const loop = open.findLast((entry) => entry.name === variable);
+        const loop = open.findLast((entry) => {
+          return entry.name === variable;
+        });
 
         return variable !== undefined &&
           loop !== undefined &&
@@ -107,7 +111,9 @@ export class ScriptVariables {
           ? [{ position, values: loop.values }]
           : [];
       });
-      const combinations = slots.reduce((count, slot) => count * slot.values.length, 1);
+      const combinations = slots.reduce((count, slot) => {
+        return count * slot.values.length;
+      }, 1);
 
       if (slots.length > 0 && combinations <= MAX_LOOP_CALLS) {
         copies.set(
@@ -122,7 +128,9 @@ export class ScriptVariables {
 
   /** One hit when `bun` or `node` get a word the line does not show, or none. */
   static hitsOf(opts: { commands: ISimpleCommand[]; text: string }): IWriteHit[] {
-    const word = ScriptVariables.callsOf(opts).find((call) => call.unknown !== undefined)?.unknown;
+    const word = ScriptVariables.callsOf(opts).find((call) => {
+      return call.unknown !== undefined;
+    })?.unknown;
 
     if (word === undefined) {
       return [];
@@ -130,7 +138,7 @@ export class ScriptVariables {
 
     return [
       {
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message: `bun or node get \`${word}\` outside quotes where the script stands: the shell may make a script and its arguments of it that the line does not show. Write the words out, or put the expansion in double quotes`,
       },
     ];
@@ -171,7 +179,9 @@ export class ScriptVariables {
 
         const match = WHOLE_VARIABLE.exec(word);
         const variable = match?.[1] ?? match?.[2];
-        const loop = open.findLast((entry) => entry.name === variable);
+        const loop = open.findLast((entry) => {
+          return entry.name === variable;
+        });
 
         if (
           variable !== undefined &&
@@ -207,7 +217,9 @@ export class ScriptVariables {
         isBeforeScript &&= isOnlyExpansions || isOption || isOptionValue;
       }
 
-      const combinations = call.slots.reduce((count, slot) => count * slot.values.length, 1);
+      const combinations = call.slots.reduce((count, slot) => {
+        return count * slot.values.length;
+      }, 1);
 
       if (combinations > MAX_COMBINATIONS) {
         call.unknown ??= command.words[call.slots[0]?.position ?? 0];
@@ -245,13 +257,19 @@ export class ScriptVariables {
 
     const values = [...text.matchAll(ASSIGNED), ...text.matchAll(LOOP_LIST)];
 
-    if (values.some(([, value = '']) => ScriptVariables.showsBlank({ value }))) {
+    if (
+      values.some(([, value = '']) => {
+        return ScriptVariables.showsBlank({ value });
+      })
+    ) {
       return true;
     }
 
-    return [...word.matchAll(/\$\{?[=~^]?([A-Za-z_]\w*)/g)].some(([, name = '']) =>
-      new RegExp(`\\$\\{${name}:?=|\\b(?:declare|typeset)\\b[^;\\n]*\\b${name}\\b`).test(text),
-    );
+    return [...word.matchAll(/\$\{?[=~^]?([A-Za-z_]\w*)/g)].some(([, name = '']) => {
+      return new RegExp(`\\$\\{${name}:?=|\\b(?:declare|typeset)\\b[^;\\n]*\\b${name}\\b`).test(
+        text,
+      );
+    });
   }
 
   /**
@@ -267,7 +285,9 @@ export class ScriptVariables {
 
       return (
         RUNS_ITS_INPUT.has(ShellPrograms.basenameOf({ word: name })) &&
-        args.some((word) => !word.startsWith('-'))
+        args.some((word) => {
+          return !word.startsWith('-');
+        })
       );
     });
 
@@ -281,7 +301,9 @@ export class ScriptVariables {
       }
 
       if (['bun', 'node'].includes(program)) {
-        const at = args.findIndex((word) => INLINE_OPTIONS.has(word));
+        const at = args.findIndex((word) => {
+          return INLINE_OPTIONS.has(word);
+        });
 
         if (at !== -1) {
           spans.push(`'${args[at + 1] ?? ''}'`);
@@ -332,7 +354,9 @@ export class ScriptVariables {
 
     return (
       /\$\(|`|\\\s/.test(opts.value) ||
-      parts.some((part) => /\s/.test(part) || (part.startsWith('$') && part.includes('\\')))
+      parts.some((part) => {
+        return /\s/.test(part) || (part.startsWith('$') && part.includes('\\'));
+      })
     );
   }
 
@@ -342,7 +366,9 @@ export class ScriptVariables {
     open: { name: string; values: string[] }[];
   }): void {
     const { command, open } = opts;
-    const at = command.words.findIndex((word) => !BEFORE_LOOP.has(word));
+    const at = command.words.findIndex((word) => {
+      return !BEFORE_LOOP.has(word);
+    });
     const [first = '', name = '', word = '', ...list] = command.words.slice(Math.max(at, 0));
 
     if (first === 'done') {
@@ -354,7 +380,11 @@ export class ScriptVariables {
     }
 
     const isLiteral =
-      first === 'for' && word === 'in' && list.every((item) => !OwnerWords.isMade({ word: item }));
+      first === 'for' &&
+      word === 'in' &&
+      list.every((item) => {
+        return !OwnerWords.isMade({ word: item });
+      });
 
     open.push({
       name: first === 'for' ? name : '',
@@ -381,7 +411,9 @@ export class ScriptVariables {
 
       return (
         SETS_ANYTHING.has(program) ||
-        [...command.assignments, ...command.words].some((word) => setting.test(word)) ||
+        [...command.assignments, ...command.words].some((word) => {
+          return setting.test(word);
+        }) ||
         (!isHeader && command.words.includes(opts.name))
       );
     });
@@ -399,10 +431,14 @@ export class ScriptVariables {
   }): string | undefined {
     const { commands, name, use, text } = opts;
     const prefix = `${name}=`;
-    const [definition, ...others] = commands.filter(
-      (command) =>
-        command.words.length === 0 && command.assignments.some((word) => word.startsWith(prefix)),
-    );
+    const [definition, ...others] = commands.filter((command) => {
+      return (
+        command.words.length === 0 &&
+        command.assignments.some((word) => {
+          return word.startsWith(prefix);
+        })
+      );
+    });
 
     if (
       definition === undefined ||
@@ -410,12 +446,11 @@ export class ScriptVariables {
       definition.assignments.length !== 1 ||
       definition.scope !== use.scope ||
       // The header of a `for` or `select` loop sets its variable too.
-      commands.some((command) =>
-        command.words.some(
-          (word, position) =>
-            (word === 'for' || word === 'select') && command.words[position + 1] === name,
-        ),
-      ) ||
+      commands.some((command) => {
+        return command.words.some((word, position) => {
+          return (word === 'for' || word === 'select') && command.words[position + 1] === name;
+        });
+      }) ||
       commands.indexOf(definition) > commands.indexOf(use) ||
       ScriptVariables.isSetElsewhere({ commands, name, except: definition })
     ) {
@@ -448,12 +483,20 @@ export class ScriptVariables {
     let combinations: string[][] = [command.words];
 
     // From the last slot, so that a value of several words does not move the positions still to fill.
-    for (const slot of slots.toReversed()) {
-      combinations = combinations.flatMap((words) =>
-        slot.values.map((value) =>
-          words.toSpliced(slot.position, 1, ...value.split(/\s+/).filter((part) => part !== '')),
-        ),
-      );
+    const reversedSlots = slots.toReversed();
+
+    for (const slot of reversedSlots) {
+      combinations = combinations.flatMap((words) => {
+        return slot.values.map((value) => {
+          return words.toSpliced(
+            slot.position,
+            1,
+            ...value.split(/\s+/).filter((part) => {
+              return part !== '';
+            }),
+          );
+        });
+      });
     }
 
     return combinations.map((words) => {

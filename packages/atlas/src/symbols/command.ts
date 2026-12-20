@@ -1,4 +1,4 @@
-import { AtlasSymbols } from './generator';
+import { AtlasSymbols } from './generator.ts';
 
 /** `vulcan atlas symbols`: prints the symbol records, a debug view. */
 export class SymbolsCommand {

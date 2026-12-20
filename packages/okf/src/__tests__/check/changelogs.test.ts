@@ -32,7 +32,9 @@ const project = (opts: {
   roots.push(root);
   mkdirSync(join(root, 'changes'));
 
-  for (const [file, text] of Object.entries(opts.entries)) {
+  const entryFiles = Object.entries(opts.entries);
+
+  for (const [file, text] of entryFiles) {
     mkdirSync(dirname(join(root, 'changes', file)), { recursive: true });
     writeFileSync(join(root, 'changes', file), text);
   }
@@ -61,8 +63,9 @@ const project = (opts: {
   });
 };
 
-const entry = (opts: { frontmatter: string }): string =>
-  `---\ntitle: A change\n${opts.frontmatter}\n---\n\nThe change.\n`;
+const entry = (opts: { frontmatter: string }): string => {
+  return `---\ntitle: A change\n${opts.frontmatter}\n---\n\nThe change.\n`;
+};
 
 test('every dated entry declaring known npm names, retired ones included, passes', () => {
   project({

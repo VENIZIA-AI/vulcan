@@ -3,6 +3,7 @@ import { DiffEditKinds } from './common/index.ts';
 
 /** The size past which a line diff is not made: the table it needs grows with the product of the two lengths. */
 const MAX_TABLE_CELLS = 4_000_000;
+
 const DEFAULT_CONTEXT_LINES = 3;
 
 export interface ILineDiff {
@@ -72,7 +73,9 @@ const editsOf = (opts: { current: string[]; preset: string[] }): IEdit[] => {
 /** Unified-diff hunks of an edit script, `context` lines of the unchanged text around every change. */
 const hunksOf = (opts: { edits: IEdit[]; context: number }): string[] => {
   const { edits, context } = opts;
-  const changed = edits.flatMap((edit, index) => (edit.kind === DiffEditKinds.KEEP ? [] : [index]));
+  const changed = edits.flatMap((edit, index) => {
+    return edit.kind === DiffEditKinds.KEEP ? [] : [index];
+  });
   const hunks: string[] = [];
   let start = 0;
 
@@ -91,10 +94,18 @@ const hunksOf = (opts: { edits: IEdit[]; context: number }): string[] => {
     const body = edits.slice(first, last + 1);
     // Lines before the hunk in each file: the kept and the removed for the current one, the kept and the added for the preset.
     const before = edits.slice(0, first);
-    const currentBefore = before.filter((edit) => edit.kind !== DiffEditKinds.ADD).length;
-    const presetBefore = before.filter((edit) => edit.kind !== DiffEditKinds.REMOVE).length;
-    const currentCount = body.filter((edit) => edit.kind !== DiffEditKinds.ADD).length;
-    const presetCount = body.filter((edit) => edit.kind !== DiffEditKinds.REMOVE).length;
+    const currentBefore = before.filter((edit) => {
+      return edit.kind !== DiffEditKinds.ADD;
+    }).length;
+    const presetBefore = before.filter((edit) => {
+      return edit.kind !== DiffEditKinds.REMOVE;
+    }).length;
+    const currentCount = body.filter((edit) => {
+      return edit.kind !== DiffEditKinds.ADD;
+    }).length;
+    const presetCount = body.filter((edit) => {
+      return edit.kind !== DiffEditKinds.REMOVE;
+    }).length;
     // An empty side starts at the line before it, as GNU diff writes it (`-0,0`).
     const currentStart = currentCount === 0 ? currentBefore : currentBefore + 1;
     const presetStart = presetCount === 0 ? presetBefore : presetBefore + 1;
@@ -102,10 +113,9 @@ const hunksOf = (opts: { edits: IEdit[]; context: number }): string[] => {
     hunks.push(
       [
         `@@ -${currentStart},${currentCount} +${presetStart},${presetCount} @@`,
-        ...body.map(
-          (edit) =>
-            `${edit.kind === DiffEditKinds.KEEP ? ' ' : edit.kind === DiffEditKinds.ADD ? '+' : '-'}${edit.line}`,
-        ),
+        ...body.map((edit) => {
+          return `${edit.kind === DiffEditKinds.KEEP ? ' ' : edit.kind === DiffEditKinds.ADD ? '+' : '-'}${edit.line}`;
+        }),
       ].join('\n'),
     );
     start = end + 1;
@@ -131,8 +141,12 @@ export class LineDiff {
     const edits = editsOf({ current, preset });
 
     return {
-      added: edits.filter((edit) => edit.kind === DiffEditKinds.ADD).length,
-      removed: edits.filter((edit) => edit.kind === DiffEditKinds.REMOVE).length,
+      added: edits.filter((edit) => {
+        return edit.kind === DiffEditKinds.ADD;
+      }).length,
+      removed: edits.filter((edit) => {
+        return edit.kind === DiffEditKinds.REMOVE;
+      }).length,
       hunks: hunksOf({ edits, context: opts.context ?? DEFAULT_CONTEXT_LINES }),
     };
   }

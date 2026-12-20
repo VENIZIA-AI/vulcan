@@ -6,6 +6,7 @@ import { OwnerProfile } from '../owner/profile.ts';
 import { ProjectTheme, SpecPage } from '../visualize/index.ts';
 
 const SCHEMA_FLAG = '--schema';
+
 const OUT_FLAG = '--out';
 
 /**
@@ -33,9 +34,9 @@ export const runVisualizeCommand = async (opts: ICommandContext): Promise<number
     return ExitCodes.OK;
   }
 
-  const specArgument = opts.args.find(
-    (arg, index) => !arg.startsWith('-') && (outAt === -1 || index !== outAt + 1),
-  );
+  const specArgument = opts.args.find((arg, index) => {
+    return !arg.startsWith('-') && (outAt === -1 || index !== outAt + 1);
+  });
 
   if (specArgument === undefined) {
     process.stderr.write(
@@ -90,7 +91,11 @@ export const runVisualizeCommand = async (opts: ICommandContext): Promise<number
 
   if (!rendered.ok) {
     process.stderr.write(
-      `vulcan page new: the spec is not renderable, nothing was written:\n${rendered.problems.map((problem) => `  ${problem}`).join('\n')}\n`,
+      `vulcan page new: the spec is not renderable, nothing was written:\n${rendered.problems
+        .map((problem) => {
+          return `  ${problem}`;
+        })
+        .join('\n')}\n`,
     );
 
     return ExitCodes.FAILURE;

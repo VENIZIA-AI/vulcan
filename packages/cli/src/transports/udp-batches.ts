@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { z } from 'zod';
+import { BatchAck } from './batch-ack.ts';
 import { ShipRejectReasons, TransportLimits, UdpConstants } from './constants.ts';
 import type { IUdpPart, TShipRejectReason, TUdpUnit } from './types.ts';
 
@@ -17,9 +18,11 @@ export const UdpAckSchema = z
     got: z.array(CountSchema).default([]),
     flagged: z.array(CountSchema).default([]),
     rejected: z.array(z.object({ seq: CountSchema, reason: z.string() })).default([]),
-    retryMs: CountSchema.default(0),
+    retry: BatchAck.RETRY_SCHEMA.optional(),
   })
-  .refine((ack) => ack.v === UdpConstants.VERSION || ack.status === 426);
+  .refine((ack) => {
+    return ack.v === UdpConstants.VERSION || ack.status === 426;
+  });
 
 /** An ACK payload as `UdpAckSchema` reads it. */
 export type TUdpAck = z.output<typeof UdpAckSchema>;
@@ -62,19 +65,26 @@ export class UdpBatches {
    */
   get ackedSeq(): number {
     const open = new Set(
-      this.units.flatMap((unit, index) =>
-        'part' in unit && !this.counted.has(index) ? [unit.part.seq] : [],
-      ),
+      this.units.flatMap((unit, index) => {
+        return 'part' in unit && !this.counted.has(index) ? [unit.part.seq] : [];
+      }),
     );
     let acked = 0;
 
-    for (const [index, unit] of this.units.entries()) {
+    const indexedUnits = this.units.entries();
+
+    for (const [index, unit] of indexedUnits) {
       if (!this.counted.has(index)) {
         break;
       }
 
       if (!('part' in unit)) {
-        acked = Math.max(acked, ...unit.events.map((one) => one.seq));
+        acked = Math.max(
+          acked,
+          ...unit.events.map((one) => {
+            return one.seq;
+          }),
+        );
         continue;
       }
 
@@ -100,9 +110,9 @@ export class UdpBatches {
 
   /** Gives a long event up: no part of it goes out for the first time again. */
   abandon(opts: { seq: number }): void {
-    const later = this.units
-      .slice(this.issued)
-      .filter((unit) => !('part' in unit && unit.part.seq === opts.seq));
+    const later = this.units.slice(this.issued).filter((unit) => {
+      return !('part' in unit && unit.part.seq === opts.seq);
+    });
 
     this.refused.set(opts.seq, ShipRejectReasons.FRAGMENT_LOST);
     this.units.splice(this.issued, this.units.length - this.issued, ...later);
@@ -124,9 +134,15 @@ export class UdpBatches {
 
   /** The numbers handed out and not yet counted: what a timer sends again. */
   pending(): number[] {
-    return Array.from({ length: this.issued }, (_, index) => index)
-      .filter((index) => !this.counted.has(index))
-      .map((index) => this.first + index);
+    return Array.from({ length: this.issued }, (_, index) => {
+      return index;
+    })
+      .filter((index) => {
+        return !this.counted.has(index);
+      })
+      .map((index) => {
+        return this.first + index;
+      });
   }
 
   /**
@@ -185,7 +201,9 @@ export class UdpBatches {
         continue;
       }
 
-      const said = ack.rejected.filter((one) => this.carries({ index, seq: one.seq }));
+      const said = ack.rejected.filter((one) => {
+        return this.carries({ index, seq: one.seq });
+      });
       let isLost = false;
 
       // Counted only with the list: without it the refusal would be lost.
@@ -198,14 +216,18 @@ export class UdpBatches {
         const isFragment = one.reason === ShipRejectReasons.FRAGMENT_LOST;
         const unit = this.units[index];
 
-        if (isFragment && unit !== undefined && 'part' in unit) {
-          isLost = true;
+        const isPart = isFragment && unit !== undefined && 'part' in unit;
 
-          // Not news from an earlier round, nor once the event is whole.
-          if (this.isCurrent({ index }) && !this.whole.has(one.seq)) {
-            lost.add(one.seq);
-          }
-        } else {
+        if (isPart) {
+          isLost = true;
+        }
+
+        // Not news from an earlier round, nor once the event is whole.
+        if (isPart && this.isCurrent({ index }) && !this.whole.has(one.seq)) {
+          lost.add(one.seq);
+        }
+
+        if (!isPart) {
           // A whole event cannot be dropped in pieces, so that reason there is one this client does not know.
           this.refused.set(
             one.seq,
@@ -245,12 +267,16 @@ export class UdpBatches {
     }
 
     const fresh = [...parts.values()]
-      .toSorted((a, b) => a.index - b.index)
-      .map((part) => ({ part }));
+      .toSorted((a, b) => {
+        return a.index - b.index;
+      })
+      .map((part) => {
+        return { part };
+      });
     // Parts of the old round that never had a number are dropped.
-    const later = this.units
-      .slice(this.issued)
-      .filter((unit) => !('part' in unit && unit.part.seq === opts.seq));
+    const later = this.units.slice(this.issued).filter((unit) => {
+      return !('part' in unit && unit.part.seq === opts.seq);
+    });
 
     this.rounds.set(opts.seq, round);
     this.units.splice(this.issued, this.units.length - this.issued, ...fresh, ...later);
@@ -293,11 +319,9 @@ export class UdpBatches {
   }
 
   private isAnotherEventOpen(opts: { seq: number }): boolean {
-    return this.units
-      .slice(0, this.issued)
-      .some(
-        (unit, index) => 'part' in unit && unit.part.seq !== opts.seq && !this.counted.has(index),
-      );
+    return this.units.slice(0, this.issued).some((unit, index) => {
+      return 'part' in unit && unit.part.seq !== opts.seq && !this.counted.has(index);
+    });
   }
 
   private carries(opts: { index: number; seq: number }): boolean {
@@ -309,6 +333,8 @@ export class UdpBatches {
 
     return 'part' in unit
       ? unit.part.seq === opts.seq
-      : unit.events.some((one) => one.seq === opts.seq);
+      : unit.events.some((one) => {
+          return one.seq === opts.seq;
+        });
   }
 }

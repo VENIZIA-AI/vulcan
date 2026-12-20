@@ -20,5 +20,6 @@ export const copyWithFields = (opts: {
 };
 
 /** The same, for `urls`. */
-export const copyWithUrls = (opts: { fixture: string; urls: string[] }): string =>
-  copyWithFields({ fixture: opts.fixture, fields: { urls: opts.urls } });
+export const copyWithUrls = (opts: { fixture: string; urls: string[] }): string => {
+  return copyWithFields({ fixture: opts.fixture, fields: { urls: opts.urls } });
+};

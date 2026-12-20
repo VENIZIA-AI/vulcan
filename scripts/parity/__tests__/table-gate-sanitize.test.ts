@@ -141,8 +141,8 @@ describe('ParitySanitizer', () => {
   });
 
   test('a text with nothing to take out is returned as it is', () => {
-    expect(ParitySanitizer.clean({ text: 'rule V-W-06: force-pushing to main', ...opts })).toBe(
-      'rule V-W-06: force-pushing to main',
+    expect(ParitySanitizer.clean({ text: 'rule V-W00-001: force-pushing to main', ...opts })).toBe(
+      'rule V-W00-001: force-pushing to main',
     );
   });
 });

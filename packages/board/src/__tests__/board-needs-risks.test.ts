@@ -5,19 +5,27 @@ import { realDayData } from './real-day.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
 
-afterAll(() => BrowserPage.close());
+afterAll(() => {
+  return BrowserPage.close();
+});
 
 const HOUR = 60 * 60_000;
 
 /** The busy day with a red pull request, a flow its rules blocked and a flow quiet for five hours. */
 const riskyData = () => {
   const data = realDayData();
-  const flows = data.flows.filter((flow) => flow.id !== 'Unsorted');
-  const withPr = flows.find((flow) => flow.id === 'VULZ-ACME-8');
-  const pr = withPr?.events.find((event) => event.ref?.pr);
-  const [blocked, stale] = flows.filter(
-    (flow) => flow.id !== withPr?.id && flow.state === 'doing' && flow.events.length > 0,
-  );
+  const flows = data.flows.filter((flow) => {
+    return flow.id !== 'Unsorted';
+  });
+  const withPr = flows.find((flow) => {
+    return flow.id === 'VULZ-ACME-8';
+  });
+  const pr = withPr?.events.find((event) => {
+    return event.ref?.pr;
+  });
+  const [blocked, stale] = flows.filter((flow) => {
+    return flow.id !== withPr?.id && flow.state === 'doing' && flow.events.length > 0;
+  });
 
   if (withPr === undefined || pr === undefined || blocked === undefined || stale === undefined) {
     throw new Error('the real day lost a flow this test needs');
@@ -55,10 +63,12 @@ const riskyData = () => {
           return {
             ...flow,
             steps: [{ text: 'finish the last step', done: false }],
-            events: flow.events.map((event) => ({
-              ...event,
-              ts: new Date(Date.parse(event.ts) - 5 * HOUR).toISOString(),
-            })),
+            events: flow.events.map((event) => {
+              return {
+                ...event,
+                ts: new Date(Date.parse(event.ts) - 5 * HOUR).toISOString(),
+              };
+            }),
           };
         }
 
@@ -97,7 +107,12 @@ describe.skipIf(!hasBrowser)('what needs the owner, risks included, in a real br
       title: string;
       errors: string[];
     } = JSON.parse(raw);
-    const row = (flow: string) => result.rows.find((one) => one.flow === flow);
+
+    const row = (flow: string) => {
+      return result.rows.find((one) => {
+        return one.flow === flow;
+      });
+    };
 
     expect(result.errors).toEqual([]);
 
@@ -111,7 +126,9 @@ describe.skipIf(!hasBrowser)('what needs the owner, risks included, in a real br
       expect(row(flow)?.buttons).toBe(0);
     }
 
-    const asks = result.rows.filter((one) => one.cls.includes('ask'));
+    const asks = result.rows.filter((one) => {
+      return one.cls.includes('ask');
+    });
 
     expect(asks.length).toBeGreaterThan(0);
 

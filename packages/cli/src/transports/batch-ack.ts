@@ -1,5 +1,8 @@
+import { DurationMultipliers, DurationUnits } from '@venizia/vulcan-okf';
+import type { IDuration } from '@venizia/vulcan-okf';
 import { RecordValue } from '../common/record.ts';
-import { ShipDeadReasons, ShipStatuses, ShipperConstants, TransportLimits } from './constants.ts';
+import { QuantitySchemas } from '../config/common/schema.ts';
+import { ShipDeadReasons, ShipperConstants, ShipStatuses, TransportLimits } from './constants.ts';
 import type { IShipDead, IShipRow, TShipDeadReason, TShipOutcome } from './types.ts';
 
 /** The rows of one batch as they go on the wire, with those that cannot go. */
@@ -12,6 +15,12 @@ export interface IShipBatch {
 
 /** What the http and the tcp sender share: the events of a batch, and what a status and an ack of the contract mean. */
 export class BatchAck {
+  /** The `retry` a server answers a refusal with: a duration of zero or more. */
+  static readonly RETRY_SCHEMA = QuantitySchemas.duration({
+    min: { value: 0, unit: DurationUnits.MILLISECOND },
+    example: "{ value: 30, unit: 'second' }",
+  });
+
   static of(opts: { rows: IShipRow[] }): IShipBatch {
     const dead: IShipDead[] = [];
     const events = opts.rows.flatMap((row) => {
@@ -73,6 +82,14 @@ export class BatchAck {
     );
   }
 
+  /** The `retryMs` of an outcome from the `retry` a server answered, or nothing when it asked for no wait. */
+  static waitOf(opts: { retry: IDuration | undefined }): { retryMs?: number } {
+    const milliseconds =
+      opts.retry === undefined ? 0 : DurationMultipliers.toMilliseconds(opts.retry);
+
+    return milliseconds > 0 ? { retryMs: BatchAck.clampWait({ ms: milliseconds }) } : {};
+  }
+
   /** An error text as it may be kept: without the token. */
   static redact(opts: { text: string; token: string | undefined }): string {
     const { text, token } = opts;
@@ -103,11 +120,11 @@ export class BatchAck {
       };
     }
 
-    const refused = (Array.isArray(body['rejected']) ? body['rejected'] : []).flatMap((one) =>
-      RecordValue.isRecord(one) && typeof one['seq'] === 'number'
+    const refused = (Array.isArray(body['rejected']) ? body['rejected'] : []).flatMap((one) => {
+      return RecordValue.isRecord(one) && typeof one['seq'] === 'number'
         ? [{ seq: one['seq'], reason: BatchAck.reasonOf({ value: one['reason'] }) }]
-        : [],
-    );
+        : [];
+    });
 
     return BatchAck.sent({ batch, refused });
   }
@@ -118,7 +135,11 @@ export class BatchAck {
     refused: { seq: number; reason: TShipDeadReason }[];
   }): TShipOutcome {
     const { batch } = opts;
-    const bySeq = new Map(batch.rows.map((row) => [row.seq, row]));
+    const bySeq = new Map(
+      batch.rows.map((row) => {
+        return [row.seq, row];
+      }),
+    );
     const dead = [...batch.dead];
     let scope: string | undefined;
 

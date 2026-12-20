@@ -1,10 +1,11 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, expect, test } from 'bun:test';
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 
 const PROJECT_MODULE = join(__dirname, '..', '..', 'common', 'project.ts');
+
 const roots: string[] = [];
 
 afterAll(() => {
@@ -18,7 +19,7 @@ test('the project root is the working directory, never an IGNIS_ROOT left in the
 
   roots.push(cwd);
 
-  const child = SpawnUtility.spawnSyncBounded({
+  const child = Spawn.syncBounded({
     cmd: [
       process.execPath,
       '-e',

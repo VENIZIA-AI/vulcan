@@ -9,7 +9,11 @@ describe('guard.writes.trustedScripts', () => {
     const issues = result.success ? [] : result.error.issues;
 
     expect(result.success).toBe(false);
-    expect(issues.map((issue) => issue.path.join('.'))).toEqual(['guard.writes.trustedScripts']);
+    expect(
+      issues.map((issue) => {
+        return issue.path.join('.');
+      }),
+    ).toEqual(['guard.writes.trustedScripts']);
     expect(issues[0]?.message).toContain('removed: delete this key');
   });
 

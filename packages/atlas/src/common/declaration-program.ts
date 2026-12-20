@@ -1,7 +1,7 @@
-import { existsSync } from 'node:fs';
 import { VulcanError } from '@venizia/vulcan-okf';
+import { existsSync } from 'node:fs';
 import type TypeScript from 'typescript';
-import { TypeScriptCompiler } from './compiler';
+import { TypeScriptCompiler } from './compiler.ts';
 
 /** An entry's module symbol and the checker that resolves it. */
 interface IDeclarationModule {
@@ -24,7 +24,9 @@ export class DeclarationProgram {
   }
 
   static create(opts: { files: string[]; scope: string }): DeclarationProgram {
-    const missing = opts.files.find((file) => !existsSync(file));
+    const missing = opts.files.find((file) => {
+      return !existsSync(file);
+    });
 
     if (missing !== undefined) {
       throw VulcanError.of({

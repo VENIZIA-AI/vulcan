@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+
 import { BoardAttention } from '../state/attention.ts';
 import type { INeedRow } from '../state/lists.ts';
 
@@ -24,7 +25,11 @@ export const useAttention = (opts: { needs: INeedRow[]; notify: boolean; label: 
 
     link.href = BoardAttention.iconOf({
       worst,
-      colours: BoardAttention.coloursOf({ read: (token) => style.getPropertyValue(token).trim() }),
+      colours: BoardAttention.coloursOf({
+        read: (token) => {
+          return style.getPropertyValue(token).trim();
+        },
+      }),
     });
 
     if (existing === null) {
@@ -35,7 +40,11 @@ export const useAttention = (opts: { needs: INeedRow[]; notify: boolean; label: 
   useEffect(() => {
     const known = seen.current;
 
-    seen.current = new Set(needs.map((need) => need.id));
+    seen.current = new Set(
+      needs.map((need) => {
+        return need.id;
+      }),
+    );
 
     if (known === null || !notify || !document.hidden || typeof Notification === 'undefined') {
       return;
@@ -45,7 +54,9 @@ export const useAttention = (opts: { needs: INeedRow[]; notify: boolean; label: 
       return;
     }
 
-    for (const need of BoardAttention.freshOf({ needs, seen: known })) {
+    const freshNeeds = BoardAttention.freshOf({ needs, seen: known });
+
+    for (const need of freshNeeds) {
       new Notification(`${label}: ${need.text}`, { body: `${need.agent} · ${need.flow}` });
     }
   }, [needs, notify, label]);

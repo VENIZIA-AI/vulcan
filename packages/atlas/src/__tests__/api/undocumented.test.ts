@@ -1,8 +1,8 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 
 const roots: string[] = [];
 
@@ -45,7 +45,9 @@ const sourceProject = (opts: { source: string; retired?: boolean }): string => {
     'packages/src/src/index.ts': opts.source,
   };
 
-  for (const [path, text] of Object.entries(files)) {
+  const projectFiles = Object.entries(files);
+
+  for (const [path, text] of projectFiles) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   }
@@ -53,13 +55,14 @@ const sourceProject = (opts: { source: string; retired?: boolean }): string => {
   return root;
 };
 
-const run = (opts: { root: string; args: string[] }) =>
-  SpawnUtility.spawnSyncBounded({
+const run = (opts: { root: string; args: string[] }) => {
+  return Spawn.syncBounded({
     cmd: [process.execPath, CLI, 'api', ...opts.args],
     cwd: opts.root,
     stdout: 'pipe',
     stderr: 'pipe',
   });
+};
 
 describe('vulcan atlas api undocumented, on a package that publishes its source', () => {
   test('lists the exports without TSDoc and exits 1', () => {

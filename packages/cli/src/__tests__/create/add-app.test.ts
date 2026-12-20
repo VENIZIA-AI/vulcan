@@ -20,10 +20,15 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const FIXTURES = join(import.meta.dir, '..', 'fixtures');
+
 const BACKEND_PATH = join(FIXTURES, 'preset-backend');
+
 const FRONTEND_PATH = join(FIXTURES, 'preset-frontend');
+
 const BACKEND = `file:${BACKEND_PATH}`;
+
 const FRONTEND = `file:${FRONTEND_PATH}`;
+
 const ENV = { VULCAN_NO_INSTALL: '1' };
 
 const monorepo = (opts: { backend?: string } = {}): string => {
@@ -57,8 +62,9 @@ interface IRootJson {
   catalog?: Record<string, string>;
 }
 
-const readManifest = (opts: { root: string }): IRootJson =>
-  JSON.parse(readFileSync(join(opts.root, 'package.json'), 'utf8'));
+const readManifest = (opts: { root: string }): IRootJson => {
+  return JSON.parse(readFileSync(join(opts.root, 'package.json'), 'utf8'));
+};
 
 /** The catalog wherever the manifest keeps it. */
 const catalogOf = (opts: { manifest: IRootJson }): Record<string, string> => {
@@ -67,8 +73,12 @@ const catalogOf = (opts: { manifest: IRootJson }): Record<string, string> => {
   return opts.manifest.catalog ?? (Array.isArray(workspaces) ? {} : (workspaces?.catalog ?? {}));
 };
 
-const writeManifest = (opts: { root: string; manifest: IRootJson }): void =>
-  writeFileSync(join(opts.root, 'package.json'), `${JSON.stringify(opts.manifest, null, 2)}\n`);
+const writeManifest = (opts: { root: string; manifest: IRootJson }): void => {
+  return writeFileSync(
+    join(opts.root, 'package.json'),
+    `${JSON.stringify(opts.manifest, null, 2)}\n`,
+  );
+};
 
 /** Everything outside the vulcan:apps markers: what add must leave byte for byte. */
 const outsideBlock = (opts: { source: string }): string => {
@@ -479,10 +489,11 @@ describe('vulcan package add --preset', () => {
       readFileSync(join(root, '.agents/local/vulcan.manifest.json'), 'utf8'),
     );
 
-    expect(manifest.presets.map((item: { side: string }) => item.side)).toEqual([
-      'backend',
-      'frontend',
-    ]);
+    expect(
+      manifest.presets.map((item: { side: string }) => {
+        return item.side;
+      }),
+    ).toEqual(['backend', 'frontend']);
     expect(manifest.layout).toMatchObject({ backend: 'services', frontend: 'web' });
   });
 
@@ -729,15 +740,21 @@ describe('vulcan package add --preset', () => {
       throw new Error(loaded.error);
     }
 
-    const dirs = ProjectPackages.resolve({ config: loaded.config }).map((entry) => entry.dir);
-    const sourceNames = loaded.config.atlas.sources.map((source) => source.name);
+    const dirs = ProjectPackages.resolve({ config: loaded.config }).map((entry) => {
+      return entry.dir;
+    });
+    const sourceNames = loaded.config.atlas.sources.map((source) => {
+      return source.name;
+    });
 
     expect(dirs.toSorted()).toEqual(['billing', 'core-api', 'worker']);
     expect(sourceNames.toSorted()).toEqual(['extra', 'fixture']);
     expect(loaded.config.layout).toEqual({ backend: 'services', shared: 'libs' });
 
     const result2 = await DoctorRunner.runChecks({ root });
-    const apps = result2.filter((violation) => violation.check === DoctorChecks.APPS);
+    const apps = result2.filter((violation) => {
+      return violation.check === DoctorChecks.APPS;
+    });
 
     expect(apps).toEqual([]);
   });
@@ -1047,7 +1064,7 @@ describe('the vulcan:apps block of a split monorepo', () => {
         '  packages: apps.packages,',
         '  presets: apps.presets,',
         '  atlas: { sources: apps.sources },',
-        "  rules: { 'V-W-01': 'on-user-word' },",
+        "  rules: { 'V-W02-001': 'on-user-word' },",
         '} satisfies VulcanConfig;',
         '',
       ].join('\n'),

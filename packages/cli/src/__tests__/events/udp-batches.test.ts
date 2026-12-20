@@ -7,15 +7,23 @@ import { UdpPacker } from '../../transports/udp-packer.ts';
 import { UdpWire } from '../../transports/udp-wire.ts';
 import { UdpServerModel } from '../helpers/udp-server.helper.ts';
 
-const unit = (seq: number): TUdpUnit => ({ events: [{ seq, event: {} }] });
-const ack = (changes: Record<string, unknown>) =>
-  UdpAckSchema.parse({ v: 1, status: 200, ...changes });
-const batchesOf = (count: number, window = 32, first = 1) =>
-  new UdpBatches({
-    units: Array.from({ length: count }, (_, at) => unit(at + 1)),
+const unit = (seq: number): TUdpUnit => {
+  return { events: [{ seq, event: {} }] };
+};
+
+const ack = (changes: Record<string, unknown>) => {
+  return UdpAckSchema.parse({ v: 1, status: 200, ...changes });
+};
+
+const batchesOf = (count: number, window = 32, first = 1) => {
+  return new UdpBatches({
+    units: Array.from({ length: count }, (_, at) => {
+      return unit(at + 1);
+    }),
     first,
     window,
   });
+};
 
 describe('the batch numbers of one send', () => {
   test('a number names one unit, and a later send goes on from the next', () => {
@@ -83,8 +91,8 @@ describe('the batch numbers of one send', () => {
   });
 });
 
-const rowsOf = (random: () => number, isLarge: boolean): IShipRow[] =>
-  Array.from({ length: isLarge ? 700 : 4 + Math.floor(random() * 40) }, (_, at) => {
+const rowsOf = (random: () => number, isLarge: boolean): IShipRow[] => {
+  return Array.from({ length: isLarge ? 700 : 4 + Math.floor(random() * 40) }, (_, at) => {
     const isLong = random() < 0.15;
 
     return {
@@ -99,6 +107,7 @@ const rowsOf = (random: () => number, isLarge: boolean): IShipRow[] =>
       }),
     };
   });
+};
 
 /** A small seeded generator, so a failing seed can be run again. */
 const randomOf = (seed: number): (() => number) => {
@@ -118,17 +127,26 @@ const send = (seed: number) => {
   const rows = rowsOf(random, seed % 50 === 0);
   const refused = new Map(
     rows
-      .filter(() => random() < 0.2)
-      .map((row) => [row.seq, random() < 0.5 ? 'scope' : 'bad_event']),
+      .filter(() => {
+        return random() < 0.2;
+      })
+      .map((row) => {
+        return [row.seq, random() < 0.5 ? 'scope' : 'bad_event'];
+      }),
   );
-  const server = new UdpServerModel((seq) => refused.get(seq));
+  const server = new UdpServerModel((seq) => {
+    return refused.get(seq);
+  });
   const { units, dead } = UdpPacker.pack({ rows, origin: 'a'.repeat(16) });
   const batches = new UdpBatches({ units, first: 1, window: 1 + Math.floor(random() * 64) });
   const maxDrops = seed % 10 === 0 ? 12 : 3;
   const wire: number[] = [];
   const acks: TUdpAck[] = [];
-  const take = <T>(from: T[]): T | undefined =>
-    from.splice(Math.floor(random() * from.length), 1)[0];
+
+  const take = <T>(from: T[]): T | undefined => {
+    return from.splice(Math.floor(random() * from.length), 1)[0];
+  };
+
   let drops = 0;
   let passedUnstored = 0;
   let checked = 0;
@@ -138,7 +156,9 @@ const send = (seed: number) => {
 
     const acked = batches.ackedSeq;
 
-    for (const row of rows.slice(checked, acked)) {
+    const unackedRows = rows.slice(checked, acked);
+
+    for (const row of unackedRows) {
       if (!server.stored.has(row.seq) && !batches.rejected.has(row.seq)) {
         passedUnstored += 1;
       }
@@ -207,11 +227,17 @@ describe('over a path that loses, reorders and drops', () => {
         batches.isDone &&
         passedUnstored === 0 &&
         batches.ackedSeq === rows.length &&
-        [...refused.keys()].every((seq) => !server.stored.has(seq)) &&
+        [...refused.keys()].every((seq) => {
+          return !server.stored.has(seq);
+        }) &&
         dead.length === 0 &&
         batches.rejected.size === refused.size &&
-        [...refused].every(([seq, reason]) => batches.rejected.get(seq) === reason) &&
-        rows.every((row) => refused.has(row.seq) || server.stored.get(row.seq) === row.line);
+        [...refused].every(([seq, reason]) => {
+          return batches.rejected.get(seq) === reason;
+        }) &&
+        rows.every((row) => {
+          return refused.has(row.seq) || server.stored.get(row.seq) === row.line;
+        });
 
       if (!isRight) {
         bad.push(seed);

@@ -3,25 +3,25 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { join } from 'node:path';
 import { RecordValue } from '../../common/record.ts';
 import { FlowId } from '../../events/flow-id.ts';
-import { StoreOrigin } from '../../events/store-origin.ts';
 import { EventLog, EventStore } from '../../events/index.ts';
+import { StoreOrigin } from '../../events/store-origin.ts';
 import { LocalConstants } from '../../local/constants.ts';
-import { FlowAllocator } from '../../transports/allocator.ts';
 import { AllocatorGate } from '../../transports/allocator-gate.ts';
-import { ShipDeadReasons, ShipStatuses, ShipperConstants } from '../../transports/constants.ts';
+import { FlowAllocator } from '../../transports/allocator.ts';
+import { ShipDeadReasons, ShipperConstants, ShipStatuses } from '../../transports/constants.ts';
 import { ShipOutbox } from '../../transports/outbox.ts';
 import { ParentSender } from '../../transports/parent-sender.ts';
 import { ShipCommand } from '../../transports/ship-command.ts';
 import { Shipper } from '../../transports/shipper.ts';
 import {
-  KEY,
-  TEMP,
   digestOf,
+  KEY,
   next,
   project,
   read,
   resolve,
   server,
+  TEMP,
 } from '../helpers/allocate-fixtures.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import {
@@ -36,9 +36,14 @@ import {
 
 afterAll(removeProjects);
 
-const originFile = (root: string): string => join(root, '.agents/local/origin');
-const metaOrigin = (root: string): string | undefined =>
-  read<{ value: string }>({ root, sql: "SELECT value FROM meta WHERE key = 'origin'" })[0]?.value;
+const originFile = (root: string): string => {
+  return join(root, '.agents/local/origin');
+};
+
+const metaOrigin = (root: string): string | undefined => {
+  return read<{ value: string }>({ root, sql: "SELECT value FROM meta WHERE key = 'origin'" })[0]
+    ?.value;
+};
 
 const originOf = (root: string): string => {
   using store = EventStore.open({ root });
@@ -120,7 +125,11 @@ describe('the origin of a database', () => {
 
     const origin = readFileSync(originFile(root), 'utf8').trim();
 
-    expect(fake.calls.map((call) => call.body['origin'])).toEqual([origin, origin]);
+    expect(
+      fake.calls.map((call) => {
+        return call.body['origin'];
+      }),
+    ).toEqual([origin, origin]);
   });
 });
 
@@ -180,7 +189,12 @@ describe('a moved number on the way out', () => {
     await move(root);
 
     const out = lines(root);
-    const of = (summary: string) => out.find((line) => line['summary'] === summary);
+
+    const of = (summary: string) => {
+      return out.find((line) => {
+        return line['summary'] === summary;
+      });
+    };
 
     expect(of('old')?.['flowId']).toBe('VULZ-ACME-30');
     expect(of('order')?.['queue']).toEqual(['VULZ-ACME-30', 'VULZ-ACME-2']);
@@ -209,11 +223,15 @@ describe('a moved number on the way out', () => {
     await Shipper.run({
       root,
       name: 'up',
-      sender: sender(({ rows }) => ({
-        status: ShipStatuses.SENT,
-        ackedSeq: rows.at(-1)?.seq ?? 0,
-        dead: rows.map((row) => ({ row, reason: ShipDeadReasons.SCOPE })),
-      })),
+      sender: sender(({ rows }) => {
+        return {
+          status: ShipStatuses.SENT,
+          ackedSeq: rows.at(-1)?.seq ?? 0,
+          dead: rows.map((row) => {
+            return { row, reason: ShipDeadReasons.SCOPE };
+          }),
+        };
+      }),
       clock: clock(),
     });
 
@@ -292,7 +310,11 @@ describe('a moved number on the way out', () => {
     await resolve({ root, fake });
 
     expect(made.id).toMatch(TEMP);
-    expect(lines(root).find((line) => line['summary'] === 'young')?.['flowId']).toBe(made.id);
+    expect(
+      lines(root).find((line) => {
+        return line['summary'] === 'young';
+      })?.['flowId'],
+    ).toBe(made.id);
   });
 });
 
@@ -310,7 +332,11 @@ describe('a database made again', () => {
     await FlowAllocator.enroll({ root, key: KEY, fetcher: again.fetcher });
 
     // The claim of 30 names the id it was moved from, so 30 is not sent.
-    expect(again.calls.map((call) => call.body['numbers'])).toEqual([[1]]);
+    expect(
+      again.calls.map((call) => {
+        return call.body['numbers'];
+      }),
+    ).toEqual([[1]]);
     expect(`${String(again.calls[0]?.body['origin'])}\n`).toBe(origin);
     expect(read({ root, sql: 'SELECT alias, flow_id AS "to" FROM flow_alias' })).toEqual([
       { alias: 'VULZ-ACME-1', to: 'VULZ-ACME-30' },
@@ -328,9 +354,11 @@ describe('a database made again', () => {
       flowId: 'VULZ-ACME-1',
     });
 
-    expect(lines(root).find((line) => line['summary'] === 'later')?.['flowId']).toBe(
-      'VULZ-ACME-30',
-    );
+    expect(
+      lines(root).find((line) => {
+        return line['summary'] === 'later';
+      })?.['flowId'],
+    ).toBe('VULZ-ACME-30');
   });
 });
 
@@ -338,25 +366,40 @@ describe('registering before rows are read', () => {
   test('enroll calls the server only while it may not hold every number', async () => {
     const root = project();
     const fake = server();
-    const enroll = () => FlowAllocator.enroll({ root, key: KEY, fetcher: fake.fetcher });
+
+    const enroll = () => {
+      return FlowAllocator.enroll({ root, key: KEY, fetcher: fake.fetcher });
+    };
 
     FlowId.next({ root, key: KEY });
     await enroll();
     await enroll();
 
-    expect(fake.calls.map((call) => call.path)).toEqual(['/in/flow/register']);
+    expect(
+      fake.calls.map((call) => {
+        return call.path;
+      }),
+    ).toEqual(['/in/flow/register']);
 
     FlowId.next({ root, key: KEY });
     await enroll();
 
-    expect(fake.calls.map((call) => call.body['numbers'])).toEqual([[1], [2]]);
+    expect(
+      fake.calls.map((call) => {
+        return call.body['numbers'];
+      }),
+    ).toEqual([[1], [2]]);
   });
 
   test('the shipper reads the rows it sends after the step that may rename them', async () => {
     const root = child({});
     const seen: string[] = [];
     const out = sender(({ rows }) => {
-      seen.push(...rows.map((row) => row.line));
+      seen.push(
+        ...rows.map((row) => {
+          return row.line;
+        }),
+      );
 
       return sent(rows);
     });
@@ -377,12 +420,18 @@ describe('registering before rows are read', () => {
       },
     });
 
-    expect(out.calls.map((rows) => rows.length)).toEqual([2]);
+    expect(
+      out.calls.map((rows) => {
+        return rows.length;
+      }),
+    ).toEqual([2]);
   });
 
   test('a step before sending that throws does not stop the shipper', async () => {
     const root = child({});
-    const out = sender(({ rows }) => sent(rows));
+    const out = sender(({ rows }) => {
+      return sent(rows);
+    });
 
     writeEvents({ root, count: 1 });
 
@@ -391,7 +440,9 @@ describe('registering before rows are read', () => {
       name: 'up',
       sender: out,
       clock: clock(),
-      beforeSend: () => Promise.reject(new Error('no server')),
+      beforeSend: () => {
+        return Promise.reject(new Error('no server'));
+      },
     });
 
     expect(out.calls).toHaveLength(1);
@@ -416,14 +467,20 @@ describe('a shipper that waits for the register', () => {
         return sent(rows);
       }),
       clock: time,
-      isHeld: () => opts.isHeld(time.at() - start),
+      isHeld: () => {
+        return opts.isHeld(time.at() - start);
+      },
     });
 
     return { root, sentAt };
   };
 
   test('sends as soon as it may', async () => {
-    const { sentAt } = await run({ isHeld: (at) => at < 60_000 });
+    const { sentAt } = await run({
+      isHeld: (at) => {
+        return at < 60_000;
+      },
+    });
 
     expect(sentAt).toHaveLength(1);
     expect(sentAt[0]).toBeGreaterThanOrEqual(60_000);
@@ -431,7 +488,11 @@ describe('a shipper that waits for the register', () => {
   });
 
   test('sends anyway after 15 minutes', async () => {
-    const { root, sentAt } = await run({ isHeld: () => true });
+    const { root, sentAt } = await run({
+      isHeld: () => {
+        return true;
+      },
+    });
 
     expect(sentAt).toHaveLength(1);
     expect(sentAt[0]).toBeGreaterThanOrEqual(15 * 60 * 1000);
@@ -464,14 +525,16 @@ const gated = (opts: { allocate: boolean }): string => {
       project: { key: KEY },
       events: {
         log: true,
-        transports: transports.map((one) => ({
-          name: one.name,
-          type: one.type,
-          use: true,
-          destination: one.type === 'http' ? one.url : 'tcp:localhost:4000',
-          host: 'localhost',
-          digest: digestOf(one),
-        })),
+        transports: transports.map((one) => {
+          return {
+            name: one.name,
+            type: one.type,
+            use: true,
+            destination: one.type === 'http' ? one.url : 'tcp:localhost:4000',
+            host: 'localhost',
+            digest: digestOf(one),
+          };
+        }),
       },
     }),
   );

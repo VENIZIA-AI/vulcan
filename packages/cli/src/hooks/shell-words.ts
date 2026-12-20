@@ -1,4 +1,4 @@
-import type { ISimpleCommand, IShellLayout } from './common/index.ts';
+import type { IShellLayout, ISimpleCommand } from './common/index.ts';
 import { ShellConstants } from './common/index.ts';
 
 interface IWordRead {
@@ -34,10 +34,11 @@ const ANSI_C_ESCAPES: Record<string, string> = {
 };
 
 /** The character of a code point, or nothing for one that is not a character. */
-const fromCodePoint = (opts: { code: number }): string =>
-  Number.isInteger(opts.code) && opts.code >= 0 && opts.code <= 0x10ffff
+const fromCodePoint = (opts: { code: number }): string => {
+  return Number.isInteger(opts.code) && opts.code >= 0 && opts.code <= 0x10ffff
     ? String.fromCodePoint(opts.code)
     : '';
+};
 
 /**
  * The text of an ANSI-C quoted string `$'...'`, from the character after the opening quote. The shell finds
@@ -105,8 +106,9 @@ const readAnsiC = (opts: { text: string; from: number }): { value: string; next:
 };
 
 /** The text of a backtick substitution as the shell reads it again: a backslash before `\`, a backtick or `$` goes. */
-const unescapeBackticks = (opts: { text: string }): string =>
-  opts.text.replace(/\\([\\`$])/g, '$1');
+const unescapeBackticks = (opts: { text: string }): string => {
+  return opts.text.replace(/\\([\\`$])/g, '$1');
+};
 
 /** How the shell readers read a word: quotes, escapes and the substitutions inside it. */
 export class ShellWords {

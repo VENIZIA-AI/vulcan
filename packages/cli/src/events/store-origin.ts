@@ -20,7 +20,9 @@ export class StoreOrigin {
     if (held === undefined) {
       // A folder that takes no file is no reason to fail a command: the database's origin is sent, and the next call tries again.
       Fallback.of({
-        read: () => StoreOrigin.keep({ file: db.filename, origin: own }),
+        read: () => {
+          return StoreOrigin.keep({ file: db.filename, origin: own });
+        },
         orElse: undefined,
       });
 
@@ -37,7 +39,9 @@ export class StoreOrigin {
   /** What the origin file beside the database `file` says; `undefined` when there is none, or it holds no origin. */
   static beside(opts: { file: string }): string | undefined {
     const text = Fallback.of({
-      read: () => readFileSync(StoreOrigin.pathOf(opts), 'utf8').trim(),
+      read: () => {
+        return readFileSync(StoreOrigin.pathOf(opts), 'utf8').trim();
+      },
       orElse: undefined,
     });
 
@@ -52,7 +56,9 @@ export class StoreOrigin {
     const path = StoreOrigin.pathOf(opts);
     const draft = `${path}.${process.pid}`;
 
-    for (const name of readdirSync(dirname(path))) {
+    const siblingNames = readdirSync(dirname(path));
+
+    for (const name of siblingNames) {
       if (EventStoreConstants.ORIGIN_DRAFT.test(name)) {
         rmSync(join(dirname(path), name), { force: true });
       }

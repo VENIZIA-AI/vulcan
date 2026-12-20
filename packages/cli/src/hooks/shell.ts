@@ -66,7 +66,9 @@ export class ShellParser {
       ...(opts.command.input?.files ?? []),
       ...(opts.command.input?.texts ?? []),
       ...(opts.command.expandedBodies ?? []),
-    ].some((text) => /\$\{[^}]*@P\}/.test(text));
+    ].some((text) => {
+      return /\$\{[^}]*@P\}/.test(text);
+    });
   }
 
   /**
@@ -124,8 +126,14 @@ export class ShellParser {
     let pipeSource: ISimpleCommand | undefined;
     // The open subshells, and a `case` marker while its `)` patterns are read.
     const groups: string[] = [];
-    const scopeOf = (): string =>
-      `${base}${groups.filter((group) => group !== CASE_GROUP).join('')}`;
+
+    const scopeOf = (): string => {
+      return `${base}${groups
+        .filter((group) => {
+          return group !== CASE_GROUP;
+        })
+        .join('')}`;
+    };
 
     const nest = (nested: { texts: string[] }): void => {
       for (const nestedText of nested.texts) {
@@ -325,9 +333,9 @@ export class ShellParser {
 
     finish();
 
-    budget.hasUnknownProgram ||= commands.some((command) =>
-      ShellParser.isUnknownProgram({ command }),
-    );
+    budget.hasUnknownProgram ||= commands.some((command) => {
+      return ShellParser.isUnknownProgram({ command });
+    });
 
     // A body whose delimiter never came is data, as bash reads it; its lines are also read as commands, on the side. The
     // guards ask: a start the scanner got wrong would otherwise hide what follows it.
@@ -343,7 +351,9 @@ export class ShellParser {
     }
 
     budget.commands += commands.length;
-    budget.words += commands.reduce((sum, command) => sum + command.words.length, 0);
+    budget.words += commands.reduce((sum, command) => {
+      return sum + command.words.length;
+    }, 0);
 
     if (budget.commands > ShellBudget.MAX_COMMANDS || budget.words > ShellBudget.MAX_WORDS) {
       budget.isOver = true;
@@ -355,7 +365,9 @@ export class ShellParser {
     if (depth >= ShellConstants.MAX_DEPTH) {
       budget.isOver ||=
         nestedTexts.length > 0 ||
-        commands.some((command) => NestedScripts.nests({ command, parse: ShellParser.commandsOf }));
+        commands.some((command) => {
+          return NestedScripts.nests({ command, parse: ShellParser.commandsOf });
+        });
 
       return commands;
     }
@@ -363,16 +375,18 @@ export class ShellParser {
     // `env -S "git push -f origin main"` is a command line in one word: the command it makes joins the queue,
     // one nesting level deeper, and is read like any other.
     const synthesized: ISimpleCommand[] = [];
-    const queue = commands.map((command) => ({ command, level: 0 }));
+    const queue = commands.map((command) => {
+      return { command, level: 0 };
+    });
     // `exec` and `coproc` bind descriptors; a function (any, as it may wrap `command` or `builtin`), an exported
     // function, an alias, `enable`, `hash` or a new `HOME` can stand in for a printer or a trusted path.
     budget.isRebound ||=
       ShellParser.REBINDING.test(opts.command) ||
-      commands.some((command) =>
-        ['exec', 'coproc', 'alias', 'enable', 'hash'].includes(
+      commands.some((command) => {
+        return ['exec', 'coproc', 'alias', 'enable', 'hash'].includes(
           ShellPrograms.basenameOf({ word: ShellPrograms.programOf({ command }).name }),
-        ),
-      );
+        );
+      });
     const isRebound = budget.isRebound;
     synthesized.push(...ScriptVariables.expand({ commands, text: opts.command }));
     const parse = ShellParser.commandsOf;
@@ -382,37 +396,22 @@ export class ShellParser {
       const program = ShellPrograms.programOf({ command });
 
       if (depth + level < ShellConstants.MAX_DEPTH) {
-        for (const words of program.splitCommands) {
-          const split: ISimpleCommand = { words, redirects: [], assignments: [] };
-
-          if (command.scope !== undefined) {
-            split.scope = command.scope;
-          }
-
-          budget.commands += 1;
-          budget.words += words.length;
-
-          if (budget.commands > ShellBudget.MAX_COMMANDS || budget.words > ShellBudget.MAX_WORDS) {
-            budget.isOver = true;
-
-            return [...commands, ...synthesized];
-          }
-
-          budget.hasUnknownProgram ||= ShellParser.isUnknownProgram({ command: split });
-          synthesized.push(split);
-          queue.push({ command: split, level: level + 1 });
+        if (ShellParser.enqueueSplits({ command, program, level, budget, synthesized, queue })) {
+          return [...commands, ...synthesized];
         }
       } else if (program.splitCommands.length > 0) {
         budget.isOver = true;
       }
 
-      for (const script of NestedScripts.nestedScripts({
+      const nestedScripts = NestedScripts.nestedScripts({
         command,
         program,
         isRebound,
         printed,
         parse,
-      })) {
+      });
+
+      for (const script of nestedScripts) {
         nestedTexts.push({ text: script, scope: command.scope ?? base, carrier: command });
       }
     }
@@ -432,6 +431,41 @@ export class ShellParser {
         });
       }),
     ];
+  }
+
+  /** Joins the commands `program` splits into to `synthesized` and `queue`, one level deeper; true when the budget ran out. */
+  private static enqueueSplits(opts: {
+    command: ISimpleCommand;
+    program: ReturnType<typeof ShellPrograms.programOf>;
+    level: number;
+    budget: IBudget;
+    synthesized: ISimpleCommand[];
+    queue: { command: ISimpleCommand; level: number }[];
+  }): boolean {
+    const { command, program, level, budget, synthesized, queue } = opts;
+
+    for (const words of program.splitCommands) {
+      const split: ISimpleCommand = { words, redirects: [], assignments: [] };
+
+      if (command.scope !== undefined) {
+        split.scope = command.scope;
+      }
+
+      budget.commands += 1;
+      budget.words += words.length;
+
+      if (budget.commands > ShellBudget.MAX_COMMANDS || budget.words > ShellBudget.MAX_WORDS) {
+        budget.isOver = true;
+
+        return true;
+      }
+
+      budget.hasUnknownProgram ||= ShellParser.isUnknownProgram({ command: split });
+      synthesized.push(split);
+      queue.push({ command: split, level: level + 1 });
+    }
+
+    return false;
   }
 
   /** A parse that throws (a stack or memory limit) reads nothing and says so: the line is not allowed by silence. */
@@ -474,7 +508,9 @@ export class ShellParser {
       text: opts.command,
       depth: 0,
       isBody: false,
-      programBefore: (scanned) => NestedScripts.programBefore(scanned),
+      programBefore: (scanned) => {
+        return NestedScripts.programBefore(scanned);
+      },
     });
   }
 

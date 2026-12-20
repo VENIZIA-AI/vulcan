@@ -1,11 +1,11 @@
 import type { Database } from 'bun:sqlite';
 import { randomBytes } from 'node:crypto';
 import { ExitCodes } from '../common/index.ts';
-import { EventFlags } from '../events/common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
+import { EventFlags } from '../events/common/index.ts';
 import { EventSettings } from '../events/settings.ts';
-import { EventStore } from '../events/store.ts';
 import { StoreOrigin } from '../events/store-origin.ts';
+import { EventStore } from '../events/store.ts';
 import { ActiveTransports } from './active.ts';
 import { TransportTypes } from './constants.ts';
 import { ShipperLock } from './lock.ts';
@@ -45,7 +45,9 @@ export class ShipCommand {
       return ShipCommand.forget({
         root,
         name,
-        isActive: set.active.some((one) => one.name === name),
+        isActive: set.active.some((one) => {
+          return one.name === name;
+        }),
       });
     }
 
@@ -57,7 +59,9 @@ export class ShipCommand {
       return ShipCommand.backfill({ root, name, sinceMs: parsed.since });
     }
 
-    const entry = set.active.find((one) => one.name === name);
+    const entry = set.active.find((one) => {
+      return one.name === name;
+    });
 
     if (entry === undefined) {
       process.stdout.write(`transport ${name} is not active on this machine: nothing to ship\n`);
@@ -106,8 +110,12 @@ export class ShipCommand {
       root,
       name,
       ...built,
-      beforeSend: () => FlowAllocator.enroll({ root, key, entry: built.entry }),
-      afterSent: () => FlowAllocator.resolve({ root, key, entry: built.entry }),
+      beforeSend: () => {
+        return FlowAllocator.enroll({ root, key, entry: built.entry });
+      },
+      afterSent: () => {
+        return FlowAllocator.resolve({ root, key, entry: built.entry });
+      },
     });
 
     return code;
@@ -141,13 +149,14 @@ export class ShipCommand {
       EventFlags.RESUME,
       EventFlags.FORGET,
       EventFlags.BACKFILL,
-    ].filter((flag) => flags.has(flag));
-    const unknown = [...flags].some(
-      (flag) =>
-        ![EventFlags.WAKE, EventFlags.RESUME, EventFlags.FORGET, EventFlags.BACKFILL].includes(
-          flag,
-        ),
-    );
+    ].filter((flag) => {
+      return flags.has(flag);
+    });
+    const unknown = [...flags].some((flag) => {
+      return ![EventFlags.WAKE, EventFlags.RESUME, EventFlags.FORGET, EventFlags.BACKFILL].includes(
+        flag,
+      );
+    });
 
     if (unknown || modes.length > 1 || (since !== undefined && !Number.isFinite(since))) {
       return undefined;
@@ -226,12 +235,14 @@ export class ShipCommand {
       store.append({ project, events: [], transports: set });
     }
 
-    for (const name of ShipperSpawner.due({
+    const dueNames = ShipperSpawner.due({
       root: opts.root,
       db: store.database(),
       set,
       now: Date.now(),
-    })) {
+    });
+
+    for (const name of dueNames) {
       ShipperSpawner.start({ root: opts.root, args: [name] });
     }
 
@@ -329,8 +340,8 @@ export class ShipCommand {
     const done = ShipCommand.underLock({
       root: opts.root,
       name: opts.name,
-      run: (db) =>
-        db
+      run: (db) => {
+        return db
           .transaction(() => {
             for (const table of ['ship_cursor', 'ship_dead', 'shipper_lock']) {
               db.prepare(`DELETE FROM ${table} WHERE transport = ?`).run(opts.name);
@@ -340,7 +351,8 @@ export class ShipCommand {
 
             return true;
           })
-          .immediate(),
+          .immediate();
+      },
     });
 
     return done === undefined

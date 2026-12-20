@@ -1,6 +1,6 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
 import { fileToolEvent } from '../helpers/hook-event.helper.ts';
@@ -23,12 +23,12 @@ interface IAskSource {
 
 const SOURCES: IAskSource[] = [
   {
-    name: 'a deploy of the writes table (V-W-03)',
+    name: 'a deploy of the writes table (V-W01-002)',
     hook: 'guard-writes',
     command: 'kubectl apply -f deploy.yaml',
   },
   {
-    name: 'a database write of the writes table (V-W-02)',
+    name: 'a database write of the writes table (V-W01-001)',
     hook: 'guard-writes',
     command: 'psql -c "DROP TABLE users"',
   },
@@ -37,7 +37,7 @@ const SOURCES: IAskSource[] = [
     hook: 'guard-writes',
     command: 'make deploy-prod',
     guard: {
-      writes: { commands: [{ rule: 'V-W-03', what: 'deploying', pattern: '\\bmake deploy-' }] },
+      writes: { commands: [{ rule: 'V-W01-002', what: 'deploying', pattern: '\\bmake deploy-' }] },
     },
   },
   {
@@ -67,7 +67,7 @@ const SOURCES: IAskSource[] = [
 ];
 
 const git = (opts: { root: string; args: string[] }): void => {
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: ['git', '-c', 'user.name=t', '-c', 'user.email=t@example.test', ...opts.args],
     cwd: opts.root,
     env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null' },
@@ -128,7 +128,7 @@ const answerOf = (opts: {
         ['cwd', opts.root],
       ]),
     );
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: CLAUDE_GUARD_COMMAND,
     cwd: opts.root,
     env: environment,

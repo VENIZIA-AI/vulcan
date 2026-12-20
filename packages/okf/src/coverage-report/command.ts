@@ -1,8 +1,8 @@
-import { VulcanError } from '../common/error.ts';
-import { GenerationRegistry } from '../generate/index.ts';
 import { ConceptLoader } from '../bundle/lib.ts';
+import { VulcanError } from '../common/error.ts';
 import { StderrLogger } from '../common/stderr-logger.ts';
 import { TextValue } from '../common/text.ts';
+import { GenerationRegistry } from '../generate/index.ts';
 import { SourceScanner } from '../source/index.ts';
 import { CoverageAxes } from './axes.ts';
 
@@ -26,8 +26,14 @@ export const coverage = async (): Promise<void> => {
     process.exit(1);
   }
 
-  const concepts = loaded.filter((concept) => !concept.reserved);
-  const ids = new Set(concepts.map((concept) => concept.id));
+  const concepts = loaded.filter((concept) => {
+    return !concept.reserved;
+  });
+  const ids = new Set(
+    concepts.map((concept) => {
+      return concept.id;
+    }),
+  );
   const resources = CoverageAxes.resourceKeysOf({ concepts });
   const lines: string[] = [];
   let structCovered = 0;
@@ -40,7 +46,9 @@ export const coverage = async (): Promise<void> => {
   }): void => {
     const { name, items, covered } = opts;
 
-    const missing = items.filter((item) => !covered(item));
+    const missing = items.filter((item) => {
+      return !covered(item);
+    });
     const value = items.length - missing.length;
 
     structCovered += value;
@@ -68,7 +76,9 @@ export const coverage = async (): Promise<void> => {
     struct({
       name: axis.name,
       items: axis.items,
-      covered: (item) => CoverageAxes.isItemCovered({ axis, item, ids, resources }),
+      covered: (item) => {
+        return CoverageAxes.isItemCovered({ axis, item, ids, resources });
+      },
     });
   }
 
@@ -93,13 +103,21 @@ export const coverage = async (): Promise<void> => {
     const facts = renderer.collect({ context });
     const row = renderer.coverage({ facts });
     const rendered = renderer.render?.({ context, facts });
-    const paths = rendered === undefined ? [] : [rendered].flat().map((file) => file.path);
+    const paths =
+      rendered === undefined
+        ? []
+        : [rendered].flat().map((file) => {
+            return file.path;
+          });
 
     ref({
       name: row.name,
       count: row.count,
       generated:
-        paths.length > 0 && paths.every((path) => ids.has('/' + path.replace(/\.md$/, ''))),
+        paths.length > 0 &&
+        paths.every((path) => {
+          return ids.has('/' + path.replace(/\.md$/, ''));
+        }),
     });
   }
 
@@ -116,8 +134,12 @@ export const coverage = async (): Promise<void> => {
   lines.push(
     '  ' +
       Object.entries(types)
-        .sort((a, b) => b[1] - a[1])
-        .map(([type, count]) => `${type}:${count}`)
+        .sort((a, b) => {
+          return b[1] - a[1];
+        })
+        .map(([type, count]) => {
+          return `${type}:${count}`;
+        })
         .join('  '),
   );
   lines.push(

@@ -3,9 +3,13 @@ import { CommandView, GitGuard, ShellParser, WriteGuard } from '../../hooks/inde
 import { LineReader } from '../../hooks/line-reading.ts';
 import { ASKS, QUIET } from './noise-corpus.ts';
 
-const asksOf = (command: string): string[] => [
-  ...WriteGuard.inspectCommand({ command }).map((hit) => `write ${hit.rule}: ${hit.message}`),
-];
+const asksOf = (command: string): string[] => {
+  return [
+    ...WriteGuard.inspectCommand({ command }).map((hit) => {
+      return `write ${hit.rule}: ${hit.message}`;
+    }),
+  ];
+};
 
 // A downstream project's scan: 142 asks in 13,000 Bash calls, most of them on data. These shapes stay quiet; the real ones ask.
 describe('the write guard does not ask about data', () => {
@@ -38,8 +42,12 @@ describe('a heredoc body', () => {
       GitGuard.inspect({
         command: 'bash <<EOF\ngit push -f origin main\nEOF',
         cwd: '/nowhere',
-        run: () => undefined,
-      }).map((hit) => hit.decision),
+        run: () => {
+          return undefined;
+        },
+      }).map((hit) => {
+        return hit.decision;
+      }),
     ).toContain('deny');
   });
 
@@ -90,9 +98,9 @@ describe('CommandView.commandTextsOf and isDataOnly', () => {
     const commands = ShellParser.parse({ command: opts.command });
     const line = LineReader.read({ line: opts.command, commands, isRead: true });
 
-    return commands.map((command) =>
-      CommandView.isDataOnly({ command, withMessages: opts.withMessages, line }),
-    );
+    return commands.map((command) => {
+      return CommandView.isDataOnly({ command, withMessages: opts.withMessages, line });
+    });
   };
 
   test('git and gh are data to the write guard', () => {
@@ -149,8 +157,17 @@ const BEFORE_A_COMMAND: { note: string; lead: string }[] = [
   { note: 'a single-quoted string over two lines', lead: "printf 'one\n<<STOP'" },
 ];
 
-const gitDecisions = (command: string): string[] =>
-  GitGuard.inspect({ command, cwd: '/nowhere', run: () => 'topic' }).map((hit) => hit.decision);
+const gitDecisions = (command: string): string[] => {
+  return GitGuard.inspect({
+    command,
+    cwd: '/nowhere',
+    run: () => {
+      return 'topic';
+    },
+  }).map((hit) => {
+    return hit.decision;
+  });
+};
 
 describe('every guard reads the command after a line that only looks like a heredoc start', () => {
   test.each(BEFORE_A_COMMAND)('after $note, a force push is denied', ({ lead }) => {
@@ -173,7 +190,11 @@ describe('every guard reads the command after a line that only looks like a here
   );
 
   test('a real heredoc with the same words in its body is still data to every guard', () => {
-    const body = `${BEFORE_A_COMMAND.map((row) => row.lead).join('\n')}\ngit push --force origin main\nkubectl apply -f deploy.yaml\npsql app -c "delete from users"`;
+    const body = `${BEFORE_A_COMMAND.map((row) => {
+      return row.lead;
+    }).join(
+      '\n',
+    )}\ngit push --force origin main\nkubectl apply -f deploy.yaml\npsql app -c "delete from users"`;
 
     for (const command of [
       `cat > notes.md <<'STOP'\n${body}\nSTOP`,

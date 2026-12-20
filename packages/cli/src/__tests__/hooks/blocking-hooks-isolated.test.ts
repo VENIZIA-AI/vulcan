@@ -1,11 +1,12 @@
+import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 import { quiet } from '../helpers/claude-guard.helper.ts';
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
+
 const roots: string[] = [];
 
 afterAll(() => {
@@ -28,7 +29,9 @@ const brokenInstall = (): string => {
   mkdirSync(installed, { recursive: true });
   cpSync(join(PACKAGE_ROOT, 'src'), join(installed, 'src'), {
     recursive: true,
-    filter: (source) => !source.includes('__tests__'),
+    filter: (source) => {
+      return !source.includes('__tests__');
+    },
   });
   cpSync(join(PACKAGE_ROOT, 'base', 'hooks'), join(installed, 'base', 'hooks'), {
     recursive: true,
@@ -94,10 +97,13 @@ const run = async (opts: { hook: string; payload: string }) => {
   return { code: result2, stdout, stderr };
 };
 
-const bash = (command: string): string =>
-  `{"tool_name":"Bash","tool_input":{"command":${JSON.stringify(command)}},"cwd":${JSON.stringify(root)}}`;
-const decisionOf = (stdout: string): string =>
-  JSON.parse(stdout).hookSpecificOutput.permissionDecision;
+const bash = (command: string): string => {
+  return `{"tool_name":"Bash","tool_input":{"command":${JSON.stringify(command)}},"cwd":${JSON.stringify(root)}}`;
+};
+
+const decisionOf = (stdout: string): string => {
+  return JSON.parse(stdout).hookSpecificOutput.permissionDecision;
+};
 
 describe('the blocking hooks do not depend on config, rules, the digest or zod', () => {
   test('guard-writes asks for a deploy and passes a read', async () => {

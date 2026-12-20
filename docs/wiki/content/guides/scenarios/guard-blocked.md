@@ -20,7 +20,7 @@ The refusal looks like this:
 
 ```text
 This command is refused by the base rules:
-  - V-W-06: 'gh pr create' names no --base, so the pull request targets the default branch
+  - V-W00-001: 'gh pr create' names no --base, so the pull request targets the default branch
 
 Nothing was run. Write it again: pass --base <branch>, the branch the project takes its changes on.
 ```
@@ -39,7 +39,7 @@ The ask looks like this:
 
 ```text
 This command needs a human to confirm:
-  - V-W-06: a force-push rewrites history others may have pulled
+  - V-W00-001: a force-push rewrites history others may have pulled
 
 Confirm only if the owner asked for exactly this.
 ```
@@ -66,11 +66,10 @@ While a guard cannot run, shell calls are refused. `bun install` is one of the r
 
 | Cause | Next step |
 | --- | --- |
-| Force-push or delete of develop or main (V-W-06) | Use a new branch and a pull request |
-| This stages N changed paths at once (more than 50) | Use `git add` on the files you mean |
-| A commit with no flow (V-P-13) | State your flow `doing`, or add one ([flows](/guides/scenarios/board-and-flows)) |
-| Deploy, database write, curl that sends data (V-W-02, V-W-03) | The guard asks. Write the script or manifest and hand it over |
-| Write outside the project (V-B-08) | Write under `.agents/tmp` |
+| Force-push or delete of develop or main (V-W00-001) | Use a new branch and a pull request |
+| A commit with no flow (V-P02-002) | State your flow `doing`, or add one ([flows](/guides/scenarios/board-and-flows)) |
+| Deploy, database write, curl that sends data (V-W01-001, V-W01-002) | The guard asks. Write the script or manifest and hand it over |
+| Write outside the project (V-B01-001) | Write under `.agents/tmp` |
 | A quote, substitution or heredoc that does not close, or a form the guard does not follow | Write the line with literal program names and paths |
 | The local manifest is missing | Run `bun node_modules/.bin/vulcan project sync` |
 | A VULCAN guard failed | Run `bun install` |

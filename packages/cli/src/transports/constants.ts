@@ -17,14 +17,10 @@ export class TransportLimits {
   static readonly RESERVED_NAMES: readonly string[] = ['wake', 'all'];
   /** The most entries in the list, and in the profile map: it bounds the shipper processes (one per entry), not the hook's work. */
   static readonly MAX_ENTRIES = 8;
-  static readonly TIMEOUT_MS = 10_000;
-  static readonly TIMEOUT_MS_MIN = 1000;
-  static readonly TIMEOUT_MS_MAX = 120_000;
   static readonly BATCH_EVENTS = 200;
   static readonly BATCH_EVENTS_MAX = 1000;
   static readonly BATCH_BYTES = 262_144;
   static readonly BATCH_BYTES_MAX = 786_432;
-  static readonly ROTATE_MS = 600_000;
   static readonly ROTATE_PACKETS = 100_000;
   /** Half the counter of a key, so a session is renewed long before its key is spent. */
   static readonly ROTATE_PACKETS_MAX = 2 ** 31;
@@ -40,8 +36,8 @@ export class TransportLimits {
   static readonly SECRETS_FOLDER = '.agents/local/secrets';
   /** The one name the db of a parent has. */
   static readonly PARENT_DB = 'vulz.db';
-  /** The lowest TLS version a shipper speaks, in the two forms Bun takes: `fetch` the number, `node:tls` the name. */
-  static readonly TLS_FLOOR = { NUMBER: 772, NAME: 'TLSv1.3' } as const;
+  /** The lowest TLS version a shipper speaks; `fetch` and `node:tls` both take the name. */
+  static readonly TLS_FLOOR = { NAME: 'TLSv1.3' } as const;
   /** A token shorter than this cannot be cut out of an error text without showing what it is. */
   static readonly MIN_REDACTABLE_TOKEN = 8;
   /** The longest first frame, the one with the token: a server reads no more before it knows the sender. */

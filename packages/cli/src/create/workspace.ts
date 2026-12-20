@@ -3,26 +3,30 @@ import { ProjectLayout } from '../common/constants.ts';
 import { RecordValue } from '../common/record.ts';
 import { ProjectScaffold } from '../init/index.ts';
 import { CreateConstants } from './common/index.ts';
-import { ManifestJson } from './manifest-json.ts';
 import type { IAppsBlock, IPreset, IRecordedPreset } from './common/index.ts';
+import { ManifestJSON } from './manifest-json.ts';
 
 const ENV_PORT = /^[A-Z0-9_]*PORT=(\d+)\s*$/m;
 
-const toStringRecord = (opts: { value: unknown }): Record<string, string> =>
-  RecordValue.isRecord(opts.value)
+const toStringRecord = (opts: { value: unknown }): Record<string, string> => {
+  return RecordValue.isRecord(opts.value)
     ? Object.fromEntries(
-        Object.entries(opts.value).filter(
-          (entry): entry is [string, string] => typeof entry[1] === 'string',
-        ),
+        Object.entries(opts.value).filter((entry): entry is [string, string] => {
+          return typeof entry[1] === 'string';
+        }),
       )
     : {};
+};
 
-const toCatalog = (opts: { dependencies: Record<string, string> }): Record<string, string> =>
-  Object.fromEntries(
+const toCatalog = (opts: { dependencies: Record<string, string> }): Record<string, string> => {
+  return Object.fromEntries(
     Object.keys(opts.dependencies)
       .sort()
-      .map((name) => [name, 'catalog:']),
+      .map((name) => {
+        return [name, 'catalog:'];
+      }),
   );
+};
 
 export class WorkspaceManifest {
   static renderRoot(opts: {
@@ -30,14 +34,18 @@ export class WorkspaceManifest {
     workspaces: string[];
     catalog: Record<string, string>;
     vulcanVersion: string;
+    /** The project root: its `fmt.toml` sets the format of the file. */
+    root: string;
   }): string {
-    return ManifestJson.render({
+    return ManifestJSON.render({
+      root: opts.root,
       value: {
         name: opts.project,
         private: true,
         workspaces: { packages: opts.workspaces, catalog: opts.catalog },
         scripts: {
           dev: "bun run --filter '*' server:dev",
+          fmt: `bun --config=${ProjectLayout.FORMAT_CONFIG} fmt --no-script`,
           prepare: ProjectLayout.PREPARE_SCRIPT,
         },
         devDependencies: { '@venizia/vulcan': opts.vulcanVersion },
@@ -81,7 +89,9 @@ export class WorkspaceManifest {
       : [...opts.globs, `${folder}/*`];
     const existing = WorkspaceManifest.readCatalog({ manifest });
     const fresh = Object.fromEntries(
-      Object.entries(opts.additions).filter(([name]) => existing[name] === undefined),
+      Object.entries(opts.additions).filter(([name]) => {
+        return existing[name] === undefined;
+      }),
     );
     const isTopLevel = RecordValue.isRecord(manifest.catalog) || Array.isArray(workspaces);
 
@@ -125,7 +135,9 @@ export class WorkspaceManifest {
     /** What the preset itself lists, so the catalog `init` wrote from it is not held to its own range. */
     presetVersions?: Pick<IPreset, 'dependencies' | 'devDependencies'>;
   }): string | undefined {
-    for (const [name, range] of Object.entries(opts.peers)) {
+    const peersEntries = Object.entries(opts.peers);
+
+    for (const [name, range] of peersEntries) {
       const pinned = opts.catalog[name];
 
       if (pinned === undefined) {
@@ -163,8 +175,11 @@ export class WorkspaceManifest {
     name?: string;
     preset: IPreset;
     presetPackage: { name: string; version: string };
+    /** The project root: its `fmt.toml` sets the format of the file. */
+    root: string;
   }): string {
-    return ManifestJson.render({
+    return ManifestJSON.render({
+      root: opts.root,
       value: {
         name: opts.name ?? opts.app,
         version: '0.0.0',
@@ -188,6 +203,8 @@ export class WorkspaceManifest {
   /** A library's package.json: generated fields first, then what the lib preset passes through. */
   static renderLib(opts: {
     name: string;
+    /** The project root: its `fmt.toml` sets the format of the file. */
+    root: string;
     lib: {
       scripts: Record<string, string>;
       dependencies: Record<string, string>;
@@ -199,10 +216,13 @@ export class WorkspaceManifest {
     };
   }): string {
     const { lib } = opts;
-    const section = (value: Record<string, unknown>, key: string): Record<string, unknown> =>
-      Object.keys(value).length === 0 ? {} : { [key]: value };
 
-    return ManifestJson.render({
+    const section = (value: Record<string, unknown>, key: string): Record<string, unknown> => {
+      return Object.keys(value).length === 0 ? {} : { [key]: value };
+    };
+
+    return ManifestJSON.render({
+      root: opts.root,
       value: {
         name: opts.name,
         version: '0.0.0',
@@ -238,12 +258,18 @@ export class PresetRecord {
 
   /** The block with this preset recorded: once per spec, its side and summary refreshed. */
   static record(opts: { block: IAppsBlock; preset: IRecordedPreset }): IAppsBlock {
-    const others = opts.block.presets.filter((item) => item.spec !== opts.preset.spec);
-    const index = opts.block.presets.findIndex((item) => item.spec === opts.preset.spec);
+    const others = opts.block.presets.filter((item) => {
+      return item.spec !== opts.preset.spec;
+    });
+    const index = opts.block.presets.findIndex((item) => {
+      return item.spec === opts.preset.spec;
+    });
     const presets =
       index === -1
         ? [...others, opts.preset]
-        : opts.block.presets.map((item, at) => (at === index ? opts.preset : item));
+        : opts.block.presets.map((item, at) => {
+            return at === index ? opts.preset : item;
+          });
 
     return { ...opts.block, presets };
   }

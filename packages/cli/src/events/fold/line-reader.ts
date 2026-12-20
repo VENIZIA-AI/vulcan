@@ -1,19 +1,17 @@
-import {
-  EventActorNames,
-  EventConstants,
-  EventTypes,
-  EventSources,
-  EventStatuses,
-} from '../common/index.ts';
+import { EventActorNames, EventConstants, EventStatuses, EventTypes } from '../common/index.ts';
 import type { IEvent } from '../common/index.ts';
 import { FlowActions, FlowFoldConstants, FlowOutcomes } from './constants.ts';
 import type { IFlowActivity, IFlowAgent, IFlowEvent } from './types.ts';
 
 const PR_NUMBER = /^#?(\d+)$/;
+
 /** A `pr` line with this ref says the pull request was merged: `--ref merged:12`. */
 const MERGED_REF = /^merged:#?(\d+)$/;
+
 const SHORT_SHA = 7;
+
 const TO_PREFIX = 'to:';
+
 const FROM_PREFIX = 'from:';
 
 /** What one line of the event log says: the line the page draws for it, and what it tells of its agent. Pure, like `FlowFold`. */
@@ -209,7 +207,9 @@ export class FlowLineReader {
       line.type === EventTypes.SUBAGENT_START ||
       line.type === EventTypes.SUBAGENT_STOP ||
       line.type === EventTypes.MSG_RECEIVED ||
-      line.type === EventTypes.USAGE
+      line.type === EventTypes.USAGE ||
+      line.type === EventTypes.RULES_SHOWN ||
+      line.type === EventTypes.RULES_READ
     ) {
       const state = 'working';
 
@@ -235,10 +235,9 @@ export class FlowLineReader {
       const state = line.type === EventTypes.SESSION_STOP ? 'idle' : 'working';
 
       // The model is what the session start said, and the harness is the hook that wrote it; both stay until a start says another.
-      const isHook = line.source === EventSources.CLAUDE_HOOK;
       const model =
         line.type === EventTypes.SESSION_START ? (line.model ?? known?.model) : known?.model;
-      const harness = isHook ? FlowFoldConstants.HARNESS_CLAUDE : known?.harness;
+      const harness = FlowFoldConstants.HARNESSES.get(line.source) ?? known?.harness;
 
       agents[line.actor] = {
         name: line.actor,

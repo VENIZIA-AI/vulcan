@@ -1,24 +1,25 @@
-import { Fallback } from '../common/fallback.ts';
-import { ConfigImports } from '../config/imports.ts';
-import { ProjectTmp } from '../hooks/project-tmp.ts';
 import { existsSync } from 'node:fs';
-import { join, relative } from 'node:path';
-import { EventConstants } from '../events/common/index.ts';
-import { FlowId } from '../events/flow-id.ts';
-import { EventSettings } from '../events/settings.ts';
-import { ExitCodes } from '../common/index.ts';
-import type { ICommandContext } from '../common/index.ts';
 import { homedir } from 'node:os';
+import { join, relative } from 'node:path';
 import {
   AgentConstants,
   AgentDetection,
+  AgentsPrompt,
+  AgentTable,
   HooksFolder,
   HooksGuardStates,
   LocalChoice,
-  AgentTable,
-  AgentsPrompt,
 } from '../agents/index.ts';
+import { CommitHookPlan, GitHooks } from '../commit/index.ts';
+import { Fallback } from '../common/fallback.ts';
+import { ExitCodes } from '../common/index.ts';
+import type { ICommandContext } from '../common/index.ts';
+import { ConfigImports } from '../config/imports.ts';
 import { ConfigLoader } from '../config/index.ts';
+import { EventConstants } from '../events/common/index.ts';
+import { FlowId } from '../events/flow-id.ts';
+import { EventSettings } from '../events/settings.ts';
+import { ProjectTmp } from '../hooks/project-tmp.ts';
 import {
   AgentFiles,
   AgentRemoval,
@@ -30,10 +31,11 @@ import {
   SyncPlanner,
   SyncStatuses,
 } from '../sync/index.ts';
-import { CommitHookPlan, GitHooks } from '../commit/index.ts';
 
 const DRY_RUN_FLAG = '--dry-run';
+
 const QUIET_FLAG = '--quiet';
+
 const LABEL_WIDTH = 9;
 
 /** Under --dry-run nothing is written, so a write is labelled as what it would do. */
@@ -42,7 +44,12 @@ const DRY_RUN_LABELS: Record<string, string> = {
   [SyncStatuses.REPLACED]: 'would replace',
   [SyncStatuses.REMOVED]: 'would remove',
 };
-const DRY_RUN_LABEL_WIDTH = Math.max(...Object.values(DRY_RUN_LABELS).map((label) => label.length));
+
+const DRY_RUN_LABEL_WIDTH = Math.max(
+  ...Object.values(DRY_RUN_LABELS).map((label) => {
+    return label.length;
+  }),
+);
 
 /** `--agents` is undefined when absent and '' when it has no value after it. */
 const readAgentsFlag = (opts: { args: string[] }): string | undefined => {
@@ -59,7 +66,9 @@ const readAgentsFlag = (opts: { args: string[] }): string | undefined => {
 
 export class SyncFlow {
   static printAgentTable(): void {
-    for (const entry of AgentTable.read()) {
+    const agentEntries = AgentTable.read();
+
+    for (const entry of agentEntries) {
       process.stdout.write(
         `${entry.id.padEnd(15)} ${entry.name.padEnd(20)} MCP ${entry.mcp.path.padEnd(26)} skills ${entry.skills.dir}\n`,
       );
@@ -84,7 +93,9 @@ export class SyncFlow {
 
     // An unusable database is not this command's to report: `project doctor` names it.
     const isSeeded = Fallback.of({
-      read: () => FlowId.seed({ root: opts.root, key }),
+      read: () => {
+        return FlowId.seed({ root: opts.root, key });
+      },
       orElse: false,
     });
 
@@ -154,11 +165,13 @@ export class SyncFlow {
     });
     const dropped =
       resolved.source === 'flag' || resolved.source === 'asked'
-        ? (previous.ok ? (previous.agents ?? []) : []).filter((id) => !resolved.agents.includes(id))
+        ? (previous.ok ? (previous.agents ?? []) : []).filter((id) => {
+            return !resolved.agents.includes(id);
+          })
         : [];
-    const removed = [...new Set([...(opts.cleanup ?? []), ...dropped])].filter(
-      (id) => !resolved.agents.includes(id),
-    );
+    const removed = [...new Set([...(opts.cleanup ?? []), ...dropped])].filter((id) => {
+      return !resolved.agents.includes(id);
+    });
     // The stored choice is listed whether it was just written or only read; a machine that has not chosen stores nothing.
     const stored =
       resolved.writeLocal || resolved.source === 'local'
@@ -175,7 +188,9 @@ export class SyncFlow {
         configModules: configImports.modules,
       }),
       ...AgentsBlockPlan.plan({ root: opts.cwd, config: loaded.config }),
-      ...profileMoves.map((move) => (isDryRun ? move : { ...move, apply: () => {} })),
+      ...profileMoves.map((move) => {
+        return isDryRun ? move : { ...move, apply: () => {} };
+      }),
       ...stored,
       ...LocalPlan.planWorkspace({
         root: opts.cwd,
@@ -231,7 +246,9 @@ export class SyncFlow {
       process.stderr.write(`  ${'warning'.padEnd(width)} guards: ${text}\n`);
     }
 
-    for (const { agent, note } of AgentFiles.agentNotes({ agents: resolved.agents })) {
+    const agentNotes = AgentFiles.agentNotes({ agents: resolved.agents });
+
+    for (const { agent, note } of agentNotes) {
       process.stderr.write(`  ${'note'.padEnd(width)} ${agent}: ${note}\n`);
     }
 
@@ -239,13 +256,16 @@ export class SyncFlow {
       process.stderr.write(`${resolved.hint}\n`);
     }
 
-    const settingsBroken = actions.some(
-      (action) =>
-        action.status === SyncStatuses.SKIPPED && action.path.endsWith(SyncConstants.SETTINGS_FILE),
-    );
+    const settingsBroken = actions.some((action) => {
+      return (
+        action.status === SyncStatuses.SKIPPED && action.path.endsWith(SyncConstants.SETTINGS_FILE)
+      );
+    });
 
     return settingsBroken ? ExitCodes.FAILURE : ExitCodes.OK;
   }
 }
 
-export const runSyncCommand = async (opts: ICommandContext): Promise<number> => SyncFlow.run(opts);
+export const runSyncCommand = async (opts: ICommandContext): Promise<number> => {
+  return SyncFlow.run(opts);
+};

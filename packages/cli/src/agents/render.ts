@@ -1,11 +1,14 @@
-import { JsonValue } from '../common/index.ts';
 import { join } from 'node:path';
+import { JSONValue } from '../common/index.ts';
 import { RecordValue } from '../common/record.ts';
 import { RemoveOutcomes } from './common/index.ts';
 
 const CODEX_BLOCK_START = '# vulcan:atlas:start';
+
 const CODEX_BLOCK_END = '# vulcan:atlas:end';
+
 const CODEX_TABLE = '[mcp_servers.atlas]';
+
 const SERVER_NAME = 'atlas';
 
 type TMergeResult = { ok: true; changed: boolean; text: string } | { ok: false; reason: string };
@@ -28,7 +31,9 @@ export class McpConfig {
       return true;
     }
 
-    const keys = Object.keys(entry).filter((key) => key !== 'type');
+    const keys = Object.keys(entry).filter((key) => {
+      return key !== 'type';
+    });
     const [bin, ...rest] = entry.args;
     // `atlas mcp --root <root>` now, `x atlas mcp --root <root>` before the scopes: both are sync's own.
     const isPrevious = rest.slice(0, 4).join(' ') === 'x atlas mcp --root';
@@ -52,7 +57,11 @@ export class McpConfig {
       CODEX_BLOCK_START,
       CODEX_TABLE,
       `command = ${JSON.stringify(command)}`,
-      `args = [${args.map((arg) => JSON.stringify(arg)).join(', ')}]`,
+      `args = [${args
+        .map((arg) => {
+          return JSON.stringify(arg);
+        })
+        .join(', ')}]`,
       CODEX_BLOCK_END,
       '',
     ].join('\n');
@@ -79,7 +88,7 @@ export class McpConfig {
    * The atlas server as the root `.mcp.json` starts it: the same for every developer, so it is relative.
    * Claude Code, omp and Copilot CLI launch a project server from the project root. It runs the bin the project
    * links by its path: no package is fetched and no `$PATH` is searched (a bunx command would run a copy an earlier bunx
-   * saved when the bin is not linked, and npm gives the name `vulcan` to an unrelated package, V-S-08).
+   * saved when the bin is not linked, and npm gives the name `vulcan` to an unrelated package, V-S01-002).
    */
   static canonicalAtlasEntry(): { command: string; args: string[] } {
     return {
@@ -101,7 +110,7 @@ export class McpConfig {
     let document: Record<string, unknown> = {};
 
     if (opts.text !== undefined) {
-      const parsed = JsonValue.parse({ text: opts.text });
+      const parsed = JSONValue.parse({ text: opts.text });
 
       if (parsed === undefined) {
         return { ok: false, reason: 'not valid JSON' };
@@ -183,7 +192,7 @@ export class McpConfig {
    * nothing else is left in it; an entry of another shape is the user's and is reported, not removed.
    */
   static removeEntry(opts: { text: string; key: string }): TRemoveResult {
-    const document = JsonValue.parse({ text: opts.text });
+    const document = JSONValue.parse({ text: opts.text });
 
     if (document === undefined) {
       return { ok: false, reason: 'not valid JSON - left untouched' };
@@ -204,18 +213,22 @@ export class McpConfig {
     }
 
     const otherServers = Object.fromEntries(
-      Object.entries(servers).filter(([name]) => name !== SERVER_NAME),
+      Object.entries(servers).filter(([name]) => {
+        return name !== SERVER_NAME;
+      }),
     );
     const otherKeys = Object.fromEntries(
-      Object.entries(document).filter(([key]) => key !== opts.key),
+      Object.entries(document).filter(([key]) => {
+        return key !== opts.key;
+      }),
     );
     const remaining =
       Object.keys(otherServers).length === 0
         ? otherKeys
         : { ...document, [opts.key]: otherServers };
-    const onlyEmptyInputs = Object.entries(remaining).every(
-      ([key, value]) => key === 'inputs' && Array.isArray(value) && value.length === 0,
-    );
+    const onlyEmptyInputs = Object.entries(remaining).every(([key, value]) => {
+      return key === 'inputs' && Array.isArray(value) && value.length === 0;
+    });
 
     return {
       ok: true,

@@ -1,40 +1,67 @@
+import { DurationUnits } from '@venizia/vulcan-okf';
+import type { IDuration } from '@venizia/vulcan-okf';
 import { isIP } from 'node:net';
 import { z } from 'zod';
 import { TransportLimits, TransportTypes, UdpFamilies } from '../../../transports/constants.ts';
+import { QuantitySchemas, RemovedKeySchema } from '../../common/schema.ts';
+
+/** The lengths of time of a transport entry, as the config states them: the defaults and the bounds. */
+class TransportDurations {
+  static readonly TIMEOUT: IDuration = { value: 10, unit: DurationUnits.SECOND };
+  static readonly TIMEOUT_MIN: IDuration = { value: 1, unit: DurationUnits.SECOND };
+  static readonly TIMEOUT_MAX: IDuration = { value: 120, unit: DurationUnits.SECOND };
+  static readonly ROTATE: IDuration = { value: 10, unit: DurationUnits.MINUTE };
+  static readonly ROTATE_MIN: IDuration = { value: 1, unit: DurationUnits.MINUTE };
+}
 
 const LABEL = '[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?';
+
 const HOSTNAME = new RegExp(`^${LABEL}(?:\\.${LABEL})*$`);
+
 const NUMERIC = /^[0-9.]+$/;
 
 /** The name of an entry: its key in the profile and in the cursor table. */
 const NameSchema = z
   .string()
   .regex(TransportLimits.NAME, 'a-z, 0-9 and "-", 1 to 24 characters, starting with a letter')
-  .refine((name) => !TransportLimits.RESERVED_NAMES.includes(name), {
-    message: `not one of: ${TransportLimits.RESERVED_NAMES.join(', ')} (words of \`vulcan event ship\`)`,
-  });
+  .refine(
+    (name) => {
+      return !TransportLimits.RESERVED_NAMES.includes(name);
+    },
+    {
+      message: `not one of: ${TransportLimits.RESERVED_NAMES.join(', ')} (words of \`vulcan event ship\`)`,
+    },
+  );
 
 /** A host name or an IP address, never a URL: no scheme, no port, no path, no brackets. */
 const HostSchema = z
   .string()
   .max(253)
-  .refine((host) => isIP(host) !== 0 || (HOSTNAME.test(host) && !NUMERIC.test(host)), {
-    message: 'a host name or an IP address, with no scheme, port, path or brackets',
-  });
+  .refine(
+    (host) => {
+      return isIP(host) !== 0 || (HOSTNAME.test(host) && !NUMERIC.test(host));
+    },
+    {
+      message: 'a host name or an IP address, with no scheme, port, path or brackets',
+    },
+  );
 
 const PortSchema = z.number().int().min(1).max(65_535);
 
 /** A file inside the project: relative, no `..` segment, no backslash. */
-const ProjectFileSchema = z
-  .string()
-  .refine(
-    (file) =>
+const ProjectFileSchema = z.string().refine(
+  (file) => {
+    return (
       file.length > 0 &&
       !file.startsWith('/') &&
       !file.includes('\\') &&
-      !file.split('/').some((part) => part === '..' || part === ''),
-    { message: 'a path inside the project: relative, with no .. segment' },
-  );
+      !file.split('/').some((part) => {
+        return part === '..' || part === '';
+      })
+    );
+  },
+  { message: 'a path inside the project: relative, with no .. segment' },
+);
 
 const TlsSchema = z
   .strictObject({
@@ -68,14 +95,19 @@ const BatchSchema = z
   })
   .default({ events: TransportLimits.BATCH_EVENTS, bytes: TransportLimits.BATCH_BYTES });
 
-const TimeoutSchema = z
-  .number()
-  .int()
-  .min(TransportLimits.TIMEOUT_MS_MIN)
-  .max(TransportLimits.TIMEOUT_MS_MAX)
-  .default(TransportLimits.TIMEOUT_MS);
+const TimeoutSchema = QuantitySchemas.duration({
+  min: TransportDurations.TIMEOUT_MIN,
+  max: TransportDurations.TIMEOUT_MAX,
+  example: `{ value: 10, unit: '${DurationUnits.SECOND}' }`,
+}).default(TransportDurations.TIMEOUT);
 
-const HttpUrlSchema = z.string().superRefine((text, context) => {
+/** The key it replaces is refused with what to do. */
+const TimeoutMsGone = RemovedKeySchema.of({
+  message:
+    "renamed: write `timeout: { value: <the same number>, unit: 'millisecond' }`; `bun node_modules/.bin/vulcan config codemod quantities . --write` (or `bun node_modules/.bin/vulcan migrate apply`) rewrites the file",
+});
+
+const HTTPURLSchema = z.string().superRefine((text, context) => {
   const parsed = URL.parse(text);
 
   if (parsed === null || parsed.protocol !== 'https:') {
@@ -109,7 +141,9 @@ const misplaced = (opts: {
     return undefined;
   }
 
-  const others = keys.filter((key) => key !== 'serverKey');
+  const others = keys.filter((key) => {
+    return key !== 'serverKey';
+  });
   const rest = others.length > 0 ? `; also unknown: ${others.join(', ')}` : '';
 
   return `serverKey is not a setting of the tracked file: remove it here and put it in the udp entry of .agents/local/profile.json, next to sendTo${rest}`;
@@ -119,8 +153,8 @@ const misplaced = (opts: {
 const entry = <TType extends string, TShape extends z.ZodRawShape>(opts: {
   type: TType;
   shape: TShape;
-}) =>
-  z.discriminatedUnion('use', [
+}) => {
+  return z.discriminatedUnion('use', [
     z.strictObject(
       {
         /** The name of the entry, unique in the list: `a-z`, `0-9` and `-`, up to 24 characters, starting with a letter. */
@@ -130,7 +164,11 @@ const entry = <TType extends string, TShape extends z.ZodRawShape>(opts: {
         /** `false` switches the entry off for everyone; an off entry has no other field. */
         use: z.literal(false),
       },
-      { error: (issue) => misplaced({ issue, type: opts.type }) },
+      {
+        error: (issue) => {
+          return misplaced({ issue, type: opts.type });
+        },
+      },
     ),
     z.strictObject(
       {
@@ -142,23 +180,30 @@ const entry = <TType extends string, TShape extends z.ZodRawShape>(opts: {
         use: z.literal(true),
         ...opts.shape,
       },
-      { error: (issue) => misplaced({ issue, type: opts.type }) },
+      {
+        error: (issue) => {
+          return misplaced({ issue, type: opts.type });
+        },
+      },
     ),
   ]);
+};
 
 const ParentSchema = entry({ type: TransportTypes.PARENT, shape: {} });
 
-const HttpSchema = entry({
+const HTTPSchema = entry({
   type: TransportTypes.HTTP,
   shape: {
     /** The address events are posted to: `https://` only, no user, password or `#fragment`; a query is part of the address and must not hold a secret. */
-    url: HttpUrlSchema,
+    url: HTTPURLSchema,
     /** How the server is trusted: a CA file inside the project and, or, pinned keys. */
     tls: TlsSchema,
     /** How many events and bytes go in one request. */
     batch: BatchSchema,
-    /** How long one request may take, in milliseconds; default 10000. */
-    timeoutMs: TimeoutSchema,
+    /** How long one request may take, from 1 to 120 seconds; default 10 seconds. */
+    timeout: TimeoutSchema,
+    /** Renamed to `timeout`. */
+    timeoutMs: TimeoutMsGone,
     /** `{ use: true }` makes this entry the one that hands out flow numbers; at most one entry may. */
     allocate: z
       .discriminatedUnion('use', [
@@ -180,8 +225,10 @@ const TcpSchema = entry({
     tls: TlsSchema,
     /** How many events and bytes go in one batch. */
     batch: BatchSchema,
-    /** How long one batch may take, in milliseconds; default 10000. */
-    timeoutMs: TimeoutSchema,
+    /** How long one batch may take, from 1 to 120 seconds; default 10 seconds. */
+    timeout: TimeoutSchema,
+    /** Renamed to `timeout`. */
+    timeoutMs: TimeoutMsGone,
   },
 });
 
@@ -194,12 +241,20 @@ const UdpSchema = entry({
     port: PortSchema,
     /** The address family to send over: `ip4` or `ip6`; an IP literal in `host` must be of this family. */
     family: z.enum([UdpFamilies.IP4, UdpFamilies.IP6]),
-    /** When the session key is renewed: after this many milliseconds or packets, whichever comes first. */
+    /** When the session key is renewed: after this long or this many packets, whichever comes first. */
     rotate: z
       .strictObject(
         {
-          /** Milliseconds between renewals, at least 60000; default 600000. */
-          ms: z.number().int().min(60_000).default(TransportLimits.ROTATE_MS),
+          /** The time between renewals, at least 1 minute; default 10 minutes. */
+          interval: QuantitySchemas.duration({
+            min: TransportDurations.ROTATE_MIN,
+            example: `{ value: 10, unit: '${DurationUnits.MINUTE}' }`,
+          }).default(TransportDurations.ROTATE),
+          /** Renamed to `interval`. */
+          ms: RemovedKeySchema.of({
+            message:
+              "renamed: write `interval: { value: <the same number>, unit: 'millisecond' }`; `bun node_modules/.bin/vulcan config codemod quantities . --write` (or `bun node_modules/.bin/vulcan migrate apply`) rewrites the file",
+          }),
           /** Packets between renewals, 1000 to 2147483648; default 100000. */
           packets: z
             .number()
@@ -208,9 +263,13 @@ const UdpSchema = entry({
             .max(TransportLimits.ROTATE_PACKETS_MAX)
             .default(TransportLimits.ROTATE_PACKETS),
         },
-        { error: (issue) => misplaced({ issue, type: TransportTypes.UDP }) },
+        {
+          error: (issue) => {
+            return misplaced({ issue, type: TransportTypes.UDP });
+          },
+        },
       )
-      .default({ ms: TransportLimits.ROTATE_MS, packets: TransportLimits.ROTATE_PACKETS }),
+      .default({ interval: TransportDurations.ROTATE, packets: TransportLimits.ROTATE_PACKETS }),
     /** How many batches may be on the way at once, 1 to 64; default 32. */
     window: z.number().int().min(1).max(TransportLimits.WINDOW_MAX).default(TransportLimits.WINDOW),
   },
@@ -218,12 +277,13 @@ const UdpSchema = entry({
 
 const TrackedEntrySchema = z.discriminatedUnion('type', [
   ParentSchema,
-  HttpSchema,
+  HTTPSchema,
   TcpSchema,
   UdpSchema,
 ]);
 
 export type TTrackedEntry = z.output<typeof TrackedEntrySchema>;
+
 export type TTrackedTransports = TTrackedEntry[];
 
 /** What two entries of one type are compared by to find a duplicate: http by origin and path (a trailing slash trimmed), tcp and udp by host and port. A parent has none here: its path is per machine. */

@@ -1,11 +1,11 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, symlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { OutsideGuard } from '../../hooks/index.ts';
+import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 import { fileToolEvent, toolEvent } from '../helpers/hook-event.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
-import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 
 afterAll(removeProjects);
 
@@ -32,38 +32,198 @@ const PROTECTED = [
 
 /** Every way a command line writes, removes or edits a file in place, with the path put in. */
 const FORMS: [string, (path: string) => string][] = [
-  ['a redirect', (path) => `echo x > ${path}`],
-  ['an append', (path) => `echo x >> ${path}`],
-  ['a redirect of stderr', (path) => `ls nope 2> ${path}`],
-  ['tee', (path) => `echo x | tee ${path}`],
-  ['tee -a', (path) => `echo x | tee -a ${path}`],
-  ['cp', (path) => `cp other ${path}`],
-  ['cp -f /dev/null', (path) => `cp -f /dev/null ${path}`],
-  ['mv onto it', (path) => `mv other ${path}`],
-  ['mv away from it', (path) => `mv ${path} other`],
-  ['mv -t', (path) => `mv -t ${dirname(path)} ${path}`],
-  ['install', (path) => `install -m 644 other ${path}`],
-  ['ln -sf', (path) => `ln -sf other ${path}`],
-  ['rm', (path) => `rm ${path}`],
-  ['rm -f', (path) => `rm -f ${path}`],
-  ['unlink', (path) => `unlink ${path}`],
-  ['shred', (path) => `shred -u ${path}`],
-  ['truncate', (path) => `truncate -s 0 ${path}`],
-  ['sed -i', (path) => `sed -i s/deny/ask/ ${path}`],
-  ['sed -i with a suffix', (path) => `sed -i.bak s/deny/ask/ ${path}`],
-  ['sed -ni', (path) => `sed -ni 1p ${path}`],
-  ['sed --in-place', (path) => `sed --in-place s/deny/ask/ ${path}`],
-  ['sed -i -e', (path) => `sed -i -e s/deny/ask/ ${path}`],
-  ['perl -pi', (path) => `perl -pi -e 's/deny/ask/' ${path}`],
-  ['perl -i.bak', (path) => `perl -i.bak -pe 's/deny/ask/' ${path}`],
-  ['dd of=', (path) => `dd if=/dev/null of=${path}`],
-  ['git rm', (path) => `git rm ${path}`],
-  ['git mv', (path) => `git mv ${path} other`],
-  ['git restore', (path) => `git restore ${path}`],
-  ['git checkout --', (path) => `git checkout -- ${path}`],
-  ['sudo rm', (path) => `sudo rm ${path}`],
-  ['a command after cd', (path) => `cd ${dirname(path)} && echo x > ${path.split('/').at(-1)}`],
-  ['a chained command', (path) => `ls && echo x > ${path}; ls`],
+  [
+    'a redirect',
+    (path) => {
+      return `echo x > ${path}`;
+    },
+  ],
+  [
+    'an append',
+    (path) => {
+      return `echo x >> ${path}`;
+    },
+  ],
+  [
+    'a redirect of stderr',
+    (path) => {
+      return `ls nope 2> ${path}`;
+    },
+  ],
+  [
+    'tee',
+    (path) => {
+      return `echo x | tee ${path}`;
+    },
+  ],
+  [
+    'tee -a',
+    (path) => {
+      return `echo x | tee -a ${path}`;
+    },
+  ],
+  [
+    'cp',
+    (path) => {
+      return `cp other ${path}`;
+    },
+  ],
+  [
+    'cp -f /dev/null',
+    (path) => {
+      return `cp -f /dev/null ${path}`;
+    },
+  ],
+  [
+    'mv onto it',
+    (path) => {
+      return `mv other ${path}`;
+    },
+  ],
+  [
+    'mv away from it',
+    (path) => {
+      return `mv ${path} other`;
+    },
+  ],
+  [
+    'mv -t',
+    (path) => {
+      return `mv -t ${dirname(path)} ${path}`;
+    },
+  ],
+  [
+    'install',
+    (path) => {
+      return `install -m 644 other ${path}`;
+    },
+  ],
+  [
+    'ln -sf',
+    (path) => {
+      return `ln -sf other ${path}`;
+    },
+  ],
+  [
+    'rm',
+    (path) => {
+      return `rm ${path}`;
+    },
+  ],
+  [
+    'rm -f',
+    (path) => {
+      return `rm -f ${path}`;
+    },
+  ],
+  [
+    'unlink',
+    (path) => {
+      return `unlink ${path}`;
+    },
+  ],
+  [
+    'shred',
+    (path) => {
+      return `shred -u ${path}`;
+    },
+  ],
+  [
+    'truncate',
+    (path) => {
+      return `truncate -s 0 ${path}`;
+    },
+  ],
+  [
+    'sed -i',
+    (path) => {
+      return `sed -i s/deny/ask/ ${path}`;
+    },
+  ],
+  [
+    'sed -i with a suffix',
+    (path) => {
+      return `sed -i.bak s/deny/ask/ ${path}`;
+    },
+  ],
+  [
+    'sed -ni',
+    (path) => {
+      return `sed -ni 1p ${path}`;
+    },
+  ],
+  [
+    'sed --in-place',
+    (path) => {
+      return `sed --in-place s/deny/ask/ ${path}`;
+    },
+  ],
+  [
+    'sed -i -e',
+    (path) => {
+      return `sed -i -e s/deny/ask/ ${path}`;
+    },
+  ],
+  [
+    'perl -pi',
+    (path) => {
+      return `perl -pi -e 's/deny/ask/' ${path}`;
+    },
+  ],
+  [
+    'perl -i.bak',
+    (path) => {
+      return `perl -i.bak -pe 's/deny/ask/' ${path}`;
+    },
+  ],
+  [
+    'dd of=',
+    (path) => {
+      return `dd if=/dev/null of=${path}`;
+    },
+  ],
+  [
+    'git rm',
+    (path) => {
+      return `git rm ${path}`;
+    },
+  ],
+  [
+    'git mv',
+    (path) => {
+      return `git mv ${path} other`;
+    },
+  ],
+  [
+    'git restore',
+    (path) => {
+      return `git restore ${path}`;
+    },
+  ],
+  [
+    'git checkout --',
+    (path) => {
+      return `git checkout -- ${path}`;
+    },
+  ],
+  [
+    'sudo rm',
+    (path) => {
+      return `sudo rm ${path}`;
+    },
+  ],
+  [
+    'a command after cd',
+    (path) => {
+      return `cd ${dirname(path)} && echo x > ${path.split('/').at(-1)}`;
+    },
+  ],
+  [
+    'a chained command',
+    (path) => {
+      return `ls && echo x > ${path}; ls`;
+    },
+  ],
 ];
 
 const project = (): string => {
@@ -74,24 +234,30 @@ const project = (): string => {
   return root;
 };
 
-const protectedHitsOf = (opts: { root: string; command: string }) =>
-  OutsideGuard.inspect({
+const protectedHitsOf = (opts: { root: string; command: string }) => {
+  return OutsideGuard.inspect({
     input: { tool: 'Bash', command: opts.command, cwd: opts.root, filePath: undefined },
     projectRoot: opts.root,
     env: { HOME: '/nonexistent-home' },
-  }).filter((hit) => hit.isProtected === true);
+  }).filter((hit) => {
+    return hit.isProtected === true;
+  });
+};
 
 describe('guard-outside denies a write to a file the guards read their policy from', () => {
   const root = project();
 
-  test.each(PROTECTED.flatMap((path) => FORMS.map(([form, make]) => ({ path, form, make }))))(
-    '$form on $path',
-    ({ path, make }) => {
-      const hits = protectedHitsOf({ root, command: make(path) });
+  test.each(
+    PROTECTED.flatMap((path) => {
+      return FORMS.map(([form, make]) => {
+        return { path, form, make };
+      });
+    }),
+  )('$form on $path', ({ path, make }) => {
+    const hits = protectedHitsOf({ root, command: make(path) });
 
-      expect(hits.length).toBeGreaterThan(0);
-    },
-  );
+    expect(hits.length).toBeGreaterThan(0);
+  });
 
   test.each(PROTECTED)(
     'an absolute path, a ./ path and a path with .. name the same file: %s',
@@ -190,8 +356,9 @@ describe('guard-outside denies a write to a file the guards read their policy fr
 describe('the modules under .configs/ a config imports are protected like the config', () => {
   const root = project();
   const configModules = ['.configs/policy.mts', '.configs/shared/doctor.mts'];
-  const hitsOf = (opts: { command?: string; tool?: string; filePath?: string }) =>
-    OutsideGuard.inspect({
+
+  const hitsOf = (opts: { command?: string; tool?: string; filePath?: string }) => {
+    return OutsideGuard.inspect({
       input: {
         tool: opts.tool ?? 'Bash',
         command: opts.command,
@@ -201,14 +368,20 @@ describe('the modules under .configs/ a config imports are protected like the co
       projectRoot: root,
       configModules,
       env: { HOME: '/nonexistent-home' },
-    }).filter((hit) => hit.isProtected === true);
+    }).filter((hit) => {
+      return hit.isProtected === true;
+    });
+  };
 
-  test.each(configModules.flatMap((path) => FORMS.map(([form, make]) => ({ path, form, make }))))(
-    '$form on $path',
-    ({ path, make }) => {
-      expect(hitsOf({ command: make(path) }).length).toBeGreaterThan(0);
-    },
-  );
+  test.each(
+    configModules.flatMap((path) => {
+      return FORMS.map(([form, make]) => {
+        return { path, form, make };
+      });
+    }),
+  )('$form on $path', ({ path, make }) => {
+    expect(hitsOf({ command: make(path) }).length).toBeGreaterThan(0);
+  });
 
   test.each(['Edit', 'Write', 'MultiEdit'])('the %s tool on one is denied', (tool) => {
     for (const path of configModules) {
@@ -233,13 +406,17 @@ describe('the modules under .configs/ a config imports are protected like the co
     const odd = ['.configs/policy-[a].mts'];
 
     mkdirSync(join(root, '.configs'), { recursive: true });
-    const oddHits = (command: string) =>
-      OutsideGuard.inspect({
+
+    const oddHits = (command: string) => {
+      return OutsideGuard.inspect({
         input: { tool: 'Bash', command, cwd: root, filePath: undefined },
         projectRoot: root,
         configModules: odd,
         env: { HOME: '/nonexistent-home' },
-      }).filter((hit) => hit.isProtected === true);
+      }).filter((hit) => {
+        return hit.isProtected === true;
+      });
+    };
 
     expect(oddHits("echo x > '.configs/policy-[a].mts'").length).toBeGreaterThan(0);
     expect(oddHits('rm .configs/policy-*.mts').length).toBeGreaterThan(0);
@@ -259,7 +436,9 @@ describe('the modules under .configs/ a config imports are protected like the co
         },
         projectRoot: root,
         env: { HOME: '/nonexistent-home' },
-      }).filter((hit) => hit.isProtected === true),
+      }).filter((hit) => {
+        return hit.isProtected === true;
+      }),
     ).toEqual([]);
   });
 });
@@ -276,7 +455,7 @@ describe('the hook answers with a deny, whatever the project sets', () => {
     delete environment.VULCAN_GUARD_ASKS;
     delete environment.VULCAN_GUARD_OUTSIDE;
 
-    const result = SpawnUtility.spawnSyncBounded({
+    const result = Spawn.syncBounded({
       cmd: CLAUDE_GUARD_COMMAND,
       cwd: opts.root,
       env: { ...environment, ...opts.env },
@@ -333,7 +512,7 @@ describe('the hook answers with a deny, whatever the project sets', () => {
     });
 
     expect(result.decision).toBe('deny');
-    expect(result.text).toContain('V-B-08');
+    expect(result.text).toContain('V-B01-001');
   });
 
   test('with guard.outside and guard.asks both set to ask, it is still a deny', () => {

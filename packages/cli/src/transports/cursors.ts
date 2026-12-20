@@ -22,7 +22,11 @@ export class TransportCursors {
     }
 
     const listed = JSON.stringify(set.names);
-    const running = JSON.stringify(set.active.map((one) => one.name));
+    const running = JSON.stringify(
+      set.active.map((one) => {
+        return one.name;
+      }),
+    );
     const notes: IEvent[] = [];
 
     const note = (summary: string): void => {
@@ -150,7 +154,9 @@ export class TransportCursors {
     return opts.db
       .query<{ transport: string }, []>('SELECT transport FROM ship_cursor ORDER BY transport')
       .all()
-      .map((row) => row.transport);
+      .map((row) => {
+        return row.transport;
+      });
   }
 
   /** What each named transport has acknowledged; a name with no row is at 0. */
@@ -161,7 +167,11 @@ export class TransportCursors {
       )
       .all(JSON.stringify(opts.names));
 
-    return new Map(rows.map((row) => [row.name, row.acked]));
+    return new Map(
+      rows.map((row) => {
+        return [row.name, row.acked];
+      }),
+    );
   }
 
   /** One `ship_loss` row per crossing and transport, which a later chunk of the same crossing extends; `true` when this call made the row. */

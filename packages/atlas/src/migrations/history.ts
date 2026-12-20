@@ -1,13 +1,13 @@
+import { DATED_ENTRY, VersionFolders } from '#src/changelogs/version-folder';
+import { AtlasGit, AtlasTimeouts } from '#src/common/constants';
+import type { IAtlasProject } from '#src/common/project-config';
+import { CorpusFrontmatter } from '#src/corpus/frontmatter';
+import { ReleaseCompute } from '#src/releases/compute';
+import { OkfFrontmatter, StderrLogger } from '@venizia/vulcan-okf';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
-import { CorpusFrontmatter } from '@/corpus/frontmatter';
-import { DATED_ENTRY, VersionFolders } from '@/changelogs/version-folder';
-import { AtlasGit, AtlasTimeouts } from '@/common/constants';
-import type { IAtlasProject } from '@/common/project-config';
-import { ReleaseCompute } from '@/releases/compute';
-import { OkfFrontmatter, StderrLogger } from '@venizia/vulcan-okf';
-import type { IChangelogProblem } from './check';
+import type { IChangelogProblem } from './check.ts';
 
 /** A git answer from the project root; `undefined` when the command fails (a ref that is not there, no repository). */
 const git = (opts: { root: string; args: string[] }): string | undefined => {
@@ -92,8 +92,12 @@ export class ChangelogHistory {
       git({ root, args: ['ls-tree', '-d', '--name-only', opts.since, `${opts.at}/`] }) ?? '';
     const names = listed
       .split('\n')
-      .map((line) => line.trim().split('/').at(-1) ?? '')
-      .filter((name) => VersionFolders.isName({ name }));
+      .map((line) => {
+        return line.trim().split('/').at(-1) ?? '';
+      })
+      .filter((name) => {
+        return VersionFolders.isName({ name });
+      });
 
     return names.flatMap((name) => {
       const log = git({ root, args: ['show', `${opts.since}:./${opts.at}/${name}/log.md`] });
@@ -143,7 +147,9 @@ export class ChangelogHistory {
       })
         ?.trim()
         .split('\n')
-        .filter((line) => line !== '') ?? [];
+        .filter((line) => {
+          return line !== '';
+        }) ?? [];
 
     return listed.filter((line) => {
       const [status, path] = line.split('\t');
@@ -249,24 +255,41 @@ export class ChangelogHistory {
     // A, M, and the new path of a rename or copy (R100\told\tnew): the last column.
     const added = changed
       .split('\n')
-      .map((line) => line.split('\t'))
-      .filter(([status]) => /^[AMRC]/.test(status ?? ''))
-      .map((columns) => columns.at(-1));
+      .map((line) => {
+        return line.split('\t');
+      })
+      .filter(([status]) => {
+        return /^[AMRC]/.test(status ?? '');
+      })
+      .map((columns) => {
+        return columns.at(-1);
+      });
     const files = [...added, ...untracked.split('\n')]
-      .filter((file): file is string => file !== undefined && file !== '')
-      .filter((file) => dirname(file) === opts.at)
-      .map((file) => basename(file))
-      .filter((name) => DATED_ENTRY.test(name))
-      .filter(
-        (name) =>
+      .filter((file): file is string => {
+        return file !== undefined && file !== '';
+      })
+      .filter((file) => {
+        return dirname(file) === opts.at;
+      })
+      .map((file) => {
+        return basename(file);
+      })
+      .filter((name) => {
+        return DATED_ENTRY.test(name);
+      })
+      .filter((name) => {
+        return (
           opts.project.knowledge.datedUntil === undefined ||
-          name.slice(0, 10) > opts.project.knowledge.datedUntil,
-      );
+          name.slice(0, 10) > opts.project.knowledge.datedUntil
+        );
+      });
 
-    return [...new Set(files)].map((file) => ({
-      file,
-      message: `a dated entry added or edited since ${opts.base}: write the item in changelogs/<X.Y.Z>/log.md of its version`,
-    }));
+    return [...new Set(files)].map((file) => {
+      return {
+        file,
+        message: `a dated entry added or edited since ${opts.base}: write the item in changelogs/<X.Y.Z>/log.md of its version`,
+      };
+    });
   }
 
   /** A stable release at or above the cutover has its version folder. */
@@ -277,22 +300,42 @@ export class ChangelogHistory {
   }): IChangelogProblem[] {
     const table = ReleaseCompute.compute({ project: opts.project });
     const live = new Set(
-      opts.project.packages.filter((entry) => !entry.retired).map((entry) => entry.dir),
+      opts.project.packages
+        .filter((entry) => {
+          return !entry.retired;
+        })
+        .map((entry) => {
+          return entry.dir;
+        }),
     );
     const stables = new Set(
       Object.entries(table.releases)
-        .filter(([dir]) => live.has(dir))
-        .flatMap(([, records]) => records)
-        .map((release) => release.version)
-        .filter((version) => VersionFolders.isName({ name: version }))
-        .filter((version) => Bun.semver.order(version, opts.from) >= 0),
+        .filter(([dir]) => {
+          return live.has(dir);
+        })
+        .flatMap(([, records]) => {
+          return records;
+        })
+        .map((release) => {
+          return release.version;
+        })
+        .filter((version) => {
+          return VersionFolders.isName({ name: version });
+        })
+        .filter((version) => {
+          return Bun.semver.order(version, opts.from) >= 0;
+        }),
     );
 
     return [...stables]
-      .filter((version) => !existsSync(join(opts.directory, version, 'log.md')))
-      .map((version) => ({
-        file: `${version}/log.md`,
-        message: `${version} is a stable release at or above the cutover ${opts.from} and has no version folder`,
-      }));
+      .filter((version) => {
+        return !existsSync(join(opts.directory, version, 'log.md'));
+      })
+      .map((version) => {
+        return {
+          file: `${version}/log.md`,
+          message: `${version} is a stable release at or above the cutover ${opts.from} and has no version folder`,
+        };
+      });
   }
 }

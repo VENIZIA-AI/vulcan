@@ -17,10 +17,15 @@ import { wire } from './wire.helper.ts';
 afterAll(removeProjects);
 
 const T0 = Date.parse('2026-11-23T09:00:00Z');
+
 const NAME = 'pnt-vulcan-1';
+
 const FIRST = '11111111-aaaa-4bbb-8ccc-000000000001';
+
 const SECOND = '22222222-aaaa-4bbb-8ccc-000000000002';
+
 const OWN = 'VULZ-ACME-1';
+
 const OTHER = 'VULZ-ACME-2';
 
 const flowLine = (opts: { root: string; flowId: string; at: number; session?: string }): void => {
@@ -59,15 +64,18 @@ const project = (): string => {
   return root;
 };
 
-const log = (root: string): IEvent[] => EventStore.readAll({ root }).events;
+const log = (root: string): IEvent[] => {
+  return EventStore.readAll({ root }).events;
+};
+
 const hook = (opts: {
   root: string;
   session: string;
   call: Record<string, unknown>;
   activity?: TGitActivity;
   now?: number;
-}) =>
-  EventHook.run({
+}) => {
+  return EventHook.run({
     root: opts.root,
     input: wire({
       hookEventName: 'PostToolUse',
@@ -80,28 +88,37 @@ const hook = (opts: {
     now: opts.now ?? T0 + 60_000,
     ...(opts.activity === undefined ? {} : { activity: opts.activity }),
   });
-const context = (opts: { root: string; session: string }): string | undefined =>
-  PromptContext.build({
+};
+
+const context = (opts: { root: string; session: string }): string | undefined => {
+  return PromptContext.build({
     root: opts.root,
     input: wire({ hookEventName: 'UserPromptSubmit', sessionId: opts.session, cwd: opts.root }),
     env: { VULCAN_ACTOR: NAME },
     isOver: FlowState.isClosed,
     now: T0 + 60_000,
   })?.hookSpecificOutput.additionalContext;
+};
+
 const commit = { toolName: 'Bash', toolInput: { command: 'git commit -m x' } };
+
 const edit = { toolName: 'Edit', toolInput: {} };
+
 /** More than 30 minutes after both flow lines. */
 const LATE = T0 + 40 * 60_000;
-const stop = (opts: { root: string; session: string }) =>
-  BoardStop.decide({
+
+const stop = (opts: { root: string; session: string }) => {
+  return BoardStop.decide({
     root: opts.root,
     input: wire({ hookEventName: 'Stop', sessionId: opts.session, cwd: opts.root }),
     env: { VULCAN_ACTOR: NAME },
     isOver: FlowState.isClosed,
     now: LATE + 60_000,
   });
-const guard = (opts: { root: string; session?: string; actor?: string }) =>
-  FlowGuard.inspect({
+};
+
+const guard = (opts: { root: string; session?: string; actor?: string }) => {
+  return FlowGuard.inspect({
     root: opts.root,
     command: 'git commit -m x',
     cwd: opts.root,
@@ -110,6 +127,7 @@ const guard = (opts: { root: string; session?: string; actor?: string }) =>
     isOver: FlowState.isOver,
     now: T0 + 60_000,
   });
+};
 
 describe('two sessions with one name, in parallel: a hook reads and writes its own flow only', () => {
   test('the prompt context shows each session its own flow, and a third session none', () => {
@@ -162,7 +180,7 @@ describe('two sessions with one name, in parallel: a hook reads and writes its o
     const root = project();
 
     expect(guard({ root, session: FIRST })).toEqual([]);
-    expect(guard({ root, session: 'a-third-session' })[0]?.rule).toBe('V-P-13');
+    expect(guard({ root, session: 'a-third-session' })[0]?.rule).toBe('V-P02-002');
   });
 
   test.each([undefined, ''])(
@@ -182,7 +200,7 @@ describe('two sessions with one name, in parallel: a hook reads and writes its o
       flowLine({ root: bare, flowId: OWN, at: T0 });
       expect(guard({ root: bare, ...call })).toEqual([]);
       expect(guard({ root, ...call })).toEqual([]);
-      expect(guard({ root: bare, ...call, actor: 'another-name' })[0]?.rule).toBe('V-P-13');
+      expect(guard({ root: bare, ...call, actor: 'another-name' })[0]?.rule).toBe('V-P02-002');
     },
   );
 
@@ -212,7 +230,9 @@ describe('two sessions with one name, in parallel: a hook reads and writes its o
           events: log(root),
           cwd: root,
           ...(session === undefined ? {} : { session }),
-          isOver: () => false,
+          isOver: () => {
+            return false;
+          },
         }),
       ).toBeUndefined();
     },

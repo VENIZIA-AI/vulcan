@@ -14,16 +14,21 @@
 export {};
 
 const GUARD = `${import.meta.dir}/guard.ts`;
+
 const CAP_MS = 25_000;
+
 const asked = process.env['VULCAN_GUARD_DEADLINE_MS'] ?? '';
+
 /** Only a positive integer counts, and it can only shorten the deadline: a timeout is the deny of a process that cannot answer. */
 const DEADLINE_MS = /^[1-9][0-9]*$/.test(asked) ? Math.min(Number(asked), CAP_MS) : CAP_MS;
+
 /** The commands that pass while a guard cannot run: they are how it is repaired (a copy of `GuardRepair`; a test holds them equal). */
 const REPAIR =
   /^\s*(bun (install|i)( (--frozen-lockfile|--production|-p|--no-save|--ignore-scripts|--force|--verbose|--silent))*|bun node_modules\/\.bin\/vulcan project sync( --?[a-z][a-z-]*( [\w./@-]+)?)*)\s*$/;
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isRecord = (value: unknown): value is Record<string, unknown> => {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+};
 
 const parseJson = (opts: { text: string }): unknown => {
   try {
@@ -35,7 +40,9 @@ const parseJson = (opts: { text: string }): unknown => {
 };
 
 let stdin = '';
+
 let out = '';
+
 let why: string | undefined;
 
 try {
@@ -52,7 +59,9 @@ try {
       killSignal: 'SIGKILL',
       // The project is the event's: a CLAUDE_PROJECT_DIR left by another agent's session is not this agent's.
       env: Object.fromEntries(
-        Object.entries(process.env).filter(([name]) => name !== 'CLAUDE_PROJECT_DIR'),
+        Object.entries(process.env).filter(([name]) => {
+          return name !== 'CLAUDE_PROJECT_DIR';
+        }),
       ),
     },
   );
@@ -69,8 +78,11 @@ try {
 }
 
 const answer = parseJson({ text: out });
+
 const output = isRecord(answer) ? answer.hookSpecificOutput : undefined;
+
 const isAllow = isRecord(answer) && answer.decision === 'allow';
+
 const isDeny = isRecord(output) && output.permissionDecision === 'deny';
 
 if (why === undefined && isAllow) {
@@ -93,7 +105,7 @@ if (why === undefined && isAllow) {
         hookSpecificOutput: {
           hookEventName: 'PreToolUse',
           permissionDecision: 'deny',
-          permissionDecisionReason: `The VULCAN guards could not run (${why ?? 'guard.ts printed something that is not an answer'}), so this call was not checked, and every call is denied until they do. Nothing was run: run bun install to repair the install, or hand this to the owner (V-W-06).`,
+          permissionDecisionReason: `The VULCAN guards could not run (${why ?? 'guard.ts printed something that is not an answer'}), so this call was not checked, and every call is denied until they do. Nothing was run: run bun install to repair the install, or hand this to the owner (V-W00-001).`,
         },
       }),
     );

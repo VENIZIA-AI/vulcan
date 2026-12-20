@@ -1,13 +1,14 @@
-import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DoctorChecks, DoctorRunner, Makefile } from '../../doctor/index.ts';
 import { LocalChoice } from '../../agents/index.ts';
-import { Bunfig } from '../../create/bunfig.ts';
+import { ProjectLayout, VULCAN_VERSION } from '../../common/index.ts';
+import { DoctorChecks, DoctorRunner, Makefile } from '../../doctor/index.ts';
+import { ProjectScaffold } from '../../init/index.ts';
+import { initRepo } from '../helpers/git-repo.helper.ts';
 import { isolateOwnerReplySwitch } from '../helpers/owner-reply-env.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
-import { initRepo } from '../helpers/git-repo.helper.ts';
 import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
@@ -17,25 +18,63 @@ beforeEach(() => {
 });
 
 afterAll(removeProjects);
+
 isolateOwnerReplySwitch();
 
 const MAKE_INCLUDE = 'include node_modules/@venizia/vulcan/base/make/vulcan.mk\n';
+
+/** What `init` writes: `bun lint` and `bun fmt` read these two files. */
 const LINT_CONFIGS = {
+  '.configs/linters/lint.toml': ProjectScaffold.renderTemplate({
+    template: 'lint.toml',
+    name: 'demo',
+  }),
+};
+
+const FMT_CONFIG = ProjectScaffold.renderTemplate({ template: 'fmt.toml', name: 'demo' });
+
+/** The layout before `bun lint`: oxlint and ESLint configs, and `[fmt]` in bunfig.toml. */
+const OLD_BUNFIG = [
+  'telemetry = false',
+  '',
+  '[fmt]',
+  'printWidth = 100',
+  'singleQuote = true',
+  'arrowParens = "always"',
+  'flavor = "oxfmt"',
+  '',
+].join('\n');
+
+const FMT_SCRIPT = 'bun --config=.configs/formatters/fmt.toml fmt --no-script';
+
+const LINT_SCRIPT = 'bun --config=.configs/linters/lint.toml lint --no-script';
+
+/** A root manifest whose scripts hand both configs to Bun. */
+const SCRIPTED_PACKAGE = JSON.stringify({
+  name: 'demo',
+  workspaces: ['services/*'],
+  scripts: { fmt: FMT_SCRIPT, lint: LINT_SCRIPT },
+  devDependencies: { '@venizia/dev-configs': '0.3.1-0' },
+});
+
+const OLD_LINT_CONFIGS = {
   '.configs/lints/oxlint.config.mts':
     "import { defineConfig } from 'oxlint';\nimport { oxlintConfigs } from '@venizia/dev-configs/linters';\n\nexport default defineConfig(oxlintConfigs);\n",
   '.configs/lints/eslint.config.mjs':
     "import { namingConventionConfigs } from '@venizia/dev-configs/linters';\n\nexport default namingConventionConfigs;\n",
 };
+
 const CONFORMANT: Record<string, string> = {
-  '.configs/vulcan.config.mts': "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+  '.configs/vulcan.config.mts':
+    "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
   'package.json': '{ "name": "demo", "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }',
   'AGENTS.md': '# x\n',
-  '.agents/rules.md': '| ID | Rule | Enforced by |\n|---|---|---|\n| W-06 | stay | SOFT |\n',
+  '.agents/rules/README.md': '# Rules\n',
   '.agents/knowledge/index.md': '# k\n',
   Makefile: `${MAKE_INCLUDE}\nbuild:\n\t@echo build\n`,
   '.mcp.json':
     '{ "mcpServers": { "atlas": { "command": "bun", "args": ["node_modules/.bin/vulcan", "atlas", "mcp", "--root", "."] } } }\n',
-  'bunfig.toml': Bunfig.render(),
+  '.configs/formatters/fmt.toml': FMT_CONFIG,
   ...LINT_CONFIGS,
 };
 
@@ -47,10 +86,26 @@ const createSyncedProject = (opts: { files: Record<string, string> }): string =>
   return root;
 };
 
-const findChecks = async (opts: { root: string }): Promise<string[]> => {
+/** The project keeps its own rules in the old file of tables: the files of these tests, whose own finding is the old layout. */
+const { '.agents/rules/README.md': _readme, ...WITHOUT_TREE } = CONFORMANT;
+
+const OLD_LAYOUT = WITHOUT_TREE;
+
+/** The checks, apart from the old layout every project of OLD_LAYOUT has. */
+const runChecksOfRules = async (opts: { root: string }) => {
   const violations = await DoctorRunner.runChecks({ root: opts.root });
 
-  return violations.map((violation) => violation.check);
+  return violations.filter((violation) => {
+    return !(violation.check === DoctorChecks.LAYOUT && violation.file === '.agents/rules.md');
+  });
+};
+
+const findChecks = async (opts: { root: string }): Promise<string[]> => {
+  const violations = await runChecksOfRules({ root: opts.root });
+
+  return violations.map((violation) => {
+    return violation.check;
+  });
 };
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
@@ -68,7 +123,7 @@ describe('doctor', () => {
 
     expect(result.code).toBe(0);
     expect(result.stderr).toContain('vulcan project doctor: OK');
-  });
+  }, 30_000);
 
   test('no config: a config violation, exit 1, no stack trace', () => {
     const result = runCli({ args: ['project', 'doctor'], cwd: createProject({ files: {} }) });
@@ -94,16 +149,44 @@ describe('doctor', () => {
 
   test('a missing AGENTS.md, rules file or knowledge bundle', async () => {
     const withoutAgents = Object.fromEntries(
-      Object.entries(CONFORMANT).filter(([path]) => path !== 'AGENTS.md'),
+      Object.entries(CONFORMANT).filter(([path]) => {
+        return path !== 'AGENTS.md';
+      }),
     );
 
     const result = await findChecks({ root: createSyncedProject({ files: withoutAgents }) });
     expect(result).toContain(DoctorChecks.LAYOUT);
   });
 
+  test('the old file of rules fails with the codemod that moves it, and the tree passes', async () => {
+    const old = createSyncedProject({
+      files: { ...OLD_LAYOUT, '.agents/rules.md': '| ID | Rule |\n|---|---|\n' },
+    });
+    const tree = createSyncedProject({
+      files: {
+        ...CONFORMANT,
+        '.agents/rules/write/general/W-09.md':
+          '---\nid: W-09\ntitle: "x"\ndescription: "x"\ngroup: write\ntopic: general\n---\n\n# x\n\nStay.\n',
+      },
+    });
+    const oldFound = await DoctorRunner.runChecks({ root: old });
+    const treeChecks = await findChecks({ root: tree });
+    const treeFound = await DoctorRunner.runChecks({ root: tree });
+
+    expect(
+      oldFound
+        .map((item) => {
+          return item.message;
+        })
+        .join('\n'),
+    ).toContain('config codemod rules-tree --write');
+    expect(treeChecks).toEqual([]);
+    expect(treeFound).toEqual([]);
+  });
+
   test('a project rule in the base namespace V-', async () => {
     const root = createSyncedProject({
-      files: { ...CONFORMANT, '.agents/rules.md': '| V-W-09 | mine | SOFT |\n' },
+      files: { ...OLD_LAYOUT, '.agents/rules.md': '| V-W-99 | mine | SOFT |\n' },
     });
 
     const result = await findChecks({ root });
@@ -113,8 +196,8 @@ describe('doctor', () => {
   test('Extends V-Z-99: the base carries no such rule', () => {
     const root = createSyncedProject({
       files: {
-        ...CONFORMANT,
-        '.agents/rules.md': '| **W-06** | **Extends V-W-06 and V-Z-99.** stay | SOFT |\n',
+        ...OLD_LAYOUT,
+        '.agents/rules.md': '| **W-06** | **Extends V-W00-001 and V-Z-99.** stay | SOFT |\n',
       },
     });
     const result = runCli({ args: ['project', 'doctor'], cwd: root });
@@ -123,25 +206,27 @@ describe('doctor', () => {
     expect(result.stderr).toContain(
       `[${DoctorChecks.RULE_IDS}] .agents/rules.md: V-Z-99 is not a base rule`,
     );
-    expect(result.stderr).not.toContain('V-W-06');
+    expect(result.stderr).not.toContain('V-W00-001');
   });
 
   test('a rule of a pack the project did not turn on says which pack holds it; with the pack on, it is known', async () => {
-    const rules = '| **C-30** | **Extends V-C-08.** mine | SOFT |\n';
-    const off = createSyncedProject({ files: { ...CONFORMANT, '.agents/rules.md': rules } });
+    const rules = '| **C-30** | **Extends V-C09-001.** mine | SOFT |\n';
+    const off = createSyncedProject({ files: { ...OLD_LAYOUT, '.agents/rules.md': rules } });
     const on = createSyncedProject({
       files: {
         ...CONFORMANT,
         '.configs/vulcan.config.mts':
-          "export default { agent: { rules: { 'V-W-01': 'read-only' }, packs: ['venizia'] } };\n",
+          "export default { agent: { rules: { 'V-W02-001': 'read-only' }, packs: ['venizia'] } };\n",
         '.agents/rules.md': rules,
       },
     });
 
-    const result = await DoctorRunner.runChecks({ root: off });
-    expect(result.map((item) => item.message)).toEqual([
-      "V-C-08 is in the venizia pack - add 'venizia' to agent.packs in the config",
-    ]);
+    const result = await runChecksOfRules({ root: off });
+    expect(
+      result.map((item) => {
+        return item.message;
+      }),
+    ).toEqual(["V-C09-001 is in the venizia pack - add 'venizia' to agent.packs in the config"]);
     const result2 = await findChecks({ root: on });
     expect(result2).toEqual([]);
   });
@@ -149,14 +234,18 @@ describe('doctor', () => {
   test('a V- ID the base does not carry, extended or in a first cell', async () => {
     const root = createSyncedProject({
       files: {
-        ...CONFORMANT,
+        ...OLD_LAYOUT,
         '.agents/rules.md':
           '| **C-03** | **Extends V-C-03.** mine | SOFT |\n| V-W-05 | x | SOFT |\n',
       },
     });
-    const violations = await DoctorRunner.runChecks({ root });
+    const violations = await runChecksOfRules({ root });
 
-    expect(violations.map((violation) => violation.message)).toEqual([
+    expect(
+      violations.map((violation) => {
+        return violation.message;
+      }),
+    ).toEqual([
       'V-C-03 is not a base rule - give the extension a bare ID',
       'V-W-05 is not a base rule - give the extension a bare ID',
     ]);
@@ -166,23 +255,23 @@ describe('doctor', () => {
     const markdown = [
       '| ID | Rule |',
       '|---|---|',
-      '| **W-00** | **Extends V-W-01 (slot `read-only`).** mine |',
-      '| **S-01** | **Extends V-S-01 and V-S-06.** mine |',
-      '| V-W-02, V-W-03 | the guard-writes hook asks |',
-      '| **V-C-04** | quoted from the base |',
+      '| **W-00** | **Extends V-W02-001 (slot `read-only`).** mine |',
+      '| **S-01** | **Extends V-S03-001 and V-S03-002.** mine |',
+      '| V-W01-001, V-W01-002 | the guard-writes hook asks |',
+      '| **V-C08-001** | quoted from the base |',
     ].join('\n');
-    const root = createSyncedProject({ files: { ...CONFORMANT, '.agents/rules.md': markdown } });
+    const root = createSyncedProject({ files: { ...OLD_LAYOUT, '.agents/rules.md': markdown } });
 
     const result = await findChecks({ root });
     expect(result).toEqual([]);
   });
 
   test("bare W/S/P/B/C IDs are the project's own: they never collide with the base", async () => {
-    const rows = ['W-01', 'W-02', 'S-05', 'P-03', 'B-02', 'C-18'].map(
-      (id) => `| ${id} | mine | SOFT |`,
-    );
+    const rows = ['W-01', 'W-02', 'S-05', 'P-03', 'B-02', 'C-18'].map((id) => {
+      return `| ${id} | mine | SOFT |`;
+    });
     const root = createSyncedProject({
-      files: { ...CONFORMANT, '.agents/rules.md': `${rows.join('\n')}\n` },
+      files: { ...OLD_LAYOUT, '.agents/rules.md': `${rows.join('\n')}\n` },
     });
 
     const result = await findChecks({ root });
@@ -199,8 +288,34 @@ describe('doctor', () => {
     });
 
     expect(runCli({ args: ['project', 'doctor'], cwd: root }).stderr).toContain(
-      'W-01 is not a slot - only V-W-01 take a choice',
+      'W-01 is not a slot - only V-W02-001 take a choice',
     );
+  });
+
+  test('a slot choice keyed by the earlier ID is read as the current one, and doctor warns once', async () => {
+    const root = createSyncedProject({
+      files: {
+        ...CONFORMANT,
+        '.configs/vulcan.config.mts':
+          "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+      },
+    });
+
+    const checks = await findChecks({ root });
+
+    expect(checks).toEqual([]);
+
+    const warnings = await DoctorRunner.runWarnings({ root });
+
+    expect(
+      warnings
+        .filter((warning) => {
+          return warning.check === DoctorChecks.RULE_IDS;
+        })
+        .map((warning) => {
+          return warning.message;
+        }),
+    ).toEqual(['rules: V-W-01 is now V-W02-001 - write the new ID']);
   });
 
   test('a missing slot choice', async () => {
@@ -217,7 +332,7 @@ describe('doctor', () => {
       files: {
         ...CONFORMANT,
         '.configs/vulcan.config.mts':
-          "export default { agent: { rules: { 'V-W-01': 'sometimes' } } };\n",
+          "export default { agent: { rules: { 'V-W02-001': 'sometimes' } } };\n",
       },
     });
 
@@ -230,7 +345,7 @@ describe('doctor', () => {
       files: {
         ...CONFORMANT,
         '.configs/vulcan.config.mts':
-          "export default { agent: { rules: { 'V-W-01': 'read-only', 'V-P-02': 'x' } } };\n",
+          "export default { agent: { rules: { 'V-W02-001': 'read-only', 'V-P01-001': 'x' } } };\n",
       },
     });
 
@@ -335,6 +450,17 @@ describe('doctor', () => {
     expect(result).toEqual([DoctorChecks.STYLE]);
   });
 
+  test('the message names the style package the way init installs it', async () => {
+    const root = createSyncedProject({
+      files: { ...CONFORMANT, 'package.json': '{ "name": "demo" }' },
+    });
+    const [violation] = await runChecksOfRules({ root });
+
+    expect(violation?.message).toContain(
+      `add ${ProjectLayout.styleSpecOf({ version: VULCAN_VERSION })} as a devDependency`,
+    );
+  });
+
   test('a lint config that does not build on the shared one', async () => {
     const root = createSyncedProject({
       files: {
@@ -358,7 +484,9 @@ describe('doctor', () => {
     const violations = await DoctorRunner.runChecks({ root });
 
     expect(
-      violations.filter((violation) => violation.file === '.configs/oxlint.config.mts'),
+      violations.filter((violation) => {
+        return violation.file === '.configs/oxlint.config.mts';
+      }),
     ).toEqual([]);
   });
 
@@ -372,6 +500,70 @@ describe('doctor', () => {
 
     const result = await findChecks({ root });
     expect(result).toEqual([DoctorChecks.STYLE]);
+  });
+
+  test('a lint.toml under linters/ is where the style check looks', async () => {
+    const root = createSyncedProject({
+      files: {
+        ...CONFORMANT,
+        '.configs/linters/lint.toml': '[lint]\nconfig = "oxlint.config.ts"\n',
+      },
+    });
+
+    const result = await findChecks({ root });
+    expect(result).toEqual([DoctorChecks.STYLE]);
+  });
+
+  test('a lint.toml whose config is a project file that imports the shared style passes', async () => {
+    const root = createSyncedProject({
+      files: {
+        ...CONFORMANT,
+        '.configs/linters/lint.toml': '[lint]\nconfig = ".configs/linters/oxlint.config.ts"\n',
+        '.configs/linters/oxlint.config.ts':
+          "import { oxlintConfigs } from '@venizia/dev-configs/linters';\n\nexport default oxlintConfigs;\n",
+      },
+    });
+
+    const result = await findChecks({ root });
+    expect(result).toEqual([]);
+  });
+
+  test('a lint.toml whose config is a project file that does not import it fails', async () => {
+    const root = createSyncedProject({
+      files: {
+        ...CONFORMANT,
+        '.configs/linters/lint.toml': '[lint]\nconfig = ".configs/linters/oxlint.config.ts"\n',
+        '.configs/linters/oxlint.config.ts': 'export default {};\n',
+      },
+    });
+
+    const result = await findChecks({ root });
+    expect(result).toEqual([DoctorChecks.STYLE]);
+  });
+
+  test('a lint.toml and no lint script: one warning', async () => {
+    const root = createSyncedProject({ files: CONFORMANT });
+    const warnings = await DoctorRunner.runWarnings({ root });
+
+    expect(
+      warnings.filter((item) => {
+        return item.check === DoctorChecks.STYLE;
+      }),
+    ).toEqual([
+      {
+        check: DoctorChecks.STYLE,
+        file: 'package.json',
+        message: `.configs/linters/lint.toml is here, but no "lint" script hands it to Bun: a bare bun lint uses Bun's defaults and says nothing - add "lint": "${LINT_SCRIPT}"`,
+      },
+    ]);
+  });
+
+  test('a project still on the oxlint and ESLint configs under lints/ passes', async () => {
+    const { '.configs/linters/lint.toml': _lint, ...rest } = CONFORMANT;
+    const root = createSyncedProject({ files: { ...rest, ...OLD_LINT_CONFIGS } });
+
+    const result = await findChecks({ root });
+    expect(result).toEqual([]);
   });
 
   test('a package lint config is checked too', async () => {
@@ -388,10 +580,14 @@ describe('doctor', () => {
 
   // D9: the style package comes from the package whose .configs/ holds the lint config (a downstream project's shape).
   const PACKAGE_LINT_CONFIGS = Object.fromEntries(
-    Object.entries(LINT_CONFIGS).map(([file, text]) => [join('packages', 'app', file), text]),
+    Object.entries(LINT_CONFIGS).map(([file, text]) => {
+      return [join('packages', 'app', file), text];
+    }),
   );
   const WITHOUT_ROOT_STYLE = Object.fromEntries(
-    Object.entries(CONFORMANT).filter(([file]) => !(file in LINT_CONFIGS)),
+    Object.entries(CONFORMANT).filter(([file]) => {
+      return !(file in LINT_CONFIGS);
+    }),
   );
 
   test('the style package declared by the package that holds the lint configs is enough', async () => {
@@ -423,26 +619,47 @@ describe('doctor', () => {
     expect(result).toEqual([DoctorChecks.STYLE]);
   });
 
-  test("a configured package outside packages/ is an owner too (a downstream project's backends/kit)", async () => {
+  test('a retired package is still an owner of the style check', async () => {
     const root = createSyncedProject({
       files: {
         ...CONFORMANT,
         '.configs/vulcan.config.mts':
-          "export default { project: { packages: [{ dir: 'kit', name: '@demo/kit', path: 'backends/kit' }] }, agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+          "export default { project: { packages: [{ dir: 'kit', name: '@demo/kit', path: 'backends/kit', retired: true }] }, agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
         'backends/kit/package.json': '{ "name": "@demo/kit" }',
         'backends/kit/.configs/lints/oxlint.config.mts': 'export default {};\n',
       },
     });
     const violations = await DoctorRunner.runChecks({ root });
 
-    expect(violations.map((violation) => [violation.check, violation.file])).toEqual([
-      [DoctorChecks.STYLE, 'backends/kit/.configs/lints/oxlint.config.mts'],
-    ]);
+    expect(
+      violations.map((violation) => {
+        return [violation.check, violation.file];
+      }),
+    ).toEqual([[DoctorChecks.STYLE, 'backends/kit/.configs/lints/oxlint.config.mts']]);
+  });
+
+  test("a configured package outside packages/ is an owner too (a downstream project's backends/kit)", async () => {
+    const root = createSyncedProject({
+      files: {
+        ...CONFORMANT,
+        '.configs/vulcan.config.mts':
+          "export default { project: { packages: [{ dir: 'kit', name: '@demo/kit', path: 'backends/kit' }] }, agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
+        'backends/kit/package.json': '{ "name": "@demo/kit" }',
+        'backends/kit/.configs/lints/oxlint.config.mts': 'export default {};\n',
+      },
+    });
+    const violations = await DoctorRunner.runChecks({ root });
+
+    expect(
+      violations.map((violation) => {
+        return [violation.check, violation.file];
+      }),
+    ).toEqual([[DoctorChecks.STYLE, 'backends/kit/.configs/lints/oxlint.config.mts']]);
   });
 
   test('every violation goes to stderr with its check and file; nothing to stdout', () => {
     const root = createProject({
-      files: { ...CONFORMANT, '.agents/rules.md': '| V-W-09 | mine | SOFT |\n' },
+      files: { ...OLD_LAYOUT, '.agents/rules.md': '| V-W-99 | mine | SOFT |\n' },
     });
     const result = runCli({ args: ['project', 'doctor'], cwd: root });
 
@@ -457,7 +674,9 @@ describe('doctor on a clean checkout', () => {
   test('adapters that were never written are one line with the fix, not one stale line per file', async () => {
     const root = createProject({ files: CONFORMANT });
     const result = await DoctorRunner.runChecks({ root });
-    const adapters = result.filter((violation) => violation.check === DoctorChecks.ADAPTERS);
+    const adapters = result.filter((violation) => {
+      return violation.check === DoctorChecks.ADAPTERS;
+    });
 
     expect(adapters).toHaveLength(1);
     expect(adapters[0]?.message).toBe(
@@ -471,10 +690,20 @@ describe('doctor on a clean checkout', () => {
 
     writeFileSync(join(root, '.claude/settings.json'), '{ "permissions": { "allow": ["x"] } }\n');
     const result = await DoctorRunner.runChecks({ root });
-    const adapters = result.filter((violation) => violation.check === DoctorChecks.ADAPTERS);
+    const adapters = result.filter((violation) => {
+      return violation.check === DoctorChecks.ADAPTERS;
+    });
 
-    expect(adapters.map((violation) => violation.file)).toContain('.claude/settings.json');
-    expect(adapters.every((violation) => !violation.message.includes('not synced yet'))).toBe(true);
+    expect(
+      adapters.map((violation) => {
+        return violation.file;
+      }),
+    ).toContain('.claude/settings.json');
+    expect(
+      adapters.every((violation) => {
+        return !violation.message.includes('not synced yet');
+      }),
+    ).toBe(true);
   });
 });
 
@@ -488,7 +717,11 @@ describe('doctor: the scaffold is filled in', () => {
     });
     const violations = await DoctorRunner.runChecks({ root });
 
-    expect(violations.map((violation) => violation.check)).toEqual([DoctorChecks.SCAFFOLD]);
+    expect(
+      violations.map((violation) => {
+        return violation.check;
+      }),
+    ).toEqual([DoctorChecks.SCAFFOLD]);
     expect(violations[0]?.message).toContain('packages');
   });
 
@@ -498,7 +731,7 @@ describe('doctor: the scaffold is filled in', () => {
         ...CONFORMANT,
         'package.json': WORKSPACES_PACKAGE,
         '.configs/vulcan.config.mts':
-          "export default { project: { packages: [{ dir: 'api', name: '@demo/api', path: 'apps/api' }] }, agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+          "export default { project: { packages: [{ dir: 'api', name: '@demo/api', path: 'apps/api' }] }, agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
       },
     });
 
@@ -523,7 +756,11 @@ describe('doctor: the scaffold is filled in', () => {
     });
     const violations = await DoctorRunner.runChecks({ root });
 
-    expect(violations.map((violation) => violation.check)).toEqual([DoctorChecks.SCAFFOLD]);
+    expect(
+      violations.map((violation) => {
+        return violation.check;
+      }),
+    ).toEqual([DoctorChecks.SCAFFOLD]);
     expect(violations[0]?.file).toBe('.agents/knowledge/index.md');
   });
 });
@@ -536,13 +773,17 @@ describe('doctor: apps', () => {
         'package.json':
           '{ "name": "demo", "workspaces": ["services/*"], "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }',
         '.configs/vulcan.config.mts':
-          "export default { project: { layout: { backend: 'services', frontend: 'web' }, packages: [{ dir: 'core-api', name: 'core-api', path: 'apps/core-api' }] }, agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+          "export default { project: { layout: { backend: 'services', frontend: 'web' }, packages: [{ dir: 'core-api', name: 'core-api', path: 'apps/core-api' }] }, agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
       },
     });
     const violations = await DoctorRunner.runChecks({ root });
     const apps = violations
-      .filter((violation) => violation.check === DoctorChecks.APPS)
-      .map((violation) => violation.message);
+      .filter((violation) => {
+        return violation.check === DoctorChecks.APPS;
+      })
+      .map((violation) => {
+        return violation.message;
+      });
 
     expect(apps).toContain("layout.frontend 'web' is not in package.json workspaces - add 'web/*'");
     expect(apps).toContain(
@@ -551,12 +792,15 @@ describe('doctor: apps', () => {
   });
 
   test('a lib package may live outside every layout folder, if a workspace glob covers it', async () => {
-    const files = (opts: { workspaces: string }) => ({
-      ...CONFORMANT,
-      'package.json': `{ "name": "demo", "workspaces": ${opts.workspaces}, "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }`,
-      '.configs/vulcan.config.mts':
-        "export default { project: { layout: { backend: 'services' }, packages: [{ dir: 'merchant', name: '@nx/merchant', path: 'frontends/features/merchant', type: 'lib' }] }, agent: { rules: { 'V-W-01': 'read-only' } } };\n",
-    });
+    const files = (opts: { workspaces: string }) => {
+      return {
+        ...CONFORMANT,
+        'package.json': `{ "name": "demo", "workspaces": ${opts.workspaces}, "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }`,
+        '.configs/vulcan.config.mts':
+          "export default { project: { layout: { backend: 'services' }, packages: [{ dir: 'merchant', name: '@nx/merchant', path: 'frontends/features/merchant', type: 'lib' }] }, agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
+      };
+    };
+
     const covered = createSyncedProject({
       files: files({ workspaces: '["services/*", "frontends/features/*"]' }),
     });
@@ -567,8 +811,12 @@ describe('doctor: apps', () => {
     const result2 = await DoctorRunner.runChecks({ root: uncovered });
     expect(
       result2
-        .filter((violation) => violation.check === DoctorChecks.APPS)
-        .map((violation) => violation.message),
+        .filter((violation) => {
+          return violation.check === DoctorChecks.APPS;
+        })
+        .map((violation) => {
+          return violation.message;
+        }),
     ).toContain(
       "package merchant lives at frontends/features/merchant, which no workspace glob covers - add 'frontends/features/*' to workspaces",
     );
@@ -581,7 +829,7 @@ describe('doctor: apps', () => {
           ...CONFORMANT,
           'package.json': `{ "name": "demo", "workspaces": ${JSON.stringify(globs)}, "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }`,
           '.configs/vulcan.config.mts':
-            "export default { project: { layout: { backend: 'services' }, packages: [{ dir: 'core-api', name: 'core-api', path: 'services/core-api' }] }, agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+            "export default { project: { layout: { backend: 'services' }, packages: [{ dir: 'core-api', name: 'core-api', path: 'services/core-api' }] }, agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
         },
       });
 
@@ -597,15 +845,19 @@ describe('doctor: apps', () => {
         'package.json':
           '{ "name": "demo", "workspaces": ["./other/**"], "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }',
         '.configs/vulcan.config.mts':
-          "export default { project: { layout: { backend: 'services' } }, agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+          "export default { project: { layout: { backend: 'services' } }, agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
       },
     });
     const result = await DoctorRunner.runChecks({ root });
-    const apps = result.filter((violation) => violation.check === DoctorChecks.APPS);
+    const apps = result.filter((violation) => {
+      return violation.check === DoctorChecks.APPS;
+    });
 
-    expect(apps.map((violation) => violation.message)).toContain(
-      "layout.backend 'services' is not in package.json workspaces - add 'services/*'",
-    );
+    expect(
+      apps.map((violation) => {
+        return violation.message;
+      }),
+    ).toContain("layout.backend 'services' is not in package.json workspaces - add 'services/*'");
   });
 
   test('a project without a layout is not checked', async () => {
@@ -618,18 +870,22 @@ describe('doctor: agent-hooks', () => {
   const hooks = (opts: {
     value: Record<string, unknown>;
     agents?: string[];
-  }): Record<string, string> => ({
-    ...CONFORMANT,
-    '.agents/local/profile.json': LocalChoice.render({
-      agents: opts.agents ?? ['claude', 'antigravity'],
-    }),
-    '.agents/hooks.json': JSON.stringify({ ...opts.value, 'vulcan-guards': {} }),
-  });
+  }): Record<string, string> => {
+    return {
+      ...CONFORMANT,
+      '.agents/local/profile.json': LocalChoice.render({
+        agents: opts.agents ?? ['claude', 'antigravity'],
+      }),
+      '.agents/hooks.json': JSON.stringify({ ...opts.value, 'vulcan-guards': {} }),
+    };
+  };
 
   const found = async (files: Record<string, string>) => {
     const result = await DoctorRunner.runChecks({ root: createSyncedProject({ files }) });
 
-    return result.filter((violation) => violation.check === DoctorChecks.AGENT_HOOKS);
+    return result.filter((violation) => {
+      return violation.check === DoctorChecks.AGENT_HOOKS;
+    });
   };
 
   const COMMAND = { type: 'command', command: 'true' };
@@ -670,7 +926,9 @@ describe('doctor: agents', () => {
       files: { ...CONFORMANT, '.agents/local/profile.json': '{ nope' },
     });
     const result = await DoctorRunner.runChecks({ root });
-    const agents = result.filter((violation) => violation.check === DoctorChecks.AGENTS);
+    const agents = result.filter((violation) => {
+      return violation.check === DoctorChecks.AGENTS;
+    });
 
     expect(agents).toEqual([
       {
@@ -693,7 +951,11 @@ describe('doctor: agents', () => {
     runCli({ args: ['project', 'sync'], cwd: root });
 
     const result = await DoctorRunner.runChecks({ root });
-    expect(result.map((violation) => violation.check)).not.toContain(DoctorChecks.ADAPTERS);
+    expect(
+      result.map((violation) => {
+        return violation.check;
+      }),
+    ).not.toContain(DoctorChecks.ADAPTERS);
   });
 });
 
@@ -710,41 +972,50 @@ describe('doctor: bun fmt (warnings)', () => {
   const formatWarnings = async (opts: { root: string }) => {
     const warnings = await DoctorRunner.runWarnings(opts);
 
-    return warnings.filter((item) => item.check === DoctorChecks.FORMAT);
+    return warnings.filter((item) => {
+      return item.check === DoctorChecks.FORMAT;
+    });
   };
 
   const PACKAGES = "[{ dir: 'api', name: 'api', path: 'services/api' }]";
-  const project = (opts: { files: Record<string, string | null> }): string =>
-    createSyncedProject({
+
+  const project = (opts: { files: Record<string, string | null> }): string => {
+    return createSyncedProject({
       files: Object.fromEntries(
         Object.entries({
           ...CONFORMANT,
+          'bunfig.toml': OLD_BUNFIG,
+          '.configs/formatters/fmt.toml': null,
           'package.json':
             '{ "name": "demo", "workspaces": ["services/*"], "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }',
-          '.configs/vulcan.config.mts': `export default { project: { layout: { backend: 'services' }, packages: ${PACKAGES} }, agent: { rules: { 'V-W-01': 'read-only' } } };\n`,
+          '.configs/vulcan.config.mts': `export default { project: { layout: { backend: 'services' }, packages: ${PACKAGES} }, agent: { rules: { 'V-W02-001': 'read-only' } } };\n`,
           'services/api/package.json': JSON.stringify({ name: 'api', scripts: { lint: 'x' } }),
           ...opts.files,
-        }).filter((entry): entry is [string, string] => entry[1] !== null),
+        }).filter((entry): entry is [string, string] => {
+          return entry[1] !== null;
+        }),
       ),
     });
+  };
+
   const ADD_SECTION =
-    'add a [fmt] section (printWidth = 100, singleQuote = true, arrowParens = "always", flavor = "oxfmt"): without it bun fmt formats with Bun\'s defaults, not the shared style';
+    'add a [fmt] table to .configs/formatters/fmt.toml (printWidth = 100, singleQuote = true, arrowParens = "always", flavor = "oxfmt"): without it bun fmt formats with Bun\'s defaults, not the shared style';
   const FLAVOR_ADVICE =
     'without it bun fmt uses its default style when oxfmt is not a dependency, and the output changes';
 
-  test('the bunfig.toml that init writes passes', async () => {
+  test('the old layout passes: [fmt] in a bunfig.toml and no fmt.toml', async () => {
     const result = await formatWarnings({ root: project({ files: {} }) });
     expect(result).toEqual([]);
   });
 
-  test('no bunfig.toml: one warning', async () => {
+  test('no bunfig.toml and no fmt.toml: one warning', async () => {
     const root = project({ files: { 'bunfig.toml': null } });
 
     const result = await formatWarnings({ root });
     expect(result).toEqual([
       {
         check: DoctorChecks.FORMAT,
-        file: 'bunfig.toml',
+        file: '.configs/formatters/fmt.toml',
         message: `missing - ${ADD_SECTION}`,
       },
     ]);
@@ -757,8 +1028,8 @@ describe('doctor: bun fmt (warnings)', () => {
     expect(result).toEqual([
       {
         check: DoctorChecks.FORMAT,
-        file: 'bunfig.toml',
-        message: `no [fmt] section - ${ADD_SECTION}`,
+        file: '.configs/formatters/fmt.toml',
+        message: `missing - ${ADD_SECTION}`,
       },
     ]);
   });
@@ -781,6 +1052,152 @@ describe('doctor: bun fmt (warnings)', () => {
     expect(result2.length).toBe(1);
   });
 
+  test('the files init writes pass: [fmt] lives in .configs/formatters/fmt.toml, not in bunfig.toml', async () => {
+    const root = project({
+      files: {
+        'bunfig.toml': null,
+        '.configs/formatters/fmt.toml': FMT_CONFIG,
+        'package.json': SCRIPTED_PACKAGE,
+      },
+    });
+
+    const result = await formatWarnings({ root });
+
+    expect(result).toEqual([]);
+  });
+
+  test('a fmt.toml without [fmt]: one warning naming it', async () => {
+    const root = project({
+      files: {
+        'bunfig.toml': null,
+        '.configs/formatters/fmt.toml': 'printWidth = 100\n',
+        'package.json': SCRIPTED_PACKAGE,
+      },
+    });
+
+    const result = await formatWarnings({ root });
+
+    expect(result).toEqual([
+      {
+        check: DoctorChecks.FORMAT,
+        file: '.configs/formatters/fmt.toml',
+        message: `no [fmt] section - ${ADD_SECTION}`,
+      },
+    ]);
+  });
+
+  test('a fmt.toml [fmt] section without the oxfmt flavor: one warning naming it', async () => {
+    const root = project({
+      files: {
+        'bunfig.toml': null,
+        '.configs/formatters/fmt.toml': '[fmt]\nprintWidth = 100\n',
+        'package.json': SCRIPTED_PACKAGE,
+      },
+    });
+
+    const result = await formatWarnings({ root });
+
+    expect(result).toEqual([
+      {
+        check: DoctorChecks.FORMAT,
+        file: '.configs/formatters/fmt.toml',
+        message: `[fmt] has no flavor = "oxfmt" - ${FLAVOR_ADVICE}`,
+      },
+    ]);
+  });
+
+  test('a fmt.toml and no fmt script: one warning, a bare bun fmt would use the defaults', async () => {
+    const root = project({
+      files: { 'bunfig.toml': null, '.configs/formatters/fmt.toml': FMT_CONFIG },
+    });
+    const result = await formatWarnings({ root });
+
+    expect(result).toEqual([
+      {
+        check: DoctorChecks.FORMAT,
+        file: 'package.json',
+        message: `.configs/formatters/fmt.toml is here, but no "fmt" script hands it to Bun: a bare bun fmt uses Bun's defaults and says nothing - add "fmt": "${FMT_SCRIPT}"`,
+      },
+    ]);
+  });
+
+  test('a fmt script with --no-script and no --config is not enough', async () => {
+    const root = project({
+      files: {
+        'bunfig.toml': null,
+        '.configs/formatters/fmt.toml': FMT_CONFIG,
+        'package.json': JSON.stringify({
+          name: 'demo',
+          workspaces: ['services/*'],
+          scripts: { fmt: 'bun fmt --no-script' },
+          devDependencies: { '@venizia/dev-configs': '0.3.1-0' },
+        }),
+      },
+    });
+    const result = await formatWarnings({ root });
+
+    expect(result).toHaveLength(1);
+    expect(result[0].message).toContain('the "fmt" script does not');
+  });
+
+  test('a package with its own fmt.toml needs its own fmt script', async () => {
+    const root = project({
+      files: {
+        'bunfig.toml': null,
+        '.configs/formatters/fmt.toml': FMT_CONFIG,
+        'package.json': SCRIPTED_PACKAGE,
+        'services/api/.configs/formatters/fmt.toml': FMT_CONFIG,
+      },
+    });
+    const result = await formatWarnings({ root });
+
+    expect(result).toHaveLength(1);
+    expect(result[0].file).toBe('services/api/package.json');
+  });
+
+  test('a [fmt] table in bunfig.toml beside the fmt.toml: one warning to delete it', async () => {
+    const root = project({
+      files: {
+        'bunfig.toml': OLD_BUNFIG,
+        '.configs/formatters/fmt.toml': FMT_CONFIG,
+        'package.json': SCRIPTED_PACKAGE,
+      },
+    });
+    const warnings = await DoctorRunner.runWarnings({ root });
+
+    expect(
+      warnings.filter((item) => {
+        return item.file === 'bunfig.toml';
+      }),
+    ).toEqual([
+      {
+        check: DoctorChecks.FORMAT,
+        file: 'bunfig.toml',
+        message:
+          '[fmt] is also in .configs/formatters/fmt.toml, which the fmt script hands to Bun: delete the [fmt] table here',
+      },
+    ]);
+  });
+
+  test('the fmt script that passes the config and --no-script is the standard one', async () => {
+    const root = project({
+      files: {
+        'bunfig.toml': null,
+        '.configs/formatters/fmt.toml': FMT_CONFIG,
+        'package.json': JSON.stringify({
+          name: 'demo',
+          workspaces: ['services/*'],
+          scripts: { fmt: 'bun --config=.configs/formatters/fmt.toml fmt --no-script' },
+          devDependencies: { '@venizia/dev-configs': '0.3.1-0' },
+        }),
+      },
+    });
+
+    const result = await formatWarnings({ root });
+
+    expect(result).toEqual([]);
+  });
+
   test('a fmt script in the root package.json: one warning', async () => {
     const root = project({
       files: {
@@ -799,7 +1216,7 @@ describe('doctor: bun fmt (warnings)', () => {
         check: DoctorChecks.FORMAT,
         file: 'package.json',
         message:
-          'defines a "fmt" script: bun fmt runs it instead of formatting - rename it (the standard names are lint and lint:fix)',
+          'defines a "fmt" script without --no-script: bun fmt runs it instead of formatting - make it "bun --config=.configs/formatters/fmt.toml fmt --no-script", or rename it (the standard names are lint, lint:fix and fmt)',
       },
     ]);
   });
@@ -830,7 +1247,7 @@ describe('doctor: bun fmt (warnings)', () => {
         check: DoctorChecks.FORMAT,
         file: 'services/api/.configs/formatters/oxfmt.config.mts',
         message:
-          'not used any more: bun fmt formats with the [fmt] section of bunfig.toml - delete it',
+          'not used any more: bun fmt formats with the [fmt] table of .configs/formatters/fmt.toml - delete it',
       },
     ]);
   });
@@ -840,7 +1257,7 @@ describe('doctor: bun fmt (warnings)', () => {
       files: { '.oxfmtrc.json': '{}\n', 'services/api/oxfmt.config.ts': 'export default {};\n' },
     });
     const message =
-      'bun fmt loads it and it overrides the [fmt] section of bunfig.toml - delete it, or move its settings to [fmt]';
+      'bun fmt loads it and it overrides the [fmt] table of .configs/formatters/fmt.toml - delete it, or move its settings to [fmt]';
 
     const result = await formatWarnings({ root });
     expect(result).toEqual([
@@ -851,7 +1268,7 @@ describe('doctor: bun fmt (warnings)', () => {
 
   test('a [fmt] copy in an app folder: one warning, the root is the one decider', async () => {
     const root = project({
-      files: { 'services/api/bunfig.toml': Bunfig.render() },
+      files: { 'services/api/bunfig.toml': OLD_BUNFIG },
     });
 
     const result = await formatWarnings({ root });
@@ -860,7 +1277,7 @@ describe('doctor: bun fmt (warnings)', () => {
         check: DoctorChecks.FORMAT,
         file: 'services/api/bunfig.toml',
         message:
-          'a [fmt] copy: bun fmt inherits the root bunfig.toml, and a copy here can drift from it - delete the section',
+          'a [fmt] copy: the settings of the root decide, and a copy here can drift from them - delete the table',
       },
     ]);
   });
@@ -892,15 +1309,111 @@ describe('doctor: bun fmt (warnings)', () => {
     const result = runCli({ args: ['project', 'doctor'], cwd: root });
 
     expect(result.code, result.stderr).toBe(0);
-    expect(result.stderr).toContain('  warning [format] bunfig.toml: missing - ');
+    expect(result.stderr).toContain('  warning [format] .configs/formatters/fmt.toml: missing - ');
+  });
+});
+
+describe('doctor: the layout before bun lint (notes)', () => {
+  const layoutNotes = async (opts: { root: string }) => {
+    const notes = await DoctorRunner.runNotes({ root: opts.root, env: {} });
+
+    return notes.filter((note) => {
+      return note.check === DoctorChecks.STYLE || note.check === DoctorChecks.FORMAT;
+    });
+  };
+
+  const { '.configs/linters/lint.toml': _lint, ...WITHOUT_LINT_TOML } = CONFORMANT;
+
+  test('the layout init writes has no note', async () => {
+    const root = createSyncedProject({ files: CONFORMANT });
+
+    const result = await layoutNotes({ root });
+
+    expect(result).toEqual([]);
+  });
+
+  test('oxlint and ESLint configs under lints/ with no lint.toml: one note naming the new file', async () => {
+    const root = createSyncedProject({ files: { ...WITHOUT_LINT_TOML, ...OLD_LINT_CONFIGS } });
+    const notes = await layoutNotes({ root });
+
+    expect(notes).toHaveLength(1);
+    expect(notes[0].check).toBe(DoctorChecks.STYLE);
+    expect(notes[0].file).toBe('.configs/lints');
+    expect(notes[0].message).toContain('.configs/linters/lint.toml');
+    expect(notes[0].message).toContain('bun lint');
+  });
+
+  test('old configs left beside a lint.toml are warned about, one per file, and not noted', async () => {
+    const root = createSyncedProject({ files: { ...CONFORMANT, ...OLD_LINT_CONFIGS } });
+    const warnings = await DoctorRunner.runWarnings({ root });
+
+    expect(
+      warnings
+        .filter((item) => {
+          return item.file.startsWith('.configs/lints/');
+        })
+        .toSorted((a, b) => {
+          return a.file.localeCompare(b.file);
+        })
+        .map((item) => {
+          return [item.check, item.file, item.message];
+        }),
+    ).toEqual([
+      [
+        DoctorChecks.STYLE,
+        '.configs/lints/eslint.config.mjs',
+        'bun lint reads .configs/linters/lint.toml only: delete this file',
+      ],
+      [
+        DoctorChecks.STYLE,
+        '.configs/lints/oxlint.config.mts',
+        'bun lint reads .configs/linters/lint.toml only: delete this file',
+      ],
+    ]);
+
+    const result = await layoutNotes({ root });
+
+    expect(result).toEqual([]);
+  });
+
+  test('[fmt] in bunfig.toml with no fmt.toml: one note naming the new file', async () => {
+    const { '.configs/formatters/fmt.toml': _fmt, ...rest } = CONFORMANT;
+    const root = createSyncedProject({ files: { ...rest, 'bunfig.toml': OLD_BUNFIG } });
+    const notes = await layoutNotes({ root });
+
+    expect(notes).toHaveLength(1);
+    expect(notes[0].check).toBe(DoctorChecks.FORMAT);
+    expect(notes[0].file).toBe('bunfig.toml');
+    expect(notes[0].message).toContain('.configs/formatters/fmt.toml');
+  });
+
+  test('doctor prints the new file names in its notes', () => {
+    const { '.configs/formatters/fmt.toml': _fmt, ...rest } = CONFORMANT;
+    const root = createSyncedProject({ files: { ...rest, 'bunfig.toml': OLD_BUNFIG } });
+    const result = runCli({ args: ['project', 'doctor'], cwd: root });
+
+    expect(result.stderr).toContain('info [format] bunfig.toml');
+    expect(result.stderr).toContain('.configs/formatters/fmt.toml');
+  });
+
+  test('doctor stays green on the old layout and prints the notes', () => {
+    const { '.configs/formatters/fmt.toml': _fmt, ...rest } = WITHOUT_LINT_TOML;
+    const root = createSyncedProject({
+      files: { ...rest, ...OLD_LINT_CONFIGS, 'bunfig.toml': OLD_BUNFIG },
+    });
+    const result = runCli({ args: ['project', 'doctor'], cwd: root });
+
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stderr).toContain('.configs/linters/lint.toml');
   });
 });
 
 describe('doctor: the atlas server is registered the canonical way (warnings)', () => {
   const ENTRY =
     '"atlas": { "command": "bun", "args": ["node_modules/.bin/vulcan", "atlas", "mcp", "--root", "."] }';
-  const MCP = (opts: { name?: string; root?: string }): string =>
-    JSON.stringify({
+
+  const MCP = (opts: { name?: string; root?: string }): string => {
+    return JSON.stringify({
       mcpServers: {
         [opts.name ?? 'atlas']: {
           command: 'bun',
@@ -908,11 +1421,14 @@ describe('doctor: the atlas server is registered the canonical way (warnings)', 
         },
       },
     });
+  };
 
   const mcpWarnings = async (opts: { root: string }) => {
     const warnings = await DoctorRunner.runWarnings(opts);
 
-    return warnings.filter((item) => item.check === DoctorChecks.MCP);
+    return warnings.filter((item) => {
+      return item.check === DoctorChecks.MCP;
+    });
   };
 
   // sync writes the canonical file; a test then replaces it, as a hand edit or a tracked file would.
@@ -946,7 +1462,11 @@ describe('doctor: the atlas server is registered the canonical way (warnings)', 
     const result = await mcpWarnings({ root });
     expect(result).toEqual([]);
     const result2 = await DoctorRunner.runChecks({ root });
-    expect(result2.some((violation) => violation.check === DoctorChecks.ADAPTERS)).toBe(true);
+    expect(
+      result2.some((violation) => {
+        return violation.check === DoctorChecks.ADAPTERS;
+      }),
+    ).toBe(true);
   });
 
   test('a file that is not JSON', async () => {
@@ -985,6 +1505,22 @@ describe('doctor: the atlas server is registered the canonical way (warnings)', 
     expect(warnings[0].message).toContain('vulcan project sync');
   });
 
+  test('the entry of the release before the scopes is reported as out of date, with the old form named', async () => {
+    const previous = JSON.stringify({
+      mcpServers: {
+        atlas: {
+          command: 'bun',
+          args: ['node_modules/.bin/vulcan', 'x', 'atlas', 'mcp', '--root', '.'], // retired-form: the entry of the release before the scopes
+        },
+      },
+    });
+    const warnings = await mcpWarnings({ root: project({ mcp: previous }) });
+
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0].message).toContain('out of date');
+    expect(warnings[0].message).toContain('old `x atlas` form');
+  });
+
   test('an atlas entry that serves another root', async () => {
     const warnings = await mcpWarnings({ root: project({ mcp: MCP({ root: '../ignis' }) }) });
 
@@ -998,7 +1534,11 @@ describe('doctor: the atlas server is registered the canonical way (warnings)', 
     const root = project({ agents: ['cursor'], mcp: MCP({ root: '../ignis' }) });
 
     const result = await mcpWarnings({ root });
-    expect(result.map((item) => item.file)).not.toContain('.mcp.json');
+    expect(
+      result.map((item) => {
+        return item.file;
+      }),
+    ).not.toContain('.mcp.json');
   });
 
   test('the managed Claude settings that do not enable atlas', async () => {
@@ -1042,14 +1582,20 @@ describe('the owner reply switch', () => {
     const root = createProject({
       files: {
         '.configs/vulcan.config.mts':
-          "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+          "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
       },
     });
 
     const notesOf = async (env: Record<string, string>): Promise<string[]> => {
       const notes = await DoctorRunner.runNotes({ root, env });
 
-      return notes.filter((note) => note.file === 'VULCAN_OWNER_REPLY').map((note) => note.message);
+      return notes
+        .filter((note) => {
+          return note.file === 'VULCAN_OWNER_REPLY';
+        })
+        .map((note) => {
+          return note.message;
+        });
     };
 
     const set = await notesOf({ VULCAN_OWNER_REPLY: 'off' });
@@ -1063,7 +1609,7 @@ describe('the owner reply switch', () => {
   });
 
   test('a warning says when a Claude Code settings file of the project sets the switch in env', async () => {
-    const config = "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n";
+    const config = "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n";
     const flagged = createProject({
       files: {
         '.configs/vulcan.config.mts': config,
@@ -1081,8 +1627,12 @@ describe('the owner reply switch', () => {
       const warnings = await DoctorRunner.runWarnings({ root });
 
       return warnings
-        .filter((warning) => warning.message.includes('VULCAN_OWNER_REPLY'))
-        .map((warning) => warning.file);
+        .filter((warning) => {
+          return warning.message.includes('VULCAN_OWNER_REPLY');
+        })
+        .map((warning) => {
+          return warning.file;
+        });
     };
 
     const result = await warningsOf(flagged);

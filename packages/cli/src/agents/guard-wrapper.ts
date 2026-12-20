@@ -98,7 +98,9 @@ export class GuardWrapper {
     return JSON.parse(
       JSON.stringify(opts.settings).replace(
         JSON.stringify(HooksFolder.rewrite({ text: stock, hooksFolder: opts.hooksFolder })),
-        () => JSON.stringify(GuardWrapper.command({ hooksFolder: opts.hooksFolder })),
+        () => {
+          return JSON.stringify(GuardWrapper.command({ hooksFolder: opts.hooksFolder }));
+        },
       ),
     );
   }

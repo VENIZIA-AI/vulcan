@@ -42,14 +42,16 @@ describe('the shared wiki theme is checked by the release, and the rule that all
     expect(read({ path: 'make/help.mk' })).toContain('"wiki-shared-check"');
   });
 
-  test('V-C-13 allows an exception the project names, and this project names the shared theme as C-21', () => {
-    expect(read({ path: 'packages/cli/base/rules.md' })).toMatch(
-      /\| V-C-13 \|.*no custom components or theme CSS\) unless the project's own rules name an exception/,
+  test('V-C02-002 allows an exception the project names, and this project names the shared theme as C-21', () => {
+    expect(
+      read({ path: 'packages/cli/base/rules/code/comments/V-C02-002.md' }).replace(/\s+/g, ' '),
+    ).toMatch(
+      /no custom components or theme CSS\) unless the project's own rules name an exception/,
     );
 
-    const own = read({ path: '.agents/rules.md' });
+    const own = read({ path: '.agents/rules/code/general/C-21.md' });
 
-    expect(own).toMatch(/\| \*\*C-21\*\* \|.*docs\/wiki\/site\/\.vitepress\/theme\/shared/);
+    expect(own).toMatch(/docs\/wiki\/site\/\.vitepress\/theme\/shared/);
     expect(own).toContain('make wiki-shared-check');
   });
 });

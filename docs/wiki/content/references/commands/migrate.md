@@ -185,4 +185,4 @@ When a codemod ran:
 - [Migrate between releases](/guides/core-concepts/migrate-between-releases): a whole upgrade, a rollback and prereleases.
 - [atlas tools](/references/atlas/tools#migrate): the `migrate` tool the command asks, and its JSON.
 - [`vulcan check changelog`](/references/commands/changelog): checks the `migration` blocks the plan reads; also documents `vulcan migrate notes`.
-- [Configuration](/references/configuration/#knowledge-atlas-sources): `knowledge.atlas.sources`.
+- [Configuration](/references/configuration/knowledge#knowledge-atlas-sources): `knowledge.atlas.sources`.

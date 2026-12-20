@@ -2,7 +2,9 @@ import { CommandScopes } from './scopes.ts';
 import type { IUsage } from './table.ts';
 
 const WIDTH = 100;
+
 const USAGE_INDENT = '  ';
+
 /** The indent of a usage's further lines and of its description. */
 const INDENT = '      ';
 
@@ -12,6 +14,7 @@ const HEADERS: Readonly<Record<string, string>> = {
   package: 'the apps and libraries of a monorepo',
   agent: 'the coding agents on this machine',
   config: 'the config file',
+  rules: 'the rules this project follows',
   check: 'checks that fail a commit or CI',
   migrate: 'moving packages between releases',
   flow: 'the pieces of work on the board',
@@ -28,11 +31,21 @@ export class HelpText {
   /** One scope: its header, then its usages in the order of its actions (those a handler keeps for itself first). */
   static scope(opts: { scope: string; usages: readonly IUsage[] }): string {
     const actions = CommandScopes.actionsOf({ scope: opts.scope });
-    const rankOf = (usage: IUsage): number => actions.indexOf(usage.command.split(' ')[1]);
+
+    const rankOf = (usage: IUsage): number => {
+      return actions.indexOf(usage.command.split(' ')[1]);
+    };
+
     const blocks = opts.usages
-      .filter((usage) => usage.command.split(' ')[0] === opts.scope)
-      .sort((left, right) => rankOf(left) - rankOf(right))
-      .map((usage) => HelpText.block({ usage }));
+      .filter((usage) => {
+        return usage.command.split(' ')[0] === opts.scope;
+      })
+      .sort((left, right) => {
+        return rankOf(left) - rankOf(right);
+      })
+      .map((usage) => {
+        return HelpText.block({ usage });
+      });
 
     return `${opts.scope}: ${HEADERS[opts.scope] ?? ''}\n\n${blocks.join('\n')}`;
   }
@@ -55,7 +68,11 @@ export class HelpText {
     const groups: string[] = [];
     let open = 0;
 
-    for (const word of opts.args.split(' ').filter((entry) => entry !== '')) {
+    const givenWords = opts.args.split(' ').filter((entry) => {
+      return entry !== '';
+    });
+
+    for (const word of givenWords) {
       if (open > 0) {
         groups[groups.length - 1] += ` ${word}`;
       } else {
@@ -65,9 +82,9 @@ export class HelpText {
       open += (word.match(/[[(<]/g)?.length ?? 0) - (word.match(/[\])>]/g)?.length ?? 0);
     }
 
-    return groups.flatMap((group) =>
-      INDENT.length + group.length > WIDTH ? group.split(' ') : [group],
-    );
+    return groups.flatMap((group) => {
+      return INDENT.length + group.length > WIDTH ? group.split(' ') : [group];
+    });
   }
 
   private static wrap(opts: { words: string[]; first: string; rest: string }): string[] {

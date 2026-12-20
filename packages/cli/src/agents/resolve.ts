@@ -25,8 +25,12 @@ export class AgentSelection {
     const known = AgentTable.agentIds();
     const words = opts.value
       .split(',')
-      .map((word) => word.trim())
-      .filter((word) => word !== '');
+      .map((word) => {
+        return word.trim();
+      })
+      .filter((word) => {
+        return word !== '';
+      });
 
     if (words.includes(AgentConstants.NONE)) {
       return words.length === 1
@@ -37,7 +41,9 @@ export class AgentSelection {
           };
     }
 
-    const unknown = words.find((word) => !known.includes(word));
+    const unknown = words.find((word) => {
+      return !known.includes(word);
+    });
 
     if (unknown !== undefined) {
       return {
@@ -46,7 +52,12 @@ export class AgentSelection {
       };
     }
 
-    return { ok: true, agents: known.filter((id) => words.includes(id)) };
+    return {
+      ok: true,
+      agents: known.filter((id) => {
+        return words.includes(id);
+      }),
+    };
   }
 
   /**
@@ -121,7 +132,9 @@ export class AgentSelection {
     if (opts.configAgents !== undefined) {
       return {
         ok: true,
-        agents: AgentTable.agentIds().filter((id) => opts.configAgents?.includes(id)),
+        agents: AgentTable.agentIds().filter((id) => {
+          return opts.configAgents?.includes(id);
+        }),
         source: AgentSources.CONFIG,
         writeLocal: true,
         hint: undefined,
@@ -149,7 +162,9 @@ export class AgentSelection {
       configAgents: opts.configAgents,
       interactive: false,
       detected: [],
-      ask: () => null,
+      ask: () => {
+        return null;
+      },
     });
 
     return resolved.ok ? resolved.agents : [AgentConstants.DEFAULT_AGENT];

@@ -1,28 +1,31 @@
+import { VersionFolders } from '#src/changelogs/version-folder';
+import { AtlasGit, AtlasTimeouts } from '#src/common/constants';
+import { PackageMap } from '#src/common/package-map';
+import { DirectoryPath } from '#src/common/paths';
+import type { IAtlasProject } from '#src/common/project-config';
+import { TextValue } from '#src/common/text';
+import { CorpusFrontmatter } from '#src/corpus/frontmatter';
+import { BreakingBadge } from '#src/migrations/badges';
+import { MigrationSchema } from '#src/migrations/schema';
+import { VulcanError } from '@venizia/vulcan-okf';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
-import { CorpusFrontmatter } from '@/corpus/frontmatter';
-import { VersionFolders } from '@/changelogs/version-folder';
-import { AtlasGit, AtlasTimeouts } from '@/common/constants';
-import { PackageMap } from '@/common/package-map';
-import { DirectoryPath } from '@/common/paths';
-import type { IAtlasProject } from '@/common/project-config';
-import { TextValue } from '@/common/text';
-import { BreakingBadge } from '@/migrations/badges';
-import { MigrationSchema } from '@/migrations/schema';
-import { VulcanError } from '@venizia/vulcan-okf';
-import type { IChangelogRecord, IReleaseRecord, IReleaseTable } from './common';
-import { FolderRecords } from './folder-records';
-import { ReleaseTemplate } from './template';
+import type { IChangelogRecord, IReleaseRecord, IReleaseTable } from './common/index.ts';
+import { FolderRecords } from './folder-records.ts';
+import { ReleaseTemplate } from './template.ts';
 
 const SHORT_SHA_LENGTH = 8;
+
 const GIT_BUFFER = 256 * 1024 * 1024;
 
 /** An uncommitted changelog sorts after every committed release - inside the newest window. */
 const UNCOMMITTED_POSITION = Number.MAX_SAFE_INTEGER;
 
 const DATE_PREFIX_PATTERN = /^(\d{4}-\d{2}-\d{2})-/;
+
 const BADGE_TEXT_PATTERN = /<Badge[^>]*\stext="([^"]*)"/;
+
 /** `'<npm name>@<version>'` - a scoped name has its own `@`, so the version is after the last one. */
 const RELEASE_OVERRIDE_PATTERN = /^(.+)@([^@]+)$/;
 
@@ -59,13 +62,16 @@ const isRepositoryRoot = (opts: { root: string }): boolean => {
 };
 
 /** A repository with no commit yet has no HEAD, so no history: nothing was released. */
-const hasCommits = (opts: { root: string }): boolean =>
-  spawnSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD'], {
-    cwd: opts.root,
-    timeout: AtlasTimeouts.LOCAL_GIT_MS,
-    killSignal: 'SIGKILL',
-    env: AtlasGit.buildEnvironment(),
-  }).status === 0;
+const hasCommits = (opts: { root: string }): boolean => {
+  return (
+    spawnSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD'], {
+      cwd: opts.root,
+      timeout: AtlasTimeouts.LOCAL_GIT_MS,
+      killSignal: 'SIGKILL',
+      env: AtlasGit.buildEnvironment(),
+    }).status === 0
+  );
+};
 
 /**
  * Every commit of HEAD's history mapped to a position on the first-parent line, oldest first. A
@@ -75,18 +81,26 @@ const hasCommits = (opts: { root: string }): boolean =>
 const positionsOf = (opts: { root: string }): Map<string, number> => {
   const line = git({ root: opts.root, args: ['rev-list', '--first-parent', '--reverse', 'HEAD'] })
     .split('\n')
-    .filter((hash) => hash.length > 0);
+    .filter((hash) => {
+      return hash.length > 0;
+    });
   const parents = new Map(
     git({ root: opts.root, args: ['log', '--format=%H %P', 'HEAD'] })
       .split('\n')
-      .filter((entry) => entry.length > 0)
+      .filter((entry) => {
+        return entry.length > 0;
+      })
       .map((entry) => {
         const [hash, ...rest] = entry.split(' ');
 
         return [hash, rest] as const;
       }),
   );
-  const positions = new Map(line.map((hash, index) => [hash, index]));
+  const positions = new Map(
+    line.map((hash, index) => {
+      return [hash, index];
+    }),
+  );
 
   line.forEach((merge, index) => {
     const pending = (parents.get(merge) ?? []).slice(1);
@@ -111,8 +125,11 @@ const positionsOf = (opts: { root: string }): Map<string, number> => {
  * commits before it, a changelog the ones before the commit that added it - all of them while it is
  * uncommitted, and still all of them once committed after the newest release.
  */
-const releaseCommitsBefore = (opts: { positions: number[]; position: number }): number =>
-  opts.positions.filter((position) => position < opts.position).length;
+const releaseCommitsBefore = (opts: { positions: number[]; position: number }): number => {
+  return opts.positions.filter((position) => {
+    return position < opts.position;
+  }).length;
+};
 
 interface IPositionedRelease {
   dir: string;
@@ -128,7 +145,9 @@ const groupsOf = (opts: {
   patterns: RegExp[];
   tag: string;
 }): { version: string; dir: string | undefined; isLegacy: boolean } | undefined => {
-  for (const [index, pattern] of opts.patterns.entries()) {
+  const indexedPatterns = opts.patterns.entries();
+
+  for (const [index, pattern] of indexedPatterns) {
     const groups = pattern.exec(opts.tag)?.groups;
     const version = groups?.version;
 
@@ -148,17 +167,27 @@ const releasesOf = (opts: {
   positions: Map<string, number>;
 }): IPositionedRelease[] => {
   const { project } = opts;
-  const patterns = [project.tagPattern, ...(project.legacyTagPatterns ?? [])].map((template) =>
-    ReleaseTemplate.compile({ template }),
-  );
-  const ignored = project.ignoreTags.map((glob) => new Bun.Glob(glob));
-  const live = project.packages.filter((entry) => !entry.retired).map((entry) => entry.dir);
+  const patterns = [project.tagPattern, ...(project.legacyTagPatterns ?? [])].map((template) => {
+    return ReleaseTemplate.compile({ template });
+  });
+  const ignored = project.ignoreTags.map((glob) => {
+    return new Bun.Glob(glob);
+  });
+  const live = project.packages
+    .filter((entry) => {
+      return !entry.retired;
+    })
+    .map((entry) => {
+      return entry.dir;
+    });
   const format =
     '%(refname:strip=2)%09%(objectname)%09%(*objectname)%09%(authordate:short)%09%(*authordate:short)';
 
   return git({ root: project.root, args: ['for-each-ref', 'refs/tags', `--format=${format}`] })
     .split('\n')
-    .filter((entry) => entry.length > 0)
+    .filter((entry) => {
+      return entry.length > 0;
+    })
     .flatMap((entry) => {
       const [tag, object, peeled, date, peeledDate] = entry.split('\t');
       const commit = peeled.length > 0 ? peeled : object;
@@ -166,7 +195,13 @@ const releasesOf = (opts: {
       const read = groupsOf({ patterns, tag });
 
       // A tag outside HEAD's history (an unmerged branch) released nothing on this ref.
-      if (ignored.some((glob) => glob.match(tag)) || read === undefined || position === undefined) {
+      if (
+        ignored.some((glob) => {
+          return glob.match(tag);
+        }) ||
+        read === undefined ||
+        position === undefined
+      ) {
         return [];
       }
 
@@ -184,7 +219,9 @@ const releasesOf = (opts: {
         ...(read.isLegacy ? { tag } : {}),
       };
 
-      return dirs.map((dir) => ({ dir, record }));
+      return dirs.map((dir) => {
+        return { dir, record };
+      });
     });
 };
 
@@ -213,7 +250,9 @@ const changelogPositionsOf = (opts: {
   // `git log` is newest first; a rename must see the add before it, so walk it oldest first.
   const blocks = log
     .split(/^commit /m)
-    .filter((block) => block.trim().length > 0)
+    .filter((block) => {
+      return block.trim().length > 0;
+    })
     .reverse();
 
   for (const block of blocks) {
@@ -264,14 +303,22 @@ export class ReleaseCompute {
   static compute(opts: { project: IAtlasProject }): IReleaseTable {
     const { project } = opts;
     const live = project.packages
-      .filter((entry) => !entry.retired)
-      .map((entry) => entry.dir)
-      .sort((left, right) => TextValue.compare({ left, right }));
-    const packageMap = project.packages.map((entry) => ({
-      dir: entry.dir,
-      name: entry.name,
-      aliases: entry.aliases,
-    }));
+      .filter((entry) => {
+        return !entry.retired;
+      })
+      .map((entry) => {
+        return entry.dir;
+      })
+      .sort((left, right) => {
+        return TextValue.compare({ left, right });
+      });
+    const packageMap = project.packages.map((entry) => {
+      return {
+        dir: entry.dir,
+        name: entry.name,
+        aliases: entry.aliases,
+      };
+    });
 
     if (!existsSync(project.root)) {
       return { livePackages: live, releases: {}, changelogs: [], packageMap };
@@ -281,23 +328,43 @@ export class ReleaseCompute {
       isRepositoryRoot({ root: project.root }) && hasCommits({ root: project.root });
     const positions = hasHistory ? positionsOf({ root: project.root }) : new Map<string, number>();
     const positioned = hasHistory ? releasesOf({ project, positions }) : [];
-    const releasePositions = [...new Set(positioned.map((entry) => entry.record.order ?? 0))].sort(
-      (left, right) => left - right,
-    );
-    const countOf = (position: number): number =>
-      releaseCommitsBefore({ positions: releasePositions, position });
+    const releasePositions = [
+      ...new Set(
+        positioned.map((entry) => {
+          return entry.record.order ?? 0;
+        }),
+      ),
+    ].sort((left, right) => {
+      return left - right;
+    });
+
+    const countOf = (position: number): number => {
+      return releaseCommitsBefore({ positions: releasePositions, position });
+    };
 
     const releases: Record<string, IReleaseRecord[]> = {};
 
-    const dirs = [...new Set(positioned.map((entry) => entry.dir))].sort((left, right) =>
-      TextValue.compare({ left, right }),
-    );
+    const dirs = [
+      ...new Set(
+        positioned.map((entry) => {
+          return entry.dir;
+        }),
+      ),
+    ].sort((left, right) => {
+      return TextValue.compare({ left, right });
+    });
 
     for (const dir of dirs) {
       releases[dir] = positioned
-        .filter((entry) => entry.dir === dir)
-        .map((entry) => ({ ...entry.record, order: countOf(entry.record.order ?? 0) }))
-        .sort((left, right) => (right.order ?? 0) - (left.order ?? 0));
+        .filter((entry) => {
+          return entry.dir === dir;
+        })
+        .map((entry) => {
+          return { ...entry.record, order: countOf(entry.record.order ?? 0) };
+        })
+        .sort((left, right) => {
+          return (right.order ?? 0) - (left.order ?? 0);
+        });
     }
 
     const directory = project.knowledge.changelogs;
@@ -314,11 +381,15 @@ export class ReleaseCompute {
         ? changelogPositionsOf({ root: project.root, directory, positions })
         : undefined;
       const files = readdirSync(directory)
-        .filter((file) => DATE_PREFIX_PATTERN.test(file))
-        .filter((file) =>
-          DirectoryPath.isWithin({ path: join(directory, file), directory: project.root }),
-        )
-        .sort((left, right) => TextValue.compare({ left, right }))
+        .filter((file) => {
+          return DATE_PREFIX_PATTERN.test(file);
+        })
+        .filter((file) => {
+          return DirectoryPath.isWithin({ path: join(directory, file), directory: project.root });
+        })
+        .sort((left, right) => {
+          return TextValue.compare({ left, right });
+        })
         .reverse();
 
       for (const file of files) {
@@ -327,10 +398,12 @@ export class ReleaseCompute {
         const listed: unknown[] = Array.isArray(data.packages) ? data.packages : [];
         const override =
           typeof data.release === 'string' ? RELEASE_OVERRIDE_PATTERN.exec(data.release) : null;
-        const overrideDir = project.packages.find((entry) => entry.name === override?.[1])?.dir;
-        const placed = releases[overrideDir ?? '']?.find(
-          (record) => record.version === override?.[2],
-        );
+        const overrideDir = project.packages.find((entry) => {
+          return entry.name === override?.[1];
+        })?.dir;
+        const placed = releases[overrideDir ?? '']?.find((record) => {
+          return record.version === override?.[2];
+        });
 
         const record: IChangelogRecord = {
           id: `changelog:${file.replace(/\.md$/, '')}`,
@@ -338,7 +411,9 @@ export class ReleaseCompute {
           date: DATE_PREFIX_PATTERN.exec(file)?.[1] ?? '',
           title: ReleaseCompute.titleOfChangelog({ text, file }),
           packages: PackageMap.directoriesOf({
-            values: listed.filter((item): item is string => typeof item === 'string'),
+            values: listed.filter((item): item is string => {
+              return typeof item === 'string';
+            }),
             packages: project.packages,
           }),
           badge: ReleaseCompute.badgeOfChangelog({ text }),
@@ -362,9 +437,9 @@ export class ReleaseCompute {
         changelogs.push(record);
       }
 
-      const folders = VersionFolders.read({ directory, within: project.root }).filter(
-        (folder) => folder.hasLog,
-      );
+      const folders = VersionFolders.read({ directory, within: project.root }).filter((folder) => {
+        return folder.hasLog;
+      });
       const openOrder = hasHistory ? countOf(UNCOMMITTED_POSITION) : undefined;
       const lines = FolderRecords.linesOf({ folders, releases, openOrder });
 
@@ -376,7 +451,11 @@ export class ReleaseCompute {
         }
       }
 
-      versionFolders.push(...folders.map((folder) => folder.name));
+      versionFolders.push(
+        ...folders.map((folder) => {
+          return folder.name;
+        }),
+      );
       changelogs.push(...FolderRecords.build({ project, folders, releases, openOrder }));
     }
 

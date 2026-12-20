@@ -1,7 +1,7 @@
+import { FolderHistory, ReleaseStore } from '#src/releases/index';
+import type { IReleaseTable } from '#src/releases/index';
+import type { IResolvedSource } from '#src/sources/common/index';
 import { relative } from 'node:path';
-import { FolderHistory, ReleaseStore } from '@/releases';
-import type { IReleaseTable } from '@/releases';
-import type { IResolvedSource } from '@/sources/common';
 
 /** What a source says about itself, as the release store needs it. */
 type TServedSource = Pick<IResolvedSource, 'name' | 'history' | 'project' | 'refProject'>;
@@ -24,7 +24,9 @@ export class ServedReleases {
       noEntriesReason: ServedReleases.noEntriesReasonOf({ source: opts.source }),
       codemodCommand: project.knowledge.codemodCommand,
       siteUrl: project.knowledge.siteUrl,
-      codemodPackages: project.packages.map((entry) => entry.name),
+      codemodPackages: project.packages.map((entry) => {
+        return entry.name;
+      }),
       folderHistory: new FolderHistory({ project: opts.source.refProject ?? project }),
     });
   }

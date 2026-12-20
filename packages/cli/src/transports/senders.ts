@@ -1,20 +1,21 @@
-import { X509Certificate, createHash, createPrivateKey } from 'node:crypto';
+import { DurationMultipliers } from '@venizia/vulcan-okf';
 import type { Database } from 'bun:sqlite';
+import { createHash, createPrivateKey, X509Certificate } from 'node:crypto';
 import { Fallback } from '../common/fallback.ts';
 import { RecordValue } from '../common/record.ts';
 import { ConfigLoader } from '../config/index.ts';
 import { OwnerProfile } from '../owner/profile.ts';
 import { ActiveTransports } from './active.ts';
-import { HaltFingerprint } from './fingerprint.ts';
-import { HttpSender } from './http-sender.ts';
-import { TcpSender } from './tcp-sender.ts';
-import { UdpSender } from './udp-sender.ts';
-import type { IHttpSenderOptions } from './http-sender.ts';
 import { ShipStatuses, TransportLimits, TransportTypes } from './constants.ts';
+import { HaltFingerprint } from './fingerprint.ts';
+import { HTTPSender } from './http-sender.ts';
+import type { IHTTPSenderOptions } from './http-sender.ts';
 import { TransportResolver } from './resolver.ts';
 import type { IResolvedTransport } from './resolver.ts';
 import { TransportSecrets } from './secrets.ts';
+import { TcpSender } from './tcp-sender.ts';
 import type { IShipSender, TShipOutcome } from './types.ts';
+import { UdpSender } from './udp-sender.ts';
 
 /** What a shipper process needs of one entry that is not a parent: its sender, its batch limits and the halt fingerprint. */
 export interface IBuiltSender {
@@ -57,7 +58,9 @@ export class TransportSenders {
   }): Promise<IResolvedTransport | undefined> {
     const entries = await TransportSenders.entries(opts);
 
-    return entries.find((entry) => entry.name === opts.name && entry.isActive);
+    return entries.find((entry) => {
+      return entry.name === opts.name && entry.isActive;
+    });
   }
 
   /**
@@ -72,11 +75,15 @@ export class TransportSenders {
   }): Promise<IBuiltSender> {
     const { root, db, name } = opts;
     const fingerprint = HaltFingerprint.of({ root, db, name });
-    const refuse = (reason: string): IBuiltSender => ({
-      sender: new RefusingSender(reason),
-      batch: { events: TransportLimits.BATCH_EVENTS, bytes: TransportLimits.BATCH_BYTES },
-      fingerprint,
-    });
+
+    const refuse = (reason: string): IBuiltSender => {
+      return {
+        sender: new RefusingSender(reason),
+        batch: { events: TransportLimits.BATCH_EVENTS, bytes: TransportLimits.BATCH_BYTES },
+        fingerprint,
+      };
+    };
+
     const loaded = await ConfigLoader.load({ root });
 
     if (!loaded.ok) {
@@ -89,10 +96,14 @@ export class TransportSenders {
       tracked: loaded.config.events.transports,
       local,
     });
-    const entry = entries.find((one) => one.name === name && one.isActive);
+    const entry = entries.find((one) => {
+      return one.name === name && one.isActive;
+    });
 
     if (entry === undefined) {
-      const said = problems.find((problem) => problem.name === name)?.message;
+      const said = problems.find((problem) => {
+        return problem.name === name;
+      })?.message;
 
       return refuse(said ?? 'the config and the profile do not have it as an active entry');
     }
@@ -147,7 +158,10 @@ export class TransportSenders {
       port: tracked.port,
       family: tracked.family,
       window: tracked.window,
-      rotate: tracked.rotate,
+      rotate: {
+        ms: DurationMultipliers.toMilliseconds(tracked.rotate.interval),
+        packets: tracked.rotate.packets,
+      },
       origin: opts.origin,
       token: found.text,
       serverKey: local.serverKey,
@@ -169,14 +183,18 @@ export class TransportSenders {
 
   private static isCertificate(opts: { text: string }): boolean {
     return Fallback.of({
-      read: () => new X509Certificate(opts.text).raw.length > 0,
+      read: () => {
+        return new X509Certificate(opts.text).raw.length > 0;
+      },
       orElse: false,
     });
   }
 
   private static isPair(opts: { cert: string; key: string }): boolean {
     return Fallback.of({
-      read: () => new X509Certificate(opts.cert).checkPrivateKey(createPrivateKey(opts.key)),
+      read: () => {
+        return new X509Certificate(opts.cert).checkPrivateKey(createPrivateKey(opts.key));
+      },
       orElse: false,
     });
   }
@@ -188,7 +206,7 @@ export class TransportSenders {
     entry: IResolvedTransport;
     origin: string;
     /** A test replaces the network of an http entry. */
-    fetcher?: IHttpSenderOptions['fetcher'];
+    fetcher?: IHTTPSenderOptions['fetcher'];
   }): IBuiltSender | undefined {
     const { entry } = opts;
     const { tracked, local } = entry;
@@ -204,11 +222,15 @@ export class TransportSenders {
 
     const batch = tracked.batch;
     const fingerprint = HaltFingerprint.of({ root: opts.root, db: opts.db, name: entry.name });
-    const refuse = (reason: string): IBuiltSender => ({
-      sender: new RefusingSender(reason),
-      batch,
-      fingerprint,
-    });
+
+    const refuse = (reason: string): IBuiltSender => {
+      return {
+        sender: new RefusingSender(reason),
+        batch,
+        fingerprint,
+      };
+    };
+
     let token: string | undefined;
 
     if (local.token.use) {
@@ -219,7 +241,11 @@ export class TransportSenders {
       }
 
       // A header cannot carry these, and a request that fails for it would be tried again for good.
-      if (['\r', '\n', '\0'].some((character) => found.text.includes(character))) {
+      if (
+        ['\r', '\n', '\0'].some((character) => {
+          return found.text.includes(character);
+        })
+      ) {
         return refuse('the token holds a line break or a NUL');
       }
 
@@ -275,7 +301,7 @@ export class TransportSenders {
 
     const shared = {
       origin: opts.origin,
-      timeoutMs: tracked.timeoutMs,
+      timeoutMs: DurationMultipliers.toMilliseconds(tracked.timeout),
       ...(token === undefined ? {} : { token }),
       tls: {
         ...(ca === undefined ? {} : { ca }),
@@ -285,7 +311,7 @@ export class TransportSenders {
     };
     const sender =
       tracked.type === TransportTypes.HTTP
-        ? new HttpSender({
+        ? new HTTPSender({
             ...shared,
             url: tracked.url,
             ...(opts.fetcher === undefined ? {} : { fetcher: opts.fetcher }),

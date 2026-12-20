@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { PageGate } from '../../visualize/gate.ts';
 import { SpecPage } from '../../visualize/index.ts';
-import { fullSpec } from './spec.fixture.ts';
 import { renderSpec } from './render.helper.ts';
+import { fullSpec } from './spec.fixture.ts';
 
 const page = (): string => {
   const result = renderSpec(fullSpec());
@@ -21,8 +21,10 @@ describe('the output gate', () => {
 
   test('a tag that loads something, an inline style, a handler and an address are found', () => {
     const html = page();
-    const bad = (extra: string): string[] =>
-      PageGate.problems({ html: html.replace('<main>', `<main>${extra}`) });
+
+    const bad = (extra: string): string[] => {
+      return PageGate.problems({ html: html.replace('<main>', `<main>${extra}`) });
+    };
 
     expect(bad('<img src="x">').join(' ')).toContain('<img>');
     expect(bad('<div style="color:red"></div>').join(' ')).toContain('attribute style');

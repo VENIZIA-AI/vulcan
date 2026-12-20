@@ -6,7 +6,7 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const PLAIN_CONFIG =
-  "export default { agent: { list: ['claude'], rules: { 'V-W-01': 'read-only' } } };\n";
+  "export default { agent: { list: ['claude'], rules: { 'V-W02-001': 'read-only' } } };\n";
 
 describe('ConfigLoader.findFile', () => {
   test('finds nothing in an empty directory', () => {

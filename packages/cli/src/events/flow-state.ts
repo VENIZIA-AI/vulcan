@@ -1,9 +1,9 @@
-import { FlowFold } from './fold/fold.ts';
-import type { IFoldedFlow } from './fold/types.ts';
 import { FlowStateRules, FlowStates } from './common/index.ts';
 import type { IEvent } from './common/index.ts';
 import { FlowAliases } from './flow-aliases.ts';
 import { FlowId } from './flow-id.ts';
+import { FlowFold } from './fold/fold.ts';
+import type { IFoldedFlow } from './fold/types.ts';
 
 /**
  * What the board's own fold says of a flow, asked of the log, so the command, the hooks and the page cannot disagree.
@@ -13,7 +13,7 @@ import { FlowId } from './flow-id.ts';
 export class FlowState {
   /**
    * Whether a commit or a pull request may not go on this flow: its stated state does not pass one, or, for a flow with
-   * no stated state, the old rules show it as over. The git guard asks this (V-P-13).
+   * no stated state, the old rules show it as over. The git guard asks this (V-P02-002).
    */
   static isOver(opts: { events: IEvent[]; flowId: string; key?: string }): boolean {
     const flow = FlowState.flowOf(opts);
@@ -33,15 +33,21 @@ export class FlowState {
   /** The ids of the flows whose stated state is `doing`, as the flow fold sees them. */
   static doingOf(opts: { events: IEvent[]; key?: string }): string[] {
     return FlowState.foldedOf(opts)
-      .filter((flow) => flow.said?.state === FlowStates.DOING)
-      .map((flow) => flow.id);
+      .filter((flow) => {
+        return flow.said?.state === FlowStates.DOING;
+      })
+      .map((flow) => {
+        return flow.id;
+      });
   }
 
   private static foldedOf(opts: { events: IEvent[]; key?: string }): IFoldedFlow[] {
-    const lines = FlowFold.fromLog({ events: opts.events }).events.map((event) => ({
-      ...event,
-      flowId: FlowId.canon({ id: event.flowId, key: opts.key }),
-    }));
+    const lines = FlowFold.fromLog({ events: opts.events }).events.map((event) => {
+      return {
+        ...event,
+        flowId: FlowId.canon({ id: event.flowId, key: opts.key }),
+      };
+    });
 
     return FlowFold.fold({ events: lines, owner: '' }).flows;
   }
@@ -57,6 +63,8 @@ export class FlowState {
       id: FlowId.canon({ id: opts.flowId, key: opts.key }),
     });
 
-    return FlowState.foldedOf(opts).find((flow) => flow.id === wanted);
+    return FlowState.foldedOf(opts).find((flow) => {
+      return flow.id === wanted;
+    });
   }
 }

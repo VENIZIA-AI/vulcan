@@ -1,31 +1,34 @@
+import { VersionFolders } from '#src/changelogs/version-folder';
+import { CodemodRunner } from '#src/common/codemod-runner';
+import { RpcError } from '#src/protocol/common/index';
+import type { IChangelogRecord, IFolderHistory, IReleaseIndex } from '#src/releases/index';
+import { InstalledVersions, ToolErrors } from '#src/tools/common/index';
 import { existsSync, statSync } from 'node:fs';
-import { RpcError } from '@/protocol/common';
-import { InstalledVersions, ToolErrors } from '@/tools/common';
-import type { IChangelogRecord, IFolderHistory, IReleaseIndex } from '@/releases';
-import { VersionFolders } from '@/changelogs/version-folder';
-import { AppScan } from './scan';
-import { CodemodRunner } from '@/common/codemod-runner';
-import { BreakingBadge } from './badges';
-import type { TMigrationItem } from './schema';
-import { MigrateDirections } from './directions';
-import type { TStepDirection } from './directions';
-import { MigrateTargets } from './plan-result';
+import { BreakingBadge } from './badges.ts';
+import { MigrateDirections } from './directions.ts';
+import type { TStepDirection } from './directions.ts';
+import { MigrateTargets } from './plan-result.ts';
 import type {
   IMigrationPlan,
   IMigrationResult,
   IMigrationStep,
   TMigrateTarget,
-} from './plan-result';
-import { FolderStates } from './states';
-import type { IStateMove } from './states';
+} from './plan-result.ts';
+import { AppScan } from './scan.ts';
+import type { TMigrationItem } from './schema.ts';
+import { FolderStates } from './states.ts';
+import type { IStateMove } from './states.ts';
 
-export * from './directions';
-export * from './plan-result';
+export * from './directions.ts';
+export * from './plan-result.ts';
 
 const LATEST = 'latest';
+
 const NEXT = 'next';
 
-const isStable = (opts: { version: string }): boolean => !opts.version.includes('-');
+const isStable = (opts: { version: string }): boolean => {
+  return !opts.version.includes('-');
+};
 
 export class MigratePlan {
   /**
@@ -71,12 +74,12 @@ export class MigratePlan {
       );
     }
 
-    const present = Object.entries(installed).flatMap(([name, version]) =>
-      version === null ? [] : [{ name, version }],
-    );
-    const served = present.filter(
-      ({ name }) => opts.releases.versionsOf({ package: name }).length > 0,
-    );
+    const present = Object.entries(installed).flatMap(([name, version]) => {
+      return version === null ? [] : [{ name, version }];
+    });
+    const served = present.filter(({ name }) => {
+      return opts.releases.versionsOf({ package: name }).length > 0;
+    });
 
     if (served.length === 0) {
       throw ToolErrors.invalidParams(
@@ -86,7 +89,11 @@ export class MigratePlan {
 
     const result: IMigrationResult = { app: opts.app, plans: [], skipped: [], unserved: [] };
 
-    for (const { name } of present.filter((entry) => !served.includes(entry))) {
+    const unservedEntries = present.filter((entry) => {
+      return !served.includes(entry);
+    });
+
+    for (const { name } of unservedEntries) {
       result.unserved.push(name);
     }
 
@@ -125,9 +132,9 @@ export class MigratePlan {
     releases: IReleaseIndex;
     app: string;
   }): string {
-    const version = Object.entries(opts.installed).find(
-      ([name]) => opts.releases.packageOf({ package: name }) === opts.name,
-    )?.[1];
+    const version = Object.entries(opts.installed).find(([name]) => {
+      return opts.releases.packageOf({ package: name }) === opts.name;
+    })?.[1];
 
     if (version === undefined || version === null) {
       throw ToolErrors.invalidParams(
@@ -204,33 +211,50 @@ export class MigratePlan {
             degraded: false,
           };
     const window = [...read.newer, ...read.older];
-    const orderedOf = (entries: IChangelogRecord[]): IChangelogRecord[] =>
-      isUpgrade ? [...entries].reverse() : entries;
+
+    const orderedOf = (entries: IChangelogRecord[]): IChangelogRecord[] => {
+      return isUpgrade ? [...entries].reverse() : entries;
+    };
+
     const ordered = orderedOf(window);
     const direction = isUpgrade ? MigrateDirections.UPGRADE : MigrateDirections.DOWNGRADE;
-    const withBlock = ordered.filter((entry) => entry.migration !== undefined);
-    const stateKey = (move: IStateMove): string =>
-      `${move.item.entry}#${move.item.id}#${move.direction}`;
-    const moves = read.moves.filter((move) => move.item.block !== undefined);
+    const withBlock = ordered.filter((entry) => {
+      return entry.migration !== undefined;
+    });
+
+    const stateKey = (move: IStateMove): string => {
+      return `${move.item.entry}#${move.item.id}#${move.direction}`;
+    };
+
+    const moves = read.moves.filter((move) => {
+      return move.item.block !== undefined;
+    });
     const targets = [
-      ...withBlock.flatMap((entry) =>
-        (entry.migration ?? []).map((migration) => ({
-          id: MigratePlan.keyOf({ entry, migration }),
-          packages: [...new Set([opts.package, ...entry.packages])],
-          symbols: migration.symbols,
-        })),
-      ),
-      ...moves.map((move) => ({
-        id: stateKey(move),
-        packages: [opts.package],
-        symbols: move.item.block?.symbols ?? [],
-      })),
+      ...withBlock.flatMap((entry) => {
+        return (entry.migration ?? []).map((migration) => {
+          return {
+            id: MigratePlan.keyOf({ entry, migration }),
+            packages: [...new Set([opts.package, ...entry.packages])],
+            symbols: migration.symbols,
+          };
+        });
+      }),
+      ...moves.map((move) => {
+        return {
+          id: stateKey(move),
+          packages: [opts.package],
+          symbols: move.item.block?.symbols ?? [],
+        };
+      }),
     ];
     const scanned = AppScan.scan({ app: opts.app, targets });
     const { touches } = scanned;
-    const legacyStepsOf = (entries: IChangelogRecord[]): IMigrationStep[] =>
-      orderedOf(entries)
-        .filter((entry) => entry.migration !== undefined)
+
+    const legacyStepsOf = (entries: IChangelogRecord[]): IMigrationStep[] => {
+      return orderedOf(entries)
+        .filter((entry) => {
+          return entry.migration !== undefined;
+        })
         .flatMap((entry) => {
           const items = isUpgrade
             ? (entry.migration ?? [])
@@ -259,7 +283,9 @@ export class MigratePlan {
             return step;
           });
         });
-    const siteUrl = releases.siteUrlOf({ package: opts.package });
+    };
+
+    const siteUrl = releases.siteURLOf({ package: opts.package });
 
     const stateStep = (move: IStateMove): IMigrationStep | undefined => {
       const { block } = move.item;
@@ -298,11 +324,19 @@ export class MigratePlan {
       return step;
     };
 
-    const stateSteps = (which: TStepDirection): IMigrationStep[] =>
-      read.moves
-        .filter((move) => move.direction === which)
-        .map((move) => stateStep(move))
-        .filter((step): step is IMigrationStep => step !== undefined);
+    const stateSteps = (which: TStepDirection): IMigrationStep[] => {
+      return read.moves
+        .filter((move) => {
+          return move.direction === which;
+        })
+        .map((move) => {
+          return stateStep(move);
+        })
+        .filter((step): step is IMigrationStep => {
+          return step !== undefined;
+        });
+    };
+
     // Everything an app undoes comes first, newest first; then everything it applies, oldest first. The dated entries
     // before the folders are the oldest part; the ones inside a folded line the plan ends in are the newest.
     const olderLegacy = legacyStepsOf(read.older);
@@ -324,13 +358,15 @@ export class MigratePlan {
     const unstructuredStates = [
       ...new Map(
         read.moves
-          .filter(
-            (move) => move.item.block === undefined && FolderStates.isOwing({ item: move.item }),
-          )
-          .map((move) => [
-            move.item.entry,
-            { id: move.item.entry, title: move.item.title, date: move.item.date },
-          ]),
+          .filter((move) => {
+            return move.item.block === undefined && FolderStates.isOwing({ item: move.item });
+          })
+          .map((move) => {
+            return [
+              move.item.entry,
+              { id: move.item.entry, title: move.item.title, date: move.item.date },
+            ];
+          }),
       ).values(),
     ];
 
@@ -339,23 +375,31 @@ export class MigratePlan {
       direction: isUpgrade ? MigrateDirections.UPGRADE : MigrateDirections.DOWNGRADE,
       entries: window.length + read.considered,
       unreadable: scanned.unreadable,
+      ...(scanned.note === undefined ? {} : { scanNote: scanned.note }),
       steps,
       unstructured: [
         ...ordered
-          .filter(
-            (entry) =>
+          .filter((entry) => {
+            return (
               entry.migration === undefined &&
               // `breaking` sees every badge; a table written without it still has the first badge in `badge`.
               (entry.breaking === true ||
                 (entry.badge !== null &&
-                  BreakingBadge.canonical({ text: entry.badge }) === BreakingBadge.CANONICAL)),
-          )
-          .map((entry) => ({ id: entry.id, title: entry.title, date: entry.date })),
+                  BreakingBadge.canonical({ text: entry.badge }) === BreakingBadge.CANONICAL))
+            );
+          })
+          .map((entry) => {
+            return { id: entry.id, title: entry.title, date: entry.date };
+          }),
         ...unstructuredStates,
       ],
     };
 
-    if (steps.some((step) => step.codemod !== undefined)) {
+    if (
+      steps.some((step) => {
+        return step.codemod !== undefined;
+      })
+    ) {
       plan.apply = `vulcan migrate apply --package ${opts.package} --from ${opts.from} --to ${to} --app ${opts.app}`;
       plan.codemodCommand = releases.codemodCommandOf({ package: opts.package }) ?? [
         ...CodemodRunner.DEFAULT,
@@ -365,8 +409,15 @@ export class MigratePlan {
 
     const notes = [...read.notes];
     const line = FolderStates.lineOf({ version: newer });
-    const names = history === undefined ? [] : history.folders().map((folder) => folder.name);
-    const newest = names.sort((a, b) => Bun.semver.order(b, a))[0];
+    const names =
+      history === undefined
+        ? []
+        : history.folders().map((folder) => {
+            return folder.name;
+          });
+    const newest = names.sort((a, b) => {
+      return Bun.semver.order(b, a);
+    })[0];
 
     if (newest !== undefined && Bun.semver.order(line, newest) > 0) {
       notes.push(
@@ -414,8 +465,11 @@ export class MigratePlan {
     degraded: boolean;
   } {
     const { releases, history, versions } = opts;
-    const stateOf = (version: string) =>
-      FolderStates.stateOf({ history, package: opts.package, version, versions });
+
+    const stateOf = (version: string) => {
+      return FolderStates.stateOf({ history, package: opts.package, version, versions });
+    };
+
     const olderState = stateOf(opts.older);
     const newerState = stateOf(opts.newer);
     const notes = [...olderState.notes, ...newerState.notes];
@@ -426,8 +480,9 @@ export class MigratePlan {
     const newerItems = newerState.items;
     let lower: string | undefined = opts.older;
     let upper: string | undefined = opts.newer;
-    const windowOf = (bounds: { older?: string; newer?: string; includeFolded: boolean }) =>
-      MigratePlan.window({
+
+    const windowOf = (bounds: { older?: string; newer?: string; includeFolded: boolean }) => {
+      return MigratePlan.window({
         releases,
         package: opts.package,
         older: bounds.older,
@@ -435,6 +490,7 @@ export class MigratePlan {
         datedOnly: true,
         includeFolded: bounds.includeFolded,
       });
+    };
 
     if (olderState.folded !== undefined && olderState.folded === newerState.folded) {
       notes.push(MigratePlan.foldedNote({ version: opts.older, line: olderState.folded }));
@@ -450,11 +506,12 @@ export class MigratePlan {
     }
 
     if (newerState.folded !== undefined) {
-      const before = versions.find(
-        (version) =>
+      const before = versions.find((version) => {
+        return (
           VersionFolders.isName({ name: version }) &&
-          Bun.semver.order(version, newerState.folded ?? '') < 0,
-      );
+          Bun.semver.order(version, newerState.folded ?? '') < 0
+        );
+      });
 
       notes.push(MigratePlan.foldedNote({ version: opts.newer, line: newerState.folded }));
       newerEntries.push(...windowOf({ older: before, newer: opts.newer, includeFolded: true }));
@@ -489,17 +546,33 @@ export class MigratePlan {
     const moves = FolderStates.diff({ from: fromItems, to: toItems });
     // The lines the two ends touch: what lies before the older end's line is history the plan does not compare.
     const floor = FolderStates.lineOf({ version: opts.older });
-    const touched = [...olderItems, ...newerItems].filter(
-      (item) => Bun.semver.order(item.line, floor) >= 0,
-    );
+    const touched = [...olderItems, ...newerItems].filter((item) => {
+      return Bun.semver.order(item.line, floor) >= 0;
+    });
 
     return {
-      older: [...new Map(olderEntries.map((entry) => [entry.id, entry])).values()],
-      newer: [...new Map(newerEntries.map((entry) => [entry.id, entry])).values()],
+      older: [
+        ...new Map(
+          olderEntries.map((entry) => {
+            return [entry.id, entry];
+          }),
+        ).values(),
+      ],
+      newer: [
+        ...new Map(
+          newerEntries.map((entry) => {
+            return [entry.id, entry];
+          }),
+        ).values(),
+      ],
       moves,
       notes,
       degraded,
-      considered: new Set(touched.map((item) => `${item.line}#${item.id}`)).size,
+      considered: new Set(
+        touched.map((item) => {
+          return `${item.line}#${item.id}`;
+        }),
+      ).size,
     };
   }
 
@@ -517,7 +590,9 @@ export class MigratePlan {
     }
 
     if (opts.to === LATEST) {
-      const stable = opts.versions.find((version) => isStable({ version }));
+      const stable = opts.versions.find((version) => {
+        return isStable({ version });
+      });
 
       if (stable === undefined) {
         throw ToolErrors.invalidParams(
@@ -563,13 +638,16 @@ export class MigratePlan {
     datedOnly?: boolean;
   }): IChangelogRecord[] {
     const { releases } = opts;
-    const at = (version: string | undefined, open: { order: number; date: string }) =>
-      version === undefined
+
+    const at = (version: string | undefined, open: { order: number; date: string }) => {
+      return version === undefined
         ? open
         : {
             order: releases.releaseOrderOf({ package: opts.package, version }),
             date: releases.releaseDateOf({ package: opts.package, version }) ?? '',
           };
+    };
+
     const lower = at(opts.older, { order: -1, date: '' });
     const upper = at(opts.newer, { order: Number.MAX_SAFE_INTEGER, date: '\uffff' });
     const flags = { includeFolded: opts.includeFolded, datedOnly: opts.datedOnly };

@@ -18,15 +18,21 @@ export class FlowItems {
   static numbered(opts: { steps?: IEventItem[]; checks?: IEventItem[] }): IFlowItems {
     const steps = opts.steps ?? [];
     const checks = opts.checks ?? [];
-    const own = [...steps, ...checks].flatMap(({ n }) => (n === undefined ? [] : [n]));
+    const own = [...steps, ...checks].flatMap(({ n }) => {
+      return n === undefined ? [] : [n];
+    });
 
     if (own.length === steps.length + checks.length && new Set(own).size === own.length) {
       return { steps, checks };
     }
 
     return {
-      steps: steps.map((item, at) => ({ ...item, n: at + 1 })),
-      checks: checks.map((item, at) => ({ ...item, n: steps.length + at + 1 })),
+      steps: steps.map((item, at) => {
+        return { ...item, n: at + 1 };
+      }),
+      checks: checks.map((item, at) => {
+        return { ...item, n: steps.length + at + 1 };
+      }),
     };
   }
 
@@ -35,14 +41,22 @@ export class FlowItems {
     return opts.lines.reduce((highest, line) => {
       const { steps, checks } = FlowItems.numbered(line);
 
-      return Math.max(highest, line.used ?? 0, ...[...steps, ...checks].map(({ n }) => n ?? 0));
+      return Math.max(
+        highest,
+        line.used ?? 0,
+        ...[...steps, ...checks].map(({ n }) => {
+          return n ?? 0;
+        }),
+      );
     }, 0);
   }
 
   /** The items as a message lists them: `1 Token (done), 3 Docs`. */
   static listed(opts: { items: IEventItem[] }): string {
     return opts.items
-      .map(({ n, text, done }) => `${n ?? '?'} ${text}${done ? ' (done)' : ''}`)
+      .map(({ n, text, done }) => {
+        return `${n ?? '?'} ${text}${done ? ' (done)' : ''}`;
+      })
       .join(', ');
   }
 }

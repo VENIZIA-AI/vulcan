@@ -1,25 +1,33 @@
 import { EventStatuses, FlowStateRules, FlowStates } from '../common/index.ts';
 import type { IEvent, IFlowSaid, TFlowState } from '../common/index.ts';
 import { FlowSteps } from '../flow-steps.ts';
-import { FlowLineReader } from './line-reader.ts';
-import { FlowTokens } from './tokens.ts';
 import { FlowActions, FlowFoldConstants, FlowOutcomes, FlowSources } from './constants.ts';
+import { FlowLineReader } from './line-reader.ts';
+import { RulesShare } from './rules-share.ts';
+import { FlowTokens } from './tokens.ts';
 import type {
   IFlowAgent,
   IFlowDecision,
   IFlowEvent,
-  IFoldedFlow,
   IFlowTokens,
+  IFoldedFlow,
+  IRulesShare,
   TFlowItem,
 } from './types.ts';
 
 /** By time only: lines of one moment keep the order they were given in (the order of the log), which `sort` keeps. */
-const byTime = (left: IFlowEvent, right: IFlowEvent): number => left.ts.localeCompare(right.ts);
+const byTime = (left: IFlowEvent, right: IFlowEvent): number => {
+  return left.ts.localeCompare(right.ts);
+};
 
-const byText = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0);
+const byText = (left: string, right: string): number => {
+  return left < right ? -1 : left > right ? 1 : 0;
+};
 
 /** The digits that end a flow id, without leading zeros; none counts as 0. */
-const numberIn = (id: string): string => (/-(\d+)$/.exec(id)?.[1] ?? '').replace(/^0+/, '');
+const numberIn = (id: string): string => {
+  return (/-(\d+)$/.exec(id)?.[1] ?? '').replace(/^0+/, '');
+};
 
 /** By the number in the id, of any length, then by the id itself: the same on every machine and for any days shown. */
 const byNumber = (left: IFoldedFlow, right: IFoldedFlow): number => {
@@ -49,12 +57,15 @@ export class FlowFold {
     agents: Record<string, IFlowAgent>;
     /** The tokens by flow id as the lines carry it (`Unsorted` for a line with none): see `FlowTokens`. */
     tokens: Record<string, IFlowTokens>;
+    rules: IRulesShare[];
     /** The newest work order the log states; absent when none does. */
     queue?: string[];
   } {
     const events: IFlowEvent[] = [];
     const agents: Record<string, IFlowAgent> = {};
-    const sorted = [...opts.events].sort((left, right) => left.ts.localeCompare(right.ts));
+    const sorted = [...opts.events].sort((left, right) => {
+      return left.ts.localeCompare(right.ts);
+    });
 
     for (const line of sorted) {
       FlowLineReader.moveAgent({ agents, line });
@@ -66,12 +77,15 @@ export class FlowFold {
       }
     }
 
-    const queue = sorted.findLast((line) => line.queue !== undefined)?.queue;
+    const queue = sorted.findLast((line) => {
+      return line.queue !== undefined;
+    })?.queue;
 
     return {
       events,
       agents,
       tokens: FlowTokens.of({ events: opts.events, unflowed: FlowFoldConstants.UNSORTED }),
+      rules: RulesShare.of({ events: opts.events }),
       ...(queue === undefined ? {} : { queue }),
     };
   }
@@ -99,16 +113,38 @@ export class FlowFold {
       // Plumbing (a session, a subagent, the harness waiting) and the lines that name the flow are carried along as
       // lines of the flow; they never move it by being there. A `flow` line sets the title and the rest of the heading,
       // the newest by time winning, and carries the stated state.
-      const quiet = lines.filter((event) => event.plumbing === true || event.isTitle === true);
-      const core = lines.filter((event) => event.plumbing !== true && event.isTitle !== true);
-      const titles = [...lines].sort(byTime).filter((event) => event.isTitle === true);
+      const quiet = lines.filter((event) => {
+        return event.plumbing === true || event.isTitle === true;
+      });
+      const core = lines.filter((event) => {
+        return event.plumbing !== true && event.isTitle !== true;
+      });
+      const titles = [...lines].sort(byTime).filter((event) => {
+        return event.isTitle === true;
+      });
       const last = titles.at(-1);
       // A flow line with no steps, or no order, keeps those of the newest one before it that has them.
-      const steps = last?.steps ?? titles.findLast((event) => event.steps !== undefined)?.steps;
-      const order = last?.order ?? titles.findLast((event) => event.order !== undefined)?.order;
+      const steps =
+        last?.steps ??
+        titles.findLast((event) => {
+          return event.steps !== undefined;
+        })?.steps;
+      const order =
+        last?.order ??
+        titles.findLast((event) => {
+          return event.order !== undefined;
+        })?.order;
       // The reason and the next step too: a line from `vulcan event --type flow` or an earlier release can leave them out.
-      const why = last?.why ?? titles.findLast((event) => event.why !== undefined)?.why;
-      const next = last?.next ?? titles.findLast((event) => event.next !== undefined)?.next;
+      const why =
+        last?.why ??
+        titles.findLast((event) => {
+          return event.why !== undefined;
+        })?.why;
+      const next =
+        last?.next ??
+        titles.findLast((event) => {
+          return event.next !== undefined;
+        })?.next;
       const named =
         last === undefined
           ? undefined
@@ -152,30 +188,58 @@ export class FlowFold {
    * number in their id. With none stated, the numbers older `flow` lines gave come first. A flow that is over has no place.
    */
   static orderOf(opts: { flows: IFoldedFlow[]; queue?: string[] }): string[] {
-    const open = opts.flows.filter((flow) => flow.named && !flow.closed);
+    const open = opts.flows.filter((flow) => {
+      return flow.named && !flow.closed;
+    });
     const listed =
       opts.queue ??
       open
-        .filter((flow) => flow.order !== undefined)
-        .sort((left, right) => (left.order ?? 0) - (right.order ?? 0) || byNumber(left, right))
-        .map((flow) => flow.id);
-    const known = new Set(open.map((flow) => flow.id));
-    const kept = listed.filter((id) => known.has(id));
+        .filter((flow) => {
+          return flow.order !== undefined;
+        })
+        .sort((left, right) => {
+          return (left.order ?? 0) - (right.order ?? 0) || byNumber(left, right);
+        })
+        .map((flow) => {
+          return flow.id;
+        });
+    const known = new Set(
+      open.map((flow) => {
+        return flow.id;
+      }),
+    );
+    const kept = listed.filter((id) => {
+      return known.has(id);
+    });
     const rest = open
-      .filter((flow) => !kept.includes(flow.id))
+      .filter((flow) => {
+        return !kept.includes(flow.id);
+      })
       .sort(byNumber)
-      .map((flow) => flow.id);
+      .map((flow) => {
+        return flow.id;
+      });
 
     return [...kept, ...rest];
   }
 
   /** Every flow with its place in the work order, and a number for those to do or being done. */
   private static ordered(opts: { flows: IFoldedFlow[]; queue?: string[] }): IFoldedFlow[] {
-    const places = new Map(FlowFold.orderOf(opts).map((id, place) => [id, place]));
+    const places = new Map(
+      FlowFold.orderOf(opts).map((id, place) => {
+        return [id, place];
+      }),
+    );
     const numbered = opts.flows
-      .filter((flow) => places.has(flow.id) && NUMBERED.includes(flow.state))
-      .sort((left, right) => (places.get(left.id) ?? 0) - (places.get(right.id) ?? 0))
-      .map((flow) => flow.id);
+      .filter((flow) => {
+        return places.has(flow.id) && NUMBERED.includes(flow.state);
+      })
+      .sort((left, right) => {
+        return (places.get(left.id) ?? 0) - (places.get(right.id) ?? 0);
+      })
+      .map((flow) => {
+        return flow.id;
+      });
 
     return opts.flows.map(({ order: _old, ...flow }) => {
       const place = places.get(flow.id);
@@ -202,7 +266,9 @@ export class FlowFold {
     }
 
     const doing = FlowSteps.newestSaid({
-      lines: opts.lines.filter((line) => line.said?.state === FlowStates.DOING),
+      lines: opts.lines.filter((line) => {
+        return line.said?.state === FlowStates.DOING;
+      }),
     });
     const isAsk = said.state === FlowStates.ASK;
     const asked = isAsk ? FlowFold.statingLine({ lines: opts.lines, said }) : undefined;
@@ -218,7 +284,9 @@ export class FlowFold {
 
   /** The id of the first line that carries a statement: the one that made it. */
   private static statingLine(opts: { lines: IFlowEvent[]; said: IFlowSaid }): string | undefined {
-    return opts.lines.find((line) => line.said?.at === opts.said.at)?.id;
+    return opts.lines.find((line) => {
+      return line.said?.at === opts.said.at;
+    })?.id;
   }
 
   /** Sorts a flow's lines and gives every CI run and review its attempt. */
@@ -240,9 +308,9 @@ export class FlowFold {
   }
 
   private static lastDecision(opts: { events: IFlowEvent[] }): IFlowDecision | undefined {
-    const decided = [...opts.events]
-      .reverse()
-      .find((event) => event.action === FlowActions.DECISION);
+    const decided = [...opts.events].reverse().find((event) => {
+      return event.action === FlowActions.DECISION;
+    });
     const choice = decided?.choice;
 
     if (decided === undefined || choice === undefined) {
@@ -285,9 +353,13 @@ export class FlowFold {
       return at === undefined || event.ts <= at;
     });
     const last = live.at(-1) ?? events[events.length - 1];
-    const ask = [...events].reverse().find((event) => event.needsOwner === true);
+    const ask = [...events].reverse().find((event) => {
+      return event.needsOwner === true;
+    });
     const { state, closed } = FlowFold.stateOf({ events, live, last, ask });
-    const repo = events.find((event) => event.ref?.repo !== undefined)?.ref?.repo;
+    const repo = events.find((event) => {
+      return event.ref?.repo !== undefined;
+    })?.ref?.repo;
 
     return {
       id,
@@ -299,11 +371,17 @@ export class FlowFold {
       holder: FlowFold.holderOf({ events, titles: opts.titles, state, owner: opts.owner }),
       lastId: last.id,
       ...(ask === undefined ? {} : { askId: ask.id }),
-      ciRuns: events.filter((event) => event.action === FlowActions.CI).length,
+      ciRuns: events.filter((event) => {
+        return event.action === FlowActions.CI;
+      }).length,
       reviewRounds: new Set(
         events
-          .filter((event) => event.action === FlowActions.REVIEW)
-          .map((event) => event.attempt ?? 1),
+          .filter((event) => {
+            return event.action === FlowActions.REVIEW;
+          })
+          .map((event) => {
+            return event.attempt ?? 1;
+          }),
       ).size,
       events,
     };
@@ -381,11 +459,15 @@ export class FlowFold {
     if (ask !== undefined) {
       const later = events.slice(events.indexOf(ask) + 1);
       const isAnswered =
-        later.some((event) => event.action === FlowActions.DECISION) ||
-        later.some((event) => FlowFoldConstants.PROGRESS_ACTIONS.includes(event.action)) ||
-        later.some(
-          (event) => event.status === FlowOutcomes.DONE || event.status === FlowOutcomes.PARKED,
-        );
+        later.some((event) => {
+          return event.action === FlowActions.DECISION;
+        }) ||
+        later.some((event) => {
+          return FlowFoldConstants.PROGRESS_ACTIONS.includes(event.action);
+        }) ||
+        later.some((event) => {
+          return event.status === FlowOutcomes.DONE || event.status === FlowOutcomes.PARKED;
+        });
 
       if (!isAnswered) {
         return { state: FlowStates.ASK, closed: false };
@@ -393,30 +475,39 @@ export class FlowFold {
     }
 
     // A merge or a deploy is Done until something reopens it: a commit, a fix or another pull request after it.
-    const merged = events.findLastIndex(
-      (event) =>
+    const merged = events.findLastIndex((event) => {
+      return (
         event.action === FlowActions.MERGE ||
         event.action === FlowActions.RELEASE ||
-        event.status === FlowOutcomes.DONE,
-    );
+        event.status === FlowOutcomes.DONE
+      );
+    });
 
-    if (merged >= 0 && !events.slice(merged + 1).some((event) => FlowFold.reopens({ event }))) {
+    if (
+      merged >= 0 &&
+      !events.slice(merged + 1).some((event) => {
+        return FlowFold.reopens({ event });
+      })
+    ) {
       return { state: FlowStates.DONE, closed: true };
     }
 
     // A park or reject holds until work starts again after it.
-    const parked = events.findLastIndex(
-      (event) =>
+    const parked = events.findLastIndex((event) => {
+      return (
         event.action === FlowActions.DECISION &&
-        (event.status === FlowOutcomes.PARKED || event.status === FlowOutcomes.DROPPED),
-    );
+        (event.status === FlowOutcomes.PARKED || event.status === FlowOutcomes.DROPPED)
+      );
+    });
 
     if (
       parked >= 0 &&
-      events.findLastIndex((event) => event.action === FlowActions.DECISION) === parked &&
-      !events
-        .slice(parked + 1)
-        .some((event) => FlowFoldConstants.PROGRESS_ACTIONS.includes(event.action))
+      events.findLastIndex((event) => {
+        return event.action === FlowActions.DECISION;
+      }) === parked &&
+      !events.slice(parked + 1).some((event) => {
+        return FlowFoldConstants.PROGRESS_ACTIONS.includes(event.action);
+      })
     ) {
       return {
         state:
@@ -462,22 +553,23 @@ export class FlowFold {
 
   /** The newest CI run or review failed and nothing was committed or merged since. */
   private static isBlocked(opts: { live: IFlowEvent[] }): boolean {
-    const judged = [...opts.live]
-      .reverse()
-      .find((event) => event.action === FlowActions.CI || event.action === FlowActions.REVIEW);
+    const judged = [...opts.live].reverse().find((event) => {
+      return event.action === FlowActions.CI || event.action === FlowActions.REVIEW;
+    });
 
     if (judged === undefined || judged.status !== FlowOutcomes.FAIL) {
       return false;
     }
 
-    return !opts.live.some(
-      (event) =>
+    return !opts.live.some((event) => {
+      return (
         event.ts > judged.ts &&
         (event.action === FlowActions.COMMIT ||
           event.action === FlowActions.FIX ||
           event.action === FlowActions.MERGE ||
-          event.status === FlowOutcomes.DONE),
-    );
+          event.status === FlowOutcomes.DONE)
+      );
+    });
   }
 
   /**
@@ -494,10 +586,14 @@ export class FlowFold {
       return opts.owner;
     }
 
-    const own = opts.events.filter((event) => !FlowSources.HOSTS.has(event.source));
+    const own = opts.events.filter((event) => {
+      return !FlowSources.HOSTS.has(event.source);
+    });
     const writer =
       own.length === 0
-        ? opts.titles.findLast((event) => !FlowSources.HOSTS.has(event.source))?.actor
+        ? opts.titles.findLast((event) => {
+            return !FlowSources.HOSTS.has(event.source);
+          })?.actor
         : undefined;
 
     if (writer !== undefined) {
@@ -505,17 +601,17 @@ export class FlowFold {
     }
 
     const reversed = [...(own.length === 0 ? opts.events : own)].reverse();
-    const work = reversed.find(
-      (event) =>
-        FlowFoldConstants.WORK_ACTIONS.includes(event.action) && event.actor !== opts.owner,
-    );
-    const named = reversed.find(
-      (event) =>
+    const work = reversed.find((event) => {
+      return FlowFoldConstants.WORK_ACTIONS.includes(event.action) && event.actor !== opts.owner;
+    });
+    const named = reversed.find((event) => {
+      return (
         event.action === FlowActions.MSG &&
         event.to !== undefined &&
         !event.to.includes(':') &&
-        event.to !== opts.owner,
-    );
+        event.to !== opts.owner
+      );
+    });
 
     if (named !== undefined && (work === undefined || named.ts > work.ts)) {
       return named.to ?? named.actor;
@@ -523,10 +619,9 @@ export class FlowFold {
 
     const fallback =
       work ??
-      reversed.find(
-        (event) =>
-          event.actor !== FlowFoldConstants.CI_ACTOR && event.action !== FlowActions.REVIEW,
-      ) ??
+      reversed.find((event) => {
+        return event.actor !== FlowFoldConstants.CI_ACTOR && event.action !== FlowActions.REVIEW;
+      }) ??
       reversed[0];
 
     return fallback.action === FlowActions.ASSIGN && fallback.to !== undefined
@@ -539,9 +634,9 @@ export class FlowFold {
       return FlowFoldConstants.UNSORTED;
     }
 
-    const pr = opts.events.find(
-      (event) => event.action === FlowActions.PR && FlowSources.HOSTS.has(event.source),
-    );
+    const pr = opts.events.find((event) => {
+      return event.action === FlowActions.PR && FlowSources.HOSTS.has(event.source);
+    });
 
     return (pr ?? opts.events[0]).summary;
   }

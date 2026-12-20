@@ -1,8 +1,8 @@
 import { existsSync, lstatSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join } from 'node:path';
+import { Fallback } from '../common/fallback.ts';
 import type { TEnvironment, TLinkPassage } from './common/index.ts';
 import { ShellConstants } from './common/index.ts';
-import { Fallback } from '../common/fallback.ts';
 
 /** The links one path may pass through before it is taken for a loop, as the system counts them. */
 const MAX_LINK_HOPS = 40;
@@ -13,7 +13,9 @@ export class ShellPaths {
   private static homeOf(opts: { name: string }): string | undefined {
     return Fallback.of({
       read: () => {
-        for (const line of readFileSync('/etc/passwd', 'utf8').split('\n')) {
+        const passwdLines = readFileSync('/etc/passwd', 'utf8').split('\n');
+
+        for (const line of passwdLines) {
           const fields = line.split(':');
 
           if (fields[0] === opts.name) {
@@ -115,13 +117,17 @@ export class ShellPaths {
       isEnd: boolean;
     }
 
-    const parts = opts.path.split('/').filter((part) => part !== '' && part !== '.');
+    const parts = opts.path.split('/').filter((part) => {
+      return part !== '' && part !== '.';
+    });
     const pending: IStep[] = parts
-      .map((part, index) => ({
-        part,
-        counts: index < parts.length - 1 || opts.isLastCounted,
-        isEnd: index === parts.length - 1,
-      }))
+      .map((part, index) => {
+        return {
+          part,
+          counts: index < parts.length - 1 || opts.isLastCounted,
+          isEnd: index === parts.length - 1,
+        };
+      })
       .reverse();
     let current = isAbsolute(opts.path) ? '/' : opts.base;
     let hops = 0;
@@ -151,7 +157,9 @@ export class ShellPaths {
       // A link already on disk is followed where it points: it may lead to a link this line makes, and a link that points at
       // nothing yet, in the middle of a path, is where this line may make the folder it needs.
       const target = Fallback.of({
-        read: () => (lstatSync(current).isSymbolicLink() ? readlinkSync(current) : undefined),
+        read: () => {
+          return lstatSync(current).isSymbolicLink() ? readlinkSync(current) : undefined;
+        },
         orElse: undefined,
       });
 
@@ -172,15 +180,19 @@ export class ShellPaths {
 
       current = isAbsolute(target) ? '/' : dirname(current);
 
-      const followed = target.split('/').filter((part) => part !== '' && part !== '.');
+      const followed = target.split('/').filter((part) => {
+        return part !== '' && part !== '.';
+      });
 
       pending.push(
         ...followed
-          .map((part, index) => ({
-            part,
-            counts: true,
-            isEnd: step.isEnd && index === followed.length - 1,
-          }))
+          .map((part, index) => {
+            return {
+              part,
+              counts: true,
+              isEnd: step.isEnd && index === followed.length - 1,
+            };
+          })
           .reverse(),
       );
     }

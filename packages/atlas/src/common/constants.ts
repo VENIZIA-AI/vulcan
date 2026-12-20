@@ -1,4 +1,4 @@
-import { ConstClass } from './types';
+import { ConstClass } from './types.ts';
 
 export class AtlasConstants {
   static readonly SERVER_NAME = 'vulcan-atlas';
@@ -54,6 +54,8 @@ export class Corpora extends ConstClass {
   static readonly WIKI = 'wiki';
   static readonly CHANGELOG = 'changelog';
   static readonly KNOWLEDGE = 'knowledge';
+  /** The rules of the project: the shipped ones it follows and its own, read live, never from a prebuilt index. */
+  static readonly RULES = 'rules';
 }
 
 /** The `vulcan-atlas` subcommands: the MCP server, and the generators of the tables it serves. */

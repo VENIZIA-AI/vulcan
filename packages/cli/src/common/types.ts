@@ -15,7 +15,11 @@ export class ConstClass {
     this: T,
   ): readonly [TConstValue<T>, ...TConstValue<T>[]] {
     const found = ConstClass.#cache.get(this) ?? [
-      ...new Set(Object.values(this).filter((value) => typeof value === 'string')),
+      ...new Set(
+        Object.values(this).filter((value) => {
+          return typeof value === 'string';
+        }),
+      ),
     ];
 
     if (found.length === 0) {
@@ -31,7 +35,12 @@ export class ConstClass {
 
   /** Whether `value` is one of the string statics of the subclass. */
   static isValid<T extends typeof ConstClass>(this: T, value: unknown): value is TConstValue<T> {
-    return typeof value === 'string' && this.values().some((candidate) => candidate === value);
+    return (
+      typeof value === 'string' &&
+      this.values().some((candidate) => {
+        return candidate === value;
+      })
+    );
   }
 }
 

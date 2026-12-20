@@ -14,9 +14,11 @@ export class EventText {
 
     for (const pattern of EventSecrets.PATTERNS) {
       // Group 1, when the pattern has one, is kept; without it the second argument is the offset, a number.
-      text = text.replace(pattern, (_match: string, kept: unknown) =>
-        typeof kept === 'string' ? `${kept}${EventConstants.REDACTED}` : EventConstants.REDACTED,
-      );
+      text = text.replace(pattern, (_match: string, kept: unknown) => {
+        return typeof kept === 'string'
+          ? `${kept}${EventConstants.REDACTED}`
+          : EventConstants.REDACTED;
+      });
     }
 
     return text
@@ -84,11 +86,15 @@ export class EventText {
   /** The items as they are kept: each text one line of at most `max` characters, none empty, at most `count`. */
   static items(opts: { items: IEventItem[]; max: number; count: number }): IEventItem[] {
     return opts.items
-      .map((item) => ({
-        text: EventText.oneLine({ text: item.text, max: opts.max }),
-        done: item.done,
-      }))
-      .filter((item) => item.text !== '')
+      .map((item) => {
+        return {
+          text: EventText.oneLine({ text: item.text, max: opts.max }),
+          done: item.done,
+        };
+      })
+      .filter((item) => {
+        return item.text !== '';
+      })
       .slice(0, opts.count);
   }
 

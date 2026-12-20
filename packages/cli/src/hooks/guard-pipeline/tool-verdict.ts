@@ -3,7 +3,7 @@ import type { IGuardPolicy } from '../project-guards.ts';
 import { GuardTools } from './common/index.ts';
 import type { IGuardOutcome, TGuardCall } from './common/index.ts';
 
-/** What the guards say about a tool they cannot read: Antigravity's `run_workflow` (V-W-06), and a tool they have never seen. */
+/** What the guards say about a tool they cannot read: Antigravity's `run_workflow` (V-W00-001), and a tool they have never seen. */
 export class ToolVerdict {
   /** `undefined` is allow. */
   static of(opts: {
@@ -24,8 +24,8 @@ export class ToolVerdict {
         : {
             decision: GuardDecisions.DENY,
             reason: isEnvHeld
-              ? 'V-W-06: run_workflow runs Python the guards cannot read, so it is denied. The launch environment holds every ask as a deny, so the owner cannot allow it for this session.'
-              : 'V-W-06: run_workflow runs Python the guards cannot read, so it is denied. Hand this to the owner: it is allowed only with guard.antigravity.runWorkflow: { use: true }.',
+              ? 'V-W00-001: run_workflow runs Python the guards cannot read, so it is denied. The launch environment holds every ask as a deny, so the owner cannot allow it for this session.'
+              : 'V-W00-001: run_workflow runs Python the guards cannot read, so it is denied. Hand this to the owner: it is allowed only with guard.antigravity.runWorkflow: { use: true }.',
           };
     }
 

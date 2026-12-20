@@ -1,5 +1,5 @@
-import { Corpora } from '@/common';
-import { QueryPlanner } from '@/search/planner';
+import { Corpora } from '#src/common/index';
+import { QueryPlanner } from '#src/search/planner';
 import { describe, expect, test } from 'bun:test';
 
 describe('QueryPlanner', () => {

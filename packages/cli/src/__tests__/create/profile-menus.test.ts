@@ -7,19 +7,23 @@ import { driveTerminal, KEYS } from '../helpers/terminal.helper.ts';
 afterAll(removeProjects);
 
 const hasScript = Bun.which('script') !== null;
+
 const ENV = { VULCAN_NO_INSTALL: '1', TERM: 'xterm-256color', LANG: 'en_US.UTF-8' };
+
 const CONFIG =
-  "export default { project: { name: 'acme' }, agent: { rules: { 'V-W-01': 'on-user-word' } } };\n";
+  "export default { project: { name: 'acme' }, agent: { rules: { 'V-W02-001': 'on-user-word' } } };\n";
+
 const FILE = '.agents/local/profile.json';
 
-const project = (): string =>
-  createProject({
+const project = (): string => {
+  return createProject({
     files: {
       '.configs/vulcan.config.mts': CONFIG,
       '.gitignore': '.agents/local/\n',
       'package.json': '{}',
     },
   });
+};
 
 describe.skipIf(!hasScript)('vulcan profile in a terminal', () => {
   test('menus and text inputs, then the file', async () => {

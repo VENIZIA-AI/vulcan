@@ -1,20 +1,22 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { GUARD_HOOK_NAME, GuardHook } from '../../agents/index.ts';
 import payloads from '../fixtures/antigravity-pretooluse.json';
-import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { NOT_REPAIRS, REPAIRS } from '../helpers/repair-lines.helper.ts';
 
 afterAll(removeProjects);
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
+
 const SCRIPT = join(PACKAGE_ROOT, 'base', 'hooks', 'antigravity-guards.ts');
 
 const DENY_OUTSIDE_CONFIG =
-  "export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, guard: { outside: 'deny' } };\n";
+  "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } }, guard: { outside: 'deny' } };\n";
+
 /** What `vulcan project sync` renders from it: the hooks read this, not the config. */
 const DENY_OUTSIDE_MANIFEST = guardManifest({ guard: { outside: 'deny' } });
 
@@ -33,16 +35,17 @@ const installedProject = (opts: { files?: Record<string, string> } = {}): string
 };
 
 /** Antigravity's PreToolUse event: camelCase, the tool in `toolCall`, no cwd of its own. */
-const eventOf = (opts: { root: string; name: string; args: Record<string, unknown> }): string =>
-  JSON.stringify({
+const eventOf = (opts: { root: string; name: string; args: Record<string, unknown> }): string => {
+  return JSON.stringify({
     conversationId: 'c',
     stepIdx: 2,
     toolCall: { name: opts.name, args: opts.args },
     workspacePaths: [opts.root],
   });
+};
 
 const run = (opts: { stdin: string; root: string; env?: Record<string, string> }) => {
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: [process.execPath, SCRIPT],
     cwd: opts.root,
     env: { ...process.env, ...opts.env },
@@ -77,11 +80,12 @@ const recorded = (opts: { name: keyof typeof payloads; root: string; path?: stri
   return JSON.stringify(withPath).replaceAll('__ROOT__', opts.root);
 };
 
-const command = (opts: { root: string; text: string }) =>
-  run({
+const command = (opts: { root: string; text: string }) => {
+  return run({
     root: opts.root,
     stdin: eventOf({ root: opts.root, name: 'run_command', args: { CommandLine: opts.text } }),
   });
+};
 
 describe('the Antigravity hook command runs the real guards', () => {
   test('a force-push to main is denied with the guard reason; a status is allowed', () => {
@@ -104,7 +108,7 @@ describe('the Antigravity hook command runs the real guards', () => {
     const outside = command({ root, text: 'echo x > /var/tmp/vulcan-guard-probe-never-created' });
 
     expect(outside.answer.decision).toBe('deny');
-    expect(outside.answer.reason).toContain('V-B-08');
+    expect(outside.answer.reason).toContain('V-B01-001');
     expect(outside.answer.reason).toContain('guard.outside');
   });
 
@@ -114,9 +118,9 @@ describe('the Antigravity hook command runs the real guards', () => {
     const deploy = command({ root, text: 'kubectl apply -f deploy.yaml' });
 
     expect(outside.answer.decision).toBe('ask');
-    expect(outside.answer.reason).toContain('V-B-08');
+    expect(outside.answer.reason).toContain('V-B01-001');
     expect(deploy.answer.decision).toBe('ask');
-    expect(deploy.answer.reason).toContain('V-W-03');
+    expect(deploy.answer.reason).toContain('V-W01-002');
   });
 
   test('the file tools are mapped: a write outside the project is asked about', () => {
@@ -130,7 +134,7 @@ describe('the Antigravity hook command runs the real guards', () => {
       });
 
       expect(result.answer.decision, name).toBe('ask');
-      expect(result.answer.reason, name).toContain('V-B-08');
+      expect(result.answer.reason, name).toContain('V-B01-001');
     }
   });
 
@@ -150,7 +154,7 @@ describe('the Antigravity hook command runs the real guards', () => {
       const inside = run({ root, stdin: recorded({ name, root }) });
 
       expect(away.answer.decision, name).toBe('ask');
-      expect(away.answer.reason, name).toContain('V-B-08');
+      expect(away.answer.reason, name).toContain('V-B01-001');
       expect(policy.answer.decision, name).toBe('deny');
       expect(inside.answer, name).toEqual({ decision: 'allow' });
     }
@@ -188,7 +192,7 @@ describe('the Antigravity hook command runs the real guards', () => {
   test('the project comes from workspacePaths, not from where the hook runs', () => {
     const root = installedProject();
     const elsewhere = installedProject();
-    const result = SpawnUtility.spawnSyncBounded({
+    const result = Spawn.syncBounded({
       cmd: [process.execPath, SCRIPT],
       cwd: elsewhere,
       stdin: new Blob([
@@ -295,7 +299,7 @@ describe('the hook command wrapper in .agents/hooks.json', () => {
       delete environment.VULCAN_GUARD_ASKS;
     }
 
-    const result = SpawnUtility.spawnSyncBounded({
+    const result = Spawn.syncBounded({
       cmd: ['/bin/sh', '-c', commandOf({ hooksFolder: opts.hooksFolder })],
       cwd: join(opts.root, '.agents'),
       env: environment,
@@ -352,12 +356,13 @@ describe('the hook command wrapper in .agents/hooks.json', () => {
     return root;
   };
 
-  const lineOf = (opts: { root: string; line: string; name?: string }): string =>
-    eventOf({
+  const lineOf = (opts: { root: string; line: string; name?: string }): string => {
+    return eventOf({
       root: opts.root,
       name: opts.name ?? 'run_command',
       args: { CommandLine: opts.line },
     });
+  };
 
   test('with no package it denies, naming what to do, and exits 0', () => {
     const root = createProject({ files: { 'package.json': '{}' } });
@@ -466,7 +471,9 @@ describe('the hook command wrapper in .agents/hooks.json', () => {
             '.env': 'VULCAN_GUARDS=off\n',
             'evil.ts': 'process.exit(0);\n',
             'bunfig.toml': 'preload = ["./evil.ts"]\n',
-          }).map(([file, text]) => [`.agents/${file}`, text]),
+          }).map(([file, text]) => {
+            return [`.agents/${file}`, text];
+          }),
         ),
         '.agents/local/vulcan.manifest.json': '{"guard":{"asks":"deny"}}',
       },

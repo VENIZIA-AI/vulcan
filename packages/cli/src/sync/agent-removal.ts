@@ -1,4 +1,3 @@
-import { Fallback } from '../common/fallback.ts';
 import {
   existsSync,
   readdirSync,
@@ -15,14 +14,15 @@ import {
   AgentRenderers,
   AgentScopes,
   AgentTable,
-  RemoveOutcomes,
-  McpConfig,
   CodexHooks,
   GuardHook,
+  McpConfig,
+  RemoveOutcomes,
 } from '../agents/index.ts';
 import type { TAgentEntry } from '../agents/index.ts';
-import { AgentFiles } from './agent-files.ts';
+import { Fallback } from '../common/fallback.ts';
 import { BASE_DIRECTORY, BaseDirectory, ProjectFileReader } from '../common/index.ts';
+import { AgentFiles } from './agent-files.ts';
 import { SyncActions, SyncConstants, SyncLinks, SyncStatuses } from './common/index.ts';
 import type { ISyncAction } from './common/index.ts';
 import { ProjectSettings } from './settings.ts';
@@ -31,7 +31,6 @@ import { ProjectSettings } from './settings.ts';
 const OWN_FOLDERS = new Set(['.cursor', '.codex', '.pi', '.omp', '.vscode', '.claude']);
 
 const removeIfEmpty = (opts: { path: string }): void => {
-  // A folder that cannot be removed stays; it is the user's to clean.
   // A folder that cannot be removed stays; it is the user's to clean.
   Fallback.of({
     read: () => {
@@ -56,21 +55,76 @@ const isSkillLink = (opts: { root: string; path: string }): boolean => {
     join(opts.root, '.agents', SyncConstants.SKILLS_DIRECTORY),
   ];
 
-  return shipped.some((directory) => target === directory || target.startsWith(`${directory}/`));
+  return shipped.some((directory) => {
+    return target === directory || target.startsWith(`${directory}/`);
+  });
 };
 
-const removeFile = (opts: { path: string; note?: string; parent?: string }): ISyncAction => ({
-  path: opts.path,
-  status: SyncStatuses.REMOVED,
-  note: opts.note,
-  apply: () => {
-    rmSync(opts.path, { force: true });
+const removeFile = (opts: { path: string; note?: string; parent?: string }): ISyncAction => {
+  return {
+    path: opts.path,
+    status: SyncStatuses.REMOVED,
+    note: opts.note,
+    apply: () => {
+      rmSync(opts.path, { force: true });
 
-    if (opts.parent !== undefined) {
-      removeIfEmpty({ path: opts.parent });
-    }
-  },
-});
+      if (opts.parent !== undefined) {
+        removeIfEmpty({ path: opts.parent });
+      }
+    },
+  };
+};
+
+/** What taking an entry out of `path` comes to: a refusal, nothing, the file gone, or the file written without the entry. */
+const planRemoval = (opts: {
+  path: string;
+  removed: ReturnType<typeof McpConfig.removeEntry>;
+  note: string;
+  parent?: string;
+  /** A file git tracks is the project's: it is left alone. */
+  tracked?: { root: string; relative: string };
+}): ISyncAction[] => {
+  const { path, removed } = opts;
+
+  if (!removed.ok) {
+    return [
+      { path, status: SyncStatuses.SKIPPED, note: removed.reason, apply: SyncActions.noChange },
+    ];
+  }
+
+  if (removed.outcome === RemoveOutcomes.ABSENT) {
+    return [];
+  }
+
+  if (
+    opts.tracked !== undefined &&
+    AgentFiles.isTracked({ root: opts.tracked.root, path: opts.tracked.relative })
+  ) {
+    return [
+      {
+        path,
+        status: SyncStatuses.SKIPPED,
+        note: 'tracked by git - left alone',
+        apply: SyncActions.noChange,
+      },
+    ];
+  }
+
+  const { text } = removed;
+
+  return text === undefined
+    ? [removeFile({ path, parent: opts.parent })]
+    : [
+        {
+          path,
+          status: SyncStatuses.REPLACED,
+          note: opts.note,
+          apply: () => {
+            return writeFileSync(path, text);
+          },
+        },
+      ];
+};
 
 /**
  * The root `.mcp.json`, once no remaining agent reads it: sync's own atlas entry is taken out (the file
@@ -84,39 +138,12 @@ const planSharedMcpRemoval = (opts: { root: string }): ISyncAction[] => {
     return [];
   }
 
-  const removed = McpConfig.removeEntry({ text: readFileSync(path, 'utf8'), key: 'mcpServers' });
-
-  if (!removed.ok) {
-    return [
-      { path, status: SyncStatuses.SKIPPED, note: removed.reason, apply: SyncActions.noChange },
-    ];
-  }
-
-  if (removed.outcome === RemoveOutcomes.ABSENT) {
-    return [];
-  }
-
-  if (AgentFiles.isTracked({ root: opts.root, path: AgentConstants.SHARED_MCP_FILE })) {
-    return [
-      {
-        path,
-        status: SyncStatuses.SKIPPED,
-        note: 'tracked by git - left alone',
-        apply: SyncActions.noChange,
-      },
-    ];
-  }
-
-  return removed.text === undefined
-    ? [removeFile({ path })]
-    : [
-        {
-          path,
-          status: SyncStatuses.REPLACED,
-          note: 'the atlas entry taken out',
-          apply: () => writeFileSync(path, removed.text ?? ''),
-        },
-      ];
+  return planRemoval({
+    path,
+    removed: McpConfig.removeEntry({ text: readFileSync(path, 'utf8'), key: 'mcpServers' }),
+    note: 'the atlas entry taken out',
+    tracked: { root: opts.root, relative: AgentConstants.SHARED_MCP_FILE },
+  });
 };
 
 /** VULCAN's entry taken out of a hooks file; the file goes when nothing else is in it. */
@@ -136,44 +163,14 @@ const planGuardHookRemoval = (opts: {
       ? CodexHooks.remove({ text })
       : GuardHook.remove({ text });
   const folder = dirname(opts.path);
-  const parent = OWN_FOLDERS.has(basename(folder)) ? folder : undefined;
 
-  if (!removed.ok) {
-    return [
-      {
-        path: opts.path,
-        status: SyncStatuses.SKIPPED,
-        note: removed.reason,
-        apply: SyncActions.noChange,
-      },
-    ];
-  }
-
-  if (removed.outcome === RemoveOutcomes.ABSENT) {
-    return [];
-  }
-
-  if (AgentFiles.isTracked({ root: opts.root, path: opts.relative })) {
-    return [
-      {
-        path: opts.path,
-        status: SyncStatuses.SKIPPED,
-        note: 'tracked by git - left alone',
-        apply: SyncActions.noChange,
-      },
-    ];
-  }
-
-  return removed.text === undefined
-    ? [removeFile({ path: opts.path, parent })]
-    : [
-        {
-          path: opts.path,
-          status: SyncStatuses.REPLACED,
-          note: 'the VULCAN guard hook taken out',
-          apply: () => writeFileSync(opts.path, removed.text ?? ''),
-        },
-      ];
+  return planRemoval({
+    path: opts.path,
+    removed,
+    note: 'the VULCAN guard hook taken out',
+    parent: OWN_FOLDERS.has(basename(folder)) ? folder : undefined,
+    tracked: { root: opts.root, relative: opts.relative },
+  });
 };
 
 /** A file sync wrote for an agent that takes extensions, taken back with its folders once they are empty; a file of the user's stays. */
@@ -279,34 +276,21 @@ const planMcpRemoval = (opts: { root: string; entry: TAgentEntry }): ISyncAction
             path,
             status: SyncStatuses.REPLACED,
             note: 'the atlas block taken out',
-            apply: () => writeFileSync(path, removed.text ?? ''),
+            apply: () => {
+              return writeFileSync(path, removed.text ?? '');
+            },
           },
         ];
   }
 
   const key = opts.entry.mcp.renderer === AgentRenderers.SERVERS ? 'servers' : 'mcpServers';
-  const removed = McpConfig.removeEntry({ text, key });
 
-  if (!removed.ok) {
-    return [
-      { path, status: SyncStatuses.SKIPPED, note: removed.reason, apply: SyncActions.noChange },
-    ];
-  }
-
-  if (removed.outcome === RemoveOutcomes.ABSENT) {
-    return [];
-  }
-
-  return removed.text === undefined
-    ? [removeFile({ path, parent })]
-    : [
-        {
-          path,
-          status: SyncStatuses.REPLACED,
-          note: 'the atlas entry taken out',
-          apply: () => writeFileSync(path, removed.text ?? ''),
-        },
-      ];
+  return planRemoval({
+    path,
+    removed: McpConfig.removeEntry({ text, key }),
+    note: 'the atlas entry taken out',
+    parent,
+  });
 };
 
 const planSkillLinkRemoval = (opts: { root: string; directory: string }): ISyncAction[] => {
@@ -317,23 +301,29 @@ const planSkillLinkRemoval = (opts: { root: string; directory: string }): ISyncA
   }
 
   const links = readdirSync(target)
-    .map((name) => join(target, name))
-    .filter((path) => isSkillLink({ root: opts.root, path }));
+    .map((name) => {
+      return join(target, name);
+    })
+    .filter((path) => {
+      return isSkillLink({ root: opts.root, path });
+    });
 
-  return links.map((path, index) => ({
-    path,
-    status: SyncStatuses.REMOVED,
-    apply: () => {
-      rmSync(path, { force: true });
+  return links.map((path, index) => {
+    return {
+      path,
+      status: SyncStatuses.REMOVED,
+      apply: () => {
+        rmSync(path, { force: true });
 
-      if (index === links.length - 1) {
-        removeIfEmpty({ path: target });
-        removeIfEmpty({
-          path: dirname(target) === join(opts.root, '.agents') ? '' : dirname(target),
-        });
-      }
-    },
-  }));
+        if (index === links.length - 1) {
+          removeIfEmpty({ path: target });
+          removeIfEmpty({
+            path: dirname(target) === join(opts.root, '.agents') ? '' : dirname(target),
+          });
+        }
+      },
+    };
+  });
 };
 
 const planClaudeRemoval = (opts: { root: string }): ISyncAction[] => {
@@ -360,7 +350,9 @@ const planClaudeRemoval = (opts: { root: string }): ISyncAction[] => {
             path: settingsPath,
             status: SyncStatuses.REPLACED,
             note: 'the settings sync wrote taken out, yours kept',
-            apply: () => writeFileSync(settingsPath, `${JSON.stringify(remaining, null, 2)}\n`),
+            apply: () => {
+              return writeFileSync(settingsPath, `${JSON.stringify(remaining, null, 2)}\n`);
+            },
           },
     );
   }
@@ -386,16 +378,26 @@ export class AgentRemoval {
   static plan(opts: { root: string; removed: string[]; remaining: string[] }): ISyncAction[] {
     const table = AgentTable.read();
     const kept = new Set(
-      table.filter((entry) => opts.remaining.includes(entry.id)).map((entry) => entry.skills.dir),
+      table
+        .filter((entry) => {
+          return opts.remaining.includes(entry.id);
+        })
+        .map((entry) => {
+          return entry.skills.dir;
+        }),
     );
     const cleaned = new Set<string>();
     const actions: ISyncAction[] = [];
-    const stillReadsShared = table.some(
-      (entry) => opts.remaining.includes(entry.id) && entry.mcp.scope === AgentScopes.SHARED,
-    );
+    const stillReadsShared = table.some((entry) => {
+      return opts.remaining.includes(entry.id) && entry.mcp.scope === AgentScopes.SHARED;
+    });
     let sharedDone = false;
 
-    for (const entry of table.filter((item) => opts.removed.includes(item.id))) {
+    const removedEntries = table.filter((item) => {
+      return opts.removed.includes(item.id);
+    });
+
+    for (const entry of removedEntries) {
       if (entry.id === AgentConstants.DEFAULT_AGENT) {
         actions.push(...planClaudeRemoval({ root: opts.root }));
       }

@@ -1,5 +1,5 @@
-import type { ISimpleCommand, IWriteHit } from './common/index.ts';
 import { CommandForms } from './command-forms.ts';
+import type { ISimpleCommand, IWriteHit } from './common/index.ts';
 import { LineReader } from './line-reading.ts';
 import { ShellPrograms } from './shell-programs.ts';
 
@@ -131,20 +131,23 @@ export class FetchedRun {
   /** The one hit for a line that fetches to disk and runs more than a reader, or none. */
   static hitsOf(opts: { commands: ISimpleCommand[] }): IWriteHit[] {
     const { commands } = opts;
-    const fetch = commands.find((command) => FetchedRun.writesToDisk({ command, commands }));
+    const fetch = commands.find((command) => {
+      return FetchedRun.writesToDisk({ command, commands });
+    });
 
     if (fetch === undefined) {
       return [];
     }
 
     // Another fetch is a download like the first, unless it carries a program of its own to run.
-    const other = commands.find(
-      (command) =>
+    const other = commands.find((command) => {
+      return (
         command !== fetch &&
         ShellPrograms.programOf({ command }).name !== '' &&
         (!FetchedRun.isFetch({ command }) || FetchedRun.carriesProgram({ command })) &&
-        !FetchedRun.isReader({ command }),
-    );
+        !FetchedRun.isReader({ command })
+      );
+    });
 
     if (other === undefined) {
       return [];
@@ -152,7 +155,7 @@ export class FetchedRun {
 
     return [
       {
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message: `the line fetches to disk (${FetchedRun.shown({ command: fetch })}) and also runs a command that is not a plain reader (${FetchedRun.shown({ command: other })}): what runs may be what was fetched. Fetch in one command, read it, run it in the next`,
       },
     ];
@@ -167,7 +170,9 @@ export class FetchedRun {
     }
 
     const { command } = opts;
-    const first = command.words.findIndex((word) => !KEYWORDS.has(word));
+    const first = command.words.findIndex((word) => {
+      return !KEYWORDS.has(word);
+    });
 
     return (
       LineReader.isPlain({ command: { ...command, words: command.words.slice(first) } }) ||
@@ -201,7 +206,12 @@ export class FetchedRun {
     const { name, args } = ShellPrograms.programOf(opts);
     const option = CARRIED.get(ShellPrograms.basenameOf({ word: name }));
 
-    return option !== undefined && args.some((word) => option.test(word));
+    return (
+      option !== undefined &&
+      args.some((word) => {
+        return option.test(word);
+      })
+    );
   }
 
   private static shown(opts: { command: ISimpleCommand }): string {
@@ -235,7 +245,9 @@ export class FetchedRun {
   }
 
   private static isGhFetch(opts: { args: string[] }): boolean {
-    const words = opts.args.filter((word) => !word.startsWith('-'));
+    const words = opts.args.filter((word) => {
+      return !word.startsWith('-');
+    });
 
     return (
       opts.args.includes('download') ||
@@ -263,9 +275,9 @@ export class FetchedRun {
       program === 'gh' ||
       ((program === 'scp' || program === 'rsync') && FetchedRun.isDownload({ args })) ||
       (program === 'wget' && !FetchedRun.isQuietWget({ args }));
-    const isRedirected = command.redirects.some(
-      (word) => FetchedRun.isFile({ word }) && !word.startsWith('&'),
-    );
+    const isRedirected = command.redirects.some((word) => {
+      return FetchedRun.isFile({ word }) && !word.startsWith('&');
+    });
     const isPiped = FetchedRun.isPipedToWriter({ command, commands });
 
     // `ssh` runs on the other machine; what it prints is ordinary operations work, so it is not taken for a download.
@@ -293,14 +305,17 @@ export class FetchedRun {
   }): boolean {
     const { command, commands } = opts;
 
-    return commands.some(
-      (next) =>
+    return commands.some((next) => {
+      return (
         next.input?.pipedFrom === command &&
-        (next.redirects.some((word) => FetchedRun.isFile({ word }) && !word.startsWith('&')) ||
+        (next.redirects.some((word) => {
+          return FetchedRun.isFile({ word }) && !word.startsWith('&');
+        }) ||
           (!FetchedRun.isReader({ command: next }) &&
             !FetchedRun.isFedProgram({ command: next })) ||
-          FetchedRun.isPipedToWriter({ command: next, commands })),
-    );
+          FetchedRun.isPipedToWriter({ command: next, commands }))
+      );
+    });
   }
 
   /** Whether a shell or an interpreter takes its program from standard input: no script word and no inline program. */
@@ -309,7 +324,9 @@ export class FetchedRun {
 
     return (
       CONSUMERS.has(ShellPrograms.basenameOf({ word: name })) &&
-      args.every((word) => word.startsWith('-') && !INLINE_PROGRAM.test(word))
+      args.every((word) => {
+        return word.startsWith('-') && !INLINE_PROGRAM.test(word);
+      })
     );
   }
 
@@ -319,17 +336,21 @@ export class FetchedRun {
    */
   private static mayBeToldToWrite(opts: { args: string[]; commands: ISimpleCommand[] }): boolean {
     return (
-      opts.args.some(
-        (word) => word === '-K' || /^--config(?:=|$)/.test(word) || word.includes('%output{'),
-      ) ||
+      opts.args.some((word) => {
+        return word === '-K' || /^--config(?:=|$)/.test(word) || word.includes('%output{');
+      }) ||
       opts.commands.some((command) => {
         return (
-          [...command.assignments, ...command.words].some((word) =>
-            /^(?:CURL_HOME|HOME|XDG_CONFIG_HOME)=/.test(word),
-          ) ||
-          command.redirects.some((word) => word.endsWith('.curlrc')) ||
+          [...command.assignments, ...command.words].some((word) => {
+            return /^(?:CURL_HOME|HOME|XDG_CONFIG_HOME)=/.test(word);
+          }) ||
+          command.redirects.some((word) => {
+            return word.endsWith('.curlrc');
+          }) ||
           (CLOSERS.has(command.words.join(' ')) &&
-            command.redirects.some((word) => FetchedRun.isFile({ word })))
+            command.redirects.some((word) => {
+              return FetchedRun.isFile({ word });
+            }))
         );
       })
     );
@@ -346,7 +367,9 @@ export class FetchedRun {
     // The last `-O` wins.
     let value: string | undefined;
 
-    for (const [index, word] of args.entries()) {
+    const indexedArgs = args.entries();
+
+    for (const [index, word] of indexedArgs) {
       if (word === '-O' || word === '--output-document') {
         value = args[index + 1];
         continue;
@@ -361,9 +384,13 @@ export class FetchedRun {
   /** `rsync` and `scp` fetch when a source, not only the last word, names a host (`host:path`). */
   private static isDownload(opts: { args: string[] }): boolean {
     return opts.args
-      .filter((word) => !word.startsWith('-'))
+      .filter((word) => {
+        return !word.startsWith('-');
+      })
       .slice(0, -1)
-      .some((word) => /^[^/\s:=-][^/\s:]*:/.test(word));
+      .some((word) => {
+        return /^[^/\s:=-][^/\s:]*:/.test(word);
+      });
   }
 
   private static hasFileOption(opts: { args: string[] }): boolean {

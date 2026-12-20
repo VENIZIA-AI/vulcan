@@ -1,12 +1,11 @@
+import { AtlasGit, AtlasTimeouts } from '#src/common/constants';
+import { WireValue } from '#src/common/wire';
+import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { AtlasGit, AtlasTimeouts } from '@/common/constants';
-import { IndexPair } from './build';
-import { PrebuiltConstants, PublishConstants, PairNames } from './constants';
-import { WireValue } from '@/common/wire';
-import { VulcanError } from '@venizia/vulcan-okf';
-import { StderrLogger } from '@venizia/vulcan-okf';
+import { IndexPair } from './build.ts';
+import { PairNames, PrebuiltConstants, PublishConstants } from './constants.ts';
 
 type TEnv = Record<string, string | undefined>;
 
@@ -21,14 +20,17 @@ export type TGuard = { publish: true } | { publish: false; reason: string };
 const PAIR_NAME = /^([0-9a-f]{40})\.atlas\.(gz|json)$/;
 
 /** Whether `ref` is the plain name of a tag or a branch: not an option, a hash, `HEAD`, a `refs/` path or a revision expression. */
-const isPlainRefName = (opts: { ref: string }): boolean =>
-  PublishConstants.REF_NAME.test(opts.ref) &&
-  !PublishConstants.HASH_LIKE.test(opts.ref) &&
-  !opts.ref.includes('..') &&
-  !opts.ref.startsWith('refs/') &&
-  !opts.ref.endsWith('/') &&
-  !opts.ref.endsWith('.lock') &&
-  opts.ref !== 'HEAD';
+const isPlainRefName = (opts: { ref: string }): boolean => {
+  return (
+    PublishConstants.REF_NAME.test(opts.ref) &&
+    !PublishConstants.HASH_LIKE.test(opts.ref) &&
+    !opts.ref.includes('..') &&
+    !opts.ref.startsWith('refs/') &&
+    !opts.ref.endsWith('/') &&
+    !opts.ref.endsWith('.lock') &&
+    opts.ref !== 'HEAD'
+  );
+};
 
 /** The default branch the event names; `undefined` when the event file cannot be read. */
 const defaultBranchOf = (opts: { env: TEnv }): string | undefined => {
@@ -58,12 +60,23 @@ const pairsOf = (opts: { assets: IAssetInfo[] }): IPair[] => {
     }
   }
 
-  return [...bySha].map(([sha, assets]) => ({
-    sha,
-    assets,
-    complete: new Set(assets.map((asset) => asset.name)).size === 2,
-    at: Math.max(...assets.map((asset) => Date.parse(asset.createdAt))),
-  }));
+  return [...bySha].map(([sha, assets]) => {
+    return {
+      sha,
+      assets,
+      complete:
+        new Set(
+          assets.map((asset) => {
+            return asset.name;
+          }),
+        ).size === 2,
+      at: Math.max(
+        ...assets.map((asset) => {
+          return Date.parse(asset.createdAt);
+        }),
+      ),
+    };
+  });
 };
 
 /** The peeled commit of every tag but the release's own: the commits whose pairs are kept for good. */
@@ -77,7 +90,9 @@ const tagCommitsOf = (opts: { root: string }): Set<string> => {
   return new Set(
     listed
       .split('\n')
-      .filter((line) => line.length > 0)
+      .filter((line) => {
+        return line.length > 0;
+      })
       .flatMap((line) => {
         const [name, object, peeled] = line.split('\t');
 
@@ -88,11 +103,11 @@ const tagCommitsOf = (opts: { root: string }): Set<string> => {
   );
 };
 
-const safeJson = (opts: { text: string }): unknown => {
+const safeJSON = (opts: { text: string }): unknown => {
   try {
     return JSON.parse(opts.text);
   } catch (error) {
-    StderrLogger.get('safeJson').debug('a reply that is not JSON | error: %s', error);
+    StderrLogger.get('safeJSON').debug('a reply that is not JSON | error: %s', error);
 
     return undefined;
   }
@@ -107,12 +122,12 @@ const expectOk = (opts: { reply: IReply; what: string }): void => {
 };
 
 /** The id and upload URL of a release as GitHub describes it; `undefined` when either is missing. */
-const releaseOf = (opts: { json: unknown }): { id: number; uploadUrl: string } | undefined => {
+const releaseOf = (opts: { json: unknown }): { id: number; uploadURL: string } | undefined => {
   const record = WireValue.recordOf({ value: opts.json });
   const id = WireValue.numberOf({ value: record['id'] });
-  const uploadUrl = WireValue.stringOf({ value: record['upload_url'] });
+  const uploadURL = WireValue.stringOf({ value: record['upload_url'] });
 
-  return id === undefined || uploadUrl === undefined ? undefined : { id, uploadUrl };
+  return id === undefined || uploadURL === undefined ? undefined : { id, uploadURL };
 };
 
 /** The release `atlas-index`, made once if it is not there; a lost race for it reads the winner's. */
@@ -120,8 +135,8 @@ const ensureRelease = async (opts: {
   call: TCall;
   base: string;
   sha: string;
-}): Promise<{ id: number; uploadUrl: string }> => {
-  const read = async (): Promise<{ id: number; uploadUrl: string } | undefined> => {
+}): Promise<{ id: number; uploadURL: string }> => {
+  const read = async (): Promise<{ id: number; uploadURL: string } | undefined> => {
     const reply = await opts.call({
       method: 'GET',
       url: `${opts.base}/releases/tags/${PrebuiltConstants.RELEASE_TAG}`,
@@ -213,13 +228,14 @@ export class IndexPublish {
    * of that name when the checkout made one (the branch a run was started on).
    */
   static isOnBranch(opts: { root: string; sha: string; branch: string }): boolean {
-    return [`refs/remotes/origin/${opts.branch}`, `refs/heads/${opts.branch}`].some(
-      (ref) =>
+    return [`refs/remotes/origin/${opts.branch}`, `refs/heads/${opts.branch}`].some((ref) => {
+      return (
         spawnSync('git', ['merge-base', '--is-ancestor', opts.sha, ref], {
           cwd: opts.root,
           env: AtlasGit.buildEnvironment(),
-        }).status === 0,
-    );
+        }).status === 0
+      );
+    });
   }
 
   /**
@@ -268,7 +284,11 @@ export class IndexPublish {
     onBranch?: (opts: { sha: string; branch: string }) => boolean;
   }): TGuard {
     const { env } = opts;
-    const no = (reason: string): TGuard => ({ publish: false, reason });
+
+    const no = (reason: string): TGuard => {
+      return { publish: false, reason };
+    };
+
     const named = opts.ref ?? '';
 
     if (env.GITHUB_EVENT_NAME !== 'push' && env.GITHUB_EVENT_NAME !== 'workflow_dispatch') {
@@ -291,7 +311,9 @@ export class IndexPublish {
 
     const defaultBranch = defaultBranchOf({ env });
     const branches = [...new Set([defaultBranch, PublishConstants.DEVELOP_BRANCH])].filter(
-      (branch): branch is string => branch !== undefined,
+      (branch): branch is string => {
+        return branch !== undefined;
+      },
     );
 
     if (named.length > 0) {
@@ -300,7 +322,10 @@ export class IndexPublish {
       }
 
       const sha = (
-        opts.commitOf ?? ((found) => IndexPublish.refCommitOf({ root: opts.root, ref: found.ref }))
+        opts.commitOf ??
+        ((found) => {
+          return IndexPublish.refCommitOf({ root: opts.root, ref: found.ref });
+        })
       )({
         ref: named,
       });
@@ -310,9 +335,14 @@ export class IndexPublish {
       }
 
       const onBranch =
-        opts.onBranch ?? ((found) => IndexPublish.isOnBranch({ root: opts.root, ...found }));
+        opts.onBranch ??
+        ((found) => {
+          return IndexPublish.isOnBranch({ root: opts.root, ...found });
+        });
 
-      return branches.some((branch) => onBranch({ sha, branch }))
+      return branches.some((branch) => {
+        return onBranch({ sha, branch });
+      })
         ? { publish: true }
         : no(`'${named}' is not on the default branch or ${PublishConstants.DEVELOP_BRANCH}`);
     }
@@ -332,9 +362,14 @@ export class IndexPublish {
 
       const sha = env.GITHUB_SHA ?? '';
       const onBranch =
-        opts.onBranch ?? ((found) => IndexPublish.isOnBranch({ root: opts.root, ...found }));
+        opts.onBranch ??
+        ((found) => {
+          return IndexPublish.isOnBranch({ root: opts.root, ...found });
+        });
 
-      return branches.some((branch) => onBranch({ sha, branch }))
+      return branches.some((branch) => {
+        return onBranch({ sha, branch });
+      })
         ? { publish: true }
         : no(`${ref} is not on the default branch or ${PublishConstants.DEVELOP_BRANCH}`);
     }
@@ -362,10 +397,17 @@ export class IndexPublish {
     const orphanAgeMs = opts.orphanAgeMs ?? PublishConstants.ORPHAN_AGE_MS;
     const pairs = pairsOf({ assets: opts.assets });
     const remove: IAssetInfo[] = [];
-    const newestFirst = (left: IPair, right: IPair): number => right.at - left.at;
 
-    const orphans = pairs.filter((pair) => !pair.complete);
-    const whole = pairs.filter((pair) => pair.complete);
+    const newestFirst = (left: IPair, right: IPair): number => {
+      return right.at - left.at;
+    };
+
+    const orphans = pairs.filter((pair) => {
+      return !pair.complete;
+    });
+    const whole = pairs.filter((pair) => {
+      return pair.complete;
+    });
 
     for (const pair of orphans) {
       if (pair.sha !== opts.protect && opts.now - pair.at > orphanAgeMs) {
@@ -373,30 +415,57 @@ export class IndexPublish {
       }
     }
 
-    const heads = whole.filter((pair) => !opts.tagShas.has(pair.sha)).sort(newestFirst);
-    const tags = whole.filter((pair) => opts.tagShas.has(pair.sha)).sort(newestFirst);
+    const heads = whole
+      .filter((pair) => {
+        return !opts.tagShas.has(pair.sha);
+      })
+      .sort(newestFirst);
+    const tags = whole
+      .filter((pair) => {
+        return opts.tagShas.has(pair.sha);
+      })
+      .sort(newestFirst);
 
     /** The pairs of `group` past its `limit`, oldest first to go; the pair being published takes a place of the limit and stays. */
     const beyond = (group: IPair[], limit: number): IPair[] => {
-      const others = group.filter((pair) => pair.sha !== opts.protect);
+      const others = group.filter((pair) => {
+        return pair.sha !== opts.protect;
+      });
       const places = Math.max(limit - (group.length - others.length), 0);
 
       return others.slice(places);
     };
 
-    for (const pair of beyond(heads, keepHeads)) {
+    const headsBeyondKept = beyond(heads, keepHeads);
+
+    for (const pair of headsBeyondKept) {
       remove.push(...pair.assets);
     }
 
-    const keptHeads = heads.filter((pair) => !remove.some((asset) => pair.assets.includes(asset)));
+    const keptHeads = heads.filter((pair) => {
+      return !remove.some((asset) => {
+        return pair.assets.includes(asset);
+      });
+    });
 
-    for (const pair of beyond(tags, Math.max(maxPairs - keptHeads.length, 0))) {
+    const tagsBeyondKept = beyond(tags, Math.max(maxPairs - keptHeads.length, 0));
+
+    for (const pair of tagsBeyondKept) {
       remove.push(...pair.assets);
     }
 
-    const removedShas = new Set(remove.flatMap((asset) => PAIR_NAME.exec(asset.name)?.[1] ?? []));
+    const removedShas = new Set(
+      remove.flatMap((asset) => {
+        return PAIR_NAME.exec(asset.name)?.[1] ?? [];
+      }),
+    );
 
-    return { remove, kept: whole.filter((pair) => !removedShas.has(pair.sha)).length };
+    return {
+      remove,
+      kept: whole.filter((pair) => {
+        return !removedShas.has(pair.sha);
+      }).length,
+    };
   }
 
   /**
@@ -449,7 +518,7 @@ export class IndexPublish {
       });
       const text = await response.text();
 
-      return { status: response.status, json: text.length > 0 ? safeJson({ text }) : undefined };
+      return { status: response.status, json: text.length > 0 ? safeJSON({ text }) : undefined };
     };
 
     const out = join(opts.root, PublishConstants.SCRATCH_OUT);
@@ -475,9 +544,11 @@ export class IndexPublish {
       const listed = await listAssets({ call, base, releaseId: release.id });
       const deleted: string[] = [];
 
-      for (const asset of listed.filter(
-        (entry) => entry.name === names.gz || entry.name === names.envelope,
-      )) {
+      const ownAssets = listed.filter((entry) => {
+        return entry.name === names.gz || entry.name === names.envelope;
+      });
+
+      for (const asset of ownAssets) {
         const result = await call({ method: 'DELETE', url: `${base}/releases/assets/${asset.id}` });
         expectOk({
           reply: result,
@@ -486,7 +557,7 @@ export class IndexPublish {
         deleted.push(asset.name);
       }
 
-      const uploadBase = new URL(release.uploadUrl.replace(/\{.*$/, ''));
+      const uploadBase = new URL(release.uploadURL.replace(/\{.*$/, ''));
 
       if (
         uploadBase.host !== uploadHost ||

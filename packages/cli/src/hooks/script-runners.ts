@@ -36,12 +36,14 @@ const runnerOf = (opts: {
   evals?: string[];
   ends?: string[];
   files?: string[];
-}): IRunnerTable => ({
-  values: new Set(opts.values ?? []),
-  evals: new Set(opts.evals ?? []),
-  ends: new Set(opts.ends ?? []),
-  files: new Set(opts.files ?? []),
-});
+}): IRunnerTable => {
+  return {
+    values: new Set(opts.values ?? []),
+    evals: new Set(opts.evals ?? []),
+    ends: new Set(opts.ends ?? []),
+    files: new Set(opts.files ?? []),
+  };
+};
 
 export class ScriptRunners {
   static readonly PYTHON = runnerOf({
@@ -201,7 +203,9 @@ export class ScriptRunners {
       call.runner === opts.name.split('/').pop()
     ) {
       const target = PackageRunners.targetOf({ words: call.words, runner: call.runner });
-      const isCommandString = target.flags.some((flag) => flag === '-c' || flag === '--call');
+      const isCommandString = target.flags.some((flag) => {
+        return flag === '-c' || flag === '--call';
+      });
 
       return target.name === '' || isCommandString
         ? given
@@ -319,9 +323,9 @@ export class ScriptRunners {
 
     for (let at = 1; at < word.length; at += 1) {
       const option = `-${word[at] ?? ''}`;
-      const isKnown = [table.values, table.evals, table.ends, table.files].some((set) =>
-        set.has(option),
-      );
+      const isKnown = [table.values, table.evals, table.ends, table.files].some((set) => {
+        return set.has(option);
+      });
 
       if (isKnown) {
         const rest = word.slice(at + 1);
@@ -358,7 +362,9 @@ export class ScriptRunners {
       }
 
       const { option, value } = ScriptRunners.optionOf({ table, word });
-      const takes = [table.values, table.evals, table.files].some((set) => set.has(option));
+      const takes = [table.values, table.evals, table.files].some((set) => {
+        return set.has(option);
+      });
       const given = value ?? (takes ? args[index + 1] : undefined);
 
       index += takes && value === undefined ? 1 : 0;

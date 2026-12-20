@@ -23,13 +23,19 @@ export class BoardFlowChanges {
     let next: string | undefined;
 
     return opts.events
-      .filter((event) => event.isTitle === true)
-      .sort((left, right) => left.ts.localeCompare(right.ts))
+      .filter((event) => {
+        return event.isTitle === true;
+      })
+      .sort((left, right) => {
+        return left.ts.localeCompare(right.ts);
+      })
       .flatMap((event) => {
         const change: IFlowChange = { event };
         const said = event.said?.state;
         const counted = event.steps && {
-          done: event.steps.filter((step) => step.done).length,
+          done: event.steps.filter((step) => {
+            return step.done;
+          }).length,
           total: event.steps.length,
         };
 
@@ -44,7 +50,9 @@ export class BoardFlowChanges {
         }
 
         const listed = event.steps
-          ?.map((step) => `${step.done ? 'x' : '-'} ${step.text}`)
+          ?.map((step) => {
+            return `${step.done ? 'x' : '-'} ${step.text}`;
+          })
           .join('\n');
 
         if (counted && listed !== steps) {
@@ -64,7 +72,11 @@ export class BoardFlowChanges {
   /** The changes of one line, as one text. */
   static textOf(opts: { change: IFlowChange; translate: TTranslate }): string {
     const { change, translate } = opts;
-    const word = (state: string): string => translate(BoardTables.STATE_TEXT[state] ?? state);
+
+    const word = (state: string): string => {
+      return translate(BoardTables.STATE_TEXT[state] ?? state);
+    };
+
     const { state, steps } = change;
 
     return [
@@ -82,10 +94,9 @@ export class BoardFlowChanges {
   /** Every line of a flow as its list shows it: a `flow` line says what it changed, and one that changed nothing is gone. */
   static linesOf(opts: { events: IFlowEvent[]; translate: TTranslate }): IFlowEvent[] {
     const texts = new Map(
-      BoardFlowChanges.of(opts).map((change) => [
-        change.event.id,
-        BoardFlowChanges.textOf({ change, translate: opts.translate }),
-      ]),
+      BoardFlowChanges.of(opts).map((change) => {
+        return [change.event.id, BoardFlowChanges.textOf({ change, translate: opts.translate })];
+      }),
     );
 
     return opts.events.flatMap((event) => {

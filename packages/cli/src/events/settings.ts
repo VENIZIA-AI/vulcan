@@ -1,34 +1,16 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
+import { Fallback } from '../common/fallback.ts';
 import { RecordValue } from '../common/record.ts';
-import { ProjectKey } from './project-key.ts';
 import { EventConstants } from './common/index.ts';
 import type { IEventSettings } from './common/index.ts';
-import { EventRetention } from './retention.ts';
-import { Fallback } from '../common/fallback.ts';
+import { ProjectKey } from './project-key.ts';
 
 /** A folder at or under a checkout the project itself keeps under `.agents/local`: its `.git` is not a project of its own. */
 const OWN_CHECKOUT = /[\\/]\.agents[\\/]local[\\/](?:worktrees|clones)(?:[\\/]|$)/;
 
 /** Where the log is and whether the Claude Code hooks write it: the `events` block of the manifest `vulcan project sync` wrote. */
 export class EventSettings {
-  /** The settings of the manifest from the `board.events` of the config: the hooks switch is `log` there, and nothing else is carried over. */
-  static fromConfig(opts: {
-    events: {
-      hooks: { use: boolean };
-      maxSize?: string | undefined;
-      maxAgeDays?: number | undefined;
-    };
-  }): IEventSettings {
-    const { hooks, maxSize, maxAgeDays } = opts.events;
-
-    return {
-      log: hooks.use,
-      ...(maxSize === undefined ? {} : { maxSize }),
-      ...(maxAgeDays === undefined ? {} : { maxAgeDays }),
-    };
-  }
-
   /** What the manifest says; the log is off when the file, the block or a value is missing or is not what sync writes. It never throws: a hook reads it on every event. */
   static read(opts: { root: string }): IEventSettings {
     const file = join(opts.root, EventConstants.MANIFEST_FILE);
@@ -46,15 +28,19 @@ export class EventSettings {
           return { log: false };
         }
 
-        const { maxSize, maxAgeDays } = block;
+        const { maxBytes, maxAgeDays, maxSize } = block;
+        // A manifest of 0.5.0 holds `maxSize` as text and no `maxBytes` until the next sync: its size limit is not
+        // read, so the hook prunes by age only and never to the 50 MB default under a larger limit the user set.
+        const isLegacySize = maxBytes === undefined && maxSize !== undefined;
 
         return {
           log: block.log === true,
-          ...(typeof maxSize === 'string' &&
-          EventRetention.parseSize({ text: maxSize }) !== undefined
-            ? { maxSize }
-            : {}),
-          ...(typeof maxAgeDays === 'number' && Number.isInteger(maxAgeDays) && maxAgeDays >= 1
+          ...(typeof maxBytes === 'number' && Number.isInteger(maxBytes) && maxBytes >= 0
+            ? { maxBytes }
+            : isLegacySize
+              ? { maxBytes: Number.MAX_SAFE_INTEGER }
+              : {}),
+          ...(typeof maxAgeDays === 'number' && Number.isFinite(maxAgeDays) && maxAgeDays >= 1
             ? { maxAgeDays }
             : {}),
         };
@@ -128,7 +114,12 @@ export class EventSettings {
   /** The path with its links followed, from the nearest folder that exists; what does not exist is kept as text. */
   private static realOf(opts: { path: string }): string {
     for (let directory = opts.path; ; directory = dirname(directory)) {
-      const real = Fallback.of({ read: () => realpathSync(directory), orElse: undefined });
+      const real = Fallback.of({
+        read: () => {
+          return realpathSync(directory);
+        },
+        orElse: undefined,
+      });
 
       if (real !== undefined) {
         return join(real, opts.path.slice(directory.length));

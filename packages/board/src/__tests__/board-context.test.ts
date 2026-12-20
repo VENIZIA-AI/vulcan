@@ -1,18 +1,23 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { FlowFold } from '../../../cli/src/events/fold/fold.ts';
-import type { IBoardData } from '../../../cli/src/board/common/index.ts';
-import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
 import { line } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
+import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
+import type { IBoardData } from '../../../cli/src/board/common/index.ts';
+import { FlowFold } from '../../../cli/src/events/fold/fold.ts';
 import { BoardTestPage } from './board-page.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
+
 /** A browser test loads the page, waits for it to start and for each click to land: more than the default five seconds. */
 const BROWSER_MS = 30_000;
 
-afterAll(() => BrowserPage.close());
+afterAll(() => {
+  return BrowserPage.close();
+});
 
 const BASE = Date.now() - 120 * 60_000;
+
 const ME = 'agent-a-1';
+
 const CONTEXT =
   'The board shows a flow as a title and little else. This adds what the flow is and what is left, so a reader needs no other page. The fold is done; the page and the docs are left.';
 

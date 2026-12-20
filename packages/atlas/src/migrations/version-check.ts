@@ -1,11 +1,11 @@
+import { PRERELEASE_PART, VersionFolders, VersionSections } from '#src/changelogs/version-folder';
+import type { IVersionFolder } from '#src/changelogs/version-folder';
+import { CodemodRunner } from '#src/common/codemod-runner';
+import type { IAtlasProject } from '#src/common/project-config';
+import { TextValue } from '#src/common/text';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PRERELEASE_PART, VersionFolders, VersionSections } from '@/changelogs/version-folder';
-import type { IVersionFolder } from '@/changelogs/version-folder';
-import { CodemodRunner } from '@/common/codemod-runner';
-import type { IAtlasProject } from '@/common/project-config';
-import { TextValue } from '@/common/text';
-import type { IChangelogProblem } from './check';
+import type { IChangelogProblem } from './check.ts';
 
 /**
  * The gate over the version folders `changelogs/<X.Y.Z>/{log.md, migration.yaml}`, from the files alone (no git):
@@ -28,14 +28,16 @@ export class VersionCheck {
     const folders = VersionFolders.read({ directory });
 
     return [
-      ...folders.flatMap((folder) =>
-        VersionCheck.folderProblems({
-          names: opts.project.packages.map((entry) => entry.name),
+      ...folders.flatMap((folder) => {
+        return VersionCheck.folderProblems({
+          names: opts.project.packages.map((entry) => {
+            return entry.name;
+          }),
           folder,
           codemods: opts.codemods,
           listLabel: CodemodRunner.listLabel({ command: opts.project.knowledge.codemodCommand }),
-        }),
-      ),
+        });
+      }),
       ...VersionCheck.progressProblems({ project: opts.project, folders }),
     ];
   }
@@ -54,7 +56,11 @@ export class VersionCheck {
     };
 
     for (const item of folder.items) {
-      for (const name of item.packages.filter((entry) => !opts.names.includes(entry))) {
+      const foreignNames = item.packages.filter((entry) => {
+        return !opts.names.includes(entry);
+      });
+
+      for (const name of foreignNames) {
         fail({
           file: 'log.md',
           message: `'${item.id}' (line ${item.line}) names the package '${name}', which is not a package of this project: write its npm name`,
@@ -62,8 +68,14 @@ export class VersionCheck {
       }
     }
 
-    const owing = folder.items.filter((item) => VersionSections.OWING.includes(item.section));
-    const known = new Set(folder.items.map((item) => item.id));
+    const owing = folder.items.filter((item) => {
+      return VersionSections.OWING.includes(item.section);
+    });
+    const known = new Set(
+      folder.items.map((item) => {
+        return item.id;
+      }),
+    );
 
     for (const item of owing) {
       if (folder.blocks[item.id] === undefined) {
@@ -74,10 +86,16 @@ export class VersionCheck {
       }
     }
 
-    for (const id of Object.keys(folder.blocks)) {
+    const blockIds = Object.keys(folder.blocks);
+
+    for (const id of blockIds) {
       if (!known.has(id)) {
         fail({ file: 'migration.yaml', message: `'${id}' has a block but no item in log.md` });
-      } else if (!owing.some((item) => item.id === id)) {
+      } else if (
+        !owing.some((item) => {
+          return item.id === id;
+        })
+      ) {
         fail({
           file: 'migration.yaml',
           message: `'${id}' is not a Breaking or Deprecated item: it carries no block`,
@@ -85,12 +103,15 @@ export class VersionCheck {
       }
     }
 
-    VersionCheck.codemodProblems({
-      folder,
-      codemods: opts.codemods,
-      listLabel: opts.listLabel,
-      fail,
-    });
+    // A released folder is frozen: it keeps the codemods it names even after the runner drops them.
+    if (folder.released === undefined) {
+      VersionCheck.codemodProblems({
+        folder,
+        codemods: opts.codemods,
+        listLabel: opts.listLabel,
+        fail,
+      });
+    }
 
     // A released folder is frozen: it owes none of what the version page reads, and keeps what it has.
     if (
@@ -167,7 +188,9 @@ export class VersionCheck {
       }
     }
 
-    for (const [id, block] of Object.entries(folder.blocks)) {
+    const blockEntries = Object.entries(folder.blocks);
+
+    for (const [id, block] of blockEntries) {
       if (!('steps' in block.upgrade)) {
         fail({
           file: 'migration.yaml',
@@ -195,7 +218,9 @@ export class VersionCheck {
       return;
     }
 
-    for (const [id, block] of Object.entries(opts.folder.blocks)) {
+    const declaredBlocks = Object.entries(opts.folder.blocks);
+
+    for (const [id, block] of declaredBlocks) {
       const codemod =
         typeof block === 'object' && block !== null && 'codemod' in block
           ? block.codemod
@@ -217,14 +242,20 @@ export class VersionCheck {
   }): IChangelogProblem[] {
     const problems: IChangelogProblem[] = [];
     // A folder whose `released:` is not a date is already reported: it is neither released nor in progress.
-    const open = opts.folders.filter(
-      (folder) => folder.released === undefined && !folder.hasInvalidRelease,
-    );
-    const released = opts.folders.filter((folder) => folder.released !== undefined);
+    const open = opts.folders.filter((folder) => {
+      return folder.released === undefined && !folder.hasInvalidRelease;
+    });
+    const released = opts.folders.filter((folder) => {
+      return folder.released !== undefined;
+    });
 
     if (open.length > 1) {
       problems.push({
-        file: open.map((folder) => folder.name).join(', '),
+        file: open
+          .map((folder) => {
+            return folder.name;
+          })
+          .join(', '),
         message:
           'more than one version folder has no `released:` date: only the line in progress may lack it',
       });
@@ -253,7 +284,13 @@ export class VersionCheck {
       return problems;
     }
 
-    if (open.length === 1 && open[0].name !== heading.stable) {
+    // After a stable release the next line is the folder above it, not the same stable again.
+    const isAhead =
+      open.length === 1 &&
+      !PRERELEASE_PART.test(heading.version) &&
+      Bun.semver.order(open[0].name, heading.stable) > 0;
+
+    if (open.length === 1 && open[0].name !== heading.stable && !isAhead) {
       problems.push({
         file: `${open[0].name}/log.md`,
         message: `the line in progress is ${open[0].name} but ${heading.name} is at ${heading.version}, heading to ${heading.stable}`,
@@ -278,7 +315,11 @@ export class VersionCheck {
     found?: { name: string; version: string; stable: string };
     problem?: IChangelogProblem;
   } {
-    const installable = opts.project.packages.filter((entry) => !entry.retired).at(-1);
+    const installable = opts.project.packages
+      .filter((entry) => {
+        return !entry.retired;
+      })
+      .at(-1);
 
     if (installable === undefined) {
       return {};

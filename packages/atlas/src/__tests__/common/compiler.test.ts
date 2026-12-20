@@ -1,14 +1,17 @@
+import { TypeScriptCompiler } from '#src/common/compiler';
 import { afterAll, afterEach, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { TypeScriptCompiler } from '@/common/compiler';
-import { clearAtlasProject, useAtlasProject } from '../helpers/project.helper';
+import { clearAtlasProject, useAtlasProject } from '../helpers/project.helper.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'atlas-compiler-'));
 
 afterEach(clearAtlasProject);
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+afterAll(() => {
+  return rmSync(root, { recursive: true, force: true });
+});
 
 test('a project typescript without the compiler API (TypeScript 7) falls back to atlas own', () => {
   const stub = join(root, 'node_modules', 'typescript');
@@ -39,7 +42,9 @@ test('a project typescript without the compiler API (TypeScript 7) falls back to
   const names =
     moduleSymbol === undefined
       ? []
-      : checker.getExportsOfModule(moduleSymbol).map((symbol) => symbol.getName());
+      : checker.getExportsOfModule(moduleSymbol).map((symbol) => {
+          return symbol.getName();
+        });
 
   expect(names).toEqual(['greet']);
 });
@@ -90,9 +95,9 @@ test('without any typescript to read, load fails with a message that says what t
   const bare = mkdtempSync(join(tmpdir(), 'atlas-no-typescript-'));
 
   try {
-    expect(() => TypeScriptCompiler.load({ from: bare, own: bare })).toThrow(
-      'atlas: cannot find typescript',
-    );
+    expect(() => {
+      return TypeScriptCompiler.load({ from: bare, own: bare });
+    }).toThrow('atlas: cannot find typescript');
   } finally {
     rmSync(bare, { recursive: true, force: true });
   }

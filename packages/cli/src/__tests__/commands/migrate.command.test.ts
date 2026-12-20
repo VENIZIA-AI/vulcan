@@ -18,6 +18,7 @@ import type { ICliResult } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const atlasBin = ToolRunner.resolveBin({ name: VulcanTools.ATLAS });
+
 const built = atlasBin !== undefined && existsSync(atlasBin);
 
 const ENTRY = `---
@@ -37,8 +38,9 @@ migration:
 `;
 
 /** `migrate` asks npm whether it is ahead of the atlas: a test asks an address that refuses at once, never the real registry. */
-const run = (opts: { args: string[]; cwd: string }): ICliResult =>
-  runCli({ ...opts, env: { VULCAN_NPM_REGISTRY: 'http://127.0.0.1:9' } });
+const run = (opts: { args: string[]; cwd: string }): ICliResult => {
+  return runCli({ ...opts, env: { VULCAN_NPM_REGISTRY: 'http://127.0.0.1:9' } });
+};
 
 /** A framework repository with two tagged releases and one breaking entry between them, and an app on the first. */
 const world = (): { framework: string; app: string } => {
@@ -149,7 +151,10 @@ describe('vulcan migrate', () => {
 
       mkdirSync(dirname(installed), { recursive: true });
       mkdirSync(join(app, 'node_modules', '.bin'), { recursive: true });
-      writeFileSync(installed, `#!/bin/sh\necho "$@" >> "${log}"\n`);
+      writeFileSync(
+        installed,
+        `#!/bin/sh\necho "$@" >> "${log}"\ncase " $* " in *" --list "*) echo stub-cm ;; esac\n`,
+      );
       chmodSync(installed, 0o755);
       symlinkSync('../@venizia/dev-configs/bin/devz', join(app, 'node_modules', '.bin', 'devz'));
       writeFileSync(join(app, '.gitignore'), 'node_modules\n');
@@ -179,7 +184,10 @@ describe('vulcan migrate', () => {
 
       expect(applied.stderr).toBe('');
       expect(applied.code).toBe(0);
-      expect(readFileSync(log, 'utf8').trim()).toBe('codemod stub-cm . --write');
+      expect(readFileSync(log, 'utf8').trim().split('\n')).toEqual([
+        'codemod --list',
+        'codemod stub-cm . --write',
+      ]);
       expect(applied.stdout).toContain('Ran `stub-cm`');
     },
   );

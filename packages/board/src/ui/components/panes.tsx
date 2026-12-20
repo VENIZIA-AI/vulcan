@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react';
-import { ListBase, useListContext } from 'ra-core';
+
 import { FlowFoldConstants } from '@venizia/vulcan/board/shared';
 import type { IFlowEvent } from '@venizia/vulcan/board/shared';
+import { ListBase, useListContext } from 'ra-core';
+import { BOARD_LIST, BoardResources } from '../app/data.provider.ts';
 import { BoardTables } from '../common/constants.ts';
 import { useUi } from '../i18n/context.ts';
 import type { INeedRow } from '../state/lists.ts';
 import { BoardTime } from '../state/time.ts';
 import { BoardWork } from '../state/work.ts';
-import { BOARD_LIST, BoardResources } from '../app/data.provider.ts';
 
 /** A list of the snapshot, read through ra-core with the agent and the search as its filter. */
 const Listed = (props: {
@@ -48,7 +49,9 @@ const Needs = (props: {
   const { t, now } = useUi();
   const needs: INeedRow[] = useListContext<INeedRow>().data ?? [];
   const count = needs.length === props.total ? '' : `/${props.total}`;
-  const reds = needs.filter((need) => need.risk === 'red').length;
+  const reds = needs.filter((need) => {
+    return need.risk === 'red';
+  }).length;
 
   return (
     <section className="strip fr" id="strip" aria-labelledby="stripTitle">
@@ -76,7 +79,13 @@ const Needs = (props: {
                 <span className="k" aria-hidden="true">
                   {KIND[need.risk ?? (need.pr === undefined ? 'ask' : 'merge')].mark}
                 </span>
-                <button type="button" className="t" onClick={() => props.onOpen(need.flow)}>
+                <button
+                  type="button"
+                  className="t"
+                  onClick={() => {
+                    return props.onOpen(need.flow);
+                  }}
+                >
                   <span className="sr">
                     {t(KIND[need.risk ?? (need.pr === undefined ? 'ask' : 'merge')].word)}:{' '}
                   </span>
@@ -94,7 +103,9 @@ const Needs = (props: {
                       className="bt"
                       title={answer}
                       aria-label={`${t('dt.copy')}: ${answer}`}
-                      onClick={() => props.onCopy(answer)}
+                      onClick={() => {
+                        return props.onCopy(answer);
+                      }}
                     >
                       {t('nd.copyAnswer')}
                     </button>
@@ -107,7 +118,9 @@ const Needs = (props: {
                       className="bt"
                       title={merge}
                       aria-label={`${t('dt.copy')}: ${merge}`}
-                      onClick={() => props.onCopy(merge)}
+                      onClick={() => {
+                        return props.onCopy(merge);
+                      }}
                     >
                       {t('nd.copyMerge')}
                     </button>
@@ -128,16 +141,18 @@ export const NeedsStrip = (props: {
   total: number;
   onOpen: (id: string) => void;
   onCopy: (text: string) => void;
-}) => (
-  <Listed resource={BoardResources.NEEDS} agent={props.agent} search={props.search}>
-    <Needs
-      total={props.total}
-      filtered={props.agent !== null || props.search !== ''}
-      onOpen={props.onOpen}
-      onCopy={props.onCopy}
-    />
-  </Listed>
-);
+}) => {
+  return (
+    <Listed resource={BoardResources.NEEDS} agent={props.agent} search={props.search}>
+      <Needs
+        total={props.total}
+        filtered={props.agent !== null || props.search !== ''}
+        onOpen={props.onOpen}
+        onCopy={props.onCopy}
+      />
+    </Listed>
+  );
+};
 
 const Lines = (props: { onOpen: (id: string) => void }) => {
   const { t } = useUi();
@@ -163,7 +178,9 @@ const Lines = (props: { onOpen: (id: string) => void }) => {
                 <button
                   type="button"
                   disabled={flow === undefined}
-                  onClick={() => (flow === undefined ? undefined : props.onOpen(flow))}
+                  onClick={() => {
+                    return flow === undefined ? undefined : props.onOpen(flow);
+                  }}
                 >
                   <time dateTime={event.ts}>{BoardTime.clock({ iso: event.ts })}</time>
                   <span className={`k k-${event.action}`}>{word ? t(word) : event.action}</span>
@@ -189,8 +206,10 @@ export const Ticker = (props: {
   agent: string | null;
   search: string;
   onOpen: (id: string) => void;
-}) => (
-  <Listed resource={BoardResources.LINES} agent={props.agent} search={props.search}>
-    <Lines onOpen={props.onOpen} />
-  </Listed>
-);
+}) => {
+  return (
+    <Listed resource={BoardResources.LINES} agent={props.agent} search={props.search}>
+      <Lines onOpen={props.onOpen} />
+    </Listed>
+  );
+};

@@ -1,6 +1,6 @@
 import type { ISimpleCommand, IWriteHit } from './common/index.ts';
-import { ShellParser } from './shell.ts';
 import { ShellPrograms } from './shell-programs.ts';
+import { ShellParser } from './shell.ts';
 
 /** The programs that only read, whatever words follow them where the alias is used. */
 const READERS = new Set([
@@ -36,14 +36,18 @@ export class ShellAliases {
       const { name, args } = ShellPrograms.programOf({ command });
 
       if (name === 'alias') {
-        return args.some((word) => !ShellAliases.isReading({ definition: word }));
+        return args.some((word) => {
+          return !ShellAliases.isReading({ definition: word });
+        });
       }
 
       return (
         name === 'shopt' &&
         opts.text.trim().includes('\n') &&
         args.includes('expand_aliases') &&
-        args.some((word) => /^-[a-z]*s/.test(word))
+        args.some((word) => {
+          return /^-[a-z]*s/.test(word);
+        })
       );
     });
 
@@ -53,7 +57,7 @@ export class ShellAliases {
 
     return [
       {
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message:
           'the line defines a shell alias for more than a plain reader, or turns aliases on: the guards read the alias, not what it runs. Write the command out',
       },
@@ -77,12 +81,13 @@ export class ShellAliases {
 
     return (
       !isUncertain &&
-      commands.every(
-        (command) =>
+      commands.every((command) => {
+        return (
           command.redirects.length === 0 &&
           command.assignments.length === 0 &&
-          READERS.has((command.words[0] ?? '').replace(/^\\/, '')),
-      )
+          READERS.has((command.words[0] ?? '').replace(/^\\/, ''))
+        );
+      })
     );
   }
 }

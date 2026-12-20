@@ -6,7 +6,6 @@ import { ToolRunner } from '../../commands/x.command.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
 import { DoctorChecks, DoctorRunner } from '../../doctor/index.ts';
 import { ManifestConstants, ProjectManifest } from '../../manifest/index.ts';
-import { Bunfig } from '../../create/bunfig.ts';
 import { checkFiles } from '../helpers/format.helper.ts';
 import { groupsOf } from '../helpers/groups.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -26,12 +25,13 @@ const CONFIG = {
   atlas: { tagPattern: '<dir>-v<version>', ignoreTags: ['*/0.0.1-0'] },
 };
 
-const render = (opts: { root: string; config: object }): string =>
-  ProjectManifest.render({ root: opts.root, config: VulcanConfigSchema.parse(opts.config) });
+const render = (opts: { root: string; config: object }): string => {
+  return ProjectManifest.render({ root: opts.root, config: VulcanConfigSchema.parse(opts.config) });
+};
 
 describe('ProjectManifest.render', () => {
   test('the text is already formatted for bun fmt: short arrays on one line, so lint stays green', () => {
-    const root = createProject({ files: { 'bunfig.toml': Bunfig.render() } });
+    const root = createProject({ files: {} });
     const text = render({ root, config: CONFIG });
 
     writeFileSync(join(root, 'vulcan.manifest.json'), text);
@@ -96,9 +96,9 @@ describe('ProjectManifest.render', () => {
       'ftp://acme.example.test',
       'https://u:p@acme.example.test',
     ]) {
-      expect(() =>
-        render({ root, config: { ...CONFIG, knowledge: { ...CONFIG.knowledge, siteUrl } } }),
-      ).toThrow();
+      expect(() => {
+        return render({ root, config: { ...CONFIG, knowledge: { ...CONFIG.knowledge, siteUrl } } });
+      }).toThrow();
     }
   });
 
@@ -127,8 +127,12 @@ describe('ProjectManifest.render', () => {
     const root = createProject({ files: {} });
     const { base } = JSON.parse(render({ root, config: {} })).rules;
 
-    expect(Object.keys(base)).toContain('V-W-01');
-    expect(Object.values(base).every((hash) => /^[0-9a-f]{8}$/.test(String(hash)))).toBe(true);
+    expect(Object.keys(base)).toContain('V-W02-001');
+    expect(
+      Object.values(base).every((hash) => {
+        return /^[0-9a-f]{8}$/.test(String(hash));
+      }),
+    ).toBe(true);
   });
 
   test("the config's name wins; without one or a package name, the directory's", () => {
@@ -342,8 +346,9 @@ describe('shared summaries in the manifest', () => {
 });
 
 describe('the preset kind of a package in the manifest', () => {
-  const root = (): string =>
-    createProject({ files: { 'package.json': '{ "name": "@x/acme-workspace" }' } });
+  const root = (): string => {
+    return createProject({ files: { 'package.json': '{ "name": "@x/acme-workspace" }' } });
+  };
 
   test('a package made from the shared kind carries presetType after its kind', () => {
     const text = render({
@@ -431,7 +436,11 @@ describe('the manifest in sync, doctor and vulcan atlas', () => {
       index: { keys: [key] },
     });
     const result = await DoctorRunner.runChecks({ root });
-    expect(result.map((violation) => violation.check)).not.toContain(DoctorChecks.MANIFEST);
+    expect(
+      result.map((violation) => {
+        return violation.check;
+      }),
+    ).not.toContain(DoctorChecks.MANIFEST);
   });
 
   test('doctor fails a manifest the config moved past', async () => {
@@ -450,7 +459,11 @@ describe('the manifest in sync, doctor and vulcan atlas', () => {
 
     const stale = runCli({ args: ['project', 'doctor'], cwd: root });
 
-    expect(fresh.map((violation) => violation.check)).not.toContain(DoctorChecks.MANIFEST);
+    expect(
+      fresh.map((violation) => {
+        return violation.check;
+      }),
+    ).not.toContain(DoctorChecks.MANIFEST);
     expect(stale.code).toBe(1);
     expect(stale.stderr).toContain(`[${DoctorChecks.MANIFEST}]`);
     expect(stale.stderr).toContain('stale against the config');
@@ -469,7 +482,11 @@ describe('the manifest in sync, doctor and vulcan atlas', () => {
     expect($generated).toBeDefined();
     expect(JSON.parse(readFileSync(path, 'utf8')).$generated).toBeUndefined();
     const result = await DoctorRunner.runChecks({ root });
-    expect(result.map((violation) => violation.check)).toContain(DoctorChecks.MANIFEST);
+    expect(
+      result.map((violation) => {
+        return violation.check;
+      }),
+    ).toContain(DoctorChecks.MANIFEST);
   });
 
   test('a sync after a manifest lost its $generated key writes the key back', () => {

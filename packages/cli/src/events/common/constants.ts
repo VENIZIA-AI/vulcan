@@ -1,5 +1,5 @@
-import { EventActorNames } from './actor-names.ts';
 import { ConstClass } from '../../common/types.ts';
+import { EventActorNames } from './actor-names.ts';
 import type { IFlowStateRule, IFlowText, TFlowState } from './types.ts';
 
 /** What giving a flow a numbered id came to. */
@@ -38,12 +38,23 @@ export class EventTypes extends ConstClass {
   static readonly QUEUE = 'queue';
   /** A flow was given another id (`flowId` the old one, `ref` the new one). Only the store writes it. */
   static readonly ALIAS = 'flow-alias';
+  /** The rules-before-edit hook told a session to look the rules up, at its first edit of a kind of file: its summary is the kind. */
+  static readonly RULES_SHOWN = 'rules-shown';
+  /** A session read the rules: its summary is how, `get` or `search-get`. Read from the shell call; a read through the atlas server has no session and is not counted. */
+  static readonly RULES_READ = 'rules-read';
   /** Lines only vulcan itself writes: `event add` refuses them and the help does not list them. */
-  static readonly RESERVED: readonly string[] = [EventTypes.QUEUE, EventTypes.ALIAS];
+  static readonly RESERVED: readonly string[] = [
+    EventTypes.QUEUE,
+    EventTypes.ALIAS,
+    EventTypes.RULES_SHOWN,
+    EventTypes.RULES_READ,
+  ];
 
   /** The types `event add` takes. */
   static addable(): string[] {
-    return EventTypes.values().filter((value) => !EventTypes.RESERVED.includes(value));
+    return EventTypes.values().filter((value) => {
+      return !EventTypes.RESERVED.includes(value);
+    });
   }
 }
 
@@ -344,6 +355,7 @@ export class ClaudeHookEvents {
   static readonly SESSION_START = 'SessionStart';
   static readonly SUBAGENT_START = 'SubagentStart';
   static readonly SUBAGENT_STOP = 'SubagentStop';
+  static readonly PRE_TOOL_USE = 'PreToolUse';
   static readonly POST_TOOL_USE = 'PostToolUse';
   /** The cross-session tool whose calls are logged as `msg-sent`. */
   static readonly SEND_MESSAGE_TOOL = 'SendMessage';
@@ -359,21 +371,10 @@ export class ClaudeHookEvents {
   ]);
 }
 
-/** The size units of `events.maxSize`: a number and one of these, such as `50MB`. */
-export class EventSizeUnits {
-  static readonly BYTES: Record<string, number> = {
-    KB: 1024,
-    MB: 1024 * 1024,
-    GB: 1024 * 1024 * 1024,
-  };
-
-  static readonly PATTERN = /^(\d+(?:\.\d+)?)\s?(KB|MB|GB)$/i;
-}
-
 /** The limits, names and patterns of the event log and its flows. */
 export class EventConstants {
   /** What the log keeps when `board.events.hooks.use` is on and the project sets no limit. */
-  static readonly DEFAULT_MAX_SIZE = '50MB';
+  static readonly DEFAULT_MAX_BYTES = 50 * 1024 * 1024;
   static readonly DEFAULT_MAX_AGE_DAYS = 30;
   /** Relative to the project root; the default place of the log. */
   static readonly DEFAULT_DIRECTORY = '.agents/local/events';

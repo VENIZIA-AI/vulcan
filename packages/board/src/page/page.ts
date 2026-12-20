@@ -1,7 +1,7 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
 import { BoardConstants, ThemeTokens } from '@venizia/vulcan/board';
 import type { IBoardData, IThemeTokens, TThemeMode } from '@venizia/vulcan/board';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 /** The token the board calls by another name: the custom properties of its shell. `--focus` and `--r` follow below. */
 const TOKEN_PROPERTIES: Record<string, string> = {
@@ -31,7 +31,7 @@ const TOKEN_PROPERTIES: Record<string, string> = {
 };
 
 /**
- * The package's `base/` folder, found from the nearest `package.json` above this module: the source runs from
+ * The package's folder, where the shipped `board.html` is, found from the nearest `package.json` above this module: the source runs from
  * `src/page/` and the bundle a project runs from `dist/`, at different depths.
  */
 const BASE_DIRECTORY = ((): string => {
@@ -41,10 +41,10 @@ const BASE_DIRECTORY = ((): string => {
     directory = dirname(directory);
   }
 
-  return join(directory, 'base');
+  return directory;
 })();
 
-/** The board as one HTML file: the page of `base/board.html` with the data inside it. */
+/** The board as one HTML file: the page of `board.html` with the data inside it. */
 export class BoardPage {
   /**
    * The page with `data` embedded as JSON in a `script` of type `application/json`. `<` and the two line separators
@@ -59,11 +59,12 @@ export class BoardPage {
       .replaceAll(' ', '\\u2029');
 
     return template
-      .replace(BoardConstants.TOKENS_MARKER, () => BoardPage.tokensStyle({ tokens: opts.tokens }))
-      .replace(
-        BoardConstants.DATA_MARKER,
-        () => `<script type="application/json" id="board-data">${json}</script>`,
-      );
+      .replace(BoardConstants.TOKENS_MARKER, () => {
+        return BoardPage.tokensStyle({ tokens: opts.tokens });
+      })
+      .replace(BoardConstants.DATA_MARKER, () => {
+        return `<script type="application/json" id="board-data">${json}</script>`;
+      });
   }
 
   /**
@@ -73,8 +74,11 @@ export class BoardPage {
    */
   static tokensStyle(opts: { tokens?: IThemeTokens }): string {
     const tokens = opts.tokens ?? ThemeTokens.defaults();
-    const declare = (mode: TThemeMode): string =>
-      `${ThemeTokens.declarations({ mode: { ...tokens[mode], ...ThemeTokens.SURFACES[mode] }, names: TOKEN_PROPERTIES })};--focus:${tokens[mode].accent}`;
+
+    const declare = (mode: TThemeMode): string => {
+      return `${ThemeTokens.declarations({ mode: { ...tokens[mode], ...ThemeTokens.SURFACES[mode] }, names: TOKEN_PROPERTIES })};--focus:${tokens[mode].accent}`;
+    };
+
     const light = `${declare('light')};--r:${tokens.radius}`;
     const dark = declare('dark');
 

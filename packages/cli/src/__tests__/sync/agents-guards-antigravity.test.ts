@@ -8,16 +8,20 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const PROJECT = {
-  '.configs/vulcan.config.mts': "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+  '.configs/vulcan.config.mts':
+    "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
+
 const HOOKS = '.agents/hooks.json';
 
-const sync = (opts: { root: string; agents: string }) =>
-  runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: opts.root });
+const sync = (opts: { root: string; agents: string }) => {
+  return runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: opts.root });
+};
 
-const hooksOf = (opts: { root: string }): Record<string, unknown> =>
-  JSON.parse(readFileSync(join(opts.root, HOOKS), 'utf8'));
+const hooksOf = (opts: { root: string }): Record<string, unknown> => {
+  return JSON.parse(readFileSync(join(opts.root, HOOKS), 'utf8'));
+};
 
 describe('the guard hook of Antigravity', () => {
   test('sync creates .agents/hooks.json with the guard entry, hidden from git on this machine', () => {

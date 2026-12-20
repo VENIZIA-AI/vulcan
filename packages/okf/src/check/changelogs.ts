@@ -2,12 +2,14 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { RecordValue } from '../common/record.ts';
-import { OkfProject } from '../project/index.ts';
 import { TextValue } from '../common/text.ts';
+import { OkfProject } from '../project/index.ts';
 import { OkfFrontmatter } from '../spec/frontmatter.ts';
 
 const DATED_ENTRY = /^\d{4}-\d{2}-\d{2}-.*\.md$/;
+
 const VERSION_FOLDER = /^\d+\.\d+\.\d+$/;
+
 /** `'<npm name>@<version>'` - the name may be scoped, so the version is after the LAST `@`. */
 const RELEASE_OVERRIDE = /^(.+)@([^@]+)$/;
 
@@ -37,7 +39,9 @@ const tagsOf = (opts: { root: string }): string[] => {
   const result = spawnSync('git', ['tag', '--list'], { cwd: opts.root, encoding: 'utf8' });
 
   return result.status === 0
-    ? (result.stdout ?? '').split('\n').filter((tag) => tag.length > 0)
+    ? (result.stdout ?? '').split('\n').filter((tag) => {
+        return tag.length > 0;
+      })
     : [];
 };
 
@@ -55,7 +59,11 @@ export class ChangelogCheck {
       return [];
     }
 
-    const names = new Map(project.packages.map((entry) => [entry.name, entry.dir]));
+    const names = new Map(
+      project.packages.map((entry) => {
+        return [entry.name, entry.dir];
+      }),
+    );
     const problems: string[] = [];
     let tags: string[] | undefined;
 
@@ -120,11 +128,17 @@ export class ChangelogCheck {
 
       tags ??= tagsOf({ root: project.root });
 
-      const patterns = [project.tagPattern, ...project.legacyTagPatterns].map((template) =>
-        tagPatternOf({ template, dir, version: override[2] }),
-      );
+      const patterns = [project.tagPattern, ...project.legacyTagPatterns].map((template) => {
+        return tagPatternOf({ template, dir, version: override[2] });
+      });
 
-      if (!tags.some((tag) => patterns.some((pattern) => pattern.test(tag)))) {
+      if (
+        !tags.some((tag) => {
+          return patterns.some((pattern) => {
+            return pattern.test(tag);
+          });
+        })
+      ) {
         const expected = project.tagPattern
           .replace(/<dir>/g, dir)
           .replace(/<version>/g, override[2])

@@ -11,18 +11,23 @@ import {
 } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
-import { JsonValue, ProjectFileReader } from '../common/index.ts';
+import { Fallback } from '../common/fallback.ts';
+import { JSONValue, ProjectFileReader } from '../common/index.ts';
 import { AppSides, CreateConstants, PresetPath } from './common/index.ts';
 import type { ILocatedPreset, IPresetSpec, TAppSide, TPresetResult } from './common/index.ts';
 import { PresetSchemaChecks } from './preset-schema-checks.ts';
-import { Fallback } from '../common/fallback.ts';
 
 const PresetSchema = z
   .object({
     presetVersion: z.number(),
-    side: z.string().refine((value): value is TAppSide => AppSides.isValid(value), {
-      message: `one of: ${AppSides.values().join(', ')}`,
-    }),
+    side: z.string().refine(
+      (value): value is TAppSide => {
+        return AppSides.isValid(value);
+      },
+      {
+        message: `one of: ${AppSides.values().join(', ')}`,
+      },
+    ),
     summary: z.string(),
     devPort: z.number().int().positive(),
     dependencies: z.record(z.string(), z.string()).default({}),
@@ -36,17 +41,22 @@ const PresetSchema = z
     atlas: z.array(z.object({ name: z.string(), repo: z.string(), ref: z.string() })).default([]),
   })
   .superRefine((value, context) => {
-    for (const issue of [
+    const schemaIssues = [
       ...PresetSchemaChecks.importIssues(value),
       ...PresetSchemaChecks.checkIssues(value),
-    ]) {
+    ];
+
+    for (const issue of schemaIssues) {
       context.addIssue({ code: 'custom', ...issue });
     }
   });
 
 const TOKEN = /\{\{(\w+)\}\}/g;
+
 const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+
 const EXECUTABLE_BITS = 0o111;
+
 const PERMISSION_BITS = 0o777;
 
 /** A path a preset names must stay inside its own package, with symlinks resolved. */
@@ -78,7 +88,11 @@ export class Preset {
 
     return text === undefined
       ? opts.content
-      : Buffer.from(text.replace(TOKEN, (match, key: string) => opts.tokens[key] ?? match));
+      : Buffer.from(
+          text.replace(TOKEN, (match, key: string) => {
+            return opts.tokens[key] ?? match;
+          }),
+        );
   }
 
   /** A file's text when it is UTF-8 without a NUL byte; undefined for anything else, which is data and is copied as it is. */
@@ -88,7 +102,9 @@ export class Preset {
     }
 
     return Fallback.of({
-      read: () => UTF8.decode(opts.content),
+      read: () => {
+        return UTF8.decode(opts.content);
+      },
       orElse: undefined,
     });
   }
@@ -114,7 +130,7 @@ export class Preset {
       opts.spec.packageName === undefined
         ? opts.spec.range.slice(CreateConstants.PRESET_FILE_PREFIX.length)
         : join(opts.root, 'node_modules', opts.spec.packageName);
-    const manifest = ProjectFileReader.loggedJson({ file: join(packageRoot, 'package.json') });
+    const manifest = ProjectFileReader.loggedJSON({ file: join(packageRoot, 'package.json') });
 
     if (manifest === undefined) {
       return { ok: false, error: `no package at ${packageRoot} - was it installed?` };
@@ -124,10 +140,10 @@ export class Preset {
     const packageVersion = String(manifest.version);
     const shown = `${packageName}@${packageVersion}`;
     const vulcan = manifest[CreateConstants.PRESET_FIELD];
-    const presets = JsonValue.readProperty({ value: vulcan, key: 'presets' });
-    const field = JsonValue.readProperty({ value: presets, key: 'app' });
-    const libField = JsonValue.readProperty({ value: presets, key: 'lib' });
-    const sharedField = JsonValue.readProperty({ value: presets, key: 'shared' });
+    const presets = JSONValue.readProperty({ value: vulcan, key: 'presets' });
+    const field = JSONValue.readProperty({ value: presets, key: 'app' });
+    const libField = JSONValue.readProperty({ value: presets, key: 'lib' });
+    const sharedField = JSONValue.readProperty({ value: presets, key: 'shared' });
 
     if (typeof field !== 'string') {
       return {
@@ -148,7 +164,7 @@ export class Preset {
       };
     }
 
-    const raw = ProjectFileReader.loggedJson({ file: presetFile });
+    const raw = ProjectFileReader.loggedJSON({ file: presetFile });
 
     if (raw === undefined) {
       return { ok: false, error: `${shown}: ${field} is missing or not JSON` };
@@ -165,7 +181,9 @@ export class Preset {
 
     if (!parsed.success) {
       const issues = parsed.error.issues
-        .map((issue) => `${issue.path.join('.')} ${issue.message}`)
+        .map((issue) => {
+          return `${issue.path.join('.')} ${issue.message}`;
+        })
         .join('; ');
 
       return { ok: false, error: `${shown}: ${field}: ${issues}` };
@@ -234,7 +252,9 @@ export class Preset {
     const rendered: IRenderedPresetFile[] = [];
     const files = opts.files ?? opts.located.preset.files;
 
-    for (const path of new Glob('**/*').scanSync({ cwd: files, dot: true })) {
+    const presetPaths = new Glob('**/*').scanSync({ cwd: files, dot: true });
+
+    for (const path of presetPaths) {
       const source = join(files, path);
 
       // A link could point at any file on the machine; only real files belong to the preset.
@@ -265,7 +285,9 @@ export class Preset {
   }): string[] {
     const written: string[] = [];
 
-    for (const file of Preset.renderFiles(opts)) {
+    const renderedFiles = Preset.renderFiles(opts);
+
+    for (const file of renderedFiles) {
       const destination = join(opts.target, file.path);
 
       mkdirSync(dirname(destination), { recursive: true });

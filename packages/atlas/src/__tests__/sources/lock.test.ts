@@ -1,10 +1,10 @@
-import { afterAll, describe, expect, spyOn, test, afterEach, beforeEach } from 'bun:test';
+import { PullLock } from '#src/sources/lock';
+import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import * as fs from 'node:fs';
 import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PullLock } from '@/sources/lock';
-import { makeTempDirectory, TEMP_DIRECTORIES } from './source-repo.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
+import { makeTempDirectory, TEMP_DIRECTORIES } from './source-repo.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -30,7 +30,9 @@ const lockWith = (opts: { owner?: { pid: number; token: string } }): string => {
   return lock;
 };
 
-const goneLock = (): string => join(makeTempDirectory({ prefix: 'atlas-lock-' }), 'pull.lock');
+const goneLock = (): string => {
+  return join(makeTempDirectory({ prefix: 'atlas-lock-' }), 'pull.lock');
+};
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
 afterEach(() => {
@@ -111,8 +113,10 @@ describe('PullLock.with: waiters of a lock a dead pull left', () => {
   // One round catches the unguarded take-over about half the time (measured), so ten miss it under once in 10,000 runs.
   const ROUNDS = 10;
   const WORKER = join(__dirname, 'lock-waiter.helper.ts');
-  const linesOf = (file: string): string[] =>
-    existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
+
+  const linesOf = (file: string): string[] => {
+    return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
+  };
 
   // Every waiter reads the same dead holder and judges the lock stale. Taking it over must not let a late waiter remove
   // the live lock the first one made, or two pulls run on one source at once.
@@ -131,27 +135,47 @@ describe('PullLock.with: waiters of a lock a dead pull left', () => {
         JSON.stringify({ pid: 2 ** 22 + 1, token: 'a-pull-that-died' }),
       );
 
-      const children = Array.from({ length: WAITERS }, (_, index) =>
-        Bun.spawn({
+      const children = Array.from({ length: WAITERS }, (_, index) => {
+        return Bun.spawn({
           cmd: [process.execPath, WORKER, cacheRoot, records, String(start), `w${index}`],
           cwd: join(__dirname, '..', '..', '..'),
           stdout: 'ignore',
           stderr: 'pipe',
-        }),
-      );
+        });
+      });
       const [codes, errors] = await Promise.all([
-        Promise.all(children.map((child) => child.exited)),
-        Promise.all(children.map((child) => new Response(child.stderr).text())),
+        Promise.all(
+          children.map((child) => {
+            return child.exited;
+          }),
+        ),
+        Promise.all(
+          children.map((child) => {
+            return new Response(child.stderr).text();
+          }),
+        ),
       ]);
 
       // A crash shows its reason, not only its exit code. The lines of a normal take-over are logged, not errors.
       const crashes = errors
-        .flatMap((text) => text.split('\n'))
-        .filter((text) => text !== '' && !text.includes('took over'));
+        .flatMap((text) => {
+          return text.split('\n');
+        })
+        .filter((text) => {
+          return text !== '' && !text.includes('took over');
+        });
 
-      expect(codes, crashes.join('\n')).toEqual(Array.from({ length: WAITERS }, () => 0));
+      expect(codes, crashes.join('\n')).toEqual(
+        Array.from({ length: WAITERS }, () => {
+          return 0;
+        }),
+      );
       expect(linesOf(join(records, 'ran'))).toHaveLength(WAITERS);
-      overlaps.push(...linesOf(join(records, 'overlap')).map((name) => `round ${round}: ${name}`));
+      overlaps.push(
+        ...linesOf(join(records, 'overlap')).map((name) => {
+          return `round ${round}: ${name}`;
+        }),
+      );
     }
 
     expect(overlaps).toEqual([]);

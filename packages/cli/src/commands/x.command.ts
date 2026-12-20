@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { ExitCodes, PACKAGE_ROOT, ProjectLayout, VulcanTools, TextValue } from '../common/index.ts';
+import { ExitCodes, PACKAGE_ROOT, ProjectLayout, TextValue, VulcanTools } from '../common/index.ts';
+import type { ICommandContext, IToolPackage } from '../common/index.ts';
 import { ConfigLoader, ProjectPackages } from '../config/index.ts';
 import { ManifestConstants, ProjectManifest } from '../manifest/index.ts';
-import type { ICommandContext, IToolPackage } from '../common/index.ts';
 
 const TOOL_PACKAGES: Record<string, IToolPackage> = {
   [VulcanTools.OKF]: { packageName: '@venizia/vulcan-okf', binName: 'vulcan-okf' },
@@ -14,7 +14,9 @@ interface IToolManifest {
   bin?: string | Record<string, string>;
 }
 
-const listTools = (): string => VulcanTools.values().join(', ');
+const listTools = (): string => {
+  return VulcanTools.values().join(', ');
+};
 
 export class ToolRunner {
   /** The tool's bin inside its installed package, resolved from @venizia/vulcan; `undefined` when not installed. */
@@ -126,8 +128,12 @@ export const runXCommand = async (
     stdio: ['inherit', 'inherit', 'inherit'],
   });
 
-  process.on('SIGINT', () => child.kill('SIGINT'));
-  process.on('SIGTERM', () => child.kill('SIGTERM'));
+  process.on('SIGINT', () => {
+    return child.kill('SIGINT');
+  });
+  process.on('SIGTERM', () => {
+    return child.kill('SIGTERM');
+  });
 
   return child.exited;
 };

@@ -1,8 +1,9 @@
+import { SourcesServer } from '#src/server/index';
+import { SourceResolver } from '#src/sources/index';
 import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { SourcesServer } from '@/server/index';
-import { SourceResolver } from '@/sources';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import {
   commitAll,
   git,
@@ -12,9 +13,8 @@ import {
   SOURCE_MANIFEST,
   TEMP_DIRECTORIES,
   writeSourceFile,
-} from './source-repo.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
-import { SymbolFetches } from './symbol-fetches.helper';
+} from './source-repo.helper.ts';
+import { SymbolFetches } from './symbol-fetches.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -98,8 +98,16 @@ test('a source that cannot be served is reported; the project and the other sour
     ],
   });
 
-  expect(resolved.map((source) => source.name)).toEqual(['own']);
-  expect(unavailable.map((entry) => entry.source.name)).toEqual(['unadopted', 'gone']);
+  expect(
+    resolved.map((source) => {
+      return source.name;
+    }),
+  ).toEqual(['own']);
+  expect(
+    unavailable.map((entry) => {
+      return entry.source.name;
+    }),
+  ).toEqual(['unadopted', 'gone']);
   expect(unavailable[0].reason).toContain('.agents/atlas.manifest.json');
 
   const server = SourcesServer.build({ sources: resolved, unavailable, cwd, version: '0.0.0' });
@@ -146,7 +154,11 @@ test('a project served with a reachable source keeps its own name', async () => 
   });
   const initialized = JSON.parse(result2 ?? 'null');
 
-  expect(resolved.map((entry) => entry.name)).toEqual(['own', 'src']);
+  expect(
+    resolved.map((entry) => {
+      return entry.name;
+    }),
+  ).toEqual(['own', 'src']);
   expect(initialized.result.serverInfo.name).toBe('own-atlas');
 
   await fetches.claimUnfetched({ stderr });
@@ -177,8 +189,16 @@ test('a fetched source whose codemodCommand is not allowed is the one source not
     ],
   });
 
-  expect(resolved.map((source) => source.name)).toEqual(['own', 'good']);
-  expect(unavailable.map((entry) => entry.source.name)).toEqual(['bad']);
+  expect(
+    resolved.map((source) => {
+      return source.name;
+    }),
+  ).toEqual(['own', 'good']);
+  expect(
+    unavailable.map((entry) => {
+      return entry.source.name;
+    }),
+  ).toEqual(['bad']);
   expect(unavailable[0].reason).toContain('"-c"');
   expect(unavailable[0].reason).toContain("source 'bad'");
 

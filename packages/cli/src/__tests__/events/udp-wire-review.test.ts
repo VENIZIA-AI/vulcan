@@ -34,8 +34,13 @@ const part = (index: number, of: number, changes: Partial<IUdpPart> = {}): IUdpP
 };
 
 /** Feeds a server the parts of one event under their batch numbers, and returns the last ack. */
-const receive = (server: UdpServerModel, parts: [number, IUdpPart][]) =>
-  parts.map(([batch, one]) => server.receive({ batch, unit: { part: one } })).at(-1);
+const receive = (server: UdpServerModel, parts: [number, IUdpPart][]) => {
+  return parts
+    .map(([batch, one]) => {
+      return server.receive({ batch, unit: { part: one } });
+    })
+    .at(-1);
+};
 
 describe('two projects with one event id', () => {
   test('a stored event of one does not stand for the other', () => {
@@ -65,10 +70,14 @@ describe('a long event the server refuses', () => {
     ['in order', [1, 2, 3], 3],
     ['with its last part first', [3, 1, 2], 2],
   ])('is refused again when the batch that completed it comes again, %s', (_, order, last) => {
-    const server = new UdpServerModel(() => 'scope');
+    const server = new UdpServerModel(() => {
+      return 'scope';
+    });
     const answer = receive(
       server,
-      order.map((index) => [index, part(index, 3)]),
+      order.map((index) => {
+        return [index, part(index, 3)];
+      }),
     );
 
     expect(answer?.rejected).toEqual(refusal);
@@ -97,8 +106,13 @@ describe('a long event the server refuses', () => {
 });
 
 describe('a part that comes late', () => {
-  const second = (index: number) => part(index, 2, { id: 'event-02', seq: 2 });
-  const third = (index: number) => part(index, 2, { id: 'event-03', seq: 3 });
+  const second = (index: number) => {
+    return part(index, 2, { id: 'event-02', seq: 2 });
+  };
+
+  const third = (index: number) => {
+    return part(index, 2, { id: 'event-03', seq: 3 });
+  };
 
   test('of a batch already counted, it opens nothing', () => {
     const server = new UdpServerModel();
@@ -132,25 +146,35 @@ describe('a part that comes late', () => {
 });
 
 describe('what the packer may cut', () => {
-  const pack = (line: string) => UdpPacker.pack({ rows: [{ seq: 1, line }], origin: ORIGIN });
-  const lengthOf = (unit: TUdpUnit): number =>
-    UdpWire.plaintext({
-      type: UdpPayloadTypes.EVENTS,
-      body: UdpPacker.body({ unit, origin: ORIGIN, batch: Number.MAX_SAFE_INTEGER }),
-    }).length +
-    UdpConstants.HEADER_BYTES +
-    UdpConstants.TAG_BYTES;
+  const pack = (line: string) => {
+    return UdpPacker.pack({ rows: [{ seq: 1, line }], origin: ORIGIN });
+  };
+
+  const lengthOf = (unit: TUdpUnit): number => {
+    return (
+      UdpWire.plaintext({
+        type: UdpPayloadTypes.EVENTS,
+        body: UdpPacker.body({ unit, origin: ORIGIN, batch: Number.MAX_SAFE_INTEGER }),
+      }).length +
+      UdpConstants.HEADER_BYTES +
+      UdpConstants.TAG_BYTES
+    );
+  };
 
   test('a short line that is long once written again never goes as one part', () => {
     const line = `{"id":"event-01","project":"ACME","n":[${Array(100).fill('1e20').join(',')}]}`;
     const { units, dead } = pack(line);
-    const parts = units.flatMap((unit): IUdpPart[] => ('part' in unit ? [unit.part] : []));
+    const parts = units.flatMap((unit): IUdpPart[] => {
+      return 'part' in unit ? [unit.part] : [];
+    });
     const server = new UdpReassembly();
 
     expect(dead).toEqual([]);
     expect(parts.length).toBeGreaterThan(1);
 
-    for (const [at, one] of parts.entries()) {
+    const indexedParts = parts.entries();
+
+    for (const [at, one] of indexedParts) {
       server.feed({ part: one, batch: at + 1 });
     }
 
@@ -167,7 +191,11 @@ describe('what the packer may cut', () => {
     const { units, dead } = pack(JSON.stringify(event));
 
     expect(units).toEqual([]);
-    expect(dead.map((one) => one.reason)).toEqual(['bad_event']);
+    expect(
+      dead.map((one) => {
+        return one.reason;
+      }),
+    ).toEqual(['bad_event']);
   });
 
   test('no part is longer than a datagram with the longest project and id', () => {
@@ -179,12 +207,18 @@ describe('what the packer may cut', () => {
 });
 
 /** The units of one long event of three parts, then one whole event. */
-const longThenShort = (): TUdpUnit[] => [
-  ...[1, 2, 3].map((index) => ({ part: part(index, 3) })),
-  { events: [{ seq: 2, event: {} }] },
-];
-const acked = (changes: Record<string, unknown>) =>
-  UdpAckSchema.parse({ v: 1, status: 200, ...changes });
+const longThenShort = (): TUdpUnit[] => {
+  return [
+    ...[1, 2, 3].map((index) => {
+      return { part: part(index, 3) };
+    }),
+    { events: [{ seq: 2, event: {} }] },
+  ];
+};
+
+const acked = (changes: Record<string, unknown>) => {
+  return UdpAckSchema.parse({ v: 1, status: 200, ...changes });
+};
 
 describe('how far the cursor may go', () => {
   const start = (units = longThenShort()) => {
@@ -234,8 +268,14 @@ describe('how far the cursor may go', () => {
 
     expect(taken.lost).toEqual([1]);
     expect(batches.ackedSeq).toBe(0);
-    expect(batches.due().map((batch) => batches.unitOf({ batch }))).toMatchObject(
-      [1, 2, 3].map((index) => ({ part: { index, round: 2 } })),
+    expect(
+      batches.due().map((batch) => {
+        return batches.unitOf({ batch });
+      }),
+    ).toMatchObject(
+      [1, 2, 3].map((index) => {
+        return { part: { index, round: 2 } };
+      }),
     );
   });
 
@@ -257,11 +297,15 @@ describe('how far the cursor may go', () => {
 
 describe('what a server remembers of a long event', () => {
   test('its refusal is said of every later part, of any round', () => {
-    const server = new UdpServerModel(() => 'scope');
+    const server = new UdpServerModel(() => {
+      return 'scope';
+    });
 
     receive(
       server,
-      [1, 2, 3].map((index) => [index, part(index, 3)]),
+      [1, 2, 3].map((index) => {
+        return [index, part(index, 3)];
+      }),
     );
 
     const later: [number, IUdpPart][] = [
@@ -304,7 +348,9 @@ describe('what the memory of a server is bounded by', () => {
   });
 
   test('a refusal of a whole long event is kept for the last 16', () => {
-    const server = new UdpServerModel(() => 'scope');
+    const server = new UdpServerModel(() => {
+      return 'scope';
+    });
 
     for (let at = 0; at < 17; at++) {
       const changes = { id: `event-${100 + at}`, seq: at + 1 };
@@ -315,11 +361,12 @@ describe('what the memory of a server is bounded by', () => {
       ]);
     }
 
-    const late = (at: number) =>
-      server.receive({
+    const late = (at: number) => {
+      return server.receive({
         batch: 40 + at,
         unit: { part: part(1, 2, { id: `event-${100 + at}`, seq: at + 1 }) },
       })?.rejected;
+    };
 
     expect(late(1)).toEqual([{ seq: 2, reason: 'scope' }]);
     expect(late(0)).toEqual([]);
@@ -327,7 +374,9 @@ describe('what the memory of a server is bounded by', () => {
 });
 
 test('an outcome of a stored event takes a place among the 16 too', () => {
-  const server = new UdpServerModel((seq) => (seq === 1 ? 'scope' : undefined));
+  const server = new UdpServerModel((seq) => {
+    return seq === 1 ? 'scope' : undefined;
+  });
 
   for (let at = 0; at < 17; at++) {
     const changes = { id: `event-${100 + at}`, seq: at + 1 };
@@ -355,7 +404,11 @@ test.each([
   });
 
   expect(units).toEqual([]);
-  expect(dead.map((one) => one.reason)).toEqual(['bad_event']);
+  expect(
+    dead.map((one) => {
+      return one.reason;
+    }),
+  ).toEqual(['bad_event']);
 });
 
 test('parts are cut from the event as it would go whole, not from the stored line', () => {
@@ -364,7 +417,9 @@ test('parts are cut from the event as it would go whole, not from the stored lin
     rows: [{ seq: 1, line: JSON.stringify(event, null, 2) }],
     origin: ORIGIN,
   });
-  const bytes = units.map((unit) => Buffer.from('part' in unit ? unit.part.data : '', 'base64'));
+  const bytes = units.map((unit) => {
+    return Buffer.from('part' in unit ? unit.part.data : '', 'base64');
+  });
 
   expect(Buffer.concat(bytes).toString()).toBe(JSON.stringify(event));
 });
@@ -372,7 +427,7 @@ test('parts are cut from the event as it would go whole, not from the stored lin
 describe('the bounds', () => {
   test.each([
     ['a 426 in the version of the server', { v: 2, status: 426, supported: [1] }, true],
-    ['a 429 to the token', { v: 1, status: 429, retryMs: 5000 }, true],
+    ['a 429 to the token', { v: 1, status: 429, retry: { value: 5, unit: 'second' } }, true],
     ['an ack of another version', { v: 2, status: 200, batch: 1 }, false],
   ])('the ack schema takes %s: %o', (_, body, isTaken) => {
     expect(UdpAckSchema.safeParse(body).success).toBe(isTaken);
@@ -383,7 +438,9 @@ describe('the bounds', () => {
     ['a window past 64', { first: 1, window: 65 }],
     ['the number of the token ack', { first: 0, window: 32 }],
   ])('no batches are made with %s', (_, bounds) => {
-    expect(() => new UdpBatches({ units: [], ...bounds })).toThrow();
+    expect(() => {
+      return new UdpBatches({ units: [], ...bounds });
+    }).toThrow();
   });
 
   test('a message is not written from a field of the wrong length or a counter past the key', () => {
@@ -394,11 +451,23 @@ describe('the bounds', () => {
     };
     const sessionId = Buffer.alloc(8);
 
-    expect(() => UdpWire.hello0({ random: Buffer.alloc(15) })).toThrow();
-    expect(() => UdpWire.hello({ ...good, cookie: Buffer.alloc(31) })).toThrow();
-    expect(() => UdpWire.hello({ ...good, ephemeral: Buffer.alloc(33) })).toThrow();
-    expect(() => UdpWire.header({ sessionId: Buffer.alloc(7), counter: 0 })).toThrow();
-    expect(() => UdpWire.header({ sessionId, counter: 2 ** 32 })).toThrow();
-    expect(() => UdpWire.header({ sessionId, counter: -1 })).toThrow();
+    expect(() => {
+      return UdpWire.hello0({ random: Buffer.alloc(15) });
+    }).toThrow();
+    expect(() => {
+      return UdpWire.hello({ ...good, cookie: Buffer.alloc(31) });
+    }).toThrow();
+    expect(() => {
+      return UdpWire.hello({ ...good, ephemeral: Buffer.alloc(33) });
+    }).toThrow();
+    expect(() => {
+      return UdpWire.header({ sessionId: Buffer.alloc(7), counter: 0 });
+    }).toThrow();
+    expect(() => {
+      return UdpWire.header({ sessionId, counter: 2 ** 32 });
+    }).toThrow();
+    expect(() => {
+      return UdpWire.header({ sessionId, counter: -1 });
+    }).toThrow();
   });
 });

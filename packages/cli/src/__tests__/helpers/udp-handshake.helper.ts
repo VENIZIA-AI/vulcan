@@ -6,13 +6,14 @@ import { UdpWire } from '../../transports/udp-wire.ts';
 
 /** RFC 8032 TEST 1: a server key for tests, its seed and its public key. */
 export const SERVER_SEED = '9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60';
+
 export const SERVER_PUBLIC = Buffer.from(
   'd75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a',
   'hex',
 );
 
-const privateOf = (opts: { crv: 'X25519' | 'Ed25519'; d: Buffer; x: Buffer }): KeyObject =>
-  createPrivateKey({
+const privateOf = (opts: { crv: 'X25519' | 'Ed25519'; d: Buffer; x: Buffer }): KeyObject => {
+  return createPrivateKey({
     key: {
       kty: 'OKP',
       crv: opts.crv,
@@ -21,9 +22,11 @@ const privateOf = (opts: { crv: 'X25519' | 'Ed25519'; d: Buffer; x: Buffer }): K
     },
     format: 'jwk',
   });
+};
 
-export const serverSigningKey = (): KeyObject =>
-  privateOf({ crv: 'Ed25519', d: Buffer.from(SERVER_SEED, 'hex'), x: SERVER_PUBLIC });
+export const serverSigningKey = (): KeyObject => {
+  return privateOf({ crv: 'Ed25519', d: Buffer.from(SERVER_SEED, 'hex'), x: SERVER_PUBLIC });
+};
 
 /** A fixed X25519 pair, from both of its raw halves. */
 export const ephemeralOf = (opts: { privateHex: string; publicHex: string }): IUdpEphemeral => {
@@ -49,8 +52,9 @@ export const cookieOf = (opts: {
     .digest();
 };
 
-export const cookieMessage = (opts: { random: Buffer; cookie: Buffer }): Buffer =>
-  Buffer.concat([Buffer.from([2, 1]), opts.random, opts.cookie]);
+export const cookieMessage = (opts: { random: Buffer; cookie: Buffer }): Buffer => {
+  return Buffer.concat([Buffer.from([2, 1]), opts.random, opts.cookie]);
+};
 
 export const replyTo = (opts: {
   hello: Buffer;

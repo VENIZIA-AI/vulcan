@@ -21,7 +21,9 @@ const wikiWith = (opts: { pages: Record<string, string>; declared?: boolean }): 
 
   roots.push(root);
 
-  for (const [path, text] of Object.entries(opts.pages)) {
+  const pageFiles = Object.entries(opts.pages);
+
+  for (const [path, text] of pageFiles) {
     mkdirSync(dirname(join(root, 'wiki', path)), { recursive: true });
     writeFileSync(join(root, 'wiki', path), text);
   }
@@ -34,8 +36,9 @@ const wikiWith = (opts: { pages: Record<string, string>; declared?: boolean }): 
   });
 };
 
-const fenced = (opts: { code: string; language?: string }): string =>
-  `# Page\n\nText.\n\n\`\`\`${opts.language ?? 'ts'}\n${opts.code}\n\`\`\`\n`;
+const fenced = (opts: { code: string; language?: string }): string => {
+  return `# Page\n\nText.\n\n\`\`\`${opts.language ?? 'ts'}\n${opts.code}\n\`\`\`\n`;
+};
 
 const problems = (opts: { code: string; language?: string }): string[] => {
   wikiWith({ pages: { 'a.md': fenced(opts) } });
@@ -321,8 +324,9 @@ test('an export class or function line does not open an import list: the lines a
   expect(problems({ code: 'export const n = value as Item;' })).toHaveLength(1);
 });
 
-const offPage = (opts: { code: string }): string =>
-  `<!-- docs-code: off -->\n\`\`\`ts\n${opts.code}\n\`\`\`\n<!-- docs-code: on -->\n`;
+const offPage = (opts: { code: string }): string => {
+  return `<!-- docs-code: off -->\n\`\`\`ts\n${opts.code}\n\`\`\`\n<!-- docs-code: on -->\n`;
+};
 
 test('an off region is counted per page, with its line', () => {
   wikiWith({

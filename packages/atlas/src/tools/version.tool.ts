@@ -1,6 +1,6 @@
-import { RpcError, RpcErrorCodes } from '@/protocol/common';
-import type { IToolHandler } from '@/protocol/common';
-import type { IReleaseIndex } from '@/releases';
+import { RpcError, RpcErrorCodes } from '#src/protocol/common/index';
+import type { IToolHandler } from '#src/protocol/common/index';
+import type { IReleaseIndex } from '#src/releases/index';
 import { z } from 'zod';
 import {
   EXACT_VERSION_PATTERN,
@@ -8,7 +8,7 @@ import {
   ToolInput,
   ToolTriggers,
   VersionInputSchema,
-} from './common';
+} from './common/index.ts';
 
 const DESCRIPTION =
   'Compare the @venizia/* packages installed in a directory against the newest versions this ' +
@@ -34,7 +34,9 @@ interface IVersionResponse {
 const snapshotOf = (opts: { releases: IReleaseIndex; live: string[] }): Record<string, string> => {
   const snapshot: Record<string, string> = {};
 
-  const names = opts.releases.packages().filter((candidate) => opts.live.includes(candidate));
+  const names = opts.releases.packages().filter((candidate) => {
+    return opts.live.includes(candidate);
+  });
 
   for (const name of names) {
     const newest = opts.releases.newestOf({ package: name });

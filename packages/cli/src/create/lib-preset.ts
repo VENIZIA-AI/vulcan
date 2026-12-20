@@ -9,6 +9,7 @@ import { PresetSchemaChecks } from './preset-schema-checks.ts';
 
 /** `package.json` fields a lib preset may pass through; anything else it generates itself or does not support. */
 const PACKAGE_FIELDS = ['type', 'sideEffects', 'browser', 'engines'];
+
 const GENERATED_FIELDS: Record<string, string> = {
   name: 'name',
   version: 'version',
@@ -37,14 +38,18 @@ const LibSchema = z
     atlas: z.array(z.object({ name: z.string(), repo: z.string(), ref: z.string() })).default([]),
   })
   .superRefine((value, context) => {
-    for (const issue of [
+    const schemaIssues = [
       ...PresetSchemaChecks.checkIssues(value),
       ...PresetSchemaChecks.importIssues(value),
-    ]) {
+    ];
+
+    for (const issue of schemaIssues) {
       context.addIssue({ code: 'custom', ...issue });
     }
 
-    for (const key of Object.keys(value.packageFields)) {
+    const fieldKeys = Object.keys(value.packageFields);
+
+    for (const key of fieldKeys) {
       const generated = GENERATED_FIELDS[key];
 
       if (generated !== undefined) {
@@ -109,7 +114,9 @@ export class LibPreset {
 
     if (!parsed.success) {
       const issues = parsed.error.issues
-        .map((issue) => `${issue.path.join('.')} ${issue.message}`)
+        .map((issue) => {
+          return `${issue.path.join('.')} ${issue.message}`;
+        })
         .join('; ');
 
       return { ok: false, error: `${shown}: ${kind} preset: ${issues}` };

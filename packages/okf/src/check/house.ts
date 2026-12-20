@@ -1,30 +1,33 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { REGENERATE_HINT } from '../common/config.ts';
-import { StderrLogger } from '../common/stderr-logger.ts';
-import { OkfProject } from '../project/index.ts';
 import { ConceptLoader, MarkdownText } from '../bundle/lib.ts';
 import type { TConcept } from '../bundle/lib.ts';
-import type { IBundleFile } from '../spec/index.ts';
+import { REGENERATE_HINT } from '../common/config.ts';
+import { StderrLogger } from '../common/stderr-logger.ts';
+import { TextValue } from '../common/text.ts';
 import { CoverageAxes } from '../coverage-report/axes.ts';
 import { ContentsFiles } from '../generate/contents-files.ts';
-import { ChangelogCheck } from './changelogs.ts';
-import { DocsCodeCheck } from './docs-code.ts';
 import { GeneratedPages, ManagedRegion } from '../generate/index.ts';
 import type { ILoadedRegion, ILoadedRenderer } from '../generate/index.ts';
+import { OkfProject } from '../project/index.ts';
 import { SourceCollector, SourceScanner } from '../source/index.ts';
-import { TextValue } from '../common/text.ts';
+import type { IBundleFile } from '../spec/index.ts';
+import { ChangelogCheck } from './changelogs.ts';
+import { DocsCodeCheck } from './docs-code.ts';
 
 // --- docs style ---
 
 /** Compare generated content ignoring trailing whitespace, so an editor's final newline is not "stale". */
 const sameContent = (opts: { left: string; right: string }): boolean => {
-  const normalize = (value: string) =>
-    value
+  const normalize = (value: string) => {
+    return value
       .split('\n')
-      .map((line) => line.replace(/\s+$/, ''))
+      .map((line) => {
+        return line.replace(/\s+$/, '');
+      })
       .join('\n')
       .trim();
+  };
 
   return normalize(opts.left) === normalize(opts.right);
 };
@@ -66,7 +69,11 @@ export class HouseCheck {
       StderrLogger.note(`check: links skipped - ${TextValue.messageOf({ error })}`);
     }
 
-    const ids = new Set(concepts.map((concept) => concept.id));
+    const ids = new Set(
+      concepts.map((concept) => {
+        return concept.id;
+      }),
+    );
 
     for (const concept of concepts) {
       for (const target of concept.links) {
@@ -78,11 +85,13 @@ export class HouseCheck {
       }
     }
 
+    const styleRules = HouseCheck.styleRules({ brand: OkfProject.read().brand });
+
     // Prose only: code is stripped, so the concept that defines a style rule can still quote what it forbids.
     for (const file of opts.files) {
       const prose = MarkdownText.stripCode({ text: file.text });
 
-      for (const rule of HouseCheck.styleRules({ brand: OkfProject.read().brand })) {
+      for (const rule of styleRules) {
         const match = prose.match(rule.pattern);
 
         if (match) {
@@ -93,7 +102,11 @@ export class HouseCheck {
       }
     }
 
-    const filePaths = new Set(opts.files.map((file) => `/${file.path.replace(/\.md$/, '')}`));
+    const filePaths = new Set(
+      opts.files.map((file) => {
+        return `/${file.path.replace(/\.md$/, '')}`;
+      }),
+    );
     const resources = CoverageAxes.resourceKeysOf({ concepts });
 
     const { axes, problems: axisProblems } = CoverageAxes.collect();
@@ -157,7 +170,13 @@ export class HouseCheck {
 
     // A long agent-read file opens with its contents - an agent may read its first lines only.
     problems.push(
-      ...ContentsFiles.collectProblems({ skip: new Set(pages.map((page) => page.path)) }),
+      ...ContentsFiles.collectProblems({
+        skip: new Set(
+          pages.map((page) => {
+            return page.path;
+          }),
+        ),
+      }),
     );
 
     return problems;

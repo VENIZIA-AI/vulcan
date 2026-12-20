@@ -1,6 +1,6 @@
+import { TextValue } from '../common/text.ts';
 import type { ICommentStyle, ICommitSubject, ISubjectProblem } from './common/index.ts';
 import { CommitMessage } from './message.ts';
-import { TextValue } from '../common/text.ts';
 
 const GENERATED_SUBJECT = /^(?:Merge |Revert "|(?:fixup|squash|amend)! )/;
 
@@ -11,10 +11,9 @@ export class SubjectShape {
     comment?: ICommentStyle;
   }): ISubjectProblem | undefined {
     const lines = CommitMessage.linesOf({ message: opts.message, comment: opts.comment });
-    const index = lines.findIndex(
-      (text) =>
-        text.trim() !== '' && !CommitMessage.isComment({ line: text, comment: opts.comment }),
-    );
+    const index = lines.findIndex((text) => {
+      return text.trim() !== '' && !CommitMessage.isComment({ line: text, comment: opts.comment });
+    });
 
     if (index === -1) {
       return undefined;

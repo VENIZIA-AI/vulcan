@@ -8,7 +8,9 @@ import type { TAgentEntry } from './common/index.ts';
 const TableSchema = z.array(AgentEntrySchema).superRefine((entries, context) => {
   const seen = new Set<string>();
 
-  for (const [index, entry] of entries.entries()) {
+  const indexedEntries = entries.entries();
+
+  for (const [index, entry] of indexedEntries) {
     if (seen.has(entry.id)) {
       context.addIssue({
         code: 'custom',
@@ -42,6 +44,8 @@ export class AgentTable {
   }
 
   static agentIds(): string[] {
-    return AgentTable.read().map((entry) => entry.id);
+    return AgentTable.read().map((entry) => {
+      return entry.id;
+    });
   }
 }

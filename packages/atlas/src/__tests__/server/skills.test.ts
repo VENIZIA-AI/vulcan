@@ -1,9 +1,9 @@
+import { SkillCatalog } from '#src/skills/index';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildRepositoryServer } from '../helpers/server.helper';
-import { SkillCatalog } from '@/skills';
-import { makeTempDirectory, TEMP_DIRECTORIES } from '../sources/source-repo.helper';
+import { buildRepositoryServer } from '../helpers/server.helper.ts';
+import { makeTempDirectory, TEMP_DIRECTORIES } from '../sources/source-repo.helper.ts';
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {
@@ -11,23 +11,30 @@ afterAll(() => {
   }
 });
 
-const skill = (opts: { name: string; description: string }): string =>
-  `---\nname: ${opts.name}\ndescription: ${opts.description}\n---\n\n# ${opts.name}\n`;
+const skill = (opts: { name: string; description: string }): string => {
+  return `---\nname: ${opts.name}\ndescription: ${opts.description}\n---\n\n# ${opts.name}\n`;
+};
 
 const write = (opts: { root: string; path: string; text: string }): void => {
   mkdirSync(join(opts.root, opts.path, '..'), { recursive: true });
   writeFileSync(join(opts.root, opts.path), opts.text);
 };
 
-const shipped = (opts: { root: string; name: string; description: string }): void =>
-  write({
+const shipped = (opts: { root: string; name: string; description: string }): void => {
+  return write({
     root: opts.root,
     path: `node_modules/@venizia/vulcan/base/skills/${opts.name}/SKILL.md`,
     text: skill(opts),
   });
+};
 
-const own = (opts: { root: string; name: string; description: string }): void =>
-  write({ root: opts.root, path: `.agents/skills/${opts.name}/SKILL.md`, text: skill(opts) });
+const own = (opts: { root: string; name: string; description: string }): void => {
+  return write({
+    root: opts.root,
+    path: `.agents/skills/${opts.name}/SKILL.md`,
+    text: skill(opts),
+  });
+};
 
 describe('SkillCatalog.triggerOf', () => {
   test('is the "Use when" sentence of the description, without its period', () => {
@@ -64,7 +71,11 @@ describe('SkillCatalog.catalogOf', () => {
     shipped({ root, name: 'vulz-build', description: 'Builds. Use when the user builds.' });
     own({ root, name: 'acme-release', description: 'Ships. Use when the user ships.' });
 
-    expect(SkillCatalog.catalogOf({ root }).map((entry) => [entry.name, entry.source])).toEqual([
+    expect(
+      SkillCatalog.catalogOf({ root }).map((entry) => {
+        return [entry.name, entry.source];
+      }),
+    ).toEqual([
       ['acme-release', 'project'],
       ['vulz-build', 'shipped'],
       ['vulz-docs', 'shipped'],
@@ -85,22 +96,32 @@ describe('SkillCatalog.catalogOf', () => {
     const root = makeTempDirectory({ prefix: 'atlas-skills-' });
 
     own({ root, name: 'acme-a', description: 'A. Use when the user wants a.' });
-    expect(SkillCatalog.catalogOf({ root }).map((entry) => entry.name)).toEqual(['acme-a']);
+    expect(
+      SkillCatalog.catalogOf({ root }).map((entry) => {
+        return entry.name;
+      }),
+    ).toEqual(['acme-a']);
 
     own({ root, name: 'acme-b', description: 'B. Use when the user wants b.' });
-    expect(SkillCatalog.catalogOf({ root }).map((entry) => entry.name)).toEqual([
-      'acme-a',
-      'acme-b',
-    ]);
+    expect(
+      SkillCatalog.catalogOf({ root }).map((entry) => {
+        return entry.name;
+      }),
+    ).toEqual(['acme-a', 'acme-b']);
 
     renameSync(join(root, '.agents/skills/acme-a'), join(root, '.agents/skills/acme-c'));
-    expect(SkillCatalog.catalogOf({ root }).map((entry) => entry.name)).toEqual([
-      'acme-b',
-      'acme-c',
-    ]);
+    expect(
+      SkillCatalog.catalogOf({ root }).map((entry) => {
+        return entry.name;
+      }),
+    ).toEqual(['acme-b', 'acme-c']);
 
     rmSync(join(root, '.agents/skills/acme-b'), { recursive: true });
-    expect(SkillCatalog.catalogOf({ root }).map((entry) => entry.name)).toEqual(['acme-c']);
+    expect(
+      SkillCatalog.catalogOf({ root }).map((entry) => {
+        return entry.name;
+      }),
+    ).toEqual(['acme-c']);
   });
 
   test('a folder with no SKILL.md is not a skill, and no vulcan installed is no shipped skill', () => {

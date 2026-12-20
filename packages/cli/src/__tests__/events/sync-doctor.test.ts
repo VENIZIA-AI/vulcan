@@ -10,6 +10,7 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const SRC = join(import.meta.dir, '..', '..');
+
 const HOOK_EVENTS = [
   'SessionStart',
   'SubagentStart',
@@ -18,39 +19,60 @@ const HOOK_EVENTS = [
   'Stop',
   'UserPromptSubmit',
 ];
+
 const HOOK = 'node_modules/@venizia/vulcan/base/hooks/event.ts';
+
 const STOP_HOOK = 'node_modules/@venizia/vulcan/base/hooks/board-stop.ts';
+
 const CONTEXT_HOOK = 'node_modules/@venizia/vulcan/base/hooks/board-context.ts';
 
-const parse = (events: unknown) => VulcanConfigSchema.safeParse({ events });
-const config = (opts: { events?: string; hooks?: string }) =>
-  `export default {${opts.events === undefined ? '' : ` board: { events: ${opts.events} },`}${opts.hooks === undefined ? '' : ` agent: { claude: { settings: { hooks: ${opts.hooks} } } },`} };\n`;
+const parse = (events: unknown) => {
+  return VulcanConfigSchema.safeParse({ events });
+};
 
-const projectWith = (opts: { events?: string; hooks?: string }): string =>
-  createProject({ files: { '.configs/vulcan.config.mts': config(opts), 'AGENTS.md': '# x\n' } });
+const config = (opts: { events?: string; hooks?: string }) => {
+  return `export default {${opts.events === undefined ? '' : ` board: { events: ${opts.events} },`}${opts.hooks === undefined ? '' : ` agent: { claude: { settings: { hooks: ${opts.hooks} } } },`} };\n`;
+};
 
-const sync = (opts: { root: string }) =>
-  runCli({ args: ['project', 'sync', '--agents', 'claude'], cwd: opts.root, env: hermeticEnv() });
+const projectWith = (opts: { events?: string; hooks?: string }): string => {
+  return createProject({
+    files: { '.configs/vulcan.config.mts': config(opts), 'AGENTS.md': '# x\n' },
+  });
+};
+
+const sync = (opts: { root: string }) => {
+  return runCli({
+    args: ['project', 'sync', '--agents', 'claude'],
+    cwd: opts.root,
+    env: hermeticEnv(),
+  });
+};
 
 const settingsOf = (opts: {
   root: string;
 }): {
   hooks?: Record<string, { matcher?: string; hooks: { command: string; timeout?: number }[] }[]>;
-} => JSON.parse(readFileSync(join(opts.root, '.claude/settings.json'), 'utf8'));
+} => {
+  return JSON.parse(readFileSync(join(opts.root, '.claude/settings.json'), 'utf8'));
+};
 
-const eventEntries = (opts: { root: string }) =>
-  Object.entries(settingsOf(opts).hooks ?? {}).flatMap(([name, entries]) =>
-    entries
-      .filter((entry) =>
-        entry.hooks.some(
-          (hook) =>
+const eventEntries = (opts: { root: string }) => {
+  return Object.entries(settingsOf(opts).hooks ?? {}).flatMap(([name, entries]) => {
+    return entries
+      .filter((entry) => {
+        return entry.hooks.some((hook) => {
+          return (
             hook.command.includes(HOOK) ||
             hook.command.includes(STOP_HOOK) ||
-            hook.command.includes(CONTEXT_HOOK),
-        ),
-      )
-      .map((entry) => ({ name, entry })),
-  );
+            hook.command.includes(CONTEXT_HOOK)
+          );
+        });
+      })
+      .map((entry) => {
+        return { name, entry };
+      });
+  });
+};
 
 describe('events in the config', () => {
   test('off by default, with no folder', () => {
@@ -92,13 +114,14 @@ describe('events in the config', () => {
 });
 
 describe('the manifest', () => {
-  const manifestOf = (events: unknown) =>
-    JSON.parse(
+  const manifestOf = (events: unknown) => {
+    return JSON.parse(
       ProjectManifest.render({
         root: createProject({ files: {} }),
         config: VulcanConfigSchema.parse({ events }),
       }),
     );
+  };
 
   test('carries events only when the log is on', () => {
     expect(manifestOf(undefined).events).toBeUndefined();
@@ -116,10 +139,18 @@ describe('vulcan project sync and the event hooks', () => {
 
     const found = eventEntries({ root });
 
-    expect(found.map((item) => item.name).sort()).toEqual([...HOOK_EVENTS].sort());
-    expect(found.find((item) => item.name === 'PostToolUse')?.entry.matcher).toBe(
-      'SendMessage|Bash|Write|Edit|MultiEdit|NotebookEdit',
-    );
+    expect(
+      found
+        .map((item) => {
+          return item.name;
+        })
+        .sort(),
+    ).toEqual([...HOOK_EVENTS].sort());
+    expect(
+      found.find((item) => {
+        return item.name === 'PostToolUse';
+      })?.entry.matcher,
+    ).toBe('SendMessage|Bash|Write|Edit|MultiEdit|NotebookEdit');
 
     for (const { entry, name } of found) {
       for (const hook of entry.hooks) {
@@ -129,11 +160,25 @@ describe('vulcan project sync and the event hooks', () => {
     }
 
     const startCommands = found
-      .filter((item) => item.name === 'SessionStart')
-      .flatMap((item) => item.entry.hooks.map((hook) => hook.command));
+      .filter((item) => {
+        return item.name === 'SessionStart';
+      })
+      .flatMap((item) => {
+        return item.entry.hooks.map((hook) => {
+          return hook.command;
+        });
+      });
 
-    expect(startCommands.some((command) => command.includes(HOOK))).toBe(true);
-    expect(startCommands.some((command) => command.includes(CONTEXT_HOOK))).toBe(true);
+    expect(
+      startCommands.some((command) => {
+        return command.includes(HOOK);
+      }),
+    ).toBe(true);
+    expect(
+      startCommands.some((command) => {
+        return command.includes(CONTEXT_HOOK);
+      }),
+    ).toBe(true);
 
     expect(sync({ root }).code).toBe(0);
     expect(eventEntries({ root })).toHaveLength(HOOK_EVENTS.length);
@@ -148,8 +193,12 @@ describe('vulcan project sync and the event hooks', () => {
     for (const name of ['settings.json', 'vulcan-managed.json']) {
       const file = join(root, '.claude', name);
       const settings = JSON.parse(readFileSync(file, 'utf8'));
-      const [entry] = settings.hooks.PostToolUse.filter((item: { hooks: { command: string }[] }) =>
-        item.hooks.some((hook) => hook.command.includes(HOOK)),
+      const [entry] = settings.hooks.PostToolUse.filter(
+        (item: { hooks: { command: string }[] }) => {
+          return item.hooks.some((hook) => {
+            return hook.command.includes(HOOK);
+          });
+        },
       );
 
       delete entry.matcher;
@@ -162,19 +211,39 @@ describe('vulcan project sync and the event hooks', () => {
       writeFileSync(file, JSON.stringify(settings, null, 2));
     }
 
-    expect(eventEntries({ root }).find((item) => item.name === 'Stop')).toBeDefined();
-    expect(eventEntries({ root }).find((item) => item.name === 'Notification')).toBeDefined();
+    expect(
+      eventEntries({ root }).find((item) => {
+        return item.name === 'Stop';
+      }),
+    ).toBeDefined();
+    expect(
+      eventEntries({ root }).find((item) => {
+        return item.name === 'Notification';
+      }),
+    ).toBeDefined();
     expect(sync({ root }).code).toBe(0);
 
     const after = eventEntries({ root });
 
-    expect(after.filter((item) => item.name === 'PostToolUse')).toHaveLength(1);
-    expect(after.filter((item) => item.name === 'Notification')).toHaveLength(0);
-    expect(after.find((item) => item.name === 'PostToolUse')?.entry.matcher).toBe(
-      'SendMessage|Bash|Write|Edit|MultiEdit|NotebookEdit',
-    );
+    expect(
+      after.filter((item) => {
+        return item.name === 'PostToolUse';
+      }),
+    ).toHaveLength(1);
+    expect(
+      after.filter((item) => {
+        return item.name === 'Notification';
+      }),
+    ).toHaveLength(0);
+    expect(
+      after.find((item) => {
+        return item.name === 'PostToolUse';
+      })?.entry.matcher,
+    ).toBe('SendMessage|Bash|Write|Edit|MultiEdit|NotebookEdit');
     // The old Stop entry ran the event script; the one now installed is the board's own, and there is only one.
-    const stops = after.filter((item) => item.name === 'Stop');
+    const stops = after.filter((item) => {
+      return item.name === 'Stop';
+    });
 
     expect(stops).toHaveLength(1);
     expect(stops[0]?.entry.hooks[0]?.command).toContain('hooks/board-stop.ts');
@@ -229,7 +298,9 @@ describe('the hook stays light', () => {
 
       files.add(file);
 
-      for (const found of transpiler.scanImports(readFileSync(file, 'utf8'))) {
+      const scannedImports = transpiler.scanImports(readFileSync(file, 'utf8'));
+
+      for (const found of scannedImports) {
         if (opts.isStaticOnly === true && found.kind === 'dynamic-import') {
           continue;
         }
@@ -248,11 +319,15 @@ describe('the hook stays light', () => {
   test('the events module reaches no config, no zod, no atlas and no other vulcan module but record.ts, types.ts, the fallback and json.ts', () => {
     const { files, packages } = reached({ entry: join(SRC, 'events', 'hook.ts') });
     const outside = [...files]
-      .map((file) => file.slice(SRC.length + 1))
-      .filter((file) => !file.startsWith('events/'));
+      .map((file) => {
+        return file.slice(SRC.length + 1);
+      })
+      .filter((file) => {
+        return !file.startsWith('events/');
+      });
 
     // bun:sqlite is the store's one runtime module, and node:module is for the logger's lazy require of winston. common/types.ts holds ConstClass, which EventTypes extends, Fallback answers a read that throws and
-    // JsonValue.parse answers a JSON text that does not parse: none imports anything, so the hook still loads no package.
+    // JSONValue.parse answers a JSON text that does not parse: none imports anything, so the hook still loads no package.
     // The cursors of the active transports are made on this path, from plain JSON: the resolver, the profile schemas and the config
     // (all zod) must stay out of it, and this exact list says so.
     expect(outside.sort()).toEqual([
@@ -292,13 +367,17 @@ describe('the hook stays light', () => {
   });
 
   test('the allocator of flow numbers is loaded by a dynamic import only', () => {
-    for (const entry of [
+    const sourcePaths = [
       join(SRC, 'commands', 'event.command.ts'),
       join(SRC, 'events', 'hook.ts'),
       join(SRC, 'events', 'flow-placement.ts'),
-    ]) {
+    ];
+
+    for (const entry of sourcePaths) {
       const { files } = reached({ entry, isStaticOnly: true });
-      const loaded = [...files].map((file) => file.slice(SRC.length + 1));
+      const loaded = [...files].map((file) => {
+        return file.slice(SRC.length + 1);
+      });
 
       expect(loaded).not.toContain('transports/allocator.ts');
       expect(loaded).not.toContain('transports/senders.ts');

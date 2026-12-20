@@ -1,3 +1,11 @@
+import { AtlasConstants } from '#src/common/constants';
+import type { IAtlasProject } from '#src/common/project-config';
+import { TextValue } from '#src/common/text';
+import { PrebuiltAttempt } from '#src/prebuilt/attempt';
+import type { IReleaseTable } from '#src/releases/common/index';
+import { ReleaseCompute } from '#src/releases/compute';
+import { SymbolCompute } from '#src/symbols/compute';
+import { StderrLogger } from '@venizia/vulcan-okf';
 import {
   existsSync,
   mkdirSync,
@@ -8,24 +16,16 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join, relative } from 'node:path';
-import { AtlasConstants } from '@/common/constants';
-import { TextValue } from '@/common/text';
-import type { IAtlasProject } from '@/common/project-config';
-import type { IReleaseTable } from '@/releases/common';
-import { ReleaseCompute } from '@/releases/compute';
-import { StderrLogger } from '@venizia/vulcan-okf';
-import { PrebuiltAttempt } from '@/prebuilt/attempt';
-import { SymbolCompute } from '@/symbols/compute';
-import { SourceCache } from './cache';
-import { CacheSets } from './cache-sets';
-import { ChangelogGuard } from './changelog-guard';
-import type { IAtlasSource } from './common';
-import { SourceSetFiles } from './common';
-import { FolderBlobs } from './folder-blobs';
-import { GitRepository } from './git';
-import { IndexBuild } from './index-build';
-import { PullLock } from './lock';
-import { GithubTarball } from './tarball';
+import { CacheSets } from './cache-sets.ts';
+import { SourceCache } from './cache.ts';
+import { ChangelogGuard } from './changelog-guard.ts';
+import type { IAtlasSource } from './common/index.ts';
+import { SourceSetFiles } from './common/index.ts';
+import { FolderBlobs } from './folder-blobs.ts';
+import { GitRepository } from './git.ts';
+import { IndexBuild } from './index-build.ts';
+import { PullLock } from './lock.ts';
+import { GithubTarball } from './tarball.ts';
 
 /**
  * The knowledge paths a manifest declares, from the checkout's root, each once: a path inside another
@@ -36,13 +36,19 @@ const declaredPathsOf = (opts: { project: IAtlasProject; checkout: string }): st
   const paths = [
     '.agents',
     ...[bundle, wiki, changelogs]
-      .filter((path): path is string => path !== undefined)
-      .map((path) => relative(opts.checkout, path)),
+      .filter((path): path is string => {
+        return path !== undefined;
+      })
+      .map((path) => {
+        return relative(opts.checkout, path);
+      }),
   ];
 
-  return [...new Set(paths)].filter(
-    (path) => !paths.some((other) => other !== path && path.startsWith(`${other}/`)),
-  );
+  return [...new Set(paths)].filter((path) => {
+    return !paths.some((other) => {
+      return other !== path && path.startsWith(`${other}/`);
+    });
+  });
 };
 
 /** A file written whole beside its place, then moved in: a reader sees the old one or the new one. */
@@ -134,7 +140,11 @@ export class SourcePull {
     releases: IReleaseTable;
     cacheBase: string;
   }): Promise<void> {
-    for (const entry of opts.project.packages.filter((item) => !item.retired)) {
+    const activePackages = opts.project.packages.filter((item) => {
+      return !item.retired;
+    });
+
+    for (const entry of activePackages) {
       const version = opts.releases.releases[entry.dir]?.[0]?.version;
 
       if (version === undefined) {
@@ -254,10 +264,14 @@ export class SourcePull {
   }): Promise<void> {
     const artifacts = SourceCache.artifactsOf(opts);
     const tagsFile = join(artifacts, SourceSetFiles.TAGS);
-    const isCurrent = (): boolean =>
-      opts.tags === undefined ||
-      !existsSync(join(artifacts, SourceSetFiles.HISTORY)) ||
-      (existsSync(tagsFile) && readFileSync(tagsFile, 'utf8').trim() === opts.tags);
+
+    const isCurrent = (): boolean => {
+      return (
+        opts.tags === undefined ||
+        !existsSync(join(artifacts, SourceSetFiles.HISTORY)) ||
+        (existsSync(tagsFile) && readFileSync(tagsFile, 'utf8').trim() === opts.tags)
+      );
+    };
 
     if (isCurrent()) {
       return;

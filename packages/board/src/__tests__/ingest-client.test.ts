@@ -8,11 +8,11 @@ import {
 } from '../../../cli/src/__tests__/helpers/project.helper.ts';
 import { FlowId } from '../../../cli/src/events/flow-id.ts';
 import { FlowAllocator } from '../../../cli/src/transports/allocator.ts';
-import { HttpSender } from '../../../cli/src/transports/http-sender.ts';
+import { HTTPSender } from '../../../cli/src/transports/http-sender.ts';
 import { IngestBatches } from '../ingest/batches.ts';
 import { IngestConfig } from '../ingest/config.ts';
 import { IngestDatabase } from '../ingest/database.ts';
-import { IngestHttp } from '../ingest/http.ts';
+import { IngestHTTP } from '../ingest/http.ts';
 import { IngestNumbers } from '../ingest/numbers.ts';
 import { IngestServer } from '../ingest/server.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
@@ -23,7 +23,7 @@ afterAll(removeProjects);
 const answering = () => {
   const store = IngestDatabase.open({ folder: join(createProject({ files: {} }), 'data') });
   const db = store.database();
-  const http = new IngestHttp({ db, batches: new IngestBatches({ db }) });
+  const http = new IngestHTTP({ db, batches: new IngestBatches({ db }) });
   const { token } = IngestTokens.add({ db, projects: [KEY] });
   const answers: unknown[] = [];
 
@@ -51,11 +51,17 @@ describe('a database made again, against the real numbers of a server', () => {
   test('gets the same pair, and the server gives no new number', async () => {
     const server = answering();
     const root = project();
-    const enroll = () => FlowAllocator.enroll({ root, key: KEY, fetcher: server.fetcher });
-    const held = () => ({
-      numbers: server.db.query('SELECT num, origin FROM ingest_number ORDER BY num').all(),
-      counter: server.db.query('SELECT next FROM flow_counter').all(),
-    });
+
+    const enroll = () => {
+      return FlowAllocator.enroll({ root, key: KEY, fetcher: server.fetcher });
+    };
+
+    const held = () => {
+      return {
+        numbers: server.db.query('SELECT num, origin FROM ingest_number ORDER BY num').all(),
+        counter: server.db.query('SELECT next FROM flow_counter').all(),
+      };
+    };
 
     IngestNumbers.register({
       db: server.db,
@@ -104,9 +110,8 @@ const listening = async (opts: { base: string }) => {
   const called: [string, number][] = [];
 
   // The client's urls are `https` on localhost, where a proxy would stand: only that part is replaced.
-  const through =
-    (token: string) =>
-    async (url: string, init: BunFetchRequestInit): Promise<Response> => {
+  const through = (token: string) => {
+    return async (url: string, init: BunFetchRequestInit): Promise<Response> => {
       const headers = new Headers(init.headers);
 
       headers.set('authorization', `Bearer ${token}`);
@@ -122,12 +127,15 @@ const listening = async (opts: { base: string }) => {
 
       return response;
     };
+  };
 
   return { called, numbering: through(numbering.token), shipping: through(shipping.token) };
 };
 
 describe('the urls a client joins, against the routes of a listening server', () => {
-  afterEach(() => IngestServer.stop());
+  afterEach(() => {
+    return IngestServer.stop();
+  });
 
   test.each([
     ['/', 'https://localhost/', ''],
@@ -145,7 +153,7 @@ describe('the urls a client joins, against the routes of a listening server', ()
 
     expect(given.id).toBe('VULZ-ACME-2');
 
-    const sender = new HttpSender({
+    const sender = new HTTPSender({
       url,
       origin: 'aaaaaaaaaaaaaaaa',
       timeoutMs: 1000,
@@ -164,11 +172,15 @@ describe('the urls a client joins, against the routes of a listening server', ()
     const sent = await sender.send({ rows: [{ seq: 1, line }] });
 
     expect(sent).toMatchObject({ ackedSeq: 1, dead: [] });
-    expect(server.called.map(([, status]) => status)).toEqual([200, 200, 200]);
-    expect(server.called.map(([called]) => called)).toEqual([
-      `${path}/flow/register`,
-      `${path}/flow`,
-      path === '' ? '/' : new URL(url).pathname,
-    ]);
+    expect(
+      server.called.map(([, status]) => {
+        return status;
+      }),
+    ).toEqual([200, 200, 200]);
+    expect(
+      server.called.map(([called]) => {
+        return called;
+      }),
+    ).toEqual([`${path}/flow/register`, `${path}/flow`, path === '' ? '/' : new URL(url).pathname]);
   });
 });

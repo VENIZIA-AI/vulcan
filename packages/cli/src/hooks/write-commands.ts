@@ -1,6 +1,6 @@
 import type { TConstValue } from '../common/types.ts';
 import type { ISimpleCommand, IWriteCheck, IWriteCommandRow, IWriteHit } from './common/index.ts';
-import { SqlUnseen, WritePatterns } from './common/index.ts';
+import { SQLUnseen, WritePatterns } from './common/index.ts';
 import { ParallelOptions } from './parallel-options.ts';
 import { ShellPrograms } from './shell-programs.ts';
 import { WriteCommandRows } from './write-command-rows.ts';
@@ -12,7 +12,7 @@ const OPTIONS = String.raw`(?:\s+-\S+(?:\s+[^\s-]\S*)?)*`;
 const PROGRAM_START = String.raw`(?:^|[^\w.-])`;
 
 /** Where a database client takes what it runs. */
-class SqlClientModes {
+class SQLClientModes {
   /** An option carries the SQL (`psql -c`, `mysql -e`). */
   static readonly INLINE = 'inline';
   /** The words after the database file are SQL, and dot-commands (`sqlite3`). */
@@ -21,10 +21,10 @@ class SqlClientModes {
   static readonly MONGO = 'mongo';
 }
 
-type TSqlClientMode = TConstValue<typeof SqlClientModes>;
+type TSQLClientMode = TConstValue<typeof SQLClientModes>;
 
-interface ISqlClient {
-  mode: TSqlClientMode;
+interface ISQLClient {
+  mode: TSQLClientMode;
   /** The option that carries code on the line; the group is a value attached to it. */
   inline: RegExp;
 }
@@ -43,22 +43,22 @@ export class WriteCommands {
    * its value attached or the next word; with none (and no heredoc) a client reads SQL from its input.
    * `sqlite3` takes SQL as the words after the database file; `mongosh` takes `--eval`, `--file` or a file.
    */
-  static readonly SQL_CLIENTS: Readonly<Record<string, ISqlClient>> = {
+  static readonly SQL_CLIENTS: Readonly<Record<string, ISQLClient>> = {
     psql: {
-      mode: SqlClientModes.INLINE,
+      mode: SQLClientModes.INLINE,
       inline: /^(?:-[aAbeEHlnqsStwWxX0-9z]*c|--command(?:=|$))([\s\S]*)$/,
     },
     mysql: {
-      mode: SqlClientModes.INLINE,
+      mode: SQLClientModes.INLINE,
       inline: /^(?:-[BNnqrstvX]*e|--execute(?:=|$))([\s\S]*)$/,
     },
     mariadb: {
-      mode: SqlClientModes.INLINE,
+      mode: SQLClientModes.INLINE,
       inline: /^(?:-[BNnqrstvX]*e|--execute(?:=|$))([\s\S]*)$/,
     },
-    sqlite3: { mode: SqlClientModes.SQLITE, inline: /^--?cmd(?:=|$)([\s\S]*)$/ },
-    mongosh: { mode: SqlClientModes.MONGO, inline: /^--eval(?:=|$)([\s\S]*)$/ },
-    mongo: { mode: SqlClientModes.MONGO, inline: /^--eval(?:=|$)([\s\S]*)$/ },
+    sqlite3: { mode: SQLClientModes.SQLITE, inline: /^--?cmd(?:=|$)([\s\S]*)$/ },
+    mongosh: { mode: SQLClientModes.MONGO, inline: /^--eval(?:=|$)([\s\S]*)$/ },
+    mongo: { mode: SQLClientModes.MONGO, inline: /^--eval(?:=|$)([\s\S]*)$/ },
   };
 
   /** The options that make a database client only print something and read nothing. */
@@ -120,25 +120,37 @@ export class WriteCommands {
     /(?:^|;)\s*(?:\\(?:i|ir|include|include_relative|\.)\s|source\s|\.(?:read|import|restore)\s)/im;
 
   /** The rows, compiled. */
-  static readonly CHECKS: readonly ICommandCheck[] = WriteCommandRows.ROWS.map((row) =>
-    WriteCommands.compile({ row }),
-  );
+  static readonly CHECKS: readonly ICommandCheck[] = WriteCommandRows.ROWS.map((row) => {
+    return WriteCommands.compile({ row });
+  });
 
   /** A run of words, each a set of alternatives, with the program's options allowed between them. */
   private static wordsOf(opts: { verb: string }): string {
     return opts.verb
       .split(' ')
-      .map((word) => `(?:${word})`)
+      .map((word) => {
+        return `(?:${word})`;
+      })
       .join(`${OPTIONS}\\s+`);
   }
 
   private static compile(opts: { row: IWriteCommandRow }): ICommandCheck {
     const { row } = opts;
-    const names = row.programs.map((name) => name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'));
+    const names = row.programs.map((name) => {
+      return name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+    });
     // A program name is exact (`HTTP` in TypeScript is no `http`): `ignoreCase` covers the words after it.
     const head = names.length === 0 ? '' : `${PROGRAM_START}(?-i:${names.join('|')})`;
-    const verbs = (row.verbs ?? []).map((verb) => WriteCommands.wordsOf({ verb })).join('|');
-    const reads = (row.reads ?? []).map((verb) => WriteCommands.wordsOf({ verb })).join('|');
+    const verbs = (row.verbs ?? [])
+      .map((verb) => {
+        return WriteCommands.wordsOf({ verb });
+      })
+      .join('|');
+    const reads = (row.reads ?? [])
+      .map((verb) => {
+        return WriteCommands.wordsOf({ verb });
+      })
+      .join('|');
     const notRead = reads === '' ? '' : `(?!(?:${reads})${WritePatterns.VERB_END})`;
     const body = WriteCommands.bodyOf({ row, verbs, notRead });
 
@@ -146,7 +158,11 @@ export class WriteCommands {
       rule: row.rule,
       what: row.what,
       pattern: new RegExp(`${head}${body}`, row.ignoreCase === true ? 'i' : ''),
-      programs: new Set(row.programs.map((name) => ShellPrograms.basenameOf({ word: name }))),
+      programs: new Set(
+        row.programs.map((name) => {
+          return ShellPrograms.basenameOf({ word: name });
+        }),
+      ),
       inert: row.inert === undefined ? undefined : new RegExp(row.inert),
       isWordName: row.isWordName === true,
     };
@@ -189,7 +205,9 @@ export class WriteCommands {
     }
 
     // The last value of an option wins: `--dry-run --dry-run=none` runs for real. An option named twice is not read.
-    const nameOf = (word: string): string => word.split('=')[0] ?? word;
+    const nameOf = (word: string): string => {
+      return word.split('=')[0] ?? word;
+    };
 
     return !opts.args.some((word, index) => {
       const previous = opts.args[index - 1] ?? '';
@@ -197,7 +215,9 @@ export class WriteCommands {
       return (
         inert.test(word) &&
         !(previous.startsWith('-') && !previous.includes('=')) &&
-        !opts.args.some((other, at) => at !== index && nameOf(other) === nameOf(word))
+        !opts.args.some((other, at) => {
+          return at !== index && nameOf(other) === nameOf(word);
+        })
       );
     });
   }
@@ -213,7 +233,12 @@ export class WriteCommands {
       ? WriteCommands.SQL_CLIENTS[program]
       : undefined;
 
-    if (client === undefined || args.some((word) => WriteCommands.SQL_CLIENT_INFO.has(word))) {
+    if (
+      client === undefined ||
+      args.some((word) => {
+        return WriteCommands.SQL_CLIENT_INFO.has(word);
+      })
+    ) {
       return [];
     }
 
@@ -221,31 +246,32 @@ export class WriteCommands {
     const hasHeredoc = opts.command.heredoc !== undefined;
 
     switch (client.mode) {
-      case SqlClientModes.SQLITE: {
+      case SQLClientModes.SQLITE: {
         return WriteCommands.sqliteHitsOf({
           args,
           values,
           hasHeredoc,
         });
       }
-      case SqlClientModes.MONGO: {
-        const hasFile = args.some(
-          (word, index) =>
+      case SQLClientModes.MONGO: {
+        const hasFile = args.some((word, index) => {
+          return (
             /^(?:--file(?:=|$)|-f$)/.test(word) ||
-            (/\.(?:js|mongodb)$/.test(word) && !WriteCommands.isValueAt({ args, index, client })),
-        );
+            (/\.(?:js|mongodb)$/.test(word) && !WriteCommands.isValueAt({ args, index, client }))
+          );
+        });
 
         if (hasFile) {
-          return [WriteCommands.hitOf({ message: SqlUnseen.FILE })];
+          return [WriteCommands.hitOf({ message: SQLUnseen.FILE })];
         }
 
         return values.length === 0 && !hasHeredoc
-          ? [WriteCommands.hitOf({ message: SqlUnseen.INPUT })]
+          ? [WriteCommands.hitOf({ message: SQLUnseen.INPUT })]
           : [];
       }
       default: {
         if (values.length === 0) {
-          return hasHeredoc ? [] : [WriteCommands.hitOf({ message: SqlUnseen.INPUT })];
+          return hasHeredoc ? [] : [WriteCommands.hitOf({ message: SQLUnseen.INPUT })];
         }
 
         return WriteCommands.valueHitsOf({ values });
@@ -277,13 +303,13 @@ export class WriteCommands {
     }
 
     if (hasInit) {
-      return [WriteCommands.hitOf({ message: SqlUnseen.FILE })];
+      return [WriteCommands.hitOf({ message: SQLUnseen.FILE })];
     }
 
     const sql = [...positional.slice(1), ...opts.values];
 
     if (sql.length === 0) {
-      return opts.hasHeredoc ? [] : [WriteCommands.hitOf({ message: SqlUnseen.INPUT })];
+      return opts.hasHeredoc ? [] : [WriteCommands.hitOf({ message: SQLUnseen.INPUT })];
     }
 
     return WriteCommands.valueHitsOf({ values: sql });
@@ -293,12 +319,20 @@ export class WriteCommands {
   private static valueHitsOf(opts: { values: readonly string[] }): IWriteHit[] {
     const hits: IWriteHit[] = [];
 
-    if (opts.values.some((value) => /[$`]/.test(value))) {
-      hits.push(WriteCommands.hitOf({ message: SqlUnseen.BUILT }));
+    if (
+      opts.values.some((value) => {
+        return /[$`]/.test(value);
+      })
+    ) {
+      hits.push(WriteCommands.hitOf({ message: SQLUnseen.BUILT }));
     }
 
-    if (opts.values.some((value) => WriteCommands.SQL_FILE_COMMAND.test(value))) {
-      hits.push(WriteCommands.hitOf({ message: SqlUnseen.FILE }));
+    if (
+      opts.values.some((value) => {
+        return WriteCommands.SQL_FILE_COMMAND.test(value);
+      })
+    ) {
+      hits.push(WriteCommands.hitOf({ message: SQLUnseen.FILE }));
     }
 
     return hits;
@@ -336,7 +370,7 @@ export class WriteCommands {
   private static isValueAt(opts: {
     args: readonly string[];
     index: number;
-    client: ISqlClient;
+    client: ISQLClient;
   }): boolean {
     const previous = opts.args[opts.index - 1];
 
@@ -352,9 +386,9 @@ export class WriteCommands {
 
     return [
       ...ParallelOptions.hitsOf(opts),
-      ...WriteCommands.readingsOf({ command: opts.command }).flatMap((command) =>
-        WriteCommands.fedOf({ command, placeholders }),
-      ),
+      ...WriteCommands.readingsOf({ command: opts.command }).flatMap((command) => {
+        return WriteCommands.fedOf({ command, placeholders });
+      }),
     ];
   }
 
@@ -373,15 +407,17 @@ export class WriteCommands {
     const isRunWord =
       feeder === 'xargs' &&
       at !== -1 &&
-      !command.words
-        .slice(at + 1, index)
-        .some((word) => ShellPrograms.WRAPPER_NAMES.includes(ShellPrograms.basenameOf({ word })));
+      !command.words.slice(at + 1, index).some((word) => {
+        return ShellPrograms.WRAPPER_NAMES.includes(ShellPrograms.basenameOf({ word }));
+      });
     const byName =
       feeder !== '' &&
       !/\s/.test(name) &&
-      placeholders.some((placeholder) =>
-        isRunWord && placeholder.length < 2 ? name === placeholder : name.includes(placeholder),
-      )
+      placeholders.some((placeholder) => {
+        return isRunWord && placeholder.length < 2
+          ? name === placeholder
+          : name.includes(placeholder);
+      })
         ? [
             WriteCommands.hitOf({
               message: `\`${feeder}\` gives the command its name, which the line does not show`,
@@ -393,10 +429,15 @@ export class WriteCommands {
 
     return [
       ...byName,
-      ...byFeeder.flatMap((fed) => WriteCommands.fedHitsOf({ program: fed, by: feeder })),
-      ...byRg.flatMap((fed) =>
-        WriteCommands.fedHitsOf({ program: ShellPrograms.basenameOf({ word: fed }), by: 'rg' }),
-      ),
+      ...byFeeder.flatMap((fed) => {
+        return WriteCommands.fedHitsOf({ program: fed, by: feeder });
+      }),
+      ...byRg.flatMap((fed) => {
+        return WriteCommands.fedHitsOf({
+          program: ShellPrograms.basenameOf({ word: fed }),
+          by: 'rg',
+        });
+      }),
       ...WriteCommands.unseenRgHitsOf({ command, program, index, args, placeholders }),
     ];
   }
@@ -421,7 +462,9 @@ export class WriteCommands {
     // Before the program stand its assignments and wrappers (`env`); after it, what a builtin passes on.
     const passed = WriteCommands.ASSIGNERS.has(program) ? args : [];
     const given = [...command.assignments, ...command.words.slice(0, at), ...passed];
-    const hasConfig = given.some((word) => WriteCommands.RG_CONFIG.test(word));
+    const hasConfig = given.some((word) => {
+      return WriteCommands.RG_CONFIG.test(word);
+    });
 
     return isUnnamed || hasConfig
       ? [WriteCommands.hitOf({ message: '`rg` can run a program that the line does not show' })]
@@ -441,7 +484,9 @@ export class WriteCommands {
     return (
       value !== undefined &&
       WriteCommands.LITERAL_WORD.test(value) &&
-      !placeholders.some((placeholder) => value.includes(placeholder))
+      !placeholders.some((placeholder) => {
+        return value.includes(placeholder);
+      })
     );
   }
 
@@ -464,8 +509,12 @@ export class WriteCommands {
     const template = ShellPrograms.programOf({ command: carrier });
     const feeders = carrier.words
       .slice(0, template.index)
-      .map((word) => ShellPrograms.basenameOf({ word }))
-      .filter((word) => WriteCommands.FEEDERS.has(word));
+      .map((word) => {
+        return ShellPrograms.basenameOf({ word });
+      })
+      .filter((word) => {
+        return WriteCommands.FEEDERS.has(word);
+      });
     // A quoted template of `parallel`, or any script a command that `xargs` or `parallel` run carries: its words are fed.
     const isTemplate = /\s/.test(template.name) && feeders.includes('parallel');
     const wrapper = feeders[0] ?? '';
@@ -479,9 +528,9 @@ export class WriteCommands {
 
   /** Where `xargs` or GNU `parallel` stands as a wrapper or the program, by its name or a path to it; -1 when neither does. */
   static feederAt(opts: { words: readonly string[]; index: number }): number {
-    return opts.words
-      .slice(0, opts.index + 1)
-      .findIndex((word) => WriteCommands.FEEDERS.has(ShellPrograms.basenameOf({ word })));
+    return opts.words.slice(0, opts.index + 1).findIndex((word) => {
+      return WriteCommands.FEEDERS.has(ShellPrograms.basenameOf({ word }));
+    });
   }
 
   /**
@@ -497,9 +546,9 @@ export class WriteCommands {
       return [command];
     }
 
-    const at = command.words.findIndex(
-      (word, position) => position > start && WriteCommands.XARGS_BSD_REPLACE.test(word),
-    );
+    const at = command.words.findIndex((word, position) => {
+      return position > start && WriteCommands.XARGS_BSD_REPLACE.test(word);
+    });
     const attached = WriteCommands.XARGS_BSD_REPLACE.exec(command.words[at] ?? '')?.[1];
 
     return at === -1
@@ -515,9 +564,9 @@ export class WriteCommands {
   static placeholdersOf(opts: { command: ISimpleCommand }): string[] {
     const { words, carrier } = opts.command;
     const carried = carrier === undefined ? [] : WriteCommands.placeholdersOf({ command: carrier });
-    const start = words.findIndex((word) =>
-      WriteCommands.FEEDERS.has(ShellPrograms.basenameOf({ word })),
-    );
+    const start = words.findIndex((word) => {
+      return WriteCommands.FEEDERS.has(ShellPrograms.basenameOf({ word }));
+    });
 
     if (start === -1) {
       return carried;
@@ -525,7 +574,9 @@ export class WriteCommands {
 
     const standing =
       ShellPrograms.basenameOf({ word: words[start] ?? '' }) === 'parallel'
-        ? words.flatMap((word) => word.match(WriteCommands.PARALLEL_PLACEHOLDER) ?? [])
+        ? words.flatMap((word) => {
+            return word.match(WriteCommands.PARALLEL_PLACEHOLDER) ?? [];
+          })
         : [];
 
     const own = words.slice(start + 1).flatMap((word, index, rest) => {
@@ -545,7 +596,9 @@ export class WriteCommands {
 
   private static fedHitsOf(opts: { program: string; by: string }): IWriteHit[] {
     const { program, by } = opts;
-    const check = WriteCommands.CHECKS.find((row) => row.programs.has(program));
+    const check = WriteCommands.CHECKS.find((row) => {
+      return row.programs.has(program);
+    });
     const message = `\`${by}\` gives ${program} its command, which the line does not show`;
 
     if (check !== undefined) {
@@ -559,6 +612,6 @@ export class WriteCommands {
   }
 
   private static hitOf(opts: { message: string }): IWriteHit {
-    return { rule: 'V-W-02', message: opts.message };
+    return { rule: 'V-W01-001', message: opts.message };
   }
 }

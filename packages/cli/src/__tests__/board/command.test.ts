@@ -3,9 +3,9 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 
 import { join } from 'node:path';
 import { EventConstants } from '../../events/common/constants.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
+import { sampleLines, writeEvents } from '../helpers/log-lines.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { killGroupAfterTest, runCli } from '../helpers/run.helper.ts';
-import { sampleLines, writeEvents } from '../helpers/log-lines.helper.ts';
 
 afterAll(removeProjects);
 
@@ -22,12 +22,13 @@ const projectWithLog = (): string => {
   return root;
 };
 
-const board = (opts: { root: string; args?: string[]; env?: Record<string, string> }) =>
-  runCli({
+const board = (opts: { root: string; args?: string[]; env?: Record<string, string> }) => {
+  return runCli({
     args: ['board', 'show', '--no-github', '--since', SINCE, ...(opts.args ?? [])],
     cwd: opts.root,
     env: { ...hermeticEnv(), ...opts.env },
   });
+};
 
 const dataOf = (file: string) => {
   const html = readFileSync(file, 'utf8');
@@ -47,14 +48,13 @@ describe('vulcan board show', () => {
 
     const data = dataOf(result.stdout.trim());
 
-    expect(data.flows.map((flow: { id: string }) => flow.id).sort()).toEqual([
-      'F-1',
-      'F-2',
-      'F-3',
-      'F-4',
-      'F-5',
-      'Unsorted',
-    ]);
+    expect(
+      data.flows
+        .map((flow: { id: string }) => {
+          return flow.id;
+        })
+        .sort(),
+    ).toEqual(['F-1', 'F-2', 'F-3', 'F-4', 'F-5', 'Unsorted']);
     expect(data.flows[0].state).toBe('ask');
     expect(result.stderr).toContain('event log: 18 line(s)');
     expect(result.stderr).toContain('github: left out (--no-github)');
@@ -87,7 +87,9 @@ describe('vulcan board show', () => {
       env: hermeticEnv(),
     });
     const kept = dataOf(after.stdout.trim())
-      .flows.map((flow: { id: string }) => flow.id)
+      .flows.map((flow: { id: string }) => {
+        return flow.id;
+      })
       .sort();
 
     // Only the lines from minute 50 on: F-4's merge, F-5, the unsorted commit.

@@ -1,9 +1,9 @@
+import { DATED_ENTRY, VersionFolders } from '#src/changelogs/version-folder';
+import type { IAtlasProject } from '#src/common/project-config';
+import type { IReleaseTable } from '#src/releases/index';
+import { VulcanError } from '@venizia/vulcan-okf';
 import { existsSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { DATED_ENTRY, VersionFolders } from '@/changelogs/version-folder';
-import { VulcanError } from '@venizia/vulcan-okf';
-import type { IAtlasProject } from '@/common/project-config';
-import type { IReleaseTable } from '@/releases';
 
 /**
  * A fetched source is not served with a release table that lost its changelog: the table is built from
@@ -54,7 +54,9 @@ export class ChangelogGuard {
     const onDisk = existsSync(directory)
       ? ChangelogGuard.datedIn({
           names: readdirSync(directory),
-          holdsLog: ({ folder }) => existsSync(join(directory, folder, 'log.md')),
+          holdsLog: ({ folder }) => {
+            return existsSync(join(directory, folder, 'log.md'));
+          },
         })
       : 0;
 

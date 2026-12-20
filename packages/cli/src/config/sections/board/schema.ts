@@ -28,9 +28,15 @@ export const BOARD_SECTION = {
       logo: z
         .string()
         .min(1)
-        .refine((value) => BoardLogo.isPath({ path: value }), {
-          message: 'a path inside the project to an .svg file, with no leading / and no .. segment',
-        })
+        .refine(
+          (value) => {
+            return BoardLogo.isPath({ path: value });
+          },
+          {
+            message:
+              'a path inside the project to an .svg file, with no leading / and no .. segment',
+          },
+        )
         .optional(),
       /** Faces and roles of the board's agents, keyed by agent name; default `{}`. */
       agents: BoardAgentsSchema.default({}),
@@ -54,9 +60,14 @@ export const BOARD_SECTION = {
         )
         .optional(),
     })
-    .refine((provider) => provider.host === undefined || provider.type === ProviderTypes.GITLAB, {
-      message: 'host is only for type "gitlab"',
-      path: ['host'],
-    })
+    .refine(
+      (provider) => {
+        return provider.host === undefined || provider.type === ProviderTypes.GITLAB;
+      },
+      {
+        message: 'host is only for type "gitlab"',
+        path: ['host'],
+      },
+    )
     .default({ type: ProviderTypes.GITHUB }),
 };

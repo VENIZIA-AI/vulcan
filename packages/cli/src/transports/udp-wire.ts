@@ -202,7 +202,9 @@ export class UdpWire {
 
     return datagram.length === UdpConstants.HELLO_BYTES &&
       UdpWire.isOpening(opts) &&
-      datagram.subarray(end).every((byte) => byte === 0)
+      datagram.subarray(end).every((byte) => {
+        return byte === 0;
+      })
       ? datagram.subarray(2, end)
       : undefined;
   }

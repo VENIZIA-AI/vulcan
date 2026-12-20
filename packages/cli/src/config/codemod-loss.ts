@@ -5,6 +5,7 @@ import { ConfigFormat } from './format.ts';
 import type { TSourceFile, TTypeScript } from './format.ts';
 
 type TNode = Parameters<TTypeScript['isIdentifier']>[0];
+
 type TStatement = TSourceFile['statements'][number];
 
 /** One name a file imports, or the file's side-effect import (no name), with the module it names resolved from that file. */
@@ -43,33 +44,48 @@ export class CodemodLossReader {
     changes: IFileChange[];
   }): string | undefined {
     const { typescript } = opts;
-    const parse = (path: string, text: string): IParsed => ({
-      path,
-      source: typescript.createSourceFile(
+
+    const parse = (path: string, text: string): IParsed => {
+      return {
         path,
-        text,
-        typescript.ScriptTarget.Latest,
-        true,
-        typescript.ScriptKind.TS,
-      ),
-    });
+        source: typescript.createSourceFile(
+          path,
+          text,
+          typescript.ScriptTarget.Latest,
+          true,
+          typescript.ScriptKind.TS,
+        ),
+      };
+    };
+
     const before = [
-      ...new Set([CodemodConstants.CONFIG_PATH, ...opts.changes.map((change) => change.path)]),
+      ...new Set([
+        CodemodConstants.CONFIG_PATH,
+        ...opts.changes.map((change) => {
+          return change.path;
+        }),
+      ]),
     ].flatMap((path) => {
       const text = opts.read(path);
 
       return text === undefined ? [] : [parse(path, text)];
     });
-    const after = opts.changes.flatMap((change) =>
-      change.text === undefined ? [] : [parse(change.path, change.text)],
-    );
-    const config = before.filter((file) => file.path === CodemodConstants.CONFIG_PATH);
-    const imported = config.flatMap((file) => CodemodLossReader.importsOf({ typescript, file }));
+    const after = opts.changes.flatMap((change) => {
+      return change.text === undefined ? [] : [parse(change.path, change.text)];
+    });
+    const config = before.filter((file) => {
+      return file.path === CodemodConstants.CONFIG_PATH;
+    });
+    const imported = config.flatMap((file) => {
+      return CodemodLossReader.importsOf({ typescript, file });
+    });
     const wanted = new Map([
-      ...config.flatMap((file) => CodemodLossReader.variablesOf({ typescript, file })),
-      ...imported.flatMap(({ name, path, line }): [string, string][] =>
-        name === undefined ? [] : [[name, `${path} line ${line}`]],
-      ),
+      ...config.flatMap((file) => {
+        return CodemodLossReader.variablesOf({ typescript, file });
+      }),
+      ...imported.flatMap(({ name, path, line }): [string, string][] => {
+        return name === undefined ? [] : [[name, `${path} line ${line}`]];
+      }),
     ]);
 
     return (
@@ -79,7 +95,11 @@ export class CodemodLossReader {
         typescript,
         imported,
         after,
-        replaced: new Set(opts.changes.map((change) => change.path)),
+        replaced: new Set(
+          opts.changes.map((change) => {
+            return change.path;
+          }),
+        ),
       })
     );
   }
@@ -92,14 +112,16 @@ export class CodemodLossReader {
     const left = new Map<string, number>();
 
     for (const file of opts.after) {
-      for (const { text } of CodemodLossReader.commentsOf({ typescript: opts.typescript, file })) {
+      const fileComments = CodemodLossReader.commentsOf({ typescript: opts.typescript, file });
+
+      for (const { text } of fileComments) {
         left.set(text, (left.get(text) ?? 0) + 1);
       }
     }
 
-    const wanted = opts.before.flatMap((file) =>
-      CodemodLossReader.commentsOf({ typescript: opts.typescript, file }),
-    );
+    const wanted = opts.before.flatMap((file) => {
+      return CodemodLossReader.commentsOf({ typescript: opts.typescript, file });
+    });
     const lost = wanted.find((comment) => {
       const count = left.get(comment.text) ?? 0;
 
@@ -114,8 +136,12 @@ export class CodemodLossReader {
 
     // Copies of one comment cannot be told apart in the output, so each place is named. The words are never printed.
     const places = wanted
-      .filter((comment) => comment.text === lost.text)
-      .map((comment) => `${comment.path} line ${comment.line}`);
+      .filter((comment) => {
+        return comment.text === lost.text;
+      })
+      .map((comment) => {
+        return `${comment.path} line ${comment.line}`;
+      });
 
     return `a comment would be lost (${places.join(', ')}): move it above a key by hand, then run the codemod again`;
   }
@@ -135,10 +161,12 @@ export class CodemodLossReader {
         return;
       }
 
-      for (const range of [
+      const commentRanges = [
         ...(typescript.getLeadingCommentRanges(source.text, node.pos) ?? []),
         ...(typescript.getTrailingCommentRanges(source.text, node.end) ?? []),
-      ]) {
+      ];
+
+      for (const range of commentRanges) {
         ranges.set(range.pos, range.end);
       }
 
@@ -148,16 +176,22 @@ export class CodemodLossReader {
     visit(source);
 
     return [...ranges]
-      .sort(([left], [right]) => left - right)
-      .map(([from, to]) => ({
-        path,
-        line: source.getLineAndCharacterOfPosition(from).line + 1,
-        text: source.text
-          .slice(from, to)
-          .split('\n')
-          .map((line) => line.trim())
-          .join('\n'),
-      }));
+      .sort(([left], [right]) => {
+        return left - right;
+      })
+      .map(([from, to]) => {
+        return {
+          path,
+          line: source.getLineAndCharacterOfPosition(from).line + 1,
+          text: source.text
+            .slice(from, to)
+            .split('\n')
+            .map((line) => {
+              return line.trim();
+            })
+            .join('\n'),
+        };
+      });
   }
 
   private static importsOf(opts: { typescript: TTypeScript; file: IParsed }): IImported[] {
@@ -185,13 +219,17 @@ export class CodemodLossReader {
         ...(named === undefined
           ? []
           : typescript.isNamedImports(named)
-            ? named.elements.map((element) => element.name.text)
+            ? named.elements.map((element) => {
+                return element.name.text;
+              })
             : [named.name.text]),
       ];
 
       return clause === undefined
         ? [{ module, path, line }]
-        : names.map((name) => ({ name, module, path, line }));
+        : names.map((name) => {
+            return { name, module, path, line };
+          });
     });
   }
 
@@ -207,9 +245,9 @@ export class CodemodLossReader {
 
       const place = ConfigFormat.placeOf({ source, node: statement });
 
-      return statement.declarationList.declarations.flatMap((declaration): [string, string][] =>
-        typescript.isIdentifier(declaration.name) ? [[declaration.name.text, place]] : [],
-      );
+      return statement.declarationList.declarations.flatMap((declaration): [string, string][] => {
+        return typescript.isIdentifier(declaration.name) ? [[declaration.name.text, place]] : [];
+      });
     });
   }
 
@@ -223,7 +261,9 @@ export class CodemodLossReader {
 
     for (const file of opts.after) {
       const declared = new Set(
-        CodemodLossReader.importsOf({ typescript, file }).flatMap((entry) => entry.name ?? []),
+        CodemodLossReader.importsOf({ typescript, file }).flatMap((entry) => {
+          return entry.name ?? [];
+        }),
       );
       const used: string[] = [];
 
@@ -245,7 +285,9 @@ export class CodemodLossReader {
 
       visit(file.source);
 
-      const missing = used.find((name) => wanted.has(name) && !declared.has(name));
+      const missing = used.find((name) => {
+        return wanted.has(name) && !declared.has(name);
+      });
 
       if (missing !== undefined) {
         return `${file.path} would use a name of ${wanted.get(missing)} without importing it: put its value in the config by hand, then run the codemod again`;
@@ -285,19 +327,22 @@ export class CodemodLossReader {
     after: IParsed[];
     replaced: Set<string>;
   }): string | undefined {
-    const kept = opts.after.flatMap((file) =>
-      CodemodLossReader.importsOf({ typescript: opts.typescript, file }),
-    );
-    const lost = opts.imported.find(
-      (entry) =>
+    const kept = opts.after.flatMap((file) => {
+      return CodemodLossReader.importsOf({ typescript: opts.typescript, file });
+    });
+    const lost = opts.imported.find((entry) => {
+      return (
         entry.module !== CodemodLossReader.OWN_PACKAGE &&
         // A module of an old split that this run replaces or deletes has its value in the output.
         !(
           entry.module.startsWith(`${CodemodConstants.MODULES_DIRECTORY}/`) &&
           opts.replaced.has(entry.module)
         ) &&
-        !kept.some((other) => other.module === entry.module && other.name === entry.name),
-    );
+        !kept.some((other) => {
+          return other.module === entry.module && other.name === entry.name;
+        })
+      );
+    });
 
     return lost === undefined
       ? undefined

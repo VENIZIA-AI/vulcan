@@ -9,14 +9,21 @@ import { TransportLimits } from '../../../cli/src/transports/constants.ts';
 import { IngestDatabase } from '../ingest/database.ts';
 import { IngestNumbers } from '../ingest/numbers.ts';
 
-const folder = (): string => join(createProject({ files: {} }), 'data');
+const folder = (): string => {
+  return join(createProject({ files: {} }), 'data');
+};
 
 afterAll(removeProjects);
 
 const KEY = 'ACME';
+
 const A = 'aaaaaaaaaaaaaaaa';
+
 const B = 'bbbbbbbbbbbbbbbb';
-const id = (number: number): string => `VULZ-${KEY}-${number}`;
+
+const id = (number: number): string => {
+  return `VULZ-${KEY}-${number}`;
+};
 
 const server = () => {
   const store = IngestDatabase.open({ folder: folder() });
@@ -24,10 +31,12 @@ const server = () => {
 
   return {
     db,
-    allocate: (origin: string, key: string) =>
-      IngestNumbers.allocate({ db, project: KEY, origin, key }),
-    register: (origin: string, numbers: number[]) =>
-      IngestNumbers.register({ db, project: KEY, origin, numbers }),
+    allocate: (origin: string, key: string) => {
+      return IngestNumbers.allocate({ db, project: KEY, origin, key });
+    },
+    register: (origin: string, numbers: number[]) => {
+      return IngestNumbers.register({ db, project: KEY, origin, numbers });
+    },
   };
 };
 
@@ -37,7 +46,9 @@ describe('the database of a server', () => {
 
     mkdirSync(local, { recursive: true });
 
-    expect(() => IngestDatabase.open({ folder: local })).toThrow('.agents/local');
+    expect(() => {
+      return IngestDatabase.open({ folder: local });
+    }).toThrow('.agents/local');
   });
 });
 
@@ -51,7 +62,9 @@ describe('the data folder', () => {
 
     chmodSync(made, 0o750);
 
-    expect(() => IngestDatabase.open({ folder: made })).toThrow('chmod 700');
+    expect(() => {
+      return IngestDatabase.open({ folder: made });
+    }).toThrow('chmod 700');
   });
 });
 
@@ -146,10 +159,15 @@ describe('register', () => {
 
     register(A, [999_999_999]);
 
-    const counter = () => db.query('SELECT next FROM flow_counter').all();
+    const counter = () => {
+      return db.query('SELECT next FROM flow_counter').all();
+    };
+
     const before = counter();
 
-    expect(() => register(B, [1, 999_999_999])).toThrow('999999999');
+    expect(() => {
+      return register(B, [1, 999_999_999]);
+    }).toThrow('999999999');
     expect(db.query('SELECT count(*) AS n FROM ingest_number').get()).toEqual({ n: 1 });
     expect(db.query('SELECT count(*) AS n FROM ingest_moved').get()).toEqual({ n: 0 });
     expect(IngestNumbers.isRegistered({ db, project: KEY, origin: B })).toBe(false);
@@ -158,7 +176,9 @@ describe('register', () => {
 
   test('the numbers a body of 1 MiB holds are one transaction', () => {
     const { register } = server();
-    const numbers = Array.from({ length: 104_000 }, (_, index) => 100_000_000 + index);
+    const numbers = Array.from({ length: 104_000 }, (_, index) => {
+      return 100_000_000 + index;
+    });
 
     expect(JSON.stringify(numbers).length).toBeGreaterThan(1_000_000);
     register(A, numbers);

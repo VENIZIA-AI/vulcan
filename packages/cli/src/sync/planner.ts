@@ -10,14 +10,14 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { AgentTable, HooksFolder, HooksGuardStates } from '../agents/index.ts';
 import { GuardWrapper } from '../agents/guard-wrapper.ts';
-import { BASE_DIRECTORY, BaseDirectory, TextValue } from '../common/index.ts';
+import { AgentTable, HooksFolder, HooksGuardStates } from '../agents/index.ts';
 import { AgentSignaturePolicies } from '../commit/common/index.ts';
+import { BASE_DIRECTORY, BaseDirectory, TextValue } from '../common/index.ts';
 import { CodingAgents } from '../config/index.ts';
 import type { TVulcanConfigOutput } from '../config/index.ts';
 import { ManifestConstants, ProjectManifest } from '../manifest/index.ts';
-import { RuleSlots } from '../rules/index.ts';
+import { RuleSlots, RuleStore } from '../rules/index.ts';
 import { AgentFiles } from './agent-files.ts';
 import { SyncActions, SyncConstants, SyncLinks, SyncStatuses } from './common/index.ts';
 import type { ISyncAction, TSettings } from './common/index.ts';
@@ -27,7 +27,10 @@ import { isSettingsObject, ProjectSettings } from './settings.ts';
 /** `CLAUDE.md` holds only `@AGENTS.md`: sync writes it when absent and leaves any other file alone. */
 const planClaudeImport = (opts: { root: string }): ISyncAction => {
   const path = join(opts.root, SyncConstants.CLAUDE_TOOL_FILE);
-  const write = (): void => writeFileSync(path, `${SyncConstants.CLAUDE_IMPORT_LINE}\n`);
+
+  const write = (): void => {
+    return writeFileSync(path, `${SyncConstants.CLAUDE_IMPORT_LINE}\n`);
+  };
 
   if (!existsSync(path)) {
     return { path, status: SyncStatuses.CREATED, apply: write };
@@ -69,8 +72,10 @@ const buildManagedOverlay = (opts: {
   /** The pin has no `guard.ts`, or is not installed: the overlay holds the three old entries, written as release 0.5.0-18 wrote them, in place of the one new entry (see `LegacyGuards`). */
   isOldWiring: boolean;
 }): TSettings => {
-  const hooks = (text: string): TSettings =>
-    JSON.parse(HooksFolder.rewrite({ text, hooksFolder: opts.config.hooksFolder }));
+  const hooks = (text: string): TSettings => {
+    return JSON.parse(HooksFolder.rewrite({ text, hooksFolder: opts.config.hooksFolder }));
+  };
+
   let overlay: TSettings = hooks(
     readFileSync(join(BASE_DIRECTORY, 'claude', SyncConstants.SETTINGS_FILE), 'utf8'),
   );
@@ -84,8 +89,12 @@ const buildManagedOverlay = (opts: {
     });
   }
 
-  for (const [id, slot] of Object.entries(RuleSlots.read())) {
-    const choice = opts.config.rules[id];
+  const slotEntries = Object.entries(RuleSlots.read());
+
+  const chosen = RuleStore.canonicalChoices({ chosen: opts.config.rules });
+
+  for (const [id, slot] of slotEntries) {
+    const choice = chosen[id];
     const settings = choice === undefined ? undefined : slot.options[choice]?.settings;
 
     if (settings !== undefined) {
@@ -194,8 +203,14 @@ const planSkillLinks = (opts: {
   const stableSkills = join(BaseDirectory.stableOf(opts), SyncConstants.SKILLS_DIRECTORY);
   const shipped = SyncLinks.skillDirectoriesIn({
     directory: join(BASE_DIRECTORY, SyncConstants.SKILLS_DIRECTORY),
-  }).map((source) => join(stableSkills, basename(source)));
-  const shippedNames = new Set(shipped.map((source) => basename(source)));
+  }).map((source) => {
+    return join(stableSkills, basename(source));
+  });
+  const shippedNames = new Set(
+    shipped.map((source) => {
+      return basename(source);
+    }),
+  );
   const project = opts.withProject
     ? SyncLinks.skillDirectoriesIn({
         directory: join(opts.root, '.agents', SyncConstants.SKILLS_DIRECTORY),
@@ -204,14 +219,23 @@ const planSkillLinks = (opts: {
 
   // Extend only: a project skill never takes a shipped skill's link; doctor reports the clash.
   const shadowing: ISyncAction[] = project
-    .filter((source) => shippedNames.has(basename(source)))
-    .map((source) => ({
-      path: source,
-      status: SyncStatuses.SKIPPED,
-      note: "shadows a shipped skill - rename it ('vulcan project doctor' reports it)",
-      apply: SyncActions.noChange,
-    }));
-  const sources = [...shipped, ...project.filter((source) => !shippedNames.has(basename(source)))];
+    .filter((source) => {
+      return shippedNames.has(basename(source));
+    })
+    .map((source) => {
+      return {
+        path: source,
+        status: SyncStatuses.SKIPPED,
+        note: "shadows a shipped skill - rename it ('vulcan project doctor' reports it)",
+        apply: SyncActions.noChange,
+      };
+    });
+  const sources = [
+    ...shipped,
+    ...project.filter((source) => {
+      return !shippedNames.has(basename(source));
+    }),
+  ];
 
   const links = sources.map((source): ISyncAction => {
     const path = join(target, basename(source));
@@ -248,37 +272,60 @@ const planSkillLinks = (opts: {
   // skill) is sync's own and dead: taken back. Any other link or directory stays.
   // A link into the project's own skills whose folder the user removed is dead the same way.
   const projectRoot = join(opts.root, '.agents', SyncConstants.SKILLS_DIRECTORY);
-  const linked = new Set(sources.map((source) => basename(source)));
+  const linked = new Set(
+    sources.map((source) => {
+      return basename(source);
+    }),
+  );
   const stale = (existsSync(target) ? readdirSync(target) : [])
-    .filter((name) => !linked.has(name))
-    .map((name) => join(target, name))
-    .filter((path) => SyncLinks.isSymlink({ path }) && !existsSync(path))
-    .map((path) => ({ path, destination: readlinkSync(path) }))
-    .filter(
-      ({ destination }) =>
+    .filter((name) => {
+      return !linked.has(name);
+    })
+    .map((name) => {
+      return join(target, name);
+    })
+    .filter((path) => {
+      return SyncLinks.isSymlink({ path }) && !existsSync(path);
+    })
+    .map((path) => {
+      return { path, destination: readlinkSync(path) };
+    })
+    .filter(({ destination }) => {
+      return (
         SyncLinks.isShippedSkillTarget({ root: opts.root, destination }) ||
-        (opts.withProject && destination.startsWith(`${projectRoot}/`)),
-    )
-    .map(({ path, destination }): ISyncAction => ({
-      path,
-      status: SyncStatuses.REMOVED,
-      note: destination.startsWith(`${projectRoot}/`)
-        ? 'a skill that is gone'
-        : 'a shipped skill this version no longer has',
-      apply: () => rmSync(path),
-    }));
+        (opts.withProject && destination.startsWith(`${projectRoot}/`))
+      );
+    })
+    .map(({ path, destination }): ISyncAction => {
+      return {
+        path,
+        status: SyncStatuses.REMOVED,
+        note: destination.startsWith(`${projectRoot}/`)
+          ? 'a skill that is gone'
+          : 'a shipped skill this version no longer has',
+        apply: () => {
+          return rmSync(path);
+        },
+      };
+    });
 
   return [...links, ...shadowing, ...stale];
 };
 
 /** The skills folders of the chosen agents, each once, in table order: agents that read one folder share its links. */
-const skillDirectoriesOf = (opts: { agents: string[] }): string[] => [
-  ...new Set(
-    AgentTable.read()
-      .filter((entry) => opts.agents.includes(entry.id))
-      .map((entry) => entry.skills.dir),
-  ),
-];
+const skillDirectoriesOf = (opts: { agents: string[] }): string[] => {
+  return [
+    ...new Set(
+      AgentTable.read()
+        .filter((entry) => {
+          return opts.agents.includes(entry.id);
+        })
+        .map((entry) => {
+          return entry.skills.dir;
+        }),
+    ),
+  ];
+};
 
 /** Plans the files `vulcan project sync` writes, as a list of actions, without touching disk; also used by `vulcan project doctor` to find drift. */
 export class SyncPlanner {
@@ -322,9 +369,9 @@ export class SyncPlanner {
     if (!ProjectManifest.publishes(opts)) {
       return [
         local,
-        ...[ManifestConstants.DESCRIPTOR_FILE, ManifestConstants.LEGACY_FILE].flatMap((file) =>
-          SyncPlanner.planLeftover({ root: opts.root, file }),
-        ),
+        ...[ManifestConstants.DESCRIPTOR_FILE, ManifestConstants.LEGACY_FILE].flatMap((file) => {
+          return SyncPlanner.planLeftover({ root: opts.root, file });
+        }),
       ];
     }
 
@@ -358,7 +405,9 @@ export class SyncPlanner {
             path,
             status: SyncStatuses.REMOVED,
             note: 'a repository that publishes no package has no descriptor',
-            apply: () => rmSync(path),
+            apply: () => {
+              return rmSync(path);
+            },
           },
         ];
   }
@@ -369,7 +418,9 @@ export class SyncPlanner {
       ManifestConstants.FILE,
       ManifestConstants.DESCRIPTOR_FILE,
       ManifestConstants.LEGACY_FILE,
-    ].map((file) => join(opts.root, file));
+    ].map((file) => {
+      return join(opts.root, file);
+    });
   }
 
   /** Every adapter the project's agents need, and the manifest every project carries - planned, not written. */
@@ -385,13 +436,13 @@ export class SyncPlanner {
       ...(opts.agents.includes(CodingAgents.CLAUDE)
         ? [planClaudeImport({ root: opts.root }), planSettings(opts)]
         : []),
-      ...skillDirectoriesOf({ agents: opts.agents }).flatMap((directory) =>
-        planSkillLinks({
+      ...skillDirectoriesOf({ agents: opts.agents }).flatMap((directory) => {
+        return planSkillLinks({
           root: opts.root,
           directory,
           withProject: directory === SyncConstants.CLAUDE_SKILLS,
-        }),
-      ),
+        });
+      }),
       ...AgentFiles.plan({
         root: opts.root,
         agents: opts.agents,

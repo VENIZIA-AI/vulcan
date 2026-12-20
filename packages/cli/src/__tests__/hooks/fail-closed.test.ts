@@ -1,3 +1,4 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import {
   chmodSync,
@@ -12,13 +13,13 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { GuardWrapper } from '../../agents/guard-wrapper.ts';
 import oldGuards from '../fixtures/claude-guards-0.5.0-18.json';
 import { fileToolEvent, toolEvent } from '../helpers/hook-event.helper.ts';
 import { REPAIRS } from '../helpers/repair-lines.helper.ts';
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
+
 const SHIPPED_SETTINGS = join(PACKAGE_ROOT, 'base', 'claude', 'settings.json');
 
 // Every test here starts bun processes (a hook, twice in some): its time is the machine's load, not a property
@@ -54,20 +55,30 @@ const hooksOf = (path: string): IShippedHook[] => {
     hooks: Record<string, { hooks: { command: string }[] }[]>;
   } = JSON.parse(readFileSync(path, 'utf8'));
 
-  return Object.entries(settings.hooks).flatMap(([event, entries]) =>
-    entries.flatMap((entry) => entry.hooks.map((hook) => ({ event, command: hook.command }))),
-  );
+  return Object.entries(settings.hooks).flatMap(([event, entries]) => {
+    return entries.flatMap((entry) => {
+      return entry.hooks.map((hook) => {
+        return { event, command: hook.command };
+      });
+    });
+  });
 };
 
 /** Every hook command the shipped settings register. */
-const shippedHooks = (): IShippedHook[] => hooksOf(SHIPPED_SETTINGS);
+const shippedHooks = (): IShippedHook[] => {
+  return hooksOf(SHIPPED_SETTINGS);
+};
 
 /** Every hook of the shipped settings. */
-const closedHooks = (): IShippedHook[] => shippedHooks();
+const closedHooks = (): IShippedHook[] => {
+  return shippedHooks();
+};
 
 /** The one guard entry of the shipped settings; the other hooks are session-start and subagent-start. */
 const guardHook = (): IShippedHook => {
-  const [hook] = shippedHooks().filter((item) => item.command.includes('base/hooks/guard.ts'));
+  const [hook] = shippedHooks().filter((item) => {
+    return item.command.includes('base/hooks/guard.ts');
+  });
 
   if (hook === undefined) {
     throw new Error('the shipped settings hold no guard entry');
@@ -97,7 +108,7 @@ const runHook = (opts: {
     delete environment.CLAUDE_PROJECT_DIR;
   }
 
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: ['/bin/sh', '-c', opts.command],
     cwd: opts.root,
     env: environment,
@@ -114,12 +125,16 @@ const runHook = (opts: {
 };
 
 /** Claude Code's PreToolUse input for a Bash call - its own snake_case keys, as a string. */
-const BASH_INPUT = (command: string): string =>
-  toolEvent({ tool: 'Bash', input: { command }, cwd: '/tmp' });
+const BASH_INPUT = (command: string): string => {
+  return toolEvent({ tool: 'Bash', input: { command }, cwd: '/tmp' });
+};
 
-const WRITE_INPUT = (path: string): string => fileToolEvent({ tool: 'Write', path, cwd: '/tmp' });
+const WRITE_INPUT = (path: string): string => {
+  return fileToolEvent({ tool: 'Write', path, cwd: '/tmp' });
+};
 
 const DENY = '"permissionDecision":"deny"';
+
 const ASK = '"permissionDecision":"ask"';
 
 /** A project with the real package installed. */
@@ -142,10 +157,12 @@ const aloneRoot = (opts: { manifest?: string; files?: Record<string, string> } =
   writeFileSync(join(root, 'node_modules', '@venizia', 'vulcan', 'package.json'), '{}');
   copyFileSync(join(PACKAGE_ROOT, 'base', 'hooks', 'guard.ts'), join(hooks, 'guard.ts'));
 
-  for (const [file, text] of Object.entries({
+  const fileEntries = Object.entries({
     ...(opts.manifest === undefined ? {} : { '.agents/local/vulcan.manifest.json': opts.manifest }),
     ...opts.files,
-  })) {
+  });
+
+  for (const [file, text] of fileEntries) {
     mkdirSync(dirname(join(root, file)), { recursive: true });
     writeFileSync(join(root, file), text);
   }
@@ -156,16 +173,20 @@ const aloneRoot = (opts: { manifest?: string; files?: Record<string, string> } =
 // Claude Code blocks a PreToolUse call only on exit 2; any other failure lets the call through.
 describe('shipped hooks fail closed', () => {
   test('the shipped settings register one guard entry, and it runs guard.ts', () => {
-    expect(shippedHooks().filter((hook) => hook.command.includes('base/hooks/guard'))).toHaveLength(
-      1,
-    );
+    expect(
+      shippedHooks().filter((hook) => {
+        return hook.command.includes('base/hooks/guard');
+      }),
+    ).toHaveLength(1);
     expect(guardHook().command).toBe(GuardWrapper.command({}));
   });
 
   test('with node_modules absent, every shipped hook exits 2 and says to run bun install', () => {
     const root = makeRoot();
 
-    for (const hook of closedHooks()) {
+    const closedHookList = closedHooks();
+
+    for (const hook of closedHookList) {
       const result = runHook({ command: hook.command, root, stdin: BASH_INPUT('ls') });
 
       expect(result.code, `${hook.event}: ${hook.command}`).toBe(2);
@@ -212,7 +233,9 @@ describe('shipped hooks fail closed', () => {
   test('with bun missing from PATH, every shipped hook exits 2', () => {
     const root = makeRoot();
 
-    for (const hook of closedHooks()) {
+    const closedHookList = closedHooks();
+
+    for (const hook of closedHookList) {
       const result = runHook({ command: hook.command, root, path: '/nonexistent' });
 
       expect(result.code, `${hook.event}: ${hook.command}`).toBe(2);
@@ -222,7 +245,9 @@ describe('shipped hooks fail closed', () => {
   test('with the package installed but bun missing from PATH, the message names PATH, not bun install', () => {
     const root = installedRoot();
 
-    for (const hook of closedHooks()) {
+    const closedHookList = closedHooks();
+
+    for (const hook of closedHookList) {
       const result = runHook({
         command: hook.command,
         root,
@@ -273,7 +298,9 @@ describe('shipped hooks fail closed', () => {
     writeFileSync(join(fake, 'bun'), '#!/bin/sh\nexit 1\n');
     chmodSync(join(fake, 'bun'), 0o755);
 
-    for (const stdin of [BASH_INPUT('kubectl apply -f m.yaml'), WRITE_INPUT(join(root, 'a.txt'))]) {
+    const stdins = [BASH_INPUT('kubectl apply -f m.yaml'), WRITE_INPUT(join(root, 'a.txt'))];
+
+    for (const stdin of stdins) {
       const result = runHook({
         command: guardHook().command,
         root,
@@ -388,9 +415,9 @@ describe('a guard process whose modules cannot load answers by the failure rule,
 // A bump that has not synced yet: the settings still hold the three entries of 0.5.0-18, and a config the new release refuses
 // keeps `sync` from rewriting them (#1450). The package ships the three paths, so the session keeps working, guarded.
 describe('the old entries of the earlier release, with the new package installed and sync not run', () => {
-  const [oldWrites = '', oldGit = '', oldOutside = ''] = oldGuards.map(
-    (entry) => entry.hooks[0]?.command,
-  );
+  const [oldWrites = '', oldGit = '', oldOutside = ''] = oldGuards.map((entry) => {
+    return entry.hooks[0]?.command;
+  });
   const entries = [
     ['writes', oldWrites],
     ['git', oldGit],
@@ -459,7 +486,9 @@ describe('bun does not read the .env or the bunfig.toml of the project into a ho
       '{"guard":{"asks":"deny"}}',
     );
 
-    for (const [file, text] of Object.entries(BUN_FILES)) {
+    const bunFileEntries = Object.entries(BUN_FILES);
+
+    for (const [file, text] of bunFileEntries) {
       writeFileSync(join(root, file), text);
     }
 
@@ -490,13 +519,16 @@ describe('bun does not read the .env or the bunfig.toml of the project into a ho
 });
 
 describe('the wrapper does not depend on CLAUDE_PROJECT_DIR being set', () => {
-  const nameOf = (hook: IShippedHook): string =>
-    /hooks\/([\w-]+)\.ts/.exec(hook.command)?.[1] ?? '';
+  const nameOf = (hook: IShippedHook): string => {
+    return /hooks\/([\w-]+)\.ts/.exec(hook.command)?.[1] ?? '';
+  };
 
   test('every wrapper is written with the working directory as the fallback', () => {
     expect(shippedHooks().length).toBe(3);
 
-    for (const hook of shippedHooks()) {
+    const shippedHookList = shippedHooks();
+
+    for (const hook of shippedHookList) {
       expect(hook.command, nameOf(hook)).toContain('${CLAUDE_PROJECT_DIR:-$PWD}/node_modules');
       expect(hook.command, nameOf(hook)).not.toContain('${CLAUDE_PROJECT_DIR}');
     }
@@ -504,9 +536,11 @@ describe('the wrapper does not depend on CLAUDE_PROJECT_DIR being set', () => {
 
   // One test per wrapper and input, two hook runs each: the time of a test does not grow with the number of shipped hooks.
   test.each(
-    shippedHooks().flatMap((hook) =>
-      ['ls', 'git status', ''].map((line) => ({ name: nameOf(hook), hook, line })),
-    ),
+    shippedHooks().flatMap((hook) => {
+      return ['ls', 'git status', ''].map((line) => {
+        return { name: nameOf(hook), hook, line };
+      });
+    }),
   )(
     'with the package present, an unset variable answers like a set one: $name (input $line)',
     ({ name, hook, line }) => {
@@ -523,8 +557,12 @@ describe('the wrapper does not depend on CLAUDE_PROJECT_DIR being set', () => {
   test('with the install missing, an unset variable still exits 2 for every hook, whatever the call', () => {
     const root = makeRoot();
 
-    for (const hook of shippedHooks()) {
-      for (const stdin of [BASH_INPUT('ls'), BASH_INPUT('git status'), WRITE_INPUT('/x/y')]) {
+    const shippedHookList = shippedHooks();
+
+    for (const hook of shippedHookList) {
+      const stdins = [BASH_INPUT('ls'), BASH_INPUT('git status'), WRITE_INPUT('/x/y')];
+
+      for (const stdin of stdins) {
         expect(
           runHook({ command: hook.command, root, stdin, unsetProjectDir: true }).code,
           nameOf(hook),
@@ -537,7 +575,9 @@ describe('the wrapper does not depend on CLAUDE_PROJECT_DIR being set', () => {
     const root = installedRoot();
     const elsewhere = makeRoot();
 
-    for (const hook of closedHooks()) {
+    const closedHookList = closedHooks();
+
+    for (const hook of closedHookList) {
       const result = runHook({
         command: hook.command,
         root,
@@ -604,7 +644,9 @@ describe('BUN_OPTIONS, NODE_OPTIONS and BUN_CONFIG_* do not reach a Claude hook'
   });
 
   test.each(
-    shippedHooks().map((hook) => [/hooks\/([\w-]+)\.ts/.exec(hook.command)?.[1] ?? '', hook]),
+    shippedHooks().map((hook) => {
+      return [/hooks\/([\w-]+)\.ts/.exec(hook.command)?.[1] ?? '', hook];
+    }),
   )('%s: the script starts with none of the names and the preload does not run', (_name, hook) => {
     const { root, seen, marker, env } = probed();
     const result = runHook({ command: hook.command, root, env, stdin: BASH_INPUT('ls') });

@@ -1,10 +1,10 @@
+import { ProjectConfig } from '#src/common/project-config';
+import { ReleaseCompute, ReleaseStore } from '#src/releases/index';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ProjectConfig } from '@/common/project-config';
-import { ReleaseCompute, ReleaseStore } from '@/releases';
 
 const roots: string[] = [];
 
@@ -31,7 +31,9 @@ const scratch = (): {
     });
   };
 
-  const write = (path: string, text: string): void => writeFileSync(join(root, path), text);
+  const write = (path: string, text: string): void => {
+    return writeFileSync(join(root, path), text);
+  };
 
   git(['init', '-q', '-b', 'develop']);
 
@@ -43,8 +45,8 @@ const PACKAGES = [
   { name: '@a/web', dir: 'web', aliases: [], retired: false },
 ];
 
-const projectAt = (opts: { root: string; release?: object }) =>
-  ProjectConfig.toAtlasProject({
+const projectAt = (opts: { root: string; release?: object }) => {
+  return ProjectConfig.toAtlasProject({
     root: opts.root,
     manifest: {
       schemaVersion: 1,
@@ -53,9 +55,11 @@ const projectAt = (opts: { root: string; release?: object }) =>
       release: opts.release ?? { tagPattern: '<dir>-v<version>', ignoreTags: ['old/*'] },
     },
   });
+};
 
-const changelog = (opts: { title: string; extra?: string }): string =>
-  `---\ntitle: ${opts.title}\npackages: ['@a/kernel']\n${opts.extra ?? ''}---\n\nA change.\n`;
+const changelog = (opts: { title: string; extra?: string }): string => {
+  return `---\ntitle: ${opts.title}\npackages: ['@a/kernel']\n${opts.extra ?? ''}---\n\nA change.\n`;
+};
 
 describe('ReleaseCompute.compute (D1)', () => {
   // develop: init, kernel 1.0.0, changelog a, merge of a branch tagged web 0.1.0, kernel 1.1.0,
@@ -87,15 +91,35 @@ describe('ReleaseCompute.compute (D1)', () => {
   git(['tag', 'ghost-v1.0.0']);
 
   const table = ReleaseCompute.compute({ project: projectAt({ root }) });
-  const orderOf = (opts: { dir: string; version: string }): number =>
-    table.releases[opts.dir]?.find((record) => record.version === opts.version)?.order ?? -1;
-  const entryOrder = (opts: { file: string }): number =>
-    table.changelogs.find((entry) => entry.file === opts.file)?.order ?? -1;
+
+  const orderOf = (opts: { dir: string; version: string }): number => {
+    return (
+      table.releases[opts.dir]?.find((record) => {
+        return record.version === opts.version;
+      })?.order ?? -1
+    );
+  };
+
+  const entryOrder = (opts: { file: string }): number => {
+    return (
+      table.changelogs.find((entry) => {
+        return entry.file === opts.file;
+      })?.order ?? -1
+    );
+  };
 
   test('every tag matching the pattern is a release; ignored tags and unknown packages are not', () => {
     expect(Object.keys(table.releases).sort()).toEqual(['kernel', 'web']);
-    expect(table.releases.kernel.map((record) => record.version)).toEqual(['1.1.0', '1.0.0']);
-    expect(table.releases.web.map((record) => record.version)).toEqual(['0.1.0']);
+    expect(
+      table.releases.kernel.map((record) => {
+        return record.version;
+      }),
+    ).toEqual(['1.1.0', '1.0.0']);
+    expect(
+      table.releases.web.map((record) => {
+        return record.version;
+      }),
+    ).toEqual(['0.1.0']);
   });
 
   test('a tag on a merged branch takes the position of the merge that brought it in', () => {
@@ -136,10 +160,11 @@ describe('ReleaseCompute.compute (D1)', () => {
       }),
     });
 
-    expect(renamedTable.releases['core-server']?.map((record) => record.version)).toEqual([
-      '0.2.0',
-      '0.1.0',
-    ]);
+    expect(
+      renamedTable.releases['core-server']?.map((record) => {
+        return record.version;
+      }),
+    ).toEqual(['0.2.0', '0.1.0']);
   });
 
   test('tags shaped <group>/<name>/<version> release the package that lists the group/name as an alias', () => {
@@ -169,12 +194,16 @@ describe('ReleaseCompute.compute (D1)', () => {
       }),
     });
 
-    expect(groupedTable.releases['backends-core']?.map((record) => record.version)).toEqual([
-      '0.0.1-0',
-    ]);
-    expect(groupedTable.releases['kits-core']?.map((record) => record.version)).toEqual([
-      '0.0.1-0',
-    ]);
+    expect(
+      groupedTable.releases['backends-core']?.map((record) => {
+        return record.version;
+      }),
+    ).toEqual(['0.0.1-0']);
+    expect(
+      groupedTable.releases['kits-core']?.map((record) => {
+        return record.version;
+      }),
+    ).toEqual(['0.0.1-0']);
   });
 
   test('a merge that repeats a release subject is no second release - the tag names one commit', () => {
@@ -196,7 +225,11 @@ describe('ReleaseCompute.compute (D1)', () => {
 
     const mergedTable = ReleaseCompute.compute({ project: projectAt({ root: merged.root }) });
 
-    expect(mergedTable.releases.kernel?.map((record) => record.version)).toEqual(['1.0.0']);
+    expect(
+      mergedTable.releases.kernel?.map((record) => {
+        return record.version;
+      }),
+    ).toEqual(['1.0.0']);
   });
 
   test('a repo-level pattern (no <dir>) releases every live package at once', () => {
@@ -209,8 +242,16 @@ describe('ReleaseCompute.compute (D1)', () => {
       project: projectAt({ root: repo.root, release: { tagPattern: '<date>_v<version>' } }),
     });
 
-    expect(repoTable.releases.kernel?.map((record) => record.version)).toEqual(['1.0.0']);
-    expect(repoTable.releases.web?.map((record) => record.version)).toEqual(['1.0.0']);
+    expect(
+      repoTable.releases.kernel?.map((record) => {
+        return record.version;
+      }),
+    ).toEqual(['1.0.0']);
+    expect(
+      repoTable.releases.web?.map((record) => {
+        return record.version;
+      }),
+    ).toEqual(['1.0.0']);
   });
 });
 
@@ -223,11 +264,13 @@ describe('ReleaseCompute.compute on the edges of a repository', () => {
       releases: {},
       changelogs: [],
       versionFolders: [],
-      packageMap: PACKAGES.map((entry) => ({
-        dir: entry.dir,
-        name: entry.name,
-        aliases: entry.aliases,
-      })),
+      packageMap: PACKAGES.map((entry) => {
+        return {
+          dir: entry.dir,
+          name: entry.name,
+          aliases: entry.aliases,
+        };
+      }),
     });
   });
 
@@ -267,7 +310,9 @@ describe('ReleaseCompute.compute on the edges of a repository', () => {
     const table = ReleaseCompute.compute({ project: projectAt({ root: prose.root }) });
 
     expect(
-      table.changelogs.map((entry) => ({ title: entry.title, packages: entry.packages })),
+      table.changelogs.map((entry) => {
+        return { title: entry.title, packages: entry.packages };
+      }),
     ).toEqual([{ title: 'Prose', packages: [] }]);
   });
 
@@ -284,7 +329,9 @@ describe('ReleaseCompute.compute on the edges of a repository', () => {
     const crlfTable = ReleaseCompute.compute({ project: projectAt({ root: crlf.root }) });
 
     expect(
-      crlfTable.changelogs.map((entry) => ({ title: entry.title, packages: entry.packages })),
+      crlfTable.changelogs.map((entry) => {
+        return { title: entry.title, packages: entry.packages };
+      }),
     ).toEqual([{ title: 'Crlf', packages: ['web'] }]);
   });
 });
@@ -312,10 +359,30 @@ describe('ReleaseCompute.compute with a legacy tag template', () => {
     });
     const kernel = table.releases.kernel ?? [];
 
-    expect(kernel.map((record) => record.version).sort()).toEqual(['0.4.7', '0.4.8']);
-    expect(kernel.find((record) => record.version === '0.4.7')?.tag).toBe('v0.4.7');
-    expect(kernel.find((record) => record.version === '0.4.8')?.tag).toBeUndefined();
-    expect(table.releases.web?.map((record) => record.version).sort()).toEqual(['0.4.7', '0.4.8']);
+    expect(
+      kernel
+        .map((record) => {
+          return record.version;
+        })
+        .sort(),
+    ).toEqual(['0.4.7', '0.4.8']);
+    expect(
+      kernel.find((record) => {
+        return record.version === '0.4.7';
+      })?.tag,
+    ).toBe('v0.4.7');
+    expect(
+      kernel.find((record) => {
+        return record.version === '0.4.8';
+      })?.tag,
+    ).toBeUndefined();
+    expect(
+      table.releases.web
+        ?.map((record) => {
+          return record.version;
+        })
+        .sort(),
+    ).toEqual(['0.4.7', '0.4.8']);
   });
 
   test('a tag the current template reads is never read by the legacy one: vulcan-v0.4.8 is 0.4.8, not ulcan-v0.4.8', () => {
@@ -323,7 +390,9 @@ describe('ReleaseCompute.compute with a legacy tag template', () => {
     const table = ReleaseCompute.compute({
       project: projectAt({ root: repo.root, release: RELEASE }),
     });
-    const versions = (table.releases.kernel ?? []).map((record) => record.version);
+    const versions = (table.releases.kernel ?? []).map((record) => {
+      return record.version;
+    });
 
     expect(versions).not.toContain('ulcan-v0.4.8');
     expect(versions).toHaveLength(2);
@@ -338,7 +407,11 @@ describe('ReleaseCompute.compute with a legacy tag template', () => {
       project: projectAt({ root: repo.root, release: RELEASE }),
     });
 
-    expect((table.releases.kernel ?? []).map((record) => record.version)).not.toContain('ision');
+    expect(
+      (table.releases.kernel ?? []).map((record) => {
+        return record.version;
+      }),
+    ).not.toContain('ision');
   });
 
   test('without the legacy template the old tag is not a release: that is what the key keeps', () => {
@@ -347,7 +420,11 @@ describe('ReleaseCompute.compute with a legacy tag template', () => {
       project: projectAt({ root: repo.root, release: { tagPattern: 'vulcan-v<version>' } }),
     });
 
-    expect((table.releases.kernel ?? []).map((record) => record.version)).toEqual(['0.4.8']);
+    expect(
+      (table.releases.kernel ?? []).map((record) => {
+        return record.version;
+      }),
+    ).toEqual(['0.4.8']);
   });
 });
 
@@ -373,8 +450,12 @@ describe('ReleaseCompute.compute carries the migration block', () => {
   git(['commit', '-q', '-m', 'docs: entries']);
 
   const table = ReleaseCompute.compute({ project: projectAt({ root }) });
-  const entry = (opts: { file: string }) =>
-    table.changelogs.find((record) => record.file === opts.file);
+
+  const entry = (opts: { file: string }) => {
+    return table.changelogs.find((record) => {
+      return record.file === opts.file;
+    });
+  };
 
   test('C6.1: an entry with a valid block carries it, parsed', () => {
     expect(entry({ file: '2026-02-01-with.md' })?.migration).toEqual([
@@ -397,9 +478,9 @@ describe('ReleaseCompute.compute carries the migration block', () => {
   test('C6.2: the block survives JSON into a store; a table written without the field still loads', () => {
     const window = { fromDate: '', toDate: '2026-12-31' };
     const stored = new ReleaseStore({ table: JSON.parse(JSON.stringify(table)) });
-    const found = stored
-      .entriesBetween(window)
-      .find((record) => record.file === '2026-02-01-with.md');
+    const found = stored.entriesBetween(window).find((record) => {
+      return record.file === '2026-02-01-with.md';
+    });
 
     expect(found?.migration?.[0].id).toBe('rename-thing');
 
@@ -412,7 +493,11 @@ describe('ReleaseCompute.compute carries the migration block', () => {
     const loaded = new ReleaseStore({ table: withoutField }).entriesBetween(window);
 
     expect(loaded).toHaveLength(3);
-    expect(loaded.every((record) => record.migration === undefined)).toBe(true);
+    expect(
+      loaded.every((record) => {
+        return record.migration === undefined;
+      }),
+    ).toBe(true);
   });
 });
 
@@ -439,8 +524,12 @@ describe('ReleaseCompute.compute marks an entry breaking by any of its badges', 
   git(['commit', '-q', '-m', 'docs']);
 
   const table = ReleaseCompute.compute({ project: projectAt({ root }) });
-  const entry = (opts: { file: string }) =>
-    table.changelogs.find((record) => record.file === opts.file);
+
+  const entry = (opts: { file: string }) => {
+    return table.changelogs.find((record) => {
+      return record.file === opts.file;
+    });
+  };
 
   test('a Breaking badge that is not the first sets breaking, whichever spelling', () => {
     expect(entry({ file: '2026-02-01-second.md' })?.badge).toBe('New Feature');
@@ -455,7 +544,9 @@ describe('ReleaseCompute.compute marks an entry breaking by any of its badges', 
 
 describe('ReleaseCompute.badgeOfChangelog', () => {
   test('reports the first badge, and the short Breaking as Breaking Change', () => {
-    const badge = (opts: { text: string }): string | null => ReleaseCompute.badgeOfChangelog(opts);
+    const badge = (opts: { text: string }): string | null => {
+      return ReleaseCompute.badgeOfChangelog(opts);
+    };
 
     expect(badge({ text: '<Badge type="tip" text="New Feature" />' })).toBe('New Feature');
     expect(badge({ text: '<Badge type="danger" text="Breaking Change" />' })).toBe(

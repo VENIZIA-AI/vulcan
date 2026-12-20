@@ -2,25 +2,38 @@ import { describe, expect, test } from 'bun:test';
 import { join, resolve } from 'node:path';
 
 const SRC = join(import.meta.dir, '..', '..');
+
 const EVENTS = join(SRC, 'events');
 
 /** Every module specifier a file imports or re-exports, the `import type` ones included. */
-const specifiersOf = (source: string): string[] =>
-  [...source.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((match) => match[1] ?? '');
+const specifiersOf = (source: string): string[] => {
+  return [...source.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((match) => {
+    return match[1] ?? '';
+  });
+};
 
-const filesOf = (opts: { directory: string }): string[] =>
-  [...new Bun.Glob('**/*.ts').scanSync({ cwd: opts.directory })]
-    .filter((path) => !path.includes('__tests__'))
+const filesOf = (opts: { directory: string }): string[] => {
+  return [...new Bun.Glob('**/*.ts').scanSync({ cwd: opts.directory })]
+    .filter((path) => {
+      return !path.includes('__tests__');
+    })
     .sort();
+};
 
 describe('events does not import board', () => {
   test('no module under events/ imports board/', async () => {
     const offenders: string[] = [];
 
-    for (const path of filesOf({ directory: EVENTS })) {
+    const eventFiles = filesOf({ directory: EVENTS });
+
+    for (const path of eventFiles) {
       const source = await Bun.file(join(EVENTS, path)).text();
 
-      if (specifiersOf(source).some((specifier) => /(^|\/)board(\/|$)/.test(specifier))) {
+      if (
+        specifiersOf(source).some((specifier) => {
+          return /(^|\/)board(\/|$)/.test(specifier);
+        })
+      ) {
         offenders.push(path);
       }
     }
@@ -32,10 +45,14 @@ describe('events does not import board', () => {
     const folder = join(EVENTS, 'fold');
     const offenders: string[] = [];
 
-    for (const path of filesOf({ directory: folder })) {
+    const folderFiles = filesOf({ directory: folder });
+
+    for (const path of folderFiles) {
       const source = await Bun.file(join(folder, path)).text();
 
-      for (const specifier of specifiersOf(source)) {
+      const importSpecifiers = specifiersOf(source);
+
+      for (const specifier of importSpecifiers) {
         if (/node:http|node:https|node:net|\/github|\/gitlab|\/server/.test(specifier)) {
           offenders.push(`${path}: ${specifier}`);
         }
@@ -48,10 +65,14 @@ describe('events does not import board', () => {
   test('the page imports fold constants and types, never the events constants', async () => {
     const constants = await Bun.file(join(EVENTS, 'fold', 'constants.ts')).text();
     const types = await Bun.file(join(EVENTS, 'fold', 'types.ts')).text();
-    const valueImports = (source: string): string[] =>
-      [...source.matchAll(/^import\s+(?!type\b)[^;]*?from\s*['"]([^'"]+)['"]/gms)].map(
-        (match) => match[1] ?? '',
+
+    const valueImports = (source: string): string[] => {
+      return [...source.matchAll(/^import\s+(?!type\b)[^;]*?from\s*['"]([^'"]+)['"]/gms)].map(
+        (match) => {
+          return match[1] ?? '';
+        },
       );
+    };
 
     expect(valueImports(constants)).toEqual([]);
     expect(valueImports(types)).toEqual([]);
@@ -63,11 +84,17 @@ describe('the cli stays apart from the board package', () => {
   const FOREIGN = /^@venizia\/(vulcan-board|ignis|ardor)(-|\/|$)/;
 
   test('no module of the cli imports @venizia/vulcan-board, IGNIS or ARDOR, or a file outside the cli, and package.json names none', async () => {
-    const entrypoints = ['src', 'base'].flatMap((directory) =>
-      [...new Bun.Glob('**/*.{ts,tsx,mts,cts,js,mjs,cjs}').scanSync({ cwd: join(CLI, directory) })]
-        .filter((path) => !path.includes('__tests__'))
-        .map((path) => join(CLI, directory, path)),
-    );
+    const entrypoints = ['src', 'base'].flatMap((directory) => {
+      return [
+        ...new Bun.Glob('**/*.{ts,tsx,mts,cts,js,mjs,cjs}').scanSync({ cwd: join(CLI, directory) }),
+      ]
+        .filter((path) => {
+          return !path.includes('__tests__');
+        })
+        .map((path) => {
+          return join(CLI, directory, path);
+        });
+    });
     // The bundler resolves every import, require and dynamic import, so no spelling of one escapes the check.
     const result = await Bun.build({
       entrypoints,
@@ -78,14 +105,22 @@ describe('the cli stays apart from the board package', () => {
       tsconfig: join(CLI, 'tsconfig.json'),
     });
     const inputs = Object.entries(result.metafile?.inputs ?? {});
-    const foreign = inputs.flatMap(([path, input]) =>
-      input.imports
-        .filter((entry) => FOREIGN.test(entry.path))
-        .map((entry) => `${path}: ${entry.path}`),
-    );
+    const foreign = inputs.flatMap(([path, input]) => {
+      return input.imports
+        .filter((entry) => {
+          return FOREIGN.test(entry.path);
+        })
+        .map((entry) => {
+          return `${path}: ${entry.path}`;
+        });
+    });
     const outside = inputs
-      .map(([path]) => resolve(path))
-      .filter((path) => !path.startsWith(`${CLI}/`));
+      .map(([path]) => {
+        return resolve(path);
+      })
+      .filter((path) => {
+        return !path.startsWith(`${CLI}/`);
+      });
     const manifest: unknown = await Bun.file(join(CLI, 'package.json')).json();
     const names = [
       'dependencies',
@@ -104,7 +139,11 @@ describe('the cli stays apart from the board package', () => {
     expect(inputs.length).toBeGreaterThanOrEqual(entrypoints.length);
     expect(foreign).toEqual([]);
     expect(outside).toEqual([]);
-    expect(names.filter((name) => FOREIGN.test(name))).toEqual([]);
+    expect(
+      names.filter((name) => {
+        return FOREIGN.test(name);
+      }),
+    ).toEqual([]);
   });
 
   test('@venizia/vulcan/board hands out no way to open vulz.db read-write', async () => {
@@ -116,7 +155,9 @@ describe('the cli stays apart from the board package', () => {
     expect(Object.keys(api)).not.toContain('ProjectTmp');
     expect(
       Object.getOwnPropertyNames(api.BoardStore)
-        .filter((name) => typeof Reflect.get(api.BoardStore, name) === 'function')
+        .filter((name) => {
+          return typeof Reflect.get(api.BoardStore, name) === 'function';
+        })
         .sort(),
     ).toEqual(['canonOf', 'fileOf', 'lines', 'shown']);
   });
@@ -128,9 +169,15 @@ describe('the cli stays apart from the board package', () => {
       metafile: true,
       throw: false,
     });
-    const builtins = Object.values(result.metafile?.inputs ?? {}).flatMap((input) =>
-      input.imports.map((entry) => entry.path).filter((path) => /^(node|bun):/.test(path)),
-    );
+    const builtins = Object.values(result.metafile?.inputs ?? {}).flatMap((input) => {
+      return input.imports
+        .map((entry) => {
+          return entry.path;
+        })
+        .filter((path) => {
+          return /^(node|bun):/.test(path);
+        });
+    });
 
     expect(result.success).toBe(true);
     expect(builtins).toEqual([]);

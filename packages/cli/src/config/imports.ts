@@ -1,22 +1,24 @@
 import { TypeScriptCompiler } from '@venizia/vulcan-atlas';
-import { builtinModules } from 'node:module';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { builtinModules } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import { ProjectFileReader } from '../common/file-reader.ts';
 import { RecordValue } from '../common/record.ts';
+import { TextValue } from '../common/text.ts';
 import { ConfigConstants } from './common/index.ts';
 import { ImportSpecifiers } from './import-specifiers.ts';
 import { ConfigLoader } from './loader.ts';
-import { Fallback } from '../common/fallback.ts';
-import { TextValue } from '../common/text.ts';
 
 /** What an import may name without its extension, in the order a runtime tries them. */
 const EXTENSIONS = ['.mts', '.ts', '.mjs', '.js', '.cts', '.cjs', '.json'];
+
 /** A specifier written with the extension the compiled file has (`./claude.js`) names the TypeScript source beside it. */
 const SOURCE_OF: Readonly<Record<string, string[]>> = {
   '.js': ['.ts'],
   '.mjs': ['.mts'],
   '.cjs': ['.cts'],
 };
+
 /** A package name as npm allows it, with an optional path after it: what a bare specifier must be to name a package. */
 const PACKAGE_SPECIFIER = /^(@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*(\/.*)?$/;
 
@@ -29,23 +31,32 @@ export interface IConfigModuleProblem {
 
 const MOVE = 'move it under .configs/ so the guard protects it';
 
-const isFile = (opts: { path: string }): boolean =>
-  existsSync(opts.path) && statSync(opts.path).isFile();
+const isFile = (opts: { path: string }): boolean => {
+  return existsSync(opts.path) && statSync(opts.path).isFile();
+};
 
 /** The file a path names, as a runtime would find it: itself, the TypeScript source of a `.js` name, with an extension, or its index. */
 const resolveFile = (opts: { base: string }): string | undefined => {
   const { base } = opts;
-  const extension = EXTENSIONS.find((candidate) => base.endsWith(candidate));
-  const sources = (extension === undefined ? [] : (SOURCE_OF[extension] ?? [])).map(
-    (source) => `${base.slice(0, -(extension ?? '').length)}${source}`,
-  );
+  const extension = EXTENSIONS.find((candidate) => {
+    return base.endsWith(candidate);
+  });
+  const sources = (extension === undefined ? [] : (SOURCE_OF[extension] ?? [])).map((source) => {
+    return `${base.slice(0, -(extension ?? '').length)}${source}`;
+  });
 
   return [
     base,
     ...sources,
-    ...EXTENSIONS.map((candidate) => `${base}${candidate}`),
-    ...EXTENSIONS.map((candidate) => join(base, `index${candidate}`)),
-  ].find((path) => isFile({ path }));
+    ...EXTENSIONS.map((candidate) => {
+      return `${base}${candidate}`;
+    }),
+    ...EXTENSIONS.map((candidate) => {
+      return join(base, `index${candidate}`);
+    }),
+  ].find((path) => {
+    return isFile({ path });
+  });
 };
 
 /** The first string target of a `package.json` `imports` entry: a string, or the first string of its conditions. */
@@ -58,7 +69,9 @@ const firstTargetOf = (opts: { value: unknown }): string | undefined => {
     return undefined;
   }
 
-  for (const nested of Object.values(opts.value)) {
+  const nestedValues = Object.values(opts.value);
+
+  for (const nested of nestedValues) {
     const found = firstTargetOf({ value: nested });
 
     if (found !== undefined) {
@@ -86,13 +99,6 @@ type TResolved =
 
 /** A version that makes a package the project's own code: a folder, a link or a member of the workspace. */
 const LOCAL_PROTOCOL = /^(?:file|link|workspace|portal):/;
-
-const readJson = (opts: { path: string }): unknown => {
-  return Fallback.of({
-    read: () => JSON.parse(readFileSync(opts.path, 'utf8')),
-    orElse: undefined,
-  });
-};
 
 /** A specifier mapped through a `*` pattern (`@/*` to `src/*`), or `undefined` when the pattern does not match. */
 const mapPattern = (opts: {
@@ -147,9 +153,15 @@ export class ConfigImports {
     const typescript = TypeScriptCompiler.load({ from: root });
     const configs = join(root, ConfigConstants.DIRECTORY);
     const aliases = ConfigImports.aliasesOf({ root });
-    const shown = (path: string): string =>
-      path.startsWith(`${root}${sep}`) ? relative(root, path).split(sep).join('/') : path;
-    const isUnder = (path: string): boolean => path.startsWith(`${configs}${sep}`);
+
+    const shown = (path: string): string => {
+      return path.startsWith(`${root}${sep}`) ? relative(root, path).split(sep).join('/') : path;
+    };
+
+    const isUnder = (path: string): boolean => {
+      return path.startsWith(`${configs}${sep}`);
+    };
+
     const modules = new Set<string>();
     const problems: IConfigModuleProblem[] = [];
 
@@ -258,37 +270,40 @@ export class ConfigImports {
   }
 
   private static aliasesOf(opts: { root: string }): IAliases {
-    const tsconfig = readJson({ path: join(opts.root, 'tsconfig.json') });
-    const compiler = RecordValue.isRecord(tsconfig) ? tsconfig['compilerOptions'] : undefined;
+    const tsconfig = ProjectFileReader.jsonObject({ file: join(opts.root, 'tsconfig.json') });
+    const compiler = tsconfig?.['compilerOptions'];
     const paths = RecordValue.isRecord(compiler) ? compiler['paths'] : undefined;
     const baseUrl =
       RecordValue.isRecord(compiler) && typeof compiler['baseUrl'] === 'string'
         ? compiler['baseUrl']
         : '.';
-    const manifest = readJson({ path: join(opts.root, 'package.json') });
-    const imports = RecordValue.isRecord(manifest) ? manifest['imports'] : undefined;
+    const manifest = ProjectFileReader.jsonObject({ file: join(opts.root, 'package.json') });
+    const imports = manifest?.['imports'];
 
     return {
       paths: RecordValue.isRecord(paths)
-        ? Object.entries(paths).map(([pattern, targets]) => ({
-            pattern,
-            targets: Array.isArray(targets)
-              ? targets.filter((target): target is string => typeof target === 'string')
-              : [],
-            base: resolve(opts.root, baseUrl),
-          }))
+        ? Object.entries(paths).map(([pattern, targets]) => {
+            return {
+              pattern,
+              targets: Array.isArray(targets)
+                ? targets.filter((target): target is string => {
+                    return typeof target === 'string';
+                  })
+                : [],
+              base: resolve(opts.root, baseUrl),
+            };
+          })
         : [],
       imports: RecordValue.isRecord(imports) ? imports : {},
       declared: new Map(
         ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].flatMap(
           (field) => {
-            const block = RecordValue.isRecord(manifest) ? manifest[field] : undefined;
+            const block = manifest?.[field];
 
             return RecordValue.isRecord(block)
-              ? Object.entries(block).map(([name, version]): [string, string] => [
-                  name,
-                  typeof version === 'string' ? version : '',
-                ])
+              ? Object.entries(block).map(([name, version]): [string, string] => {
+                  return [name, typeof version === 'string' ? version : ''];
+                })
               : [];
           },
         ),
@@ -321,7 +336,9 @@ export class ConfigImports {
     }
 
     if (specifier.startsWith('#')) {
-      for (const [pattern, value] of Object.entries(aliases.imports)) {
+      const aliasEntries = Object.entries(aliases.imports);
+
+      for (const [pattern, value] of aliasEntries) {
         const target = firstTargetOf({ value });
         const mapped =
           target === undefined ? undefined : mapPattern({ pattern, target, specifier });

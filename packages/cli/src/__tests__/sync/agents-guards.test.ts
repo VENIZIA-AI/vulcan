@@ -9,24 +9,33 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const PROJECT = {
-  '.configs/vulcan.config.mts': "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+  '.configs/vulcan.config.mts':
+    "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
+
 const TEMPLATE = readFileSync(
   join(BASE_DIRECTORY, AgentConstants.GUARD_EXTENSION_TEMPLATE),
   'utf8',
 );
+
 const OMP = '.omp/hooks/pre/vulcan-guards.ts';
+
 const PI = '.pi/extensions/vulcan-guards.ts';
 
-const sync = (opts: { root: string; agents: string }) =>
-  runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: opts.root });
+const sync = (opts: { root: string; agents: string }) => {
+  return runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: opts.root });
+};
 
 describe('the guard extension of an agent that takes one', () => {
   test('the table gives omp and pi an extension, Antigravity and Codex a hooks file and nobody else a guard', () => {
     const guarded = AgentTable.read()
-      .filter((entry) => entry.guards !== null)
-      .map((entry) => [entry.id, entry.guards?.kind, entry.guards?.path]);
+      .filter((entry) => {
+        return entry.guards !== null;
+      })
+      .map((entry) => {
+        return [entry.id, entry.guards?.kind, entry.guards?.path];
+      });
 
     expect(guarded).toEqual([
       ['omp', 'extension', OMP],

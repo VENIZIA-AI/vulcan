@@ -1,16 +1,18 @@
+import { AtlasGit, AtlasTimeouts } from '#src/common/constants';
+import { GitArgument } from '#src/common/git-argument';
+import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, rmSync } from 'node:fs';
-import { AtlasGit, AtlasTimeouts } from '@/common/constants';
-import { GitArgument } from '@/common/git-argument';
-import { StderrLogger } from '@venizia/vulcan-okf';
-import { VulcanError } from '@venizia/vulcan-okf';
-import type { IRemoteRef } from './common';
+import type { IRemoteRef } from './common/index.ts';
 
 const GIT_BUFFER = 64 * 1024 * 1024;
+
 /** A commit named by its hash: all 40 characters, or the 7 or more git abbreviates it to. */
 const COMMIT_SHA = /^[0-9a-f]{7,40}$/;
+
 const FULL_SHA_LENGTH = 40;
+
 const TAGS_FINGERPRINT_LENGTH = 16;
 
 export class GitRepository {
@@ -89,8 +91,12 @@ export class GitRepository {
     return createHash('sha256')
       .update(
         [...opts.refs]
-          .filter(([name]) => name.startsWith('refs/tags/'))
-          .map(([name, sha]) => `${sha} ${name}`)
+          .filter(([name]) => {
+            return name.startsWith('refs/tags/');
+          })
+          .map(([name, sha]) => {
+            return `${sha} ${name}`;
+          })
           .sort()
           .join('\n'),
       )
@@ -125,7 +131,9 @@ export class GitRepository {
     const refs = new Map(
       listed
         .split('\n')
-        .filter((line) => line.length > 0)
+        .filter((line) => {
+          return line.length > 0;
+        })
         .map((line) => {
           const [sha, name] = line.split('\t');
 

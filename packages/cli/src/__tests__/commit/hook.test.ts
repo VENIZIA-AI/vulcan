@@ -20,9 +20,11 @@ afterAll(removeProjects);
 const DENY = VulcanConfigSchema.parse({
   commit: { message: { agent: { signature: 'deny' } } },
 });
+
 const SUBJECT_ONLY = VulcanConfigSchema.parse({
   commit: { message: { subject: { pattern: '^x' } } },
 });
+
 const OFF = VulcanConfigSchema.parse({});
 
 const repo = (opts: { files?: Record<string, string> } = {}): string => {
@@ -33,10 +35,13 @@ const repo = (opts: { files?: Record<string, string> } = {}): string => {
   return root;
 };
 
-const hookFile = (opts: { root: string }): string => join(opts.root, '.git/hooks/commit-msg');
+const hookFile = (opts: { root: string }): string => {
+  return join(opts.root, '.git/hooks/commit-msg');
+};
 
-const planOf = (opts: { root: string; config: typeof DENY }) =>
-  CommitHookPlan.plan({ root: opts.root, config: opts.config });
+const planOf = (opts: { root: string; config: typeof DENY }) => {
+  return CommitHookPlan.plan({ root: opts.root, config: opts.config });
+};
 
 const write = (opts: { path: string; text: string }): void => {
   mkdirSync(dirname(opts.path), { recursive: true });
@@ -60,9 +65,11 @@ describe('CommitHookPlan: where the hook goes', () => {
     expect(text).toContain('# vulcan:commit-msg');
     expect(text).toContain('node_modules/.bin/vulcan" check commit');
     expect(lstatSync(hookFile({ root })).mode & 0o111).not.toBe(0);
-    expect(planOf({ root, config: DENY }).map((action) => action.status)).toEqual([
-      SyncStatuses.UNCHANGED,
-    ]);
+    expect(
+      planOf({ root, config: DENY }).map((action) => {
+        return action.status;
+      }),
+    ).toEqual([SyncStatuses.UNCHANGED]);
   });
 
   test('a subject shape alone also installs it', () => {
@@ -341,7 +348,7 @@ describe('the hook script', () => {
     });
 
     return {
-      code: result.exitCode,
+      code: result.exitCode ?? -1,
       stderr: result.stderr.toString(),
       calls: existsSync(calls) ? readFileSync(calls, 'utf8') : '',
     };
@@ -586,8 +593,12 @@ describe('a folder name the hook text cannot hold', () => {
   test('the template and the writer refuse such a prefix', () => {
     const path = join(createProject({ files: {} }), 'hooks/commit-msg');
 
-    expect(() => CommitHook.template({ prefix: 'line\nbreak/' })).toThrow('control character');
-    expect(() => CommitHook.write({ path, prefix: 'line\nbreak/' })).toThrow('control character');
+    expect(() => {
+      return CommitHook.template({ prefix: 'line\nbreak/' });
+    }).toThrow('control character');
+    expect(() => {
+      return CommitHook.write({ path, prefix: 'line\nbreak/' });
+    }).toThrow('control character');
     expect(existsSync(path)).toBe(false);
   });
 

@@ -1,24 +1,27 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { line, sampleLines } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
+import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
+import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { FlowFold } from '../../../cli/src/events/fold/fold.ts';
+import { EventLog } from '../../../cli/src/events/index.ts';
 import { BoardPage } from '../page/page.ts';
 import { BoardStateWords, BoardTables } from '../ui/common/constants.ts';
 import { DICTIONARY } from '../ui/i18n/dictionary.ts';
-import type { IBoardData } from '../../../cli/src/board/common/index.ts';
-import { EventLog } from '../../../cli/src/events/index.ts';
-import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
-import { line, sampleLines } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
 import { BoardTestPage } from './board-page.helper.ts';
 import { sampleData } from './sample-data.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
 
-afterAll(() => BrowserPage.close());
+afterAll(() => {
+  return BrowserPage.close();
+});
 
 const UI = join(import.meta.dir, '..', 'ui');
-const sources = (opts: { folder: string }): string[] =>
-  readdirSync(opts.folder, { withFileTypes: true }).flatMap((entry) => {
+
+const sources = (opts: { folder: string }): string[] => {
+  return readdirSync(opts.folder, { withFileTypes: true }).flatMap((entry) => {
     const path = join(opts.folder, entry.name);
 
     if (entry.isDirectory()) {
@@ -29,6 +32,7 @@ const sources = (opts: { folder: string }): string[] =>
       ? [readFileSync(path, 'utf8')]
       : [];
   });
+};
 
 /** The families of the page's keys: a dotted literal of any other family is a key nobody checks. */
 const PREFIXES = [
@@ -56,8 +60,10 @@ const PREFIXES = [
   'tl',
   'wk',
 ];
+
 /** Quoted text that is no word of the page: the names the language picker gives each language in its own tongue. */
 const NOT_WORDS = new Set(['Tiếng Việt']);
+
 const VIETNAMESE = /[À-ỹ]/;
 
 /**
@@ -68,12 +74,18 @@ const keysUsed = (): string[] => {
   const code = sources({ folder: UI }).join('\n');
   const found = new Set<string>();
 
-  for (const match of code.matchAll(/'([a-z]+\.[A-Za-z][\w.]*)'/g)) {
+  const keyMatches = code.matchAll(/'([a-z]+\.[A-Za-z][\w.]*)'/g);
+
+  for (const match of keyMatches) {
     found.add(match[1]);
   }
 
-  for (const match of code.matchAll(/\bt\(`([a-z]+)\.\$\{/g)) {
-    const family = Object.keys(DICTIONARY.en).filter((one) => one.startsWith(`${match[1]}.`));
+  const familyMatches = code.matchAll(/\bt\(`([a-z]+)\.\$\{/g);
+
+  for (const match of familyMatches) {
+    const family = Object.keys(DICTIONARY.en).filter((one) => {
+      return one.startsWith(`${match[1]}.`);
+    });
 
     // A family with no key would print the key built from the name.
     found.add(family.length === 0 ? `${match[1]}.*` : family[0]);
@@ -93,12 +105,20 @@ const keysUsed = (): string[] => {
 const sourceTextUsed = (): string[] => {
   const code = sources({ folder: UI }).join('\n');
   const words = [
-    ...[...code.matchAll(/'([^'\n]+)'/g)].map((match) => match[1]),
+    ...[...code.matchAll(/'([^'\n]+)'/g)].map((match) => {
+      return match[1];
+    }),
     ...Object.values(BoardTables.KIND_TEXT),
     ...Object.values(BoardStateWords.WORD),
   ];
 
-  return [...new Set(words.filter((word) => VIETNAMESE.test(word) && !NOT_WORDS.has(word)))].sort();
+  return [
+    ...new Set(
+      words.filter((word) => {
+        return VIETNAMESE.test(word) && !NOT_WORDS.has(word);
+      }),
+    ),
+  ].sort();
 };
 
 describe('the keys of the page are all defined', () => {
@@ -126,32 +146,53 @@ describe('the keys of the page are all defined', () => {
 });
 
 describe('the page before any script runs (a viewer without scripts, or a script that stops early)', () => {
-  const page = (): string =>
-    BoardPage.render({ data: sampleData({ base: Date.now() - 60 * 60_000 }) });
-  const markup = (): string =>
-    page()
+  const page = (): string => {
+    return BoardPage.render({ data: sampleData({ base: Date.now() - 60 * 60_000 }) });
+  };
+
+  const markup = (): string => {
+    return page()
       .split('<body>')[1]
       .replace(/<script[\s\S]*?<\/script>/g, '')
       .replace(/<style[\s\S]*?<\/style>/g, '');
+  };
 
   test('no text and no label is a dotted key', () => {
     const texts = [...markup().matchAll(/>([^<>]+)</g)]
-      .map((match) => match[1].trim())
-      .filter((text) => text !== '');
+      .map((match) => {
+        return match[1].trim();
+      })
+      .filter((text) => {
+        return text !== '';
+      });
     const labels = [
       ...markup().matchAll(/(?<![-\w])(?:aria-label|title|placeholder|alt)="([^"]*)"/g),
-    ].map((match) => match[1]);
+    ].map((match) => {
+      return match[1];
+    });
 
-    expect([...texts, ...labels].filter((text) => /^[a-z]\w*\.[\w.]+$/.test(text))).toEqual([]);
+    expect(
+      [...texts, ...labels].filter((text) => {
+        return /^[a-z]\w*\.[\w.]+$/.test(text);
+      }),
+    ).toEqual([]);
   });
 
   test('the text is the English one, not the Vietnamese key it is looked up by', () => {
-    const texts = [...markup().matchAll(/>([^<>]+)</g)].map((match) => match[1].trim());
+    const texts = [...markup().matchAll(/>([^<>]+)</g)].map((match) => {
+      return match[1].trim();
+    });
     const labels = [
       ...markup().matchAll(/(?<![-\w])(?:aria-label|title|placeholder|alt)="([^"]*)"/g),
-    ].map((match) => match[1]);
+    ].map((match) => {
+      return match[1];
+    });
 
-    expect([...texts, ...labels].filter((text) => /[À-ỹ]/.test(text))).toEqual([]);
+    expect(
+      [...texts, ...labels].filter((text) => {
+        return /[À-ỹ]/.test(text);
+      }),
+    ).toEqual([]);
   });
 });
 
@@ -248,32 +289,38 @@ const busyData = (): IBoardData => {
 
   // Three real flows carry what the panel prints: lists, apps, a tracker id and due days overdue, soon and far. F-8
   // asks the owner and has the tokens too, so its panel shows every block.
-  const day = (offset: number): string =>
-    new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const day = (offset: number): string => {
+    return new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  };
 
   [
     { id: 'F-8', offset: -2 },
     { id: 'F-1', offset: 1 },
     { id: 'F-6', offset: 30 },
-  ].forEach((entry, index) =>
-    Object.assign(flows.find((flow) => flow.id === entry.id) ?? {}, {
-      steps: [
-        { text: 'first', done: true },
-        { text: 'second', done: false },
-      ],
-      checks: [{ text: 'a check', done: false }],
-      apps: ['web', 'admin'],
-      due: day(entry.offset),
-      tracker: `TRK-${index + 1}`,
-      next: 'agent-a checks it. Then the owner closes it.',
-    }),
-  );
+  ].forEach((entry, index) => {
+    return Object.assign(
+      flows.find((flow) => {
+        return flow.id === entry.id;
+      }) ?? {},
+      {
+        steps: [
+          { text: 'first', done: true },
+          { text: 'second', done: false },
+        ],
+        checks: [{ text: 'a check', done: false }],
+        apps: ['web', 'admin'],
+        due: day(entry.offset),
+        tracker: `TRK-${index + 1}`,
+        next: 'agent-a checks it. Then the owner closes it.',
+      },
+    );
+  });
 
   return {
     ...sampleData({ base }),
-    flows: flows.map((flow) =>
-      log.tokens[flow.id] === undefined ? flow : { ...flow, tokens: log.tokens[flow.id] },
-    ),
+    flows: flows.map((flow) => {
+      return log.tokens[flow.id] === undefined ? flow : { ...flow, tokens: log.tokens[flow.id] };
+    }),
     decisions,
     agents: log.agents,
     roles: { 'pnt-a-1': 'Backend' },
@@ -294,7 +341,8 @@ interface ISweep {
  * events and its API fields, a need of the strip and a line of the ticker. After each step it reads every text and
  * every label, hidden ones too, and reports what is a dotted key, or a Vietnamese key shown as itself in English.
  */
-const SWEEP = (opts: { lang: string }) => `(async () => {
+const SWEEP = (opts: { lang: string }) => {
+  return `(async () => {
   localStorage.clear();
   ${BoardTestPage.READY}
   const DICT_EN = ${JSON.stringify(DICTIONARY.en)};
@@ -362,6 +410,7 @@ const SWEEP = (opts: { lang: string }) => `(async () => {
   sweep('ticker');
   return JSON.stringify({ errors: window.__errs, missing, raw, steps });
 })()`;
+};
 
 describe.skipIf(!hasBrowser)(
   'the rendered page shows no raw key, in either language and theme',

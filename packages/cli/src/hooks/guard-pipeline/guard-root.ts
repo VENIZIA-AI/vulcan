@@ -4,12 +4,14 @@ import { OutsidePaths } from '../outside-paths.ts';
 
 /** Where the package sits under a project; its `base/hooks` folder marks the folder as the project of a guard. */
 const HOOKS_FOLDER = join('node_modules', '@venizia', 'vulcan', 'base', 'hooks');
+
 /** The manifest `vulcan project sync` writes: only a project has one, wherever the package is installed. */
 const MANIFEST = join('.agents', 'local', 'vulcan.manifest.json');
 
 /** The one folder a project may run its hooks from (`agent.hooksFolder`, `.agents/guard`): its own package is the hooks', not the project's. */
-const isHooksProject = (opts: { directory: string }): boolean =>
-  basename(opts.directory) === 'guard' && basename(dirname(opts.directory)) === '.agents';
+const isHooksProject = (opts: { directory: string }): boolean => {
+  return basename(opts.directory) === 'guard' && basename(dirname(opts.directory)) === '.agents';
+};
 
 export class GuardRoot {
   /**
@@ -27,9 +29,14 @@ export class GuardRoot {
 
     const literal = opts.cwd ?? process.cwd();
     const real = OutsidePaths.realOf({ path: literal }) ?? literal;
-    const hasManifest = (directory: string): boolean => existsSync(join(directory, MANIFEST));
-    const hasPackage = (directory: string): boolean =>
-      !isHooksProject({ directory }) && existsSync(join(directory, HOOKS_FOLDER));
+
+    const hasManifest = (directory: string): boolean => {
+      return existsSync(join(directory, MANIFEST));
+    };
+
+    const hasPackage = (directory: string): boolean => {
+      return !isHooksProject({ directory }) && existsSync(join(directory, HOOKS_FOLDER));
+    };
 
     // The manifest first, over the literal path then the real one, so the session's own project governs and a link never loosens it; the package marker only after both.
     return (

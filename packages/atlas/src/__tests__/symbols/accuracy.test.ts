@@ -1,14 +1,16 @@
-import { PackageEntries } from '@/common/package-entries';
-import { AtlasSymbols } from '@/symbols/generator';
-import type { ISymbolRecord } from '@/symbols';
+import { PackageEntries } from '#src/common/package-entries';
+import { AtlasSymbols } from '#src/symbols/generator';
+import type { ISymbolRecord } from '#src/symbols/index';
+import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, describe, expect, test } from 'bun:test';
-import { SymbolWorkspace } from '../helpers/symbol-workspace.helper';
+import { SymbolWorkspace } from '../helpers/symbol-workspace.helper.ts';
 
 // A workspace the test builds itself: sources, declarations and declaration maps, the same on every machine.
 const workspace = SymbolWorkspace.create();
+
 const REPOSITORY_ROOT = workspace.root;
+
 const SAMPLE_SIZE = 50;
 
 afterAll(workspace.remove);
@@ -65,38 +67,57 @@ const sampleOf = (opts: { symbols: ISymbolRecord[]; size: number }): ISymbolReco
 describe('symbol accuracy on a 50-symbol sample', () => {
   const symbols = AtlasSymbols.recordsOf({
     repoRoot: REPOSITORY_ROOT,
-    packages: SymbolWorkspace.PACKAGES.map((dir) =>
-      PackageEntries.readDirectory({
+    packages: SymbolWorkspace.PACKAGES.map((dir) => {
+      return PackageEntries.readDirectory({
         directory: join(REPOSITORY_ROOT, 'packages', dir),
         name: dir,
-      }),
-    ),
+      });
+    }),
   });
   // The aliases are pinned by the whole-table test below; the sample measures the rest.
   const sample = sampleOf({
-    symbols: symbols.filter((entry) => !KNOWN_ALIASES.has(entry.name)),
+    symbols: symbols.filter((entry) => {
+      return !KNOWN_ALIASES.has(entry.name);
+    }),
     size: SAMPLE_SIZE,
   });
 
   test('the sample covers every package of the workspace, at the full sample size', () => {
     expect(sample).toHaveLength(SAMPLE_SIZE);
-    expect(new Set(sample.map((entry) => entry.package)).size).toBe(
-      new Set(symbols.map((entry) => entry.package)).size,
+    expect(
+      new Set(
+        sample.map((entry) => {
+          return entry.package;
+        }),
+      ).size,
+    ).toBe(
+      new Set(
+        symbols.map((entry) => {
+          return entry.package;
+        }),
+      ).size,
     );
   });
 
   test('every symbol lands in a file that names it, except the aliases listed here', () => {
-    const unresolved = symbols.filter((entry) => !fileMentionsItsName({ entry }));
+    const unresolved = symbols.filter((entry) => {
+      return !fileMentionsItsName({ entry });
+    });
 
-    expect([...new Set(unresolved.map((entry) => entry.name))].sort()).toEqual(
-      [...ALIASES_MISSING_FROM_THEIR_FILE].sort(),
-    );
+    expect(
+      [
+        ...new Set(
+          unresolved.map((entry) => {
+            return entry.name;
+          }),
+        ),
+      ].sort(),
+    ).toEqual([...ALIASES_MISSING_FROM_THEIR_FILE].sort());
   });
 
-  const rows: Array<[string, ISymbolRecord]> = sample.map((entry) => [
-    `${entry.specifier} ${entry.name}`,
-    entry,
-  ]);
+  const rows: Array<[string, ISymbolRecord]> = sample.map((entry) => {
+    return [`${entry.specifier} ${entry.name}`, entry];
+  });
 
   test.each(rows)('%s resolves to a source line that carries the name', (_label, entry) => {
     const absolute = join(REPOSITORY_ROOT, entry.file);

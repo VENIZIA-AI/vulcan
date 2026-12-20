@@ -13,9 +13,14 @@ import { IngestTokens } from '../ingest/tokens.ts';
 afterAll(removeProjects);
 
 const A = 'aaaaaaaaaaaaaaaa';
+
 const B = 'bbbbbbbbbbbbbbbb';
+
 const NOW = Date.parse('2026-06-01T12:00:00.000Z');
-const flow = (number: number): string => `VULZ-ACME-${number}`;
+
+const flow = (number: number): string => {
+  return `VULZ-ACME-${number}`;
+};
 
 let made = 0;
 
@@ -54,24 +59,36 @@ const server = () => {
     return batches.accept({
       grant,
       origin,
-      entries: lines.map((one, index) => ({ seq: index + 1, line: one })),
+      entries: lines.map((one, index) => {
+        return { seq: index + 1, line: one };
+      }),
       now,
     });
   };
 
-  const stored = (): string[] =>
-    db
+  const stored = (): string[] => {
+    return db
       .query<{ line: string }, []>('SELECT line FROM event ORDER BY seq')
       .all()
-      .map((row) => row.line);
-  const owners = () => db.query('SELECT num, origin FROM ingest_number ORDER BY num').all();
-  const register = (origin: string, numbers: number[]) =>
-    IngestNumbers.register({ db, project: 'ACME', origin, numbers });
+      .map((row) => {
+        return row.line;
+      });
+  };
+
+  const owners = () => {
+    return db.query('SELECT num, origin FROM ingest_number ORDER BY num').all();
+  };
+
+  const register = (origin: string, numbers: number[]) => {
+    return IngestNumbers.register({ db, project: 'ACME', origin, numbers });
+  };
 
   return { db, batches, send, stored, owners, register };
 };
 
-const ok = (rejected: { seq: number; reason: string }[] = []) => ({ status: 200, rejected });
+const ok = (rejected: { seq: number; reason: string }[] = []) => {
+  return { status: 200, rejected };
+};
 
 describe('a batch', () => {
   test('is stored as the lines say, once, with when it came', () => {
@@ -212,8 +229,9 @@ describe('the numbers a line names', () => {
 
 describe('a line is read as it is stored', () => {
   /** A line whose text names `key` twice: JSON keeps the last value, a column of the database would read the first. */
-  const twice = (key: string, first: string, last: string): string =>
-    line({ [key]: last }).replace('{', `{"${key}":"${first}",`);
+  const twice = (key: string, first: string, last: string): string => {
+    return line({ [key]: last }).replace('{', `{"${key}":"${first}",`);
+  };
 
   test('so a project named twice cannot put a row in a project the token has not', () => {
     const { db, send } = server();
@@ -249,11 +267,19 @@ describe('a line is read as it is stored', () => {
 
     expect(
       send(A, [
-        ...odd.map((flowId) => line({ flowId })),
+        ...odd.map((flowId) => {
+          return line({ flowId });
+        }),
         line({ type: 'queue', queue: ['F-5'] }),
         line({ type: 'flow-alias', flowId: 'F-5', ref: flow(1) }),
       ]),
-    ).toEqual(ok([1, 2, 3, 4, 5].map((seq) => ({ seq, reason: 'bad_event' }))));
+    ).toEqual(
+      ok(
+        [1, 2, 3, 4, 5].map((seq) => {
+          return { seq, reason: 'bad_event' };
+        }),
+      ),
+    );
     expect(stored()).toEqual([]);
     expect(owners()).toEqual([]);
   });
@@ -275,7 +301,9 @@ describe('a line is read as it is stored', () => {
       "CREATE TRIGGER boom BEFORE INSERT ON event WHEN json_extract(new.line, '$.summary') = 'boom' BEGIN SELECT RAISE(ABORT, 'boom'); END",
     );
 
-    expect(() => send(A, [line({ flowId: flow(1) }), line({ summary: 'boom' })])).toThrow('boom');
+    expect(() => {
+      return send(A, [line({ flowId: flow(1) }), line({ summary: 'boom' })]);
+    }).toThrow('boom');
     expect(stored()).toEqual([]);
     expect(owners()).toEqual([]);
     expect(db.query('SELECT next FROM flow_counter').all()).toEqual([]);
@@ -287,16 +315,18 @@ describe('a line is read as it is stored', () => {
 
     send(A, [line()]);
 
-    expect(run.mock.calls.map(([sql]) => sql)).toEqual([
-      'PRAGMA synchronous = FULL',
-      'PRAGMA synchronous = NORMAL',
-    ]);
+    expect(
+      run.mock.calls.map(([sql]) => {
+        return sql;
+      }),
+    ).toEqual(['PRAGMA synchronous = FULL', 'PRAGMA synchronous = NORMAL']);
   });
 });
 
 describe('an alias line', () => {
-  const alias = (from: string, to: string): string =>
-    line({ type: 'flow-alias', flowId: from, ref: to });
+  const alias = (from: string, to: string): string => {
+    return line({ type: 'flow-alias', flowId: from, ref: to });
+  };
 
   test('of a pair another copy was moved by is acknowledged and not stored: a parent forwards it', () => {
     const { send, register, stored } = server();
@@ -370,12 +400,28 @@ describe('the quota of a token', () => {
     const batches = new IngestBatches({ db, quotaBytes: Buffer.byteLength(first) + 10 });
     const { token } = IngestTokens.add({ db, projects: ['ACME'] });
     const grant = IngestTokens.find({ db, token });
-    const send = (one: string, now: number) =>
-      grant && batches.accept({ grant, origin: A, entries: [{ seq: 1, line: one }], now });
+
+    const send = (one: string, now: number) => {
+      return grant && batches.accept({ grant, origin: A, entries: [{ seq: 1, line: one }], now });
+    };
 
     expect(send(first, NOW)).toEqual(ok());
-    expect(send(line(), NOW)).toEqual({ status: 429, retryMs: 12 * 60 * 60 * 1000 });
+    expect(send(line(), NOW)).toEqual({
+      status: 429,
+      retry: { value: 12 * 60 * 60 * 1000, unit: 'millisecond' },
+    });
     expect(send(line(), NOW + 12 * 60 * 60 * 1000)).toEqual(ok());
     expect(IngestConstants.QUOTA_BYTES).toBe(256 * 1024 * 1024);
+  });
+});
+
+describe('the rules lines a hook ships', () => {
+  test('a rules-shown and a rules-read line are accepted and stored, not refused as bad_event', () => {
+    const { send, stored } = server();
+    const shown = line({ type: 'rules-shown', summary: 'server' });
+    const read = line({ type: 'rules-read', summary: 'search-get' });
+
+    expect(send(A, [shown, read])).toEqual(ok());
+    expect(stored()).toEqual([shown, read]);
   });
 });

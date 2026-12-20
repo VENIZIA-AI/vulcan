@@ -1,14 +1,15 @@
 import { posix } from 'node:path';
+import { CodemodFoldReader } from './codemod-fold.ts';
 import { CodemodItemReader } from './codemod-items.ts';
-import { ConfigConstants, ConfigKeyOrder, CodemodConstants } from './common/index.ts';
+import { CodemodConstants, ConfigConstants, ConfigKeyOrder } from './common/index.ts';
 import type { ICodemodItem, IFileChange, TCodemodResult } from './common/index.ts';
+import { ConfigTypeRewriter } from './config-types-rewrite.ts';
 import { ConfigFormat } from './format.ts';
 import type { TSourceFile, TTypeScript } from './format.ts';
-import { CodemodFoldReader } from './codemod-fold.ts';
-import { ConfigTypeRewriter } from './config-types-rewrite.ts';
 
 /** The markers of the block `vulcan package add` rewrites (`CreateConstants.APPS_BLOCK_START` begins with the first; the create layer imports this one, so it is not imported here). */
 const APPS_BLOCK_START = '// vulcan:apps:start';
+
 const APPS_BLOCK_END = '// vulcan:apps:end';
 
 /** The type a group's module is checked against in a split config. */
@@ -36,18 +37,25 @@ export class CodemodOutputBuilder {
   private static grouped(opts: {
     items: ICodemodItem[];
   }): { group: string; items: ICodemodItem[] }[] {
-    return ConfigKeyOrder.GROUPS.filter((group) =>
-      opts.items.some((item) => item.group === group),
-    ).map((group) => ({
-      group,
-      items: opts.items
-        .filter((item) => item.group === group)
-        .sort(
-          (left, right) =>
-            ConfigKeyOrder.innerRankOf({ group, key: left.key }) -
-            ConfigKeyOrder.innerRankOf({ group, key: right.key }),
-        ),
-    }));
+    return ConfigKeyOrder.GROUPS.filter((group) => {
+      return opts.items.some((item) => {
+        return item.group === group;
+      });
+    }).map((group) => {
+      return {
+        group,
+        items: opts.items
+          .filter((item) => {
+            return item.group === group;
+          })
+          .sort((left, right) => {
+            return (
+              ConfigKeyOrder.innerRankOf({ group, key: left.key }) -
+              ConfigKeyOrder.innerRankOf({ group, key: right.key })
+            );
+          }),
+      };
+    });
   }
 
   /**
@@ -69,7 +77,9 @@ export class CodemodOutputBuilder {
 
       leading = `${leading.replace(/[ \t]*$/, '')}${opts.comment
         .split('\n')
-        .map((line) => `${indent}${line.trim()}\n`)
+        .map((line) => {
+          return `${indent}${line.trim()}\n`;
+        })
         .join('')}${indent}`;
     }
 
@@ -92,7 +102,9 @@ export class CodemodOutputBuilder {
   }): TCodemodResult {
     const parts: string[] = [];
 
-    for (const { group, items } of CodemodOutputBuilder.grouped({ items: opts.items })) {
+    const groups = CodemodOutputBuilder.grouped({ items: opts.items });
+
+    for (const { group, items } of groups) {
       if (group === 'guard') {
         parts.push(
           CodemodOutputBuilder.render({ item: items[0], column: CodemodConstants.TOP_COLUMN }),
@@ -102,13 +114,13 @@ export class CodemodOutputBuilder {
 
       parts.push(`  ${group}: {\n`);
       parts.push(
-        ...items.map((item, index) =>
-          CodemodOutputBuilder.render({
+        ...items.map((item, index) => {
+          return CodemodOutputBuilder.render({
             item,
             column: CodemodConstants.GROUP_COLUMN,
             isFirst: index === 0,
-          }),
-        ),
+          });
+        }),
       );
       parts.push('  },\n');
     }
@@ -126,7 +138,9 @@ export class CodemodOutputBuilder {
 
     for (const path of modules) {
       const old = opts.opts.read(path) ?? '';
-      const next = TYPE_REWRITES.reduce((text, [pattern, to]) => text.replace(pattern, to), old);
+      const next = TYPE_REWRITES.reduce((text, [pattern, to]) => {
+        return text.replace(pattern, to);
+      }, old);
 
       if (next !== old) {
         changes.push({ path, text: next });
@@ -162,12 +176,16 @@ export class CodemodOutputBuilder {
         typescript.ScriptKind.TS,
       );
 
-      for (const target of CodemodOutputBuilder.importedModules({ typescript, source, path })) {
+      const importedModules = CodemodOutputBuilder.importedModules({ typescript, source, path });
+
+      for (const target of importedModules) {
         found.add(target);
       }
     }
 
-    return [...found].filter((path) => opts.read(path) !== undefined);
+    return [...found].filter((path) => {
+      return opts.read(path) !== undefined;
+    });
   }
 
   /** The files of `.configs/vulcan/` a module names in an `import` or an `export ... from`. */
@@ -203,28 +221,39 @@ export class CodemodOutputBuilder {
     items: ICodemodItem[];
   }): TCodemodResult {
     const { typescript, source } = opts;
-    const imports = source.statements.filter((statement) =>
-      typescript.isImportDeclaration(statement),
-    );
+    const imports = source.statements.filter((statement) => {
+      return typescript.isImportDeclaration(statement);
+    });
     // The `vulcan:apps` block (what `vulcan package add` rewrites) moves, whole, to `project.mts` as `export const apps`.
     const markerStart = source.text.indexOf(APPS_BLOCK_START);
     const markerEnd = source.text.indexOf(APPS_BLOCK_END);
     const hasBlock = markerStart !== -1 && markerEnd > markerStart;
     const blockEnd = hasBlock ? markerEnd + APPS_BLOCK_END.length : -1;
-    const inBlock = (statement: (typeof source.statements)[number]): boolean =>
-      hasBlock && statement.getStart(source) >= markerStart && statement.end <= blockEnd;
-    const others = source.statements.filter(
-      (statement) =>
+
+    const inBlock = (statement: (typeof source.statements)[number]): boolean => {
+      return hasBlock && statement.getStart(source) >= markerStart && statement.end <= blockEnd;
+    };
+
+    const others = source.statements.filter((statement) => {
+      return (
         !typescript.isImportDeclaration(statement) &&
         !typescript.isExportAssignment(statement) &&
-        !inBlock(statement),
-    );
+        !inBlock(statement)
+      );
+    });
     const blockText = hasBlock ? source.text.slice(markerStart, blockEnd) : undefined;
 
     if (blockText !== undefined && !/^\s*const apps = /m.test(blockText)) {
       return {
         ok: false,
-        reason: `${ConfigFormat.placeOf({ source, node: { getStart: () => markerStart } })}: the \`vulcan:apps\` block does not declare \`const apps\`: fix the block by hand, then run the codemod again`,
+        reason: `${ConfigFormat.placeOf({
+          source,
+          node: {
+            getStart: () => {
+              return markerStart;
+            },
+          },
+        })}: the \`vulcan:apps\` block does not declare \`const apps\`: fix the block by hand, then run the codemod again`,
       };
     }
 
@@ -254,7 +283,11 @@ export class CodemodOutputBuilder {
       const named = clause?.namedBindings;
 
       if (named !== undefined && typescript.isNamedImports(named)) {
-        names.push(...named.elements.map((element) => element.name.text));
+        names.push(
+          ...named.elements.map((element) => {
+            return element.name.text;
+          }),
+        );
       } else if (named !== undefined) {
         names.push(named.name.text);
       }
@@ -277,7 +310,9 @@ export class CodemodOutputBuilder {
     const written: string[] = [];
     const exports: string[] = [];
 
-    for (const { group, items } of CodemodOutputBuilder.grouped({ items: opts.items })) {
+    const groups = CodemodOutputBuilder.grouped({ items: opts.items });
+
+    for (const { group, items } of groups) {
       const bodies = new Map<ICodemodItem, { body: string; comment: string }>();
 
       for (const item of items) {
@@ -312,26 +347,31 @@ export class CodemodOutputBuilder {
         });
       }
 
-      const used = [...bindings.values()].filter(
-        (binding) =>
+      const used = [...bindings.values()].filter((binding) => {
+        return (
           !CodemodOutputBuilder.isModule({ specifier: binding.specifier }) &&
           !binding.isConfigType &&
-          items.some((item) =>
-            new RegExp(`\\b${binding.name}\\b`).test(`${bodies.get(item)?.body ?? item.body}`),
-          ),
-      );
+          items.some((item) => {
+            return new RegExp(`\\b${binding.name}\\b`).test(
+              `${bodies.get(item)?.body ?? item.body}`,
+            );
+          })
+        );
+      });
       const isUsingApps =
         blockText !== undefined &&
         group !== 'project' &&
-        items.some((item) =>
-          CodemodOutputBuilder.readsApps({ text: bodies.get(item)?.body ?? item.body }),
-        );
+        items.some((item) => {
+          return CodemodOutputBuilder.readsApps({ text: bodies.get(item)?.body ?? item.body });
+        });
       const lines = [
         "import type { VulcanConfig } from '@venizia/vulcan';",
         ...(isUsingApps ? ["import { apps } from './project.mts';"] : []),
         ...[
           ...new Set(
-            used.map((binding) => CodemodOutputBuilder.carried({ statement: binding.statement })),
+            used.map((binding) => {
+              return CodemodOutputBuilder.carried({ statement: binding.statement });
+            }),
           ),
         ],
         '',
@@ -356,15 +396,15 @@ export class CodemodOutputBuilder {
       } else {
         lines.push(`export const ${group} = {`);
         lines.push(
-          ...items.map((item, index) =>
-            CodemodOutputBuilder.render({
+          ...items.map((item, index) => {
+            return CodemodOutputBuilder.render({
               item,
               column: CodemodConstants.MODULE_COLUMN,
               body: bodies.get(item)?.body,
               comment: bodies.get(item)?.comment,
               isFirst: index === 0,
-            }).replace(/\n$/, ''),
-          ),
+            }).replace(/\n$/, '');
+          }),
         );
         lines.push(`} satisfies ${GROUP_TYPE[group]};`);
       }
@@ -389,7 +429,14 @@ export class CodemodOutputBuilder {
     if (blockText !== undefined && !written.includes('project')) {
       return {
         ok: false,
-        reason: `${ConfigFormat.placeOf({ source, node: { getStart: () => markerStart } })}: the \`vulcan:apps\` block has no \`project\` group to sit in: add \`project: { ... }\` that reads it, then run the codemod again`,
+        reason: `${ConfigFormat.placeOf({
+          source,
+          node: {
+            getStart: () => {
+              return markerStart;
+            },
+          },
+        })}: the \`vulcan:apps\` block has no \`project\` group to sit in: add \`project: { ... }\` that reads it, then run the codemod again`,
       };
     }
 
@@ -411,12 +458,13 @@ export class CodemodOutputBuilder {
     }
 
     const first = source.statements[0];
-    const exported = source.statements.find((statement) =>
-      typescript.isExportAssignment(statement),
-    );
+    const exported = source.statements.find((statement) => {
+      return typescript.isExportAssignment(statement);
+    });
+
     // The comment text of a range, without what lies between the block's markers (they travel with the block to `project.mts`).
-    const outsideBlock = (range: { from: number; to: number }): string =>
-      !hasBlock
+    const outsideBlock = (range: { from: number; to: number }): string => {
+      return !hasBlock
         ? source.text.slice(range.from, range.to)
         : [
             range.from < markerStart
@@ -424,16 +472,24 @@ export class CodemodOutputBuilder {
               : '',
             range.to > blockEnd ? source.text.slice(Math.max(range.from, blockEnd), range.to) : '',
           ]
-            .map((part) => part.trim())
-            .filter((part) => part !== '')
+            .map((part) => {
+              return part.trim();
+            })
+            .filter((part) => {
+              return part !== '';
+            })
             .join('\n');
-    const trivia = (statement: typeof first | undefined): string =>
-      statement === undefined
+    };
+
+    const trivia = (statement: typeof first | undefined): string => {
+      return statement === undefined
         ? ''
         : outsideBlock({
             from: statement.getFullStart(),
             to: statement.getStart(source),
           }).trim();
+    };
+
     // The comment at the top of the file, and the one above `export default` when it is not the same.
     const header = trivia(first);
     const above = exported === first ? '' : trivia(exported);
@@ -441,7 +497,11 @@ export class CodemodOutputBuilder {
     changes.unshift({
       path: CodemodConstants.CONFIG_PATH,
       text: ConfigTypeRewriter.wrapExport({
-        text: `${header === '' ? '' : `${header}\n`}import type { VulcanConfigType } from '@venizia/vulcan';\nimport { ${written.join(', ')} } from './vulcan/index.mts';\n\n${above === '' ? '' : `${above}\n`}export default { ${ConfigKeyOrder.GROUPS.filter((group) => written.includes(group)).join(', ')} } satisfies VulcanConfigType;\n`,
+        text: `${header === '' ? '' : `${header}\n`}import type { VulcanConfigType } from '@venizia/vulcan';\nimport { ${written.join(', ')} } from './vulcan/index.mts';\n\n${above === '' ? '' : `${above}\n`}export default { ${ConfigKeyOrder.GROUPS.filter(
+          (group) => {
+            return written.includes(group);
+          },
+        ).join(', ')} } satisfies VulcanConfigType;\n`,
       }),
     });
     changes.push({
@@ -450,7 +510,11 @@ export class CodemodOutputBuilder {
     });
 
     for (const path of folded) {
-      if (!changes.some((change) => change.path === path)) {
+      if (
+        !changes.some((change) => {
+          return change.path === path;
+        })
+      ) {
         changes.push({ path });
       }
     }
@@ -460,10 +524,16 @@ export class CodemodOutputBuilder {
       changes,
       notes: [
         `${CodemodConstants.CONFIG_PATH}: composes the groups from ${CodemodConstants.MODULES_DIRECTORY}/`,
-        ...written.map((group) => `${CodemodConstants.MODULES_DIRECTORY}/${group}.mts`),
+        ...written.map((group) => {
+          return `${CodemodConstants.MODULES_DIRECTORY}/${group}.mts`;
+        }),
         ...changes
-          .filter((change) => change.text === undefined)
-          .map((change) => `${change.path}: folded into the groups, deleted`),
+          .filter((change) => {
+            return change.text === undefined;
+          })
+          .map((change) => {
+            return `${change.path}: folded into the groups, deleted`;
+          }),
       ],
     };
   }
@@ -485,8 +555,9 @@ export class CodemodOutputBuilder {
   private static carried(opts: { statement: string }): string {
     return opts.statement.replace(
       /(from\s+)(['"])(\.{1,2}\/)/,
-      (_match, from: string, quote: string, dots: string) =>
-        `${from}${quote}${dots === './' ? '../' : '../../'}`,
+      (_match, from: string, quote: string, dots: string) => {
+        return `${from}${quote}${dots === './' ? '../' : '../../'}`;
+      },
     );
   }
 }

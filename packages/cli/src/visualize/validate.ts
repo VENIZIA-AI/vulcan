@@ -64,13 +64,17 @@ const checkFlow = (opts: { flow: NonNullable<TVisualizeSpec['flow']> }): string[
     const to = positions.get(edge.to);
 
     if (from !== undefined && to !== undefined && edge.from !== edge.to) {
-      for (const blocker of CompareChecks.blockersOf({ from: from.cell, to: to.cell, cells })) {
+      const blockers = CompareChecks.blockersOf({ from: from.cell, to: to.cell, cells });
+
+      for (const blocker of blockers) {
         problems.push(`flow.edges: '${name}' would be drawn through box '${blocker}' - move a box`);
       }
     }
   }
 
-  for (const [index, step] of flow.steps.entries()) {
+  const indexedSteps = flow.steps.entries();
+
+  for (const [index, step] of indexedSteps) {
     for (const id of step.nodes) {
       if (!ids.has(id)) {
         problems.push(`flow.steps[${index}]: node '${id}' does not exist`);
@@ -87,118 +91,179 @@ const checkFlow = (opts: { flow: NonNullable<TVisualizeSpec['flow']> }): string[
   return problems;
 };
 
+/** Scores match the criteria and at most one option is recommended. */
+const checkComparison = (opts: {
+  comparison: NonNullable<TVisualizeSpec['comparison']>;
+}): string[] => {
+  const problems: string[] = [];
+  const { comparison } = opts;
+
+  for (const option of comparison.options) {
+    if (option.scores.length !== comparison.criteria.length) {
+      problems.push(
+        `comparison.options: '${option.name}' has ${option.scores.length} scores for ${comparison.criteria.length} criteria`,
+      );
+    }
+  }
+
+  if (
+    comparison.options.filter((option) => {
+      return option.recommended === true;
+    }).length > 1
+  ) {
+    problems.push('comparison.options: only one option can be recommended');
+  }
+
+  return problems;
+};
+
+/** Box ids are unique and every link names two boxes that differ. */
+const checkArchitecture = (opts: {
+  architecture: NonNullable<TVisualizeSpec['architecture']>;
+}): string[] => {
+  const problems: string[] = [];
+  const { architecture } = opts;
+  const ids = new Set<string>();
+
+  const boxes = architecture.layers.flatMap((layer) => {
+    return layer.boxes;
+  });
+
+  for (const box of boxes) {
+    if (ids.has(box.id)) {
+      problems.push(`architecture: id '${box.id}' is used twice`);
+    }
+
+    ids.add(box.id);
+  }
+
+  for (const link of architecture.links) {
+    for (const end of [link.from, link.to]) {
+      if (!ids.has(end)) {
+        problems.push(
+          `architecture.links: '${link.from}>${link.to}' names '${end}', which is not a box`,
+        );
+      }
+    }
+
+    if (link.from === link.to) {
+      problems.push(`architecture.links: '${link.from}>${link.to}' loops to itself`);
+    }
+  }
+
+  return problems;
+};
+
+/** One chart: its data lines up with its labels, groups and columns. */
+const checkChart = (opts: {
+  chart: NonNullable<NonNullable<TVisualizeSpec['findings']>['charts']>[number];
+  index: number;
+}): string[] => {
+  const problems: string[] = [];
+  const { chart, index } = opts;
+
+  if (chart.type === 'bar' && chart.labels.length !== chart.values.length) {
+    problems.push(
+      `findings.charts[${index}]: ${chart.labels.length} labels for ${chart.values.length} values`,
+    );
+  }
+
+  if (chart.type === 'line') {
+    for (const series of chart.series) {
+      if (series.values.length !== chart.labels.length) {
+        problems.push(
+          `findings.charts[${index}]: series '${series.name}' has ${series.values.length} values for ${chart.labels.length} labels`,
+        );
+      }
+    }
+  }
+
+  if (
+    chart.type === 'donut' &&
+    chart.parts.every((part) => {
+      return part.value === 0;
+    })
+  ) {
+    problems.push(`findings.charts[${index}]: every part of the donut is zero`);
+  }
+
+  if (
+    chart.type === 'line' &&
+    chart.emphasis !== undefined &&
+    !chart.series.some((series) => {
+      return series.name === chart.emphasis;
+    })
+  ) {
+    problems.push(`findings.charts[${index}]: emphasis '${chart.emphasis}' is not a series name`);
+  }
+
+  if (chart.type === 'stack') {
+    for (const series of chart.series) {
+      if (series.values.length !== chart.groups.length) {
+        problems.push(
+          `findings.charts[${index}]: series '${series.name}' has ${series.values.length} values for ${chart.groups.length} groups`,
+        );
+      }
+    }
+  }
+
+  if (chart.type === 'meter') {
+    for (const row of chart.rows) {
+      if (row.value > row.of * 10) {
+        problems.push(`findings.charts[${index}]: '${row.label}' is more than ten times its limit`);
+      }
+    }
+  }
+
+  if (chart.type === 'table') {
+    const indexedRows = chart.rows.entries();
+
+    for (const [at, row] of indexedRows) {
+      if (row.length !== chart.columns.length) {
+        problems.push(
+          `findings.charts[${index}]: row ${at + 1} has ${row.length} cells for ${chart.columns.length} columns`,
+        );
+      }
+    }
+  }
+
+  return problems;
+};
+
 /** The other kinds: scores match the criteria, links point at boxes, chart data lines up with its labels. */
 const checkKinds = (opts: { spec: TVisualizeSpec }): string[] => {
   const problems: string[] = [];
   const { comparison, architecture, findings, explainer, decisionRecord, decisions } = opts.spec;
 
   if (comparison !== undefined) {
-    for (const option of comparison.options) {
-      if (option.scores.length !== comparison.criteria.length) {
-        problems.push(
-          `comparison.options: '${option.name}' has ${option.scores.length} scores for ${comparison.criteria.length} criteria`,
-        );
-      }
-    }
-
-    if (comparison.options.filter((option) => option.recommended === true).length > 1) {
-      problems.push('comparison.options: only one option can be recommended');
-    }
+    problems.push(...checkComparison({ comparison }));
   }
 
-  for (const [index, decision] of (decisions ?? []).entries()) {
-    if (decision.options.filter((option) => option.recommended === true).length !== 1) {
+  const indexedDecisions = (decisions ?? []).entries();
+
+  for (const [index, decision] of indexedDecisions) {
+    if (
+      decision.options.filter((option) => {
+        return option.recommended === true;
+      }).length !== 1
+    ) {
       problems.push(`decisions[${index}]: exactly one option is recommended`);
     }
   }
 
   if (architecture !== undefined) {
-    const ids = new Set<string>();
-
-    for (const box of architecture.layers.flatMap((layer) => layer.boxes)) {
-      if (ids.has(box.id)) {
-        problems.push(`architecture: id '${box.id}' is used twice`);
-      }
-
-      ids.add(box.id);
-    }
-
-    for (const link of architecture.links) {
-      for (const end of [link.from, link.to]) {
-        if (!ids.has(end)) {
-          problems.push(
-            `architecture.links: '${link.from}>${link.to}' names '${end}', which is not a box`,
-          );
-        }
-      }
-
-      if (link.from === link.to) {
-        problems.push(`architecture.links: '${link.from}>${link.to}' loops to itself`);
-      }
-    }
+    problems.push(...checkArchitecture({ architecture }));
   }
 
-  for (const [index, chart] of (findings?.charts ?? []).entries()) {
-    if (chart.type === 'bar' && chart.labels.length !== chart.values.length) {
-      problems.push(
-        `findings.charts[${index}]: ${chart.labels.length} labels for ${chart.values.length} values`,
-      );
-    }
+  const indexedCharts = (findings?.charts ?? []).entries();
 
-    if (chart.type === 'line') {
-      for (const series of chart.series) {
-        if (series.values.length !== chart.labels.length) {
-          problems.push(
-            `findings.charts[${index}]: series '${series.name}' has ${series.values.length} values for ${chart.labels.length} labels`,
-          );
-        }
-      }
-    }
-
-    if (chart.type === 'donut' && chart.parts.every((part) => part.value === 0)) {
-      problems.push(`findings.charts[${index}]: every part of the donut is zero`);
-    }
-
-    if (chart.type === 'line' && chart.emphasis !== undefined) {
-      if (!chart.series.some((series) => series.name === chart.emphasis)) {
-        problems.push(
-          `findings.charts[${index}]: emphasis '${chart.emphasis}' is not a series name`,
-        );
-      }
-    }
-
-    if (chart.type === 'stack') {
-      for (const series of chart.series) {
-        if (series.values.length !== chart.groups.length) {
-          problems.push(
-            `findings.charts[${index}]: series '${series.name}' has ${series.values.length} values for ${chart.groups.length} groups`,
-          );
-        }
-      }
-    }
-
-    if (chart.type === 'meter') {
-      for (const row of chart.rows) {
-        if (row.value > row.of * 10) {
-          problems.push(
-            `findings.charts[${index}]: '${row.label}' is more than ten times its limit`,
-          );
-        }
-      }
-    }
-
-    if (chart.type === 'table') {
-      for (const [at, row] of chart.rows.entries()) {
-        if (row.length !== chart.columns.length) {
-          problems.push(
-            `findings.charts[${index}]: row ${at + 1} has ${row.length} cells for ${chart.columns.length} columns`,
-          );
-        }
-      }
-    }
+  for (const [index, chart] of indexedCharts) {
+    problems.push(...checkChart({ chart, index }));
   }
 
-  for (const [index, step] of (explainer?.steps ?? []).entries()) {
+  const indexedSteps = (explainer?.steps ?? []).entries();
+
+  for (const [index, step] of indexedSteps) {
     const { diagram } = step;
 
     if (
@@ -214,7 +279,9 @@ const checkKinds = (opts: { spec: TVisualizeSpec }): string[] => {
 
   if (
     decisionRecord !== undefined &&
-    decisionRecord.options.filter((option) => option.chosen === true).length > 1
+    decisionRecord.options.filter((option) => {
+      return option.chosen === true;
+    }).length > 1
   ) {
     problems.push('decisionRecord.options: only one option can be chosen');
   }

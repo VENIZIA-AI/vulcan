@@ -2,13 +2,15 @@ import type { IEvent } from '../common/index.ts';
 import { EventTypes } from '../common/index.ts';
 import type { IFlowTokenRow, IFlowTokens } from './types.ts';
 
-const empty = (opts: { name: string }): IFlowTokenRow => ({
-  name: opts.name,
-  input: 0,
-  output: 0,
-  cacheRead: 0,
-  cacheWrite: 0,
-});
+const empty = (opts: { name: string }): IFlowTokenRow => {
+  return {
+    name: opts.name,
+    input: 0,
+    output: 0,
+    cacheRead: 0,
+    cacheWrite: 0,
+  };
+};
 
 const add = (opts: { row: IFlowTokenRow; line: IEvent }): void => {
   const { row } = opts;
@@ -61,14 +63,18 @@ export class FlowTokens {
       byFlow.set(id, entry);
     }
 
-    const heaviest = (rows: Map<string, IFlowTokenRow>): IFlowTokenRow[] =>
-      [...rows.values()]
-        .filter((row) => row.input + row.output + row.cacheRead + row.cacheWrite > 0)
-        .sort(
-          (left, right) =>
+    const heaviest = (rows: Map<string, IFlowTokenRow>): IFlowTokenRow[] => {
+      return [...rows.values()]
+        .filter((row) => {
+          return row.input + row.output + row.cacheRead + row.cacheWrite > 0;
+        })
+        .sort((left, right) => {
+          return (
             right.output + right.input - (left.output + left.input) ||
-            left.name.localeCompare(right.name),
-        );
+            left.name.localeCompare(right.name)
+          );
+        });
+    };
 
     return Object.fromEntries(
       [...byFlow.entries()].flatMap(([id, entry]) => {

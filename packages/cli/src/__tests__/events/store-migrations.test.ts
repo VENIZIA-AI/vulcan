@@ -2,17 +2,20 @@ import { Database } from 'bun:sqlite';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { chmodSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { EventStore, EventStoreConstants } from '../../events/index.ts';
 import { StatedLines } from '../../events/fold/stated-lines.ts';
+import { EventStore, EventStoreConstants } from '../../events/index.ts';
 import { ShipDeadReasons } from '../../transports/constants.ts';
-import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
 const KEY = 'ACME';
-const rootOf = (): string => createProject({ files: {} });
+
+const rootOf = (): string => {
+  return createProject({ files: {} });
+};
 
 const withStore = <T>(opts: { root: string; run: (store: EventStore) => T }): T => {
   using store = EventStore.open({ root: opts.root });
@@ -20,7 +23,9 @@ const withStore = <T>(opts: { root: string; run: (store: EventStore) => T }): T 
   return opts.run(store);
 };
 
-const raw = (opts: { root: string }): Database => new Database(EventStore.fileOf(opts));
+const raw = (opts: { root: string }): Database => {
+  return new Database(EventStore.fileOf(opts));
+};
 
 /** A database as release 4 of the layout left it: the first four migrations and their cursor rows. */
 const versionFour = (opts: { root: string }): void => {
@@ -30,7 +35,9 @@ const versionFour = (opts: { root: string }): void => {
 
   const old = new Database(file);
 
-  for (const sql of EventStoreConstants.MIGRATIONS.slice(0, 4)) {
+  const migrationStatements = EventStoreConstants.MIGRATIONS.slice(0, 4);
+
+  for (const sql of migrationStatements) {
     old.run(sql);
   }
 
@@ -45,8 +52,9 @@ const versionFour = (opts: { root: string }): void => {
   old.close();
 };
 
-const version = (opts: { db: Database }): unknown =>
-  Object.values(opts.db.query('PRAGMA user_version').get() ?? {})[0];
+const version = (opts: { db: Database }): unknown => {
+  return Object.values(opts.db.query('PRAGMA user_version').get() ?? {})[0];
+};
 
 describe('the migrations of the event store', () => {
   test('M5: a version 4 database keeps its cursors, and a cursor may then carry any name', () => {
@@ -54,7 +62,12 @@ describe('the migrations of the event store', () => {
 
     versionFour({ root });
 
-    withStore({ root, run: (store) => store.append({ project: KEY, events: [] }) });
+    withStore({
+      root,
+      run: (store) => {
+        return store.append({ project: KEY, events: [] });
+      },
+    });
 
     const db = raw({ root });
     const rows = db
@@ -85,11 +98,11 @@ describe('the migrations of the event store', () => {
     db.run(
       "INSERT INTO ship_cursor (transport, destination, bound_ms, updated_ms) VALUES ('team-db', 'd', 0, 0)",
     );
-    expect(() =>
-      db.run(
+    expect(() => {
+      return db.run(
         "INSERT INTO ship_cursor (transport, destination, acked_seq, bound_ms, updated_ms) VALUES ('x', 'd', -1, 0, 0)",
-      ),
-    ).toThrow();
+      );
+    }).toThrow();
     db.close();
   });
 
@@ -97,8 +110,18 @@ describe('the migrations of the event store', () => {
     const root = rootOf();
 
     versionFour({ root });
-    withStore({ root, run: (store) => store.append({ project: KEY, events: [] }) });
-    withStore({ root, run: (store) => store.append({ project: KEY, events: [] }) });
+    withStore({
+      root,
+      run: (store) => {
+        return store.append({ project: KEY, events: [] });
+      },
+    });
+    withStore({
+      root,
+      run: (store) => {
+        return store.append({ project: KEY, events: [] });
+      },
+    });
 
     const db = raw({ root });
 
@@ -118,9 +141,14 @@ describe('the migrations of the event store', () => {
     old.run('CREATE VIEW cursor_view AS SELECT transport FROM ship_cursor');
     old.close();
 
-    expect(() =>
-      withStore({ root, run: (store) => store.append({ project: KEY, events: [] }) }),
-    ).toThrow();
+    expect(() => {
+      return withStore({
+        root,
+        run: (store) => {
+          return store.append({ project: KEY, events: [] });
+        },
+      });
+    }).toThrow();
 
     const db = raw({ root });
 
@@ -131,11 +159,11 @@ describe('the migrations of the event store', () => {
       { transport: 'http', ackedSeq: 3 },
       { transport: 'parent', ackedSeq: 7 },
     ]);
-    expect(() =>
-      db.run(
+    expect(() => {
+      return db.run(
         "INSERT INTO ship_cursor (transport, destination, bound_ms, updated_ms) VALUES ('team-db', 'd', 0, 0)",
-      ),
-    ).toThrow();
+      );
+    }).toThrow();
     db.close();
   });
 });
@@ -153,7 +181,12 @@ describe('the origin of a flow number', () => {
       "INSERT INTO flow (id, project, num, is_temp, created) VALUES ('VULZ-ACME-3', 'ACME', 3, 0, 'x')",
     );
     old.close();
-    withStore({ root, run: (store) => store.append({ project: KEY, events: [] }) });
+    withStore({
+      root,
+      run: (store) => {
+        return store.append({ project: KEY, events: [] });
+      },
+    });
 
     const db = raw({ root });
 
@@ -176,7 +209,9 @@ describe('the reasons of a dead letter', () => {
 
     const old = new Database(file);
 
-    for (const sql of EventStoreConstants.MIGRATIONS.slice(0, 7)) {
+    const migrationStatements = EventStoreConstants.MIGRATIONS.slice(0, 7);
+
+    for (const sql of migrationStatements) {
       old.run(sql);
     }
 
@@ -184,20 +219,24 @@ describe('the reasons of a dead letter', () => {
       `PRAGMA user_version = ${EventStoreConstants.MAJOR * EventStoreConstants.MAJOR_STEP + 7}`,
     );
 
-    const rows = ['bad_event', 'scope', 'too_big'].map((reason, index) => ({
-      transport: 'udp',
-      seq: index + 1,
-      id: `event-000${index}`,
-      line: `{"n":${index}}`,
-      reason,
-      ts: '2026-01-01T00:00:00.000Z',
-    }));
+    const rows = ['bad_event', 'scope', 'too_big'].map((reason, index) => {
+      return {
+        transport: 'udp',
+        seq: index + 1,
+        id: `event-000${index}`,
+        line: `{"n":${index}}`,
+        reason,
+        ts: '2026-01-01T00:00:00.000Z',
+      };
+    });
 
     for (const row of rows) {
       old.prepare(insert).run(row.transport, row.seq, row.id, row.line, row.reason, row.ts);
     }
 
-    expect(() => old.prepare(insert).run('udp', 4, 'i', '{}', 'fragment_lost', 't')).toThrow();
+    expect(() => {
+      return old.prepare(insert).run('udp', 4, 'i', '{}', 'fragment_lost', 't');
+    }).toThrow();
     old.close();
 
     return rows;
@@ -207,7 +246,12 @@ describe('the reasons of a dead letter', () => {
     const root = rootOf();
     const rows = versionSeven({ root });
 
-    withStore({ root, run: (store) => store.append({ project: KEY, events: [] }) });
+    withStore({
+      root,
+      run: (store) => {
+        return store.append({ project: KEY, events: [] });
+      },
+    });
 
     const db = raw({ root });
     const add = db.prepare(insert);
@@ -217,8 +261,12 @@ describe('the reasons of a dead letter', () => {
 
     add.run('udp', 4, 'event-0004', '{}', ShipDeadReasons.FRAGMENT_LOST, 't');
 
-    expect(() => add.run('udp', 5, 'i', '{}', 'lost', 't')).toThrow('CHECK');
-    expect(() => add.run('udp', 4, 'i', '{}', 'scope', 't')).toThrow('UNIQUE');
+    expect(() => {
+      return add.run('udp', 5, 'i', '{}', 'lost', 't');
+    }).toThrow('CHECK');
+    expect(() => {
+      return add.run('udp', 4, 'i', '{}', 'scope', 't');
+    }).toThrow('UNIQUE');
     expect(db.query("SELECT strict FROM pragma_table_list('ship_dead')").get()).toEqual({
       strict: 1,
     });
@@ -228,11 +276,18 @@ describe('the reasons of a dead letter', () => {
   test('every reason a shipper writes is one the table takes', () => {
     const root = rootOf();
 
-    withStore({ root, run: (store) => store.append({ project: KEY, events: [] }) });
+    withStore({
+      root,
+      run: (store) => {
+        return store.append({ project: KEY, events: [] });
+      },
+    });
 
     const db = raw({ root });
 
-    for (const [seq, reason] of ShipDeadReasons.values().entries()) {
+    const indexedValues = ShipDeadReasons.values().entries();
+
+    for (const [seq, reason] of indexedValues) {
       db.prepare(insert).run('udp', seq, 'i', '{}', reason, 't');
     }
 
@@ -251,7 +306,10 @@ describe('a reader and a database of an older schema', () => {
         '.configs/vulcan.config.mts': `export default ${JSON.stringify({ project: { name: 'acme', key: KEY }, board: { events: { hooks: { use: true } } } })};\n`,
       },
     });
-    const run = (args: string[]) => runCli({ args, cwd: root, env: hermeticEnv() });
+
+    const run = (args: string[]) => {
+      return runCli({ args, cwd: root, env: hermeticEnv() });
+    };
 
     expect(run(['project', 'sync']).code).toBe(0);
 
@@ -274,7 +332,9 @@ describe('a reader and a database of an older schema', () => {
     // A real vulz.db is always in WAL mode.
     old.run('PRAGMA journal_mode = WAL');
 
-    for (const sql of EventStoreConstants.MIGRATIONS.slice(0, 5)) {
+    const migrationStatements = EventStoreConstants.MIGRATIONS.slice(0, 5);
+
+    for (const sql of migrationStatements) {
       old.run(sql);
     }
 
@@ -333,7 +393,11 @@ describe('a reader and a database of an older schema', () => {
     const before = Bun.hash(readFileSync(EventStore.fileOf({ root })));
     const read = StatedLines.read({ root, since: 0, migrate: false });
 
-    expect(read.events.map((event) => event.flowId)).toContain('VULZ-ACME-1');
+    expect(
+      read.events.map((event) => {
+        return event.flowId;
+      }),
+    ).toContain('VULZ-ACME-1');
     expect(Bun.hash(readFileSync(EventStore.fileOf({ root })))).toBe(before);
 
     const db = raw({ root });
@@ -349,7 +413,9 @@ describe('a reader and a database of an older schema', () => {
     db.run(`PRAGMA user_version = ${EventStoreConstants.VERSION + EventStoreConstants.MAJOR_STEP}`);
     db.close();
 
-    expect(() => EventStore.openRead({ root, migrate: false })).toThrow(/newer vulcan/);
+    expect(() => {
+      return EventStore.openRead({ root, migrate: false });
+    }).toThrow(/newer vulcan/);
   });
 
   // Root writes a read-only file, so there is nothing to prove there.
@@ -363,7 +429,11 @@ describe('a reader and a database of an older schema', () => {
       chmodSync(dirname(file), 0o555);
 
       try {
-        expect(EventStore.readAll({ root }).events.map((event) => event.type)).toContain('flow');
+        expect(
+          EventStore.readAll({ root }).events.map((event) => {
+            return event.type;
+          }),
+        ).toContain('flow');
 
         const db = new Database(file, { readonly: true });
 

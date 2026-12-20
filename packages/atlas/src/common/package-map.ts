@@ -1,5 +1,5 @@
-import { TextValue } from '@/common/text';
-import { RpcError, RpcErrorCodes } from '@/protocol/common';
+import { TextValue } from '#src/common/text';
+import { RpcError, RpcErrorCodes } from '#src/protocol/common/index';
 
 /** One package as the generated tables record it: its directory, its npm name, its other names. */
 export interface IPackageMapEntry {
@@ -8,16 +8,24 @@ export interface IPackageMapEntry {
   aliases: string[];
 }
 
-const unscopedOf = (opts: { name: string }): string => opts.name.replace(/^@[^/]+\//, '');
+const unscopedOf = (opts: { name: string }): string => {
+  return opts.name.replace(/^@[^/]+\//, '');
+};
 
 export class PackageMap {
   /** The sorted, distinct directories the values name; a value that names none is left out. */
   static directoriesOf(opts: { values: string[]; packages: IPackageMapEntry[] }): string[] {
     const resolved = opts.values
-      .map((value) => PackageMap.directoryOf({ value, packages: opts.packages }))
-      .filter((name): name is string => name !== undefined);
+      .map((value) => {
+        return PackageMap.directoryOf({ value, packages: opts.packages });
+      })
+      .filter((name): name is string => {
+        return name !== undefined;
+      });
 
-    return [...new Set(resolved)].sort((left, right) => TextValue.compare({ left, right }));
+    return [...new Set(resolved)].sort((left, right) => {
+      return TextValue.compare({ left, right });
+    });
   }
 
   /**
@@ -27,14 +35,20 @@ export class PackageMap {
    */
   static directoryOf(opts: { value: string; packages: IPackageMapEntry[] }): string | undefined {
     const cleaned = opts.value.replace(/`/g, '').trim();
-    const named = opts.packages.find(
-      (entry) =>
+    const named = opts.packages.find((entry) => {
+      return (
         entry.name === cleaned ||
         unscopedOf({ name: entry.name }) === cleaned ||
-        entry.dir === cleaned,
-    );
+        entry.dir === cleaned
+      );
+    });
 
-    return named?.dir ?? opts.packages.find((entry) => entry.aliases.includes(cleaned))?.dir;
+    return (
+      named?.dir ??
+      opts.packages.find((entry) => {
+        return entry.aliases.includes(cleaned);
+      })?.dir
+    );
   }
 
   /**
@@ -44,19 +58,31 @@ export class PackageMap {
    */
   static packageOfQuery(opts: { value: string; packageMap: IPackageMapEntry[] }): string {
     const wanted = opts.value.trim();
-    const lowered = opts.packageMap.map((entry) => ({
-      dir: entry.dir,
-      name: entry.name.toLowerCase(),
-      aliases: entry.aliases.map((alias) => alias.toLowerCase()),
-    }));
+    const lowered = opts.packageMap.map((entry) => {
+      return {
+        dir: entry.dir,
+        name: entry.name.toLowerCase(),
+        aliases: entry.aliases.map((alias) => {
+          return alias.toLowerCase();
+        }),
+      };
+    });
     const dir = PackageMap.directoryOf({ value: wanted.toLowerCase(), packages: lowered });
 
-    return opts.packageMap.find((entry) => entry.dir === dir)?.name ?? wanted;
+    return (
+      opts.packageMap.find((entry) => {
+        return entry.dir === dir;
+      })?.name ?? wanted
+    );
   }
 
   /** A table key (a directory) as its npm name; a table without a map keeps its keys. */
   static packageOfDirectory(opts: { dir: string; packageMap: IPackageMapEntry[] }): string {
-    return opts.packageMap.find((entry) => entry.dir === opts.dir)?.name ?? opts.dir;
+    return (
+      opts.packageMap.find((entry) => {
+        return entry.dir === opts.dir;
+      })?.name ?? opts.dir
+    );
   }
 
   /**
@@ -71,14 +97,20 @@ export class PackageMap {
     const matches = opts.sources.flatMap(({ source, packageMap }) => {
       const name = PackageMap.packageOfQuery({ value: opts.value, packageMap });
 
-      return packageMap.some((entry) => entry.name === name) ? [{ source, name }] : [];
+      return packageMap.some((entry) => {
+        return entry.name === name;
+      })
+        ? [{ source, name }]
+        : [];
     });
 
     if (matches.length > 1) {
       throw new RpcError({
         code: RpcErrorCodes.INVALID_PARAMS,
         message: `'${opts.value}' names a package in more than one source - ask by npm name: ${matches
-          .map((match) => `${match.name} (${match.source})`)
+          .map((match) => {
+            return `${match.name} (${match.source})`;
+          })
           .join(', ')}`,
       });
     }

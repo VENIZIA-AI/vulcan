@@ -55,13 +55,15 @@ test('a project module loads by path, its facts feed render and coverage', async
 test('a missing module stops with its path', async () => {
   useRenderers({ renderers: [{ id: 'x', module: 'nope/x.ts' }] });
 
-  expect(GenerationRegistry.load()).rejects.toThrow('okf: renderer module nope/x.ts not found');
+  await expect(GenerationRegistry.load()).rejects.toThrow(
+    'okf: renderer module nope/x.ts not found',
+  );
 });
 
 test('a module without a defineRenderer default export stops, naming it', async () => {
   useRenderers({ renderers: [{ id: 'providers', module: 'project-module/not-a-renderer.ts' }] });
 
-  expect(GenerationRegistry.load()).rejects.toThrow(
+  await expect(GenerationRegistry.load()).rejects.toThrow(
     'okf: renderer module project-module/not-a-renderer.ts must default-export defineRenderer({ ... })',
   );
 });
@@ -69,7 +71,7 @@ test('a module without a defineRenderer default export stops, naming it', async 
 test('a module whose id differs from the config entry stops', async () => {
   useRenderers({ renderers: [{ id: 'services', module: 'project-module/providers.ts' }] });
 
-  expect(GenerationRegistry.load()).rejects.toThrow(
+  await expect(GenerationRegistry.load()).rejects.toThrow(
     "okf: renderer module project-module/providers.ts defines 'providers', the config names 'services'",
   );
 });
@@ -77,13 +79,15 @@ test('a module whose id differs from the config entry stops', async () => {
 test('two renderers with one id stop', async () => {
   useRenderers({ renderers: ['source-map', { id: 'source-map', options: { path: 'x.md' } }] });
 
-  expect(GenerationRegistry.load()).rejects.toThrow("okf: two renderers with id 'source-map'");
+  await expect(GenerationRegistry.load()).rejects.toThrow(
+    "okf: two renderers with id 'source-map'",
+  );
 });
 
 test('an unknown built-in id stops with the known ones', async () => {
   useRenderers({ renderers: [{ id: 'components' }] });
 
-  expect(GenerationRegistry.load()).rejects.toThrow(
+  await expect(GenerationRegistry.load()).rejects.toThrow(
     "okf: 'components' is not a built-in renderer (source-map, makefile-targets, binding-keys, packages-table) - give it a module",
   );
 });
@@ -95,7 +99,11 @@ test('a region takes its renderer from the built-ins when okf.renderers does not
   });
   const { regions } = await GenerationRegistry.load();
 
-  expect(regions.map((region) => region.id)).toEqual(['packages-table']);
+  expect(
+    regions.map((region) => {
+      return region.id;
+    }),
+  ).toEqual(['packages-table']);
   expect(regions[0].file).toBe(join(FIXTURES, '.agents/knowledge/overview/layout.md'));
 });
 
@@ -105,7 +113,7 @@ test('a region whose renderer has no region output stops', async () => {
     regions: [{ id: 'r', file: 'overview/layout.md', renderer: 'source-map' }],
   });
 
-  expect(GenerationRegistry.load()).rejects.toThrow(
+  await expect(GenerationRegistry.load()).rejects.toThrow(
     "okf: region 'r' names renderer 'source-map', which renders no region",
   );
 });
@@ -115,9 +123,9 @@ test('binding-keys without options.source stops when it collects', async () => {
   const generation = await GenerationRegistry.load();
   const [loaded] = generation.renderers;
 
-  expect(() => loaded.renderer.collect({ context: loaded.context })).toThrow(
-    'okf: renderer binding-keys needs options.source (the file that declares the keys)',
-  );
+  expect(() => {
+    return loaded.renderer.collect({ context: loaded.context });
+  }).toThrow('okf: renderer binding-keys needs options.source (the file that declares the keys)');
 });
 
 test('binding-keys reads the configured file', async () => {
@@ -147,7 +155,7 @@ test('a region with the id contents stops: okf writes the contents list between 
     regions: [{ id: 'contents', file: 'overview/layout.md', renderer: 'packages-table' }],
   });
 
-  expect(GenerationRegistry.load()).rejects.toThrow(
+  await expect(GenerationRegistry.load()).rejects.toThrow(
     "okf: region id 'contents' is reserved for the contents list okf writes - rename the region",
   );
 });

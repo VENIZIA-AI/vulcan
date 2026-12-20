@@ -120,6 +120,7 @@ const GH_TEXT: ICommandForm = {
 };
 
 const GH_GROUPS = new Set(['issue', 'pr', 'release']);
+
 const GH_ACTIONS = new Set(['checks', 'comment', 'create', 'edit', 'list', 'ready', 'view']);
 
 /** The `gh pr` and `gh issue` actions that send a text away. */
@@ -167,12 +168,16 @@ export class CommandForms {
     }
 
     if (only !== undefined) {
-      return args.every((word) => only.has(word));
+      return args.every((word) => {
+        return only.has(word);
+      });
     }
 
     // Its options that run a program are long ones.
     if (program === 'rg') {
-      return args.every((word) => !word.startsWith('--'));
+      return args.every((word) => {
+        return !word.startsWith('--');
+      });
     }
 
     if (program === 'git') {
@@ -219,7 +224,9 @@ export class CommandForms {
       opts.program === 'sed' &&
       flag === '-n' &&
       /^\d+(?:,\d+)?p(?:;\d+(?:,\d+)?p)*$/.test(range) &&
-      files.every((word) => !word.startsWith('-'))
+      files.every((word) => {
+        return !word.startsWith('-');
+      })
     );
   }
 
@@ -242,7 +249,9 @@ export class CommandForms {
       const isOption = word.startsWith('-') && !/^-n?\d+$/.test(word);
       const isKnown =
         form.flags?.includes(word) === true ||
-        form.prefixes?.some((prefix) => word.startsWith(prefix)) === true;
+        form.prefixes?.some((prefix) => {
+          return word.startsWith(prefix);
+        }) === true;
 
       if (isOption && !isKnown) {
         return false;

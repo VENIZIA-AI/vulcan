@@ -22,8 +22,8 @@ const supervisorWith = (opts: { agent: string; guard: string | undefined }): str
   return script;
 };
 
-const wire = (opts: { agent: string; command: string }): string =>
-  opts.agent === 'antigravity'
+const wire = (opts: { agent: string; command: string }): string => {
+  return opts.agent === 'antigravity'
     ? JSON.stringify({ toolCall: { name: 'run_command', args: { CommandLine: opts.command } } })
     : JSON.stringify(
         Object.fromEntries([
@@ -31,23 +31,26 @@ const wire = (opts: { agent: string; command: string }): string =>
           ['tool_input', { command: opts.command }],
         ]),
       );
+};
 
 const answer = (opts: {
   script: string;
   agent: string;
   command: string;
   env?: Record<string, string>;
-}): string =>
-  Bun.spawnSync([process.execPath, opts.script], {
+}): string => {
+  return Bun.spawnSync([process.execPath, opts.script], {
     stdin: new TextEncoder().encode(wire(opts)),
     cwd: join(opts.script, '..'),
     env: { ...process.env, ...opts.env },
   })
     .stdout.toString()
     .trim();
+};
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isRecord = (value: unknown): value is Record<string, unknown> => {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+};
 
 const isDenied = (opts: { agent: string; text: string }): boolean => {
   const parsed: unknown = JSON.parse(opts.text);
@@ -58,8 +61,9 @@ const isDenied = (opts: { agent: string; text: string }): boolean => {
     : isRecord(output) && output.permissionDecision === 'deny';
 };
 
-const isAllowed = (opts: { agent: string; text: string }): boolean =>
-  opts.agent === 'antigravity' ? opts.text === '{"decision":"allow"}' : opts.text === '';
+const isAllowed = (opts: { agent: string; text: string }): boolean => {
+  return opts.agent === 'antigravity' ? opts.text === '{"decision":"allow"}' : opts.text === '';
+};
 
 /** What `guard.ts` prints for an allow, which each supervisor turns into its agent's own allow. */
 const ALLOW = '{"decision":"allow"}';
@@ -86,7 +90,7 @@ describe.each(['antigravity', 'codex'])(
       ['guard.ts crashes', "throw new Error('boom');\n"],
       [
         'guard.ts is killed by a signal',
-        "process.kill(process.pid, 'SIGKILL');\nawait new Promise(() => {});\n",
+        "process.kill(process.pid, 'SIGKILL');\nsetInterval(() => {}, 1000);\n",
       ],
     ];
 
@@ -109,7 +113,7 @@ describe.each(['antigravity', 'codex'])(
       const marker = join(folder, 'pid');
       const script = supervisorWith({
         agent,
-        guard: `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(marker)}, String(process.pid));\nprocess.stdout.write('{"decision":"allow"');\nawait new Promise(() => {});\n`,
+        guard: `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(marker)}, String(process.pid));\nprocess.stdout.write('{"decision":"allow"');\nsetInterval(() => {}, 1000);\n`,
       });
       const text = answer({
         script,
@@ -123,7 +127,9 @@ describe.each(['antigravity', 'codex'])(
 
       const pid = Number(readFileSync(marker, 'utf8'));
 
-      expect(() => process.kill(pid, 0)).toThrow();
+      expect(() => {
+        return process.kill(pid, 0);
+      }).toThrow();
     });
 
     test('VULCAN_GUARD_DEADLINE_MS only shortens the deadline: a value that is not a positive integer is ignored', () => {
@@ -195,13 +201,16 @@ describe('the Antigravity fallback of guard.ts, when its modules cannot load, in
       readFileSync(join(HOOKS, 'antigravity-guards.ts'), 'utf8'),
     );
 
-    const write = (workspacePaths: string[]): string =>
-      JSON.stringify({
+    const write = (workspacePaths: string[]): string => {
+      return JSON.stringify({
         toolCall: { name: 'write_to_file', args: { TargetFile: join(root, 'a.txt') } },
         workspacePaths,
       });
+    };
 
-    for (const stdin of [write([root]), write([])]) {
+    const stdins = [write([root]), write([])];
+
+    for (const stdin of stdins) {
       const result = Bun.spawnSync([process.execPath, join(hooks, 'antigravity-guards.ts')], {
         stdin: new TextEncoder().encode(stdin),
         cwd: hooks,
@@ -221,11 +230,13 @@ describe('the repair line of the supervisors', () => {
 
     expect(guard).toBeDefined();
 
-    for (const file of [
+    const guardFiles = [
       join(HOOKS, 'antigravity-guards.ts'),
       join(HOOKS, 'codex-guards.ts'),
       join(HOOKS, '..', 'extensions', 'vulcan-guards.ts'),
-    ]) {
+    ];
+
+    for (const file of guardFiles) {
       expect(readFileSync(file, 'utf8'), file).toContain(guard ?? 'never');
     }
   });

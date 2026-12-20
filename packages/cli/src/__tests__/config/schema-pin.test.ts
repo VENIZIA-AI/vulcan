@@ -13,15 +13,21 @@ type TIsEqual<Left, Right> =
     : false;
 
 const INPUT_UNCHANGED: TIsEqual<TVulcanConfigInput, z.input<typeof FROZEN_CONFIG_SCHEMA>> = true;
+
 const OUTPUT_UNCHANGED: TIsEqual<TVulcanConfigOutput, z.output<typeof FROZEN_CONFIG_SCHEMA>> = true;
 
 const REPO_ROOT = join(import.meta.dir, '..', '..', '..', '..', '..');
+
 const BASE = join(import.meta.dir, '..', '..', '..', 'base');
 
-const readJson = (opts: { path: string }): unknown => JSON.parse(readFileSync(opts.path, 'utf8'));
+const readJSON = (opts: { path: string }): unknown => {
+  return JSON.parse(readFileSync(opts.path, 'utf8'));
+};
 
-const flatOf = (opts: { path: string }): unknown =>
-  ConfigGroups.toFlat({ value: readJson({ path: opts.path }) as Record<string, unknown> }).flat;
+const flatOf = (opts: { path: string }): unknown => {
+  return ConfigGroups.toFlat({ value: readJSON({ path: opts.path }) as Record<string, unknown> })
+    .flat;
+};
 
 const projectConfig = await import(join(REPO_ROOT, '.configs', 'vulcan.config.mts'));
 
@@ -37,7 +43,7 @@ const VALID: Record<string, unknown> = {
     name: 'demo',
     project: { key: 'DEMO' },
     agents: ['claude', 'omp'],
-    rules: { 'V-W-01': 'read-only' },
+    rules: { 'V-W02-001': 'read-only' },
     packs: ['venizia'],
     remove: { 'atlas.sources': ['ignis'] },
     layout: { backend: 'apps/backends', frontend: ['apps/web', 'apps/admin'], other: 'docs' },
@@ -86,13 +92,13 @@ const VALID: Record<string, unknown> = {
       layout: { maxLines: 500, pluralAllow: ['status'] },
     },
     claude: { settings: { env: { DEMO: '1' }, permissions: { allow: ['Bash(ls)'] } } },
-    digest: { oftenDropped: ['V-C-02'] },
+    digest: { oftenDropped: ['V-C05-001'] },
     owner: { language: 'en', report: { enforce: 'block', headlineMaxSentences: 3 } },
     guard: {
       toolOwnedPaths: ['~/.cache/demo/**'],
       outside: 'deny',
       asks: 'deny',
-      writes: { commands: [{ rule: 'V-W-02', what: 'migrate', pattern: 'db:migrate' }] },
+      writes: { commands: [{ rule: 'V-W01-001', what: 'migrate', pattern: 'db:migrate' }] },
       git: { askPush: ['release/*'] },
       runners: { allow: ['shadcn'] },
     },
@@ -102,7 +108,11 @@ const VALID: Record<string, unknown> = {
         subject: { pattern: '^\\[#\\d+\\] ', hint: 'start with [#N]' },
       },
     },
-    events: { hooks: { use: true }, maxSize: '50MB', maxAgeDays: 7 },
+    events: {
+      hooks: { use: true },
+      maxSize: { value: 50, unit: 'megabyte' },
+      maxAge: { value: 7, unit: 'day' },
+    },
     local: { autoClean: false, tmp: 't' },
   },
 };
@@ -152,7 +162,7 @@ const INVALID: Record<string, unknown> = {
   'owner removed key': { owner: { report: { claimWords: ['done'] } } },
   'owner language': { owner: { language: 'english!' } },
   'guard pattern': {
-    guard: { writes: { commands: [{ rule: 'V-W-03', what: 'deploy', pattern: '(' }] } },
+    guard: { writes: { commands: [{ rule: 'V-W01-002', what: 'deploy', pattern: '(' }] } },
   },
   'guard removed key': { guard: { writes: { trustedScripts: ['x'] } } },
   'guard push target': { guard: { git: { askPush: ['a b'] } } },
@@ -190,7 +200,9 @@ describe('the config schema is pinned to its frozen copy', () => {
     });
   }
 
-  for (const [name, value] of Object.entries(VALID)) {
+  const validEntries = Object.entries(VALID);
+
+  for (const [name, value] of validEntries) {
     test(`a valid config parses to the same output: ${name}`, () => {
       expect(VulcanConfigSchema.safeParse(value).success).toBe(true);
       expect(viewOf({ schema: VulcanConfigSchema, value })).toBe(
@@ -199,7 +211,9 @@ describe('the config schema is pinned to its frozen copy', () => {
     });
   }
 
-  for (const [name, value] of Object.entries(INVALID)) {
+  const invalidEntries = Object.entries(INVALID);
+
+  for (const [name, value] of invalidEntries) {
     test(`an invalid config fails with the same issues: ${name}`, () => {
       expect(VulcanConfigSchema.safeParse(value).success).toBe(false);
       expect(viewOf({ schema: VulcanConfigSchema, value })).toBe(

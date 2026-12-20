@@ -1,7 +1,7 @@
+import { RpcError, RpcErrorCodes } from '#src/protocol/common/index';
+import { InstalledPackages } from '#src/sources/installed';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { RpcError, RpcErrorCodes } from '@/protocol/common';
-import { InstalledPackages } from '@/sources/installed';
 
 const SCOPE_PREFIX = '@venizia/';
 
@@ -59,15 +59,22 @@ const declaredOf = (opts: { manifest?: IManifest }): IDeclared[] => {
   };
 
   return Object.entries(declared)
-    .filter(([name]) => name.startsWith(SCOPE_PREFIX))
-    .sort(([left], [right]) => (left < right ? -1 : 1))
-    .map(([name, spec]) => ({ name, spec, isDirect: name in direct }));
+    .filter(([name]) => {
+      return name.startsWith(SCOPE_PREFIX);
+    })
+    .sort(([left], [right]) => {
+      return left < right ? -1 : 1;
+    })
+    .map(([name, spec]) => {
+      return { name, spec, isDirect: name in direct };
+    });
 };
 
-const versionOf = (opts: { manifest?: IManifest }): string | undefined =>
-  typeof opts.manifest?.version === 'string' && opts.manifest.version.length > 0
+const versionOf = (opts: { manifest?: IManifest }): string | undefined => {
+  return typeof opts.manifest?.version === 'string' && opts.manifest.version.length > 0
     ? opts.manifest.version
     : undefined;
+};
 
 /**
  * `name` as Node resolves it from a package's real directory: its own `node_modules`, then each
@@ -136,11 +143,16 @@ const installedVersionOf = (opts: {
   isDirect: boolean;
   declared: IDeclared[];
 }): string | null => {
-  const atRoot = (): string | undefined =>
-    versionOf({
+  const atRoot = (): string | undefined => {
+    return versionOf({
       manifest: readManifest({ file: join(opts.cwd, 'node_modules', opts.name, 'package.json') }),
     });
-  const beside = (): string | undefined => besideDependentOf(opts);
+  };
+
+  const beside = (): string | undefined => {
+    return besideDependentOf(opts);
+  };
+
   const version = opts.isDirect ? (atRoot() ?? beside()) : (beside() ?? atRoot());
 
   if (version !== undefined) {
@@ -172,9 +184,11 @@ export class InstalledVersions {
     }
 
     // A monorepo declares its framework in its apps and installs it beside them, not at the root.
-    for (const root of InstalledPackages.installRootsOf({ cwd }).filter(
-      (candidate) => candidate !== cwd,
-    )) {
+    const appRoots = InstalledPackages.installRootsOf({ cwd }).filter((candidate) => {
+      return candidate !== cwd;
+    });
+
+    for (const root of appRoots) {
       const appDeclared = declaredOf({
         manifest: readManifest({ file: join(root, 'package.json') }),
       });

@@ -1,14 +1,14 @@
-import { Corpora } from '@/common';
-import { Chunker, CorpusLoader } from '@/corpus';
-import type { IDocument } from '@/corpus';
-import { Transport } from '@/protocol';
-import { ChunkStore } from '@/search/store';
-import { SymbolStore } from '@/symbols';
-import { SearchTool } from '@/tools/search.tool';
+import { Corpora } from '#src/common/index';
+import { Chunker, CorpusLoader } from '#src/corpus/index';
+import type { IDocument } from '#src/corpus/index';
+import { Transport } from '#src/protocol/index';
+import { ChunkStore } from '#src/search/store';
+import { SymbolStore } from '#src/symbols/index';
+import { SearchTool } from '#src/tools/search.tool';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { describe, expect, test, afterEach, beforeEach } from 'bun:test';
-import { BrokenPage } from '../helpers/broken-page.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
+import { BrokenPage } from '../helpers/broken-page.helper.ts';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -34,7 +34,11 @@ const buildFixtureStore = (): ChunkStore => {
     const chunker = Chunker.getInstance();
     const store = new ChunkStore();
 
-    store.add({ chunks: documents.flatMap((document) => chunker.chunk({ document })) });
+    store.add({
+      chunks: documents.flatMap((document) => {
+        return chunker.chunk({ document });
+      }),
+    });
 
     BrokenPage.claim({ stderr: skipped });
 
@@ -115,25 +119,31 @@ describe('search tool: response budget and paging (I1)', () => {
 
   // One document per hit (never two sections in the same document) - the per-document diversify
   // cap would otherwise drop matches before the budget even gets a chance to bite.
-  const documents: IDocument[] = Array.from({ length: DOCUMENT_COUNT }, (_, index) => ({
-    corpus: Corpora.WIKI,
-    path: `guides/budget-fixture-${index}.md`,
-    title: `Budget fixture document number ${index} about ${TERM}`,
-    frontmatter: {},
-    body: [
-      `## Section about ${TERM} in document ${index}`,
-      '',
-      `This section repeats the term ${TERM} a few times across a longer paragraph of prose so the ` +
-        `excerpt has real surrounding context, padded well past the two-hundred character tiny-merge ` +
-        `threshold on its own for fixture document number ${index} here, comfortably.`,
-    ].join('\n'),
-  }));
+  const documents: IDocument[] = Array.from({ length: DOCUMENT_COUNT }, (_, index) => {
+    return {
+      corpus: Corpora.WIKI,
+      path: `guides/budget-fixture-${index}.md`,
+      title: `Budget fixture document number ${index} about ${TERM}`,
+      frontmatter: {},
+      body: [
+        `## Section about ${TERM} in document ${index}`,
+        '',
+        `This section repeats the term ${TERM} a few times across a longer paragraph of prose so the ` +
+          `excerpt has real surrounding context, padded well past the two-hundred character tiny-merge ` +
+          `threshold on its own for fixture document number ${index} here, comfortably.`,
+      ].join('\n'),
+    };
+  });
 
   const buildBudgetStore = (): ChunkStore => {
     const chunker = Chunker.getInstance();
     const store = new ChunkStore();
 
-    store.add({ chunks: documents.flatMap((document) => chunker.chunk({ document })) });
+    store.add({
+      chunks: documents.flatMap((document) => {
+        return chunker.chunk({ document });
+      }),
+    });
 
     return store;
   };

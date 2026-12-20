@@ -1,12 +1,12 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { BoardCommand } from '../commands/board.command.ts';
-import { BoardServe } from '../../../cli/src/board/common/index.ts';
 import {
   createProject,
   removeProjects,
 } from '../../../cli/src/__tests__/helpers/project.helper.ts';
+import { BoardServe } from '../../../cli/src/board/common/index.ts';
+import { BoardCommand } from '../commands/board.command.ts';
 
 afterAll(removeProjects);
 
@@ -56,7 +56,13 @@ const serveWithOpener = async (opts: {
       await Bun.sleep(20);
     }
 
-    await opts.during({ cwd, targets, stdout: () => stdout });
+    await opts.during({
+      cwd,
+      targets,
+      stdout: () => {
+        return stdout;
+      },
+    });
     process.emit('SIGINT');
 
     const result = await done;
@@ -148,7 +154,11 @@ describe('vulcan board serve --open', () => {
   });
 
   test('the note for a person who must open the board by hand is the printed address', async () => {
-    const run = await serveWithOpener({ during: async () => undefined });
+    const run = await serveWithOpener({
+      during: async () => {
+        return undefined;
+      },
+    });
 
     expect(run.stderr).toContain(`${BoardServe.TOKEN_PARAM}=`);
   });

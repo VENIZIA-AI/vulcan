@@ -1,17 +1,16 @@
-import { spawnSync } from 'node:child_process';
-import { AtlasGit } from '@/common/constants';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { AtlasConstants } from '@/common';
-import { RepositoryRoots } from '@/corpus';
-import { RpcError, Transport } from '@/protocol';
-import type { IToolHandler } from '@/protocol/common';
-import { ReleaseCompute } from '@/releases';
-import type { ReleaseStore } from '@/releases';
-import { ChunkStore } from '@/search/store';
-import { SourceResolver } from '@/sources/resolver';
-import { SourceChunks, SourceReleases, SourceSymbols } from '@/sources/serving';
-import type { IAtlasSource, IResolvedSource, IUnavailableSource } from '@/sources/common';
-import { SymbolCompute, SymbolStore } from '@/symbols';
+import { AtlasGit } from '#src/common/constants';
+import { AtlasConstants } from '#src/common/index';
+import { RepositoryRoots } from '#src/corpus/index';
+import type { IToolHandler } from '#src/protocol/common/index';
+import { RpcError, Transport } from '#src/protocol/index';
+import { ReleaseCompute } from '#src/releases/index';
+import type { ReleaseStore } from '#src/releases/index';
+import { ChunkStore } from '#src/search/store';
+import { SkillCatalog } from '#src/skills/index';
+import type { IAtlasSource, IResolvedSource, IUnavailableSource } from '#src/sources/common/index';
+import { SourceResolver } from '#src/sources/resolver';
+import { SourceChunks, SourceReleases, SourceSymbols } from '#src/sources/serving';
+import { SymbolCompute, SymbolStore } from '#src/symbols/index';
 import {
   ChangesTool,
   GetTool,
@@ -20,24 +19,28 @@ import {
   SearchTool,
   SymbolTool,
   VersionTool,
-} from '@/tools';
-import { SkillCatalog } from '@/skills';
+} from '#src/tools/index';
 import { VulcanError } from '@venizia/vulcan-okf';
-import { FreshnessGuard } from './freshness';
-import { ServerGuidance } from './guidance';
-import { SourceBoot } from './boot';
-import { SourceNotice } from './notice';
-import { Refresher } from './refresh';
-import { RemoteSymbols } from './remote-symbols';
-import { ServedReleases } from './served-releases';
-import type { IRefreshTarget } from './refresh';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { SourceBoot } from './boot.ts';
+import { FreshnessGuard } from './freshness.ts';
+import { ServerGuidance } from './guidance.ts';
+import { SourceNotice } from './notice.ts';
+import { Refresher } from './refresh.ts';
+import type { IRefreshTarget } from './refresh.ts';
+import { RemoteSymbols } from './remote-symbols.ts';
+import { ServedReleases } from './served-releases.ts';
 
-const packageMapOf = (opts: { source: IResolvedSource }) =>
-  opts.source.project.packages.map((entry) => ({
-    dir: entry.dir,
-    name: entry.name,
-    aliases: entry.aliases,
-  }));
+const packageMapOf = (opts: { source: IResolvedSource }) => {
+  return opts.source.project.packages.map((entry) => {
+    return {
+      dir: entry.dir,
+      name: entry.name,
+      aliases: entry.aliases,
+    };
+  });
+};
 
 const storesOf = (opts: { source: IResolvedSource; cwd: string }) => {
   const { source } = opts;
@@ -50,17 +53,26 @@ const storesOf = (opts: { source: IResolvedSource; cwd: string }) => {
 
     return {
       name: source.name,
-      chunks: () => guard.getStore(),
+      chunks: () => {
+        return guard.getStore();
+      },
       releases: ServedReleases.storeOf({
         source,
         table: ReleaseCompute.compute({ project: source.project }),
       }),
       symbols: new SymbolStore({
-        load: () => ({
-          symbols: SymbolCompute.symbolsOfRepository({ project: source.project, withSource: true }),
-          packageMap,
-        }),
-        fingerprint: () => SymbolCompute.declarationsFingerprintOf({ project: source.project }),
+        load: () => {
+          return {
+            symbols: SymbolCompute.symbolsOfRepository({
+              project: source.project,
+              withSource: true,
+            }),
+            packageMap,
+          };
+        },
+        fingerprint: () => {
+          return SymbolCompute.declarationsFingerprintOf({ project: source.project });
+        },
         emptyReason: "no symbols - build the packages first: atlas reads their exports' .d.ts",
       }),
     };
@@ -82,7 +94,9 @@ const storesOf = (opts: { source: IResolvedSource; cwd: string }) => {
 
   return {
     name: source.name,
-    chunks: () => index,
+    chunks: () => {
+      return index;
+    },
     releases,
     symbols: RemoteSymbols.storeOf({
       project: source.project,
@@ -127,18 +141,22 @@ const liveEntry = (opts: { initial: TStoreSet }) => {
 
 type TLiveEntry = ReturnType<typeof liveEntry>;
 
-const timeOf = (opts: { file?: string }): number =>
-  opts.file !== undefined && existsSync(opts.file) ? statSync(opts.file).mtimeMs : 0;
+const timeOf = (opts: { file?: string }): number => {
+  return opts.file !== undefined && existsSync(opts.file) ? statSync(opts.file).mtimeMs : 0;
+};
 
 /** HEAD and every tag of the project's own repository: what changes when a release lands. */
 const repositoryFingerprintOf = (opts: { root: string }): string => {
-  const run = (args: string[]): string =>
-    spawnSync('git', args, {
-      cwd: opts.root,
-      encoding: 'utf8',
-      timeout: 10_000,
-      env: AtlasGit.buildEnvironment(),
-    }).stdout ?? '';
+  const run = (args: string[]): string => {
+    return (
+      spawnSync('git', args, {
+        cwd: opts.root,
+        encoding: 'utf8',
+        timeout: 10_000,
+        env: AtlasGit.buildEnvironment(),
+      }).stdout ?? ''
+    );
+  };
 
   return `${run(['rev-parse', '--verify', '--quiet', 'HEAD'])}${run(['for-each-ref', 'refs/tags', '--format=%(objectname) %(refname)'])}`;
 };
@@ -240,52 +258,67 @@ export class SourcesServer {
   }): Transport {
     const { boot } = opts;
     const served = [...opts.sources];
-    const stores = opts.sources.map((source) =>
-      liveEntry({ initial: storesOf({ source, cwd: opts.cwd }) }),
-    );
+    const stores = opts.sources.map((source) => {
+      return liveEntry({ initial: storesOf({ source, cwd: opts.cwd }) });
+    });
     const chunks = new SourceChunks({ sources: stores });
     const releases = new SourceReleases({ sources: stores });
     const symbols = new SourceSymbols({ sources: stores });
-    const project = opts.sources.find((source) => source.mode === 'repository');
+    const project = opts.sources.find((source) => {
+      return source.mode === 'repository';
+    });
+
     // Read when a client connects: a skill added, renamed or deleted since the start shows at once.
-    const instructions = (): string =>
-      ServerGuidance.instructionsOf({
+    const instructions = (): string => {
+      return ServerGuidance.instructionsOf({
         sources: served,
         unavailable: [...(opts.unavailable ?? []), ...(boot?.unavailable() ?? [])],
         indexing: boot?.indexing() ?? [],
-        skills: SkillCatalog.catalogOf({ root: opts.cwd }).map((entry) => ({
-          name: entry.name,
-          trigger: SkillCatalog.triggerOf({ description: entry.description }).text,
-        })),
+        skills: SkillCatalog.catalogOf({ root: opts.cwd }).map((entry) => {
+          return {
+            name: entry.name,
+            trigger: SkillCatalog.triggerOf({ description: entry.description }).text,
+          };
+        }),
       });
+    };
+
     const projects = ServerGuidance.projectsOf({
       sources: opts.sources,
       indexing: boot?.declared ?? [],
     });
     const resolve =
       opts.refresh?.resolve ??
-      ((source: IAtlasSource) =>
-        SourceResolver.resolveRemote({
+      ((source: IAtlasSource) => {
+        return SourceResolver.resolveRemote({
           source,
           cwd: opts.cwd,
           cacheDir: opts.cacheDir,
           prebuilt: opts.prebuilt,
-        }));
-    const makeTarget = (opts2: { entry: TLiveEntry; source: IResolvedSource }) =>
-      opts2.source.mode === 'repository'
+        });
+      });
+
+    const makeTarget = (opts2: { entry: TLiveEntry; source: IResolvedSource }) => {
+      return opts2.source.mode === 'repository'
         ? repositoryTarget(opts2)
         : remoteTarget({
             entry: opts2.entry,
             served: opts2.source,
             cwd: opts.cwd,
             resolve,
-            isBusy: () =>
-              boot
-                ?.progress()
-                .some((item) => item.source === opts2.source.name && item.state === 'building') ===
-              true,
-            onReplaced: ({ resolved }) => boot?.remember({ resolved }),
+            isBusy: () => {
+              return (
+                boot?.progress().some((item) => {
+                  return item.source === opts2.source.name && item.state === 'building';
+                }) === true
+              );
+            },
+            onReplaced: ({ resolved }) => {
+              return boot?.remember({ resolved });
+            },
           });
+    };
+
     const targetOf = new Map<string, IRefreshTarget>();
     const targets = opts.sources.flatMap((source, index): IRefreshTarget[] => {
       const target = makeTarget({ entry: stores[index], source });
@@ -305,18 +338,27 @@ export class SourcesServer {
             now: opts.refresh.now,
           });
 
-    const order = (name: string): number =>
-      boot?.declared.findIndex((source) => source.name === name) ?? -1;
+    const order = (name: string): number => {
+      return (
+        boot?.declared.findIndex((source) => {
+          return source.name === name;
+        }) ?? -1
+      );
+    };
 
     boot?.listen({
       onReady: ({ resolved, isReplacement }) => {
-        const existing = stores.find((store) => store.name === resolved.name);
+        const existing = stores.find((store) => {
+          return store.name === resolved.name;
+        });
 
         // The source was served from its last good index: the fresh one replaces its stores in place.
         if (isReplacement === true && existing !== undefined) {
           existing.replace(storesOf({ source: resolved, cwd: opts.cwd }));
           served.splice(
-            served.findIndex((entry) => entry.name === resolved.name),
+            served.findIndex((entry) => {
+              return entry.name === resolved.name;
+            }),
             1,
             resolved,
           );
@@ -342,9 +384,13 @@ export class SourcesServer {
 
         // The config's order, whichever source finishes first: the composites read these arrays on every call.
         stores.push(entry);
-        stores.sort((left, right) => order(left.name) - order(right.name));
+        stores.sort((left, right) => {
+          return order(left.name) - order(right.name);
+        });
         served.push(resolved);
-        served.sort((left, right) => order(left.name) - order(right.name));
+        served.sort((left, right) => {
+          return order(left.name) - order(right.name);
+        });
 
         if (target !== undefined) {
           targets.push(target);
@@ -354,8 +400,8 @@ export class SourcesServer {
     });
 
     // A call waits a bounded time for sources still indexing, then answers from the ready ones and says which it left out.
-    const guarded = (handler: IToolHandler): IToolHandler =>
-      boot === undefined
+    const guarded = (handler: IToolHandler): IToolHandler => {
+      return boot === undefined
         ? handler
         : {
             definition: handler.definition,
@@ -374,7 +420,9 @@ export class SourcesServer {
 
               const left = SourceNotice.of({
                 boot,
-                answeredFrom: served.map((entry) => entry.name),
+                answeredFrom: served.map((entry) => {
+                  return entry.name;
+                }),
               });
 
               try {
@@ -391,6 +439,7 @@ export class SourcesServer {
               }
             },
           };
+    };
 
     const transport = new Transport({
       tools: [
@@ -407,7 +456,9 @@ export class SourcesServer {
       serverName: project === undefined ? AtlasConstants.SERVER_NAME : `${project.name}-atlas`,
       serverVersion: opts.version,
       instructions,
-      onCall: () => refresher?.poke(),
+      onCall: () => {
+        return refresher?.poke();
+      },
     });
 
     boot?.start();

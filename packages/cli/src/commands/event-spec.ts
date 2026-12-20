@@ -8,10 +8,11 @@ import {
 import type { ICommandSpec } from './table.ts';
 
 const FLOW_STATE_LIST = Object.entries(FlowStateRules.OF)
-  .map(
-    ([state, rule]) => `${state} (${rule.meaning}${rule.passesCommit ? ', a commit passes' : ''})`,
-  )
+  .map(([state, rule]) => {
+    return `${state} (${rule.meaning}${rule.passesCommit ? ', a commit passes' : ''})`;
+  })
   .join(', ');
+
 const EVENT_TYPE_LIST = EventTypes.addable().join(', ');
 
 /** The `event` command's entry of the command table, held apart so the table stays under the file-length limit. */
@@ -31,12 +32,12 @@ export class EventCommandSpec {
       {
         command: 'flow show',
         args: '[<flow id>] [--json] [--events <n>]',
-        text: 'Print one flow: its state and since when, owner, reason, context, steps, place in the work order, pull requests and its last events (10, or --events). It reads the log the board reads, so the two agree, and writes nothing. With no id: the flow of this session (Claude Code only), else the flow of the branch, else the only flow being done. Exit 1 when there is no log or none can be told; exit 2 for an unknown flow or bad arguments.',
+        text: 'Print one flow: its state and since when, owner, reason, context, steps and checks, place in the work order, pull requests and its last events (10, or --events). It reads the log the board reads, so the two agree, and writes nothing. With no id: the flow of this session (Claude Code only), else the flow of the branch, else the only flow being done. Exit 1 when there is no log or none can be told; exit 2 for an unknown flow or bad arguments.',
       },
       {
         command: 'event add',
         args: '--type <type> --summary <text> [--flow <flow id>] [--ref <ref>] [--status approve|park|reject] [--actor <name>]',
-        text: `Write one row to the event log (the database .agents/local/vulz.db). Types: ${EVENT_TYPE_LIST}. --status is required on a decision and refused elsewhere. With board.events.hooks.use on, sync installs the Claude Code hooks that write the log. Exit 2 on bad input.`,
+        text: `Write one row to the event log (the database .agents/local/vulz.db). Types: ${EVENT_TYPE_LIST}. --status is required on a decision and refused elsewhere. With board.events.hooks.use on, sync installs the hooks of Claude Code, omp and Antigravity for the agents you chose, and they write the log. Exit 2 on bad input.`,
       },
       {
         command: 'event tail',
@@ -46,7 +47,7 @@ export class EventCommandSpec {
       {
         command: 'event commit-hook',
         args: '--repo <folder> --sha <sha> --branch <name>',
-        text: 'Run by the git post-commit hook that sync writes with board.events.postCommit.use on: log the commit just made, on the flow of its branch, else the only flow that is doing, from a commit of your own shell. Logs nothing for an amend, a rebase, a sha already logged, a repository other than --repo, a Claude Code session, an event log that is off, or when no flow is found. Prints nothing and exits 0 always.',
+        text: 'Run by the git post-commit hook that sync writes with board.events.postCommit.use on: log the commit just made, on the flow of its branch, else the only flow that is doing, from a commit of your own shell. Logs nothing for an amend, a rebase, a sha already logged, a commit in a repository other than the one the project is in (--repo is not its top level), a Claude Code session, an event log that is off, a flow that is done or dropped, a missing or malformed --repo or --sha, or when no flow is found. Prints nothing and exits 0 always.',
       },
       {
         command: 'event ship',
@@ -62,7 +63,9 @@ export class EventCommandSpec {
     // Removed flags the command still reads, to say what replaces them.
     ignored: {
       flags: [],
-      values: Object.keys(RemovedFlowForms.OF).filter((flag) => flag !== EventFlags.FLOW),
+      values: Object.keys(RemovedFlowForms.OF).filter((flag) => {
+        return flag !== EventFlags.FLOW;
+      }),
     },
     flags: {
       [EventFlags.JSON]: 'tail and show: print as JSON',

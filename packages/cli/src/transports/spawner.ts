@@ -1,13 +1,13 @@
+import type { Database } from 'bun:sqlite';
 import { spawn } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
 import { join, sep } from 'node:path';
-import type { Database } from 'bun:sqlite';
 import { Fallback } from '../common/fallback.ts';
 import { EventFlags, EventSubcommands } from '../events/common/constants.ts';
+import type { ITransportSet } from './active.ts';
 import { ShipperConstants } from './constants.ts';
 import { HaltFingerprint } from './fingerprint.ts';
 import { ShipperLock } from './lock.ts';
-import type { ITransportSet } from './active.ts';
 
 /** Starts the shippers. Reads a few indexed rows and may spawn one process: a hook runs it, so it loads no package and never throws. */
 export class ShipperSpawner {
@@ -20,7 +20,9 @@ export class ShipperSpawner {
     env: Record<string, string | undefined>;
   }): Record<string, string | undefined> {
     return Object.fromEntries(
-      Object.entries(opts.env).filter(([key]) => !ShipperSpawner.LOADER_ENV.test(key)),
+      Object.entries(opts.env).filter(([key]) => {
+        return !ShipperSpawner.LOADER_ENV.test(key);
+      }),
     );
   }
 
@@ -43,23 +45,31 @@ export class ShipperSpawner {
          ORDER BY c.transport`,
       )
       .all(
-        JSON.stringify(opts.set.active.map((one) => one.name)),
+        JSON.stringify(
+          opts.set.active.map((one) => {
+            return one.name;
+          }),
+        ),
         opts.now,
         opts.now - ShipperConstants.STALE_MS,
         opts.now + ShipperConstants.STALE_MS,
       )
-      .filter(
-        (row) =>
+      .filter((row) => {
+        return (
           row.pid === null ||
           row.beatMs === null ||
-          !ShipperLock.isStalled({ pid: row.pid, beatMs: row.beatMs, now: opts.now }),
-      )
-      .filter(
-        (row) =>
+          !ShipperLock.isStalled({ pid: row.pid, beatMs: row.beatMs, now: opts.now })
+        );
+      })
+      .filter((row) => {
+        return (
           row.halted === null ||
-          row.halted !== HaltFingerprint.of({ root: opts.root, db: opts.db, name: row.name }),
-      )
-      .map((row) => row.name);
+          row.halted !== HaltFingerprint.of({ root: opts.root, db: opts.db, name: row.name })
+        );
+      })
+      .map((row) => {
+        return row.name;
+      });
   }
 
   /** A hook process spawns at most once, however many times it commits (a subagent stop commits twice, and the lock row does not exist until the spawned process has started). */

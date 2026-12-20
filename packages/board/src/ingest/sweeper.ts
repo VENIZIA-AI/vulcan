@@ -22,7 +22,9 @@ export class IngestSweeper {
       return Promise.resolve();
     }
 
-    this.timer = setInterval(() => this.kick(), this.opts.everyMs);
+    this.timer = setInterval(() => {
+      return this.kick();
+    }, this.opts.everyMs);
 
     return this.kick();
   }

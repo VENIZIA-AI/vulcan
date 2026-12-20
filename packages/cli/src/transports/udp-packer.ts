@@ -30,10 +30,15 @@ export class UdpPacker {
       }
     };
 
-    const fits = (events: { seq: number; event: unknown }[]): boolean =>
-      UdpPacker.fits({ unit: { events }, origin: opts.origin });
+    const fits = (events: { seq: number; event: unknown }[]): boolean => {
+      return UdpPacker.fits({ unit: { events }, origin: opts.origin });
+    };
 
-    for (const { row, event } of opts.rows.map((one) => UdpPacker.read({ row: one }))) {
+    const readRows = opts.rows.map((one) => {
+      return UdpPacker.read({ row: one });
+    });
+
+    for (const { row, event } of readRows) {
       // The same rules for a short event as for a long one, so the length does not decide whether it can go.
       if (event === undefined || !UdpPacker.isNamed({ event })) {
         dead.push({ row, reason: ShipDeadReasons.BAD_EVENT });
@@ -59,7 +64,11 @@ export class UdpPacker {
       if (typeof parts === 'string') {
         dead.push({ row, reason: parts });
       } else {
-        units.push(...parts.map((part) => ({ part })));
+        units.push(
+          ...parts.map((part) => {
+            return { part };
+          }),
+        );
       }
     }
 
@@ -110,22 +119,26 @@ export class UdpPacker {
       return ShipDeadReasons.TOO_BIG;
     }
 
-    return Array.from({ length: of }, (_, at) => ({
-      seq: opts.row.seq,
-      project,
-      id,
-      index: at + 1,
-      of,
-      round: 1,
-      data: line
-        .subarray(at * UdpConstants.PART_BYTES, (at + 1) * UdpConstants.PART_BYTES)
-        .toString('base64'),
-    }));
+    return Array.from({ length: of }, (_, at) => {
+      return {
+        seq: opts.row.seq,
+        project,
+        id,
+        index: at + 1,
+        of,
+        round: 1,
+        data: line
+          .subarray(at * UdpConstants.PART_BYTES, (at + 1) * UdpConstants.PART_BYTES)
+          .toString('base64'),
+      };
+    });
   }
 
   private static read(opts: { row: IShipRow }): IUdpRow {
     const parsed: unknown = Fallback.of({
-      read: () => JSON.parse(opts.row.line),
+      read: () => {
+        return JSON.parse(opts.row.line);
+      },
       orElse: undefined,
     });
 

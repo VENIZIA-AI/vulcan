@@ -1,20 +1,22 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { realpathSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
+import { WireRecord } from '../../events/event-input.ts';
 import { EventLog, EventSettings, EventStore, VulzLogger } from '../../events/index.ts';
 import { GuardRoot } from '../../hooks/guard-pipeline/index.ts';
 import { GUARD_MANIFEST_FILE } from '../helpers/guard-manifest.helper.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
-import { WireRecord } from '../../events/event-input.ts';
 
 afterAll(removeProjects);
 
 const HOOK = join(import.meta.dir, '../../../base/hooks/event.ts');
+
 const MANIFEST = JSON.stringify({ project: { key: 'ACME' }, events: { log: true } });
 
-const project = (files: Record<string, string> = {}): string =>
-  realpathSync(createProject({ files: { [GUARD_MANIFEST_FILE]: MANIFEST, ...files } }));
+const project = (files: Record<string, string> = {}): string => {
+  return realpathSync(createProject({ files: { [GUARD_MANIFEST_FILE]: MANIFEST, ...files } }));
+};
 
 describe('EventSettings.hookRootOf', () => {
   test('the payload cwd decides: a repository inside the project is its own project', () => {
@@ -116,8 +118,8 @@ describe('event.ts writes to the project of the payload cwd', () => {
     cwd: string;
     payload: Record<string, unknown>;
     env: Record<string, string>;
-  }) =>
-    Bun.spawnSync({
+  }) => {
+    return Bun.spawnSync({
       cmd: [process.execPath, HOOK],
       cwd: opts.cwd,
       env: { ...hermeticEnv(), ...opts.env },
@@ -126,9 +128,13 @@ describe('event.ts writes to the project of the payload cwd', () => {
       stderr: 'pipe',
       timeout: 30_000,
     });
+  };
 
-  const starts = (root: string) =>
-    EventStore.readAll({ root, since: 0 }).events.filter((event) => event.type === 'session-start');
+  const starts = (root: string) => {
+    return EventStore.readAll({ root, since: 0 }).events.filter((event) => {
+      return event.type === 'session-start';
+    });
+  };
 
   test('a session opened in the parent that works in a child project: the child gets the tool-level event, the parent none', () => {
     const parent = project({ 'child/.agents/local/vulcan.manifest.json': MANIFEST });
@@ -176,8 +182,8 @@ describe('board-stop.ts reads the log of the project of the payload cwd', () => 
   const FLOW = 'VULZ-ACME-1';
   const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
 
-  const spawn = (opts: { script: string; session: string; payload: Record<string, unknown> }) =>
-    Bun.spawnSync({
+  const spawn = (opts: { script: string; session: string; payload: Record<string, unknown> }) => {
+    return Bun.spawnSync({
       cmd: [process.execPath, opts.script],
       cwd: opts.session,
       env: { ...hermeticEnv(), CLAUDE_PROJECT_DIR: opts.session, VULCAN_ACTOR: 'a' },
@@ -186,6 +192,7 @@ describe('board-stop.ts reads the log of the project of the payload cwd', () => 
       stderr: 'pipe',
       timeout: 30_000,
     });
+  };
 
   /** A project with a flow last said 40 minutes ago, and one edit of this session: the Stop hook holds the turn. */
   const seed = (root: string): string => {
@@ -220,14 +227,17 @@ describe('board-stop.ts reads the log of the project of the payload cwd', () => 
     return root;
   };
 
-  const stale = (): string => seed(project());
+  const stale = (): string => {
+    return seed(project());
+  };
 
-  const stop = (opts: { session: string; cwd: string }): string =>
-    spawn({
+  const stop = (opts: { session: string; cwd: string }): string => {
+    return spawn({
       script: STOP,
       session: opts.session,
       payload: { hookEventName: 'Stop', sessionId: SESSION, cwd: opts.cwd },
     }).stdout.toString();
+  };
 
   test('a Stop whose cwd is a child project below the session holds the turn by the child log, not the parent one', () => {
     const parent = project({ 'child/.agents/local/vulcan.manifest.json': MANIFEST });

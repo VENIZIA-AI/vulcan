@@ -9,7 +9,7 @@ afterAll(removeProjects);
 const found = async (opts: { use: boolean; agents: string[]; manifestUse?: boolean }) => {
   const root = createProject({
     files: {
-      '.configs/vulcan.config.mts': `export default { agent: { rules: { 'V-W-01': 'read-only' } }, guard: { antigravity: { runWorkflow: { use: ${opts.use} } } } };\n`,
+      '.configs/vulcan.config.mts': `export default { agent: { rules: { 'V-W02-001': 'read-only' } }, guard: { antigravity: { runWorkflow: { use: ${opts.use} } } } };\n`,
       '.agents/local/profile.json': LocalChoice.render({ agents: opts.agents }),
       ...(opts.manifestUse === undefined
         ? {}
@@ -22,7 +22,9 @@ const found = async (opts: { use: boolean; agents: string[]; manifestUse?: boole
   });
   const result = await DoctorRunner.runWarnings({ root });
 
-  return result.filter((violation) => violation.check === DoctorChecks.RUN_WORKFLOW);
+  return result.filter((violation) => {
+    return violation.check === DoctorChecks.RUN_WORKFLOW;
+  });
 };
 
 describe('doctor: run-workflow', () => {

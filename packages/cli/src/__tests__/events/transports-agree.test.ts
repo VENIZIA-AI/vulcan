@@ -152,22 +152,24 @@ describe('the plain reader and the resolver agree on every off-rule', () => {
       ],
       ['whose server key is all zero', Buffer.alloc(32).toString('base64')],
       ['whose server key is short', 'AAAA'],
-    ].map(([title, serverKey]) => ({
-      title: `a udp entry ${title}`,
-      tracked: [
-        { name: 'a', type: 'udp', use: true, host: 'a.example.com', port: 9, family: 'ip4' },
-      ],
-      local: {
-        a: {
-          type: 'udp',
-          use: true,
-          token: { env: 'T' },
-          sendTo: 'a.example.com',
-          ...(serverKey === undefined ? {} : { serverKey }),
+    ].map(([title, serverKey]) => {
+      return {
+        title: `a udp entry ${title}`,
+        tracked: [
+          { name: 'a', type: 'udp', use: true, host: 'a.example.com', port: 9, family: 'ip4' },
+        ],
+        local: {
+          a: {
+            type: 'udp',
+            use: true,
+            token: { env: 'T' },
+            sendTo: 'a.example.com',
+            ...(serverKey === undefined ? {} : { serverKey }),
+          },
         },
-      },
-      on: false,
-    })),
+        on: false,
+      };
+    }),
   ];
 
   test.each(cases)('$title', (one) => {
@@ -182,7 +184,11 @@ describe('the plain reader and the resolver agree on every off-rule', () => {
       local: one.local,
     });
 
-    expect(resolver.entries.some((entry) => entry.isActive)).toBe(one.on);
+    expect(
+      resolver.entries.some((entry) => {
+        return entry.isActive;
+      }),
+    ).toBe(one.on);
     expect(ActiveTransports.read({ root }).active.length > 0).toBe(one.on);
   });
 });
@@ -209,7 +215,9 @@ describe('a manifest entry that carries a key of the profile', () => {
     const list = RecordValue.isRecord(events) ? events['transports'] : undefined;
     const leaf = { type: 'udp', use: true, token: { env: 'T' }, sendTo: 'u.example.com' };
 
-    for (const one of Array.isArray(list) ? list : []) {
+    const transportEntries = Array.isArray(list) ? list : [];
+
+    for (const one of transportEntries) {
       Object.assign(one, added);
     }
 
@@ -249,7 +257,10 @@ describe('a halt of a udp entry', () => {
     EventStore.open({ root })[Symbol.dispose]();
 
     using db = new Database(EventStore.fileOf({ root }));
-    const of = (): string => HaltFingerprint.of({ root, db, name: 'u' });
+
+    const of = (): string => {
+      return HaltFingerprint.of({ root, db, name: 'u' });
+    };
 
     profile(KEY32);
 

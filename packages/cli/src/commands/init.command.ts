@@ -4,9 +4,9 @@ import { ExitCodes } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { ConfigLoader } from '../config/index.ts';
 import { CreateFlags } from '../create/common/index.ts';
-import { KeyChoice } from '../create/project-key.ts';
 import { Monorepo } from '../create/init-monorepo.ts';
 import { SubProcess } from '../create/process.ts';
+import { KeyChoice } from '../create/project-key.ts';
 import { ProjectScaffold } from '../init/index.ts';
 import { ProfilePrompt } from './profile.command.ts';
 
@@ -56,7 +56,7 @@ export const runInitCommand = async (opts: ICommandContext): Promise<number> => 
   let installCode: number = ExitCodes.OK;
 
   if (result.install.length > 0) {
-    // Exact versions: V-S-05 pins what a project installs, and a range would drift on the next install.
+    // Exact versions: V-S01-001 pins what a project installs, and a range would drift on the next install.
     const args = ['add', '-d', '--exact', ...result.install];
 
     process.stderr.write(`installing ${result.install.join(' ')}\n`);
@@ -76,7 +76,9 @@ export const runInitCommand = async (opts: ICommandContext): Promise<number> => 
   }
 
   process.stderr.write('left to do:\n');
-  result.todo.forEach((line, index) => process.stderr.write(`  ${index + 1}. ${line}\n`));
+  result.todo.forEach((line, index) => {
+    return process.stderr.write(`  ${index + 1}. ${line}\n`);
+  });
 
   await ProfilePrompt.offer({ root: opts.cwd });
 

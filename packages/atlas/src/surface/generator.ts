@@ -5,12 +5,12 @@
  * signature is unchanged. `check` fails when a symbol appears, disappears or changes kind. Usage:
  * vulcan atlas surface gen|check
  */
-import { TypeScriptCompiler } from '@/common/compiler';
-import { DeclarationProgram } from '@/common/declaration-program';
-import { PackageEntries } from '@/common/package-entries';
-import { ProjectConfig } from '@/common/project-config';
-import { PROJECT_ROOT } from '@/common/project';
-import type { IPackageEntries } from '@/common/types';
+import { TypeScriptCompiler } from '#src/common/compiler';
+import { DeclarationProgram } from '#src/common/declaration-program';
+import { PackageEntries } from '#src/common/package-entries';
+import { PROJECT_ROOT } from '#src/common/project';
+import { ProjectConfig } from '#src/common/project-config';
+import type { IPackageEntries } from '#src/common/types';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type TypeScript from 'typescript';
@@ -41,17 +41,23 @@ export class PublicSurface {
     const packages =
       opts.packages ??
       ProjectConfig.livePackageDirs({ project: project ?? ProjectConfig.readAtlasProject() });
-    const read = packages.map((dir) =>
-      PackageEntries.readDirectory({
+    const read = packages.map((dir) => {
+      return PackageEntries.readDirectory({
         directory: resolve(repoRoot, ProjectConfig.packagePathOf({ project, dir })),
         name: dir,
-      }),
-    );
+      });
+    });
     const program = DeclarationProgram.create({
-      files: read.flatMap((item) => item.entries.map((entry) => entry.file)),
+      files: read.flatMap((item) => {
+        return item.entries.map((entry) => {
+          return entry.file;
+        });
+      }),
       scope: 'public-surface',
     });
-    const sections = read.map((item) => PublicSurface.renderPackage({ program, read: item }));
+    const sections = read.map((item) => {
+      return PublicSurface.renderPackage({ program, read: item });
+    });
 
     return [
       '---',
@@ -103,16 +109,22 @@ export class PublicSurface {
     read: IPackageEntries;
   }): string {
     const { manifest } = opts.read;
-    const surfaces = opts.read.entries.map((item) =>
-      PublicSurface.surfaceOf({ program: opts.program, entry: item.subpath, file: item.file }),
-    );
+    const surfaces = opts.read.entries.map((item) => {
+      return PublicSurface.surfaceOf({
+        program: opts.program,
+        entry: item.subpath,
+        file: item.file,
+      });
+    });
     const lines = surfaces.flatMap((surface) => {
       const suffix = surface.entry === '.' ? '' : surface.entry.slice(1);
 
       return [
         `### \`${manifest.name}${suffix}\` (${surface.symbols.length})`,
         '',
-        ...surface.symbols.map((symbol) => `- \`${symbol.name}\` ${symbol.category}`),
+        ...surface.symbols.map((symbol) => {
+          return `- \`${symbol.name}\` ${symbol.category}`;
+        }),
         '',
       ];
     });
@@ -129,11 +141,15 @@ export class PublicSurface {
 
     const symbols = checker
       .getExportsOfModule(moduleSymbol)
-      .map((symbol) => ({
-        name: symbol.getName(),
-        category: PublicSurface.categoryOf({ checker, symbol }),
-      }))
-      .sort((left, right) => left.name.localeCompare(right.name));
+      .map((symbol) => {
+        return {
+          name: symbol.getName(),
+          category: PublicSurface.categoryOf({ checker, symbol }),
+        };
+      })
+      .sort((left, right) => {
+        return left.name.localeCompare(right.name);
+      });
 
     return { entry: opts.entry, symbols };
   }
@@ -180,7 +196,9 @@ export class PublicSurface {
   private static normalize(text: string): string {
     return text
       .split('\n')
-      .map((line) => line.replace(/\s+$/, ''))
+      .map((line) => {
+        return line.replace(/\s+$/, '');
+      })
       .join('\n')
       .trim();
   }

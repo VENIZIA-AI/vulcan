@@ -1,9 +1,9 @@
+import type { IOptionValues, ISimpleCommand, IWriteTarget } from './common/index.ts';
 import { IngestOwnerCommands } from './ingest-owner.ts';
 import { LinkMakers } from './link-makers.ts';
 import { ProtectedNames } from './protected-names.ts';
-import { ShellPrograms } from './shell-programs.ts';
-import type { IOptionValues, ISimpleCommand, IWriteTarget } from './common/index.ts';
 import { ShellArguments } from './shell-arguments.ts';
+import { ShellPrograms } from './shell-programs.ts';
 import { VulcanOwnerCommands } from './vulcan-owner.ts';
 import { WriteCommands } from './write-commands.ts';
 import { WriteTargets } from './write-targets.ts';
@@ -99,14 +99,27 @@ export class ShellWrites {
     values?: IOptionValues;
   }): { word: string; message: string; isEdit?: boolean }[] {
     const { name, args } = opts;
-    const words = (list: string[]): string[] => list.filter((word) => !word.startsWith('-'));
-    const named = (list: string[], what: string): { word: string; message: string }[] =>
-      words(list).map((word) => ({ word, message: `${what} ${word}` }));
+
+    const words = (list: string[]): string[] => {
+      return list.filter((word) => {
+        return !word.startsWith('-');
+      });
+    };
+
+    const named = (list: string[], what: string): { word: string; message: string }[] => {
+      return words(list).map((word) => {
+        return { word, message: `${what} ${word}` };
+      });
+    };
+
     const edited = (
       list: string[],
       what: string,
-    ): { word: string; message: string; isEdit: true }[] =>
-      list.map((word) => ({ word, message: `${what} ${word}`, isEdit: true }));
+    ): { word: string; message: string; isEdit: true }[] => {
+      return list.map((word) => {
+        return { word, message: `${what} ${word}`, isEdit: true };
+      });
+    };
 
     if (ShellWrites.REMOVERS.has(name)) {
       return named(args, `${name} removes or empties`);
@@ -124,10 +137,9 @@ export class ShellWrites {
 
     if (
       name === 'sed' &&
-      args.some(
-        (word) =>
-          word === '--in-place' || word.startsWith('--in-place=') || /^-[a-zA-Z]*i/.test(word),
-      )
+      args.some((word) => {
+        return word === '--in-place' || word.startsWith('--in-place=') || /^-[a-zA-Z]*i/.test(word);
+      })
     ) {
       const values = { shorts: 'efl', longs: ['--expression', '--file', '--line-length'] };
       const files = ShellArguments.positional({ args, values });
@@ -143,7 +155,12 @@ export class ShellWrites {
       return edited(hasScriptOption ? files : files.slice(1), 'sed edits in place');
     }
 
-    if (name === 'perl' && args.some((word) => /^-[a-zA-Z]*i/.test(word))) {
+    if (
+      name === 'perl' &&
+      args.some((word) => {
+        return /^-[a-zA-Z]*i/.test(word);
+      })
+    ) {
       const files = ShellArguments.positional({ args, values: { shorts: 'eEI', longs: [] } });
       const hasCode =
         ShellArguments.valueOf({ args, short: ['e', 'E'], valued: 'eEI' }) !== undefined;
@@ -188,7 +205,9 @@ export class ShellWrites {
       }
 
       const rest = args.slice(index + 1);
-      const end = rest.findIndex((item) => item === ';' || item === '+');
+      const end = rest.findIndex((item) => {
+        return item === ';' || item === '+';
+      });
       const run = end === -1 ? rest : rest.slice(0, end);
       const program = ShellPrograms.basenameOf({ word: run[0] ?? '' });
 
@@ -198,10 +217,11 @@ export class ShellWrites {
 
       return (
         (program === 'sed' || program === 'perl') &&
-        run.some(
-          (item) =>
-            item === '--in-place' || item.startsWith('--in-place=') || /^-[a-zA-Z]*i/.test(item),
-        )
+        run.some((item) => {
+          return (
+            item === '--in-place' || item.startsWith('--in-place=') || /^-[a-zA-Z]*i/.test(item)
+          );
+        })
       );
     });
   }
@@ -221,20 +241,20 @@ export class ShellWrites {
     }
 
     // `-name '*.log' -delete` deletes only what the pattern matches: with nothing else in the expression that widens it, that is the whole reach.
-    const names = args.flatMap((word, index) =>
-      ['-name', '-iname'].includes(word) ? [args[index + 1] ?? '*'] : [],
-    );
+    const names = args.flatMap((word, index) => {
+      return ['-name', '-iname'].includes(word) ? [args[index + 1] ?? '*'] : [];
+    });
     const isNarrow =
       names.length > 0 &&
-      !args.some((word) =>
-        ['-o', '-or', '!', '-not', '(', '-path', '-ipath', '-regex'].includes(word),
-      );
+      !args.some((word) => {
+        return ['-o', '-or', '!', '-not', '(', '-path', '-ipath', '-regex'].includes(word);
+      });
 
     if (
       isNarrow &&
-      !names.some((pattern) =>
-        ProtectedNames.isNameReachable({ pattern, configModules: opts.configModules }),
-      )
+      !names.some((pattern) => {
+        return ProtectedNames.isNameReachable({ pattern, configModules: opts.configModules });
+      })
     ) {
       return;
     }
@@ -277,25 +297,37 @@ export class ShellWrites {
     const name = ShellPrograms.basenameOf({ word: program.name });
     const { base } = opts;
     // The shell expands braces before the program sees its words: `{-t,/etc}` is `-t /etc`, so the options are read after.
-    const redirected = opts.command.redirects.map((word) => ({
-      word,
-      ...ShellArguments.bracedWordsOf({ word }),
-    }));
-    const braced = program.args.map((word) => ShellArguments.bracedWordsOf({ word }));
+    const redirected = opts.command.redirects.map((word) => {
+      return {
+        word,
+        ...ShellArguments.bracedWordsOf({ word }),
+      };
+    });
+    const braced = program.args.map((word) => {
+      return ShellArguments.bracedWordsOf({ word });
+    });
     // Bash drops an empty branch (`{,/etc}` is the one word `/etc`).
-    const args = braced.flatMap((entry) =>
-      entry.words.length > 1 ? entry.words.filter((word) => word !== '') : entry.words,
-    );
-    const isUnread = [...redirected, ...braced].some((entry) => entry.isUnread);
-    const targets: IWriteTarget[] = redirected.flatMap(({ word, words }) =>
-      words.map((expanded) => ({
-        word: expanded,
-        base,
-        message: `a shell redirect writes ${expanded}`,
-        isAmbiguous: opts.command.copies?.includes(word) === true,
-        isRedirect: true,
-      })),
-    );
+    const args = braced.flatMap((entry) => {
+      return entry.words.length > 1
+        ? entry.words.filter((word) => {
+            return word !== '';
+          })
+        : entry.words;
+    });
+    const isUnread = [...redirected, ...braced].some((entry) => {
+      return entry.isUnread;
+    });
+    const targets: IWriteTarget[] = redirected.flatMap(({ word, words }) => {
+      return words.map((expanded) => {
+        return {
+          word: expanded,
+          base,
+          message: `a shell redirect writes ${expanded}`,
+          isAmbiguous: opts.command.copies?.includes(word) === true,
+          isRedirect: true,
+        };
+      });
+    });
     const assignments = [
       ...opts.command.assignments,
       ...(['export', 'declare', 'typeset', 'local', 'readonly'].includes(name) ? args : []),
@@ -304,7 +336,11 @@ export class ShellWrites {
     // A prefix assignment (`TMPDIR={a,b} cmd`) is not expanded for braces; the arguments of `export` and the like are.
     const assigned: IWriteTarget[] = [];
 
-    for (const assignment of assignments.filter((word) => /^TMPDIR\+?=/.test(word))) {
+    const tmpAssignments = assignments.filter((word) => {
+      return /^TMPDIR\+?=/.test(word);
+    });
+
+    for (const assignment of tmpAssignments) {
       assigned.push({
         word: assignment.slice(assignment.indexOf('=') + 1),
         base,
@@ -315,10 +351,15 @@ export class ShellWrites {
     const values = ShellWrites.VALUES[name];
     const maker = LinkMakers.of({ name, args });
     const last = ShellArguments.positional({ args, values }).at(-1);
-    const add = (word: string, message: string): number => targets.push({ word, base, message });
+
+    const add = (word: string, message: string): number => {
+      return targets.push({ word, base, message });
+    };
 
     if (['mkdir', 'touch'].includes(name)) {
-      for (const word of ShellArguments.positional({ args })) {
+      const positionalWords = ShellArguments.positional({ args });
+
+      for (const word of positionalWords) {
         add(word, `${name} creates ${word}`);
       }
     } else if (['cp', 'mv', 'install', 'ln', 'rsync', 'link'].includes(name)) {
@@ -335,9 +376,14 @@ export class ShellWrites {
 
       const before = targets.length;
 
+      // A `host:path` operand of `rsync` is on another machine: it is neither written nor read here.
+      const isRemote = (word: string): boolean => {
+        return name === 'rsync' && WriteTargets.isRemoteOperand({ word });
+      };
+
       if (directory !== undefined) {
         add(directory, `${name} writes into ${directory}`);
-      } else if (last !== undefined) {
+      } else if (last !== undefined && !isRemote(last)) {
         add(last, `${name} writes ${last}`);
       }
 
@@ -345,22 +391,24 @@ export class ShellWrites {
       const isReplacing =
         ['mv', 'rsync', 'ln'].includes(name) ||
         (name === 'cp' &&
-          args.some(
-            (word) =>
+          args.some((word) => {
+            return (
               word === '--recursive' ||
               word === '--archive' ||
-              (/^-[a-zA-Z]+$/.test(word) && /[rRa]/.test(word)),
-          ));
+              (/^-[a-zA-Z]+$/.test(word) && /[rRa]/.test(word))
+            );
+          }));
       const put = targets[before];
 
       if (isReplacing && put !== undefined) {
         targets[before] = { ...put, isPut: true };
       }
 
-      for (const word of values === undefined
-        ? []
-        : ShellArguments.wordsBeforeUnknownOptions({ args, values })) {
-        if (word !== last) {
+      const wordsBeforeOptions =
+        values === undefined ? [] : ShellArguments.wordsBeforeUnknownOptions({ args, values });
+
+      for (const word of wordsBeforeOptions) {
+        if (word !== last && !isRemote(word)) {
           add(
             word,
             `${name} may write ${word}: an option it does not know could take what follows`,
@@ -380,10 +428,18 @@ export class ShellWrites {
 
       // What the command reads may be a link the line made: a copy or a move carries a relative link somewhere else.
       const words = ShellArguments.positional({ args, values });
-      const readFrom = directory !== undefined || words.length < 2 ? words : words.slice(0, -1);
+      const readFrom = (
+        directory !== undefined || words.length < 2 ? words : words.slice(0, -1)
+      ).filter((word) => {
+        return !isRemote(word);
+      });
       const destination = directory ?? last;
 
-      if (destination !== undefined && (directory !== undefined || words.length >= 2)) {
+      if (
+        destination !== undefined &&
+        !isRemote(destination) &&
+        (directory !== undefined || words.length >= 2)
+      ) {
         WriteTargets.addPutInto({ name, args, destination, sources: readFrom, base, targets });
       }
 
@@ -391,7 +447,9 @@ export class ShellWrites {
         targets.push({ word, base, message: `${name} reads ${word}`, isLinkRead: true });
       }
     } else if (name === 'tee') {
-      for (const word of ShellArguments.positional({ args })) {
+      const positionalWords = ShellArguments.positional({ args });
+
+      for (const word of positionalWords) {
         add(word, `tee writes ${word}`);
       }
     } else if (name === 'tar') {
@@ -401,7 +459,9 @@ export class ShellWrites {
     } else if (name === 'find') {
       ShellWrites.addFind({ args, base, targets, configModules: opts.configModules ?? [] });
     } else if (name === 'dd') {
-      const output = args.find((word) => word.startsWith('of='));
+      const output = args.find((word) => {
+        return word.startsWith('of=');
+      });
 
       if (output !== undefined) {
         add(output.slice(3), `dd writes ${output.slice(3)}`);
@@ -449,8 +509,12 @@ export class ShellWrites {
         short: ['p'],
         valued: 'p',
       });
-      const inTmpdir = args.some((word) => /^-[a-zA-Z]*t[a-zA-Z]*$/.test(word));
-      const [template] = ShellArguments.positional({ args }).filter((word) => word !== directory);
+      const inTmpdir = args.some((word) => {
+        return /^-[a-zA-Z]*t[a-zA-Z]*$/.test(word);
+      });
+      const [template] = ShellArguments.positional({ args }).filter((word) => {
+        return word !== directory;
+      });
 
       if (directory !== undefined) {
         add(directory, 'mktemp creates a temporary file');
@@ -471,7 +535,9 @@ export class ShellWrites {
     }
 
     // A removal or an in-place edit makes nothing outside the project, but it is how an agent loosens a guard.
-    for (const { word, message, isEdit } of ShellWrites.protectedWordsOf({ name, args, values })) {
+    const protectedWords = ShellWrites.protectedWordsOf({ name, args, values });
+
+    for (const { word, message, isEdit } of protectedWords) {
       targets.push(
         isEdit === true
           ? { word, base, message, isEdit: true }
@@ -483,22 +549,30 @@ export class ShellWrites {
     const isFed =
       WriteCommands.feederOf({ command: opts.command, index: program.index - 1 }) !== '';
     // `parallel vulcan config ::: format`: what follows `:::` is given to the command, not part of it.
-    const end = isFed ? args.findIndex((word) => WriteCommands.PARALLEL_SOURCES.test(word)) : -1;
+    const end = isFed
+      ? args.findIndex((word) => {
+          return WriteCommands.PARALLEL_SOURCES.test(word);
+        })
+      : -1;
 
     // A placeholder is a word made from what the line feeds, as a variable is one the shell makes.
     const replaced = WriteCommands.placeholdersOf({ command: opts.command });
-    const said = args
-      .slice(0, end === -1 ? undefined : end)
-      .map((word) =>
-        replaced.some((placeholder) => word.includes(placeholder)) ? `$${word}` : word,
-      );
+    const said = args.slice(0, end === -1 ? undefined : end).map((word) => {
+      return replaced.some((placeholder) => {
+        return word.includes(placeholder);
+      })
+        ? `$${word}`
+        : word;
+    });
 
-    for (const write of VulcanOwnerCommands.writesOf({
+    const ownerWrites = VulcanOwnerCommands.writesOf({
       program: program.name,
       name,
       args: said,
       isFed,
-    })) {
+    });
+
+    for (const write of ownerWrites) {
       targets.push({ ...write, base, isOwnerOnly: true });
     }
 
@@ -512,14 +586,16 @@ export class ShellWrites {
     const own = maker !== undefined && maker.names.length > 0 ? maker.destination : undefined;
 
     return [...assigned, ...targets]
-      .map((target) =>
-        own !== undefined &&
-        target.word === own &&
-        target.isLinkSource !== true &&
-        target.isLinkRead !== true
+      .map((target) => {
+        return own !== undefined &&
+          target.word === own &&
+          target.isLinkSource !== true &&
+          target.isLinkRead !== true
           ? { ...target, isLinkName: true }
-          : target,
-      )
-      .map((target) => (isUnread ? { ...target, hasUnreadBrace: true } : target));
+          : target;
+      })
+      .map((target) => {
+        return isUnread ? { ...target, hasUnreadBrace: true } : target;
+      });
   }
 }

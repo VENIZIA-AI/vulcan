@@ -1,12 +1,12 @@
 import { ProjectLayout } from '../common/constants.ts';
+import { Fallback } from '../common/fallback.ts';
 import { RecordValue } from '../common/record.ts';
 import { EventConstants, EventTypes, FlowStates } from './common/index.ts';
 import type { TIsOver } from './common/index.ts';
-import { EventText } from './text.ts';
 import { SessionFlow } from './session-flow.ts';
 import type { ISessionFlow } from './session-flow.ts';
 import { SessionMark } from './session-mark.ts';
-import { Fallback } from '../common/fallback.ts';
+import { EventText } from './text.ts';
 
 /**
  * The `Stop` hook's one reminder. It holds the end of a turn once when the session edited a file with a tool and its
@@ -71,10 +71,9 @@ export class BoardStop {
   /** When this session last wrote a `flow` line in the days the hook reads; 0 when it wrote none. */
   private static writtenAt(opts: { found: ISessionFlow }): number {
     const { session, known } = opts.found;
-    const own = known.findLast(
-      (event) =>
-        event.type === EventTypes.FLOW && session !== undefined && event.session === session,
-    );
+    const own = known.findLast((event) => {
+      return event.type === EventTypes.FLOW && session !== undefined && event.session === session;
+    });
 
     return own === undefined ? 0 : Date.parse(own.ts);
   }
@@ -82,7 +81,10 @@ export class BoardStop {
   private static reasonOf(opts: { found: ISessionFlow }): string {
     const { flow, own } = opts.found;
     const command = `${ProjectLayout.VULCAN_COMMAND} flow`;
-    const quoted = (id: string): string => EventText.shellQuote({ text: id });
+
+    const quoted = (id: string): string => {
+      return EventText.shellQuote({ text: id });
+    };
 
     if (flow !== undefined) {
       return `The board has not heard from this work on ${flow.id}: say where it is, for example ${command} set ${quoted(flow.id)} ${FlowStates.DOING} --next '<what is done, what comes next>' (states: ${FlowStates.values().join(', ')})`;

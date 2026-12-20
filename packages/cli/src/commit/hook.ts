@@ -1,24 +1,30 @@
+import { VulcanError } from '@venizia/vulcan-okf';
 import { chmodSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { VulcanError } from '@venizia/vulcan-okf';
+import { GitAnswer } from '../common/index.ts';
 import type { TVulcanConfigOutput } from '../config/index.ts';
 import type { ISyncAction } from '../sync/common/index.ts';
 import { SyncStatuses } from '../sync/common/index.ts';
 import { AgentSignaturePolicies, CommitHookStates, GitHooks } from './common/index.ts';
 import type { ICommitHookStatus, TGitHook } from './common/index.ts';
-import { GitAnswer } from '../common/index.ts';
 
 /** A hook that calls the check: the old text (`commit-check`) and the one sync writes now (`vulcan" check commit`). */
 const CALL = /vulcan["']?\s+(?:commit-check|check\s+commit)/;
-/** The call sync wrote before V-S-08, and the `bunx` forms of it: they can run a copy bunx cached, so a hook that has one is stale. */
+
+/** The call sync wrote before V-S01-002, and the `bunx` forms of it: they can run a copy bunx cached, so a hook that has one is stale. */
 const LEGACY_CALL = /\bbun(?:x|\s+x)\s+(?:--?[\w-]+\s+)*vulcan\s+(?:commit-check|check\s+commit)/;
+
 /** A line break, or any other control character: a folder name that holds one cannot be written into the hook text. */
 const CONTROL_CHARACTER = /\p{Cc}/u;
+
 const CONTROL_CHARACTERS = /\p{Cc}/gu;
+
 /** The escapes the marker line holds: `%` and `]`, and a control character as two hex digits. */
 const ESCAPE = /%(25|5D|[01][0-9A-F]|7F|[89][0-9A-F])/g;
-/** The linked bin of the folder the loop above found, by path: nothing is fetched and no `$PATH` is searched (V-S-08). */
+
+/** The linked bin of the folder the loop above found, by path: nothing is fetched and no `$PATH` is searched (V-S01-002). */
 const COMMAND = 'bun "$dir/node_modules/.bin/vulcan" check commit "$1"';
+
 /** What a developer adds to a hook of their own, run from the project folder. */
 const ADVICE_COMMAND = 'bun node_modules/.bin/vulcan check commit "$1"';
 
@@ -50,12 +56,13 @@ const HOOK_SPECS: Record<
  * The marker line, then the folder of the project that wrote it in brackets; a `commit-msg` hook of an earlier release has no brackets.
  * A `post-commit` hook has them, and the words after them: no release wrote one without.
  */
-const ownerPattern = (opts: { hook: TGitHook }): RegExp =>
-  opts.hook === GitHooks.POST_COMMIT
+const ownerPattern = (opts: { hook: TGitHook }): RegExp => {
+  return opts.hook === GitHooks.POST_COMMIT
     ? new RegExp(
         `^${HOOK_SPECS[opts.hook].marker} \\[([^\\]]*)\\] - written by vulcan project sync`,
       )
     : new RegExp(`^${HOOK_SPECS[opts.hook].marker}(?: \\[([^\\]]*)\\])?`);
+};
 
 export class CommitHook {
   /** Whether the project wants the hook of `hook`: a commit check for `commit-msg`, `board.events.postCommit` for `post-commit`. */
@@ -163,16 +170,15 @@ exit 0
     return opts.folder
       .replaceAll('%', '%25')
       .replaceAll(']', '%5D')
-      .replace(
-        CONTROL_CHARACTERS,
-        (char) => `%${(char.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(2, '0')}`,
-      );
+      .replace(CONTROL_CHARACTERS, (char) => {
+        return `%${(char.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(2, '0')}`;
+      });
   }
 
   private static decode(opts: { field: string }): string {
-    return opts.field.replace(ESCAPE, (_, code: string) =>
-      String.fromCodePoint(Number.parseInt(code, 16)),
-    );
+    return opts.field.replace(ESCAPE, (_, code: string) => {
+      return String.fromCodePoint(Number.parseInt(code, 16));
+    });
   }
 
   /**
@@ -323,7 +329,10 @@ export class CommitHookPlan {
     const prefix =
       GitAnswer.trimmed({ root: opts.root, args: ['rev-parse', '--show-prefix'] }) ?? '';
     const { path } = status;
-    const write = (): void => CommitHook.write({ path, prefix, hook });
+
+    const write = (): void => {
+      return CommitHook.write({ path, prefix, hook });
+    };
 
     switch (status.state) {
       case CommitHookStates.MISSING: {
@@ -350,7 +359,9 @@ export class CommitHookPlan {
             path,
             status: SyncStatuses.REMOVED,
             note: HOOK_SPECS[hook].leftover,
-            apply: () => rmSync(path),
+            apply: () => {
+              return rmSync(path);
+            },
           },
         ];
       }

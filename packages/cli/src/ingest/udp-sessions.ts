@@ -202,8 +202,12 @@ export class UdpSessionTable {
 
     const { tokenId, store } = opts.grant;
     const own = [...this.active]
-      .filter(([, one]) => one.active.tokenId === tokenId)
-      .toSorted(([, left], [, right]) => left.order - right.order);
+      .filter(([, one]) => {
+        return one.active.tokenId === tokenId;
+      })
+      .toSorted(([, left], [, right]) => {
+        return left.order - right.order;
+      });
     const [first] = own;
 
     if (own.length >= IngestUdpLimits.SESSIONS_PER_TOKEN && first !== undefined) {
@@ -241,7 +245,9 @@ export class UdpSessionTable {
   sweep(opts: { now: number }): void {
     this.expire(opts);
 
-    for (const entry of this.active.values()) {
+    const activeSessions = this.active.values();
+
+    for (const entry of activeSessions) {
       entry.active.ledger.reassembly.expire(opts);
     }
   }

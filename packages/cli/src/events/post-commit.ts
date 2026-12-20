@@ -1,16 +1,16 @@
 import { realpathSync } from 'node:fs';
 import { EnvVariables } from '../common/env-variables.ts';
+import { Fallback } from '../common/fallback.ts';
+import { GitAnswer } from '../common/git-answer.ts';
+import { EventActor } from './actor.ts';
 import { EventConstants, EventSources, EventTypes } from './common/index.ts';
 import type { IEvent } from './common/index.ts';
-import { EventActor } from './actor.ts';
-import { EventFlow } from './flow.ts';
 import { FlowState } from './flow-state.ts';
+import { EventFlow } from './flow.ts';
 import { EventLog } from './log.ts';
 import { EventSettings } from './settings.ts';
 import { EventStore } from './store.ts';
 import { VulzLogger } from './vulz-logger.ts';
-import { Fallback } from '../common/fallback.ts';
-import { GitAnswer } from '../common/git-answer.ts';
 
 interface IPostCommitOptions {
   root: string;
@@ -35,7 +35,9 @@ export class PostCommitEvent {
    */
   static run(opts: IPostCommitOptions): IEvent | undefined {
     return Fallback.of({
-      read: () => PostCommitEvent.log(opts),
+      read: () => {
+        return PostCommitEvent.log(opts);
+      },
       orElse: undefined,
     });
   }
@@ -68,7 +70,9 @@ export class PostCommitEvent {
     if (
       flowId === undefined ||
       FlowState.isClosed({ events: known, flowId, key }) ||
-      known.some((entry) => entry.type === EventTypes.COMMIT && entry.ref === sha)
+      known.some((entry) => {
+        return entry.type === EventTypes.COMMIT && entry.ref === sha;
+      })
     ) {
       return undefined;
     }

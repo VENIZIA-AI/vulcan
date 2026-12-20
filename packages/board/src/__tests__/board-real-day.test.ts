@@ -1,18 +1,23 @@
 import { afterAll, describe, expect, test } from 'bun:test';
+import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
 import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { BoardFace } from '../ui/components/face.tsx';
-import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
 import { BoardTestPage } from './board-page.helper.ts';
 import { REAL_DAY, realDayData } from './real-day.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
+
 /** A browser test loads the page, waits for it to start and for each click to land: more than the default five seconds. */
 const BROWSER_MS = 30_000;
 
-afterAll(() => BrowserPage.close());
+afterAll(() => {
+  return BrowserPage.close();
+});
 
 /** The page with `data`; the browser keeps what earlier pages stored, so it is cleared before the page starts. */
-const pageOf = (opts: { data: IBoardData }): string => BoardTestPage.fresh(opts);
+const pageOf = (opts: { data: IBoardData }): string => {
+  return BoardTestPage.fresh(opts);
+};
 
 /** In the page: the rows of every tab, by id, with the count each tab shows. */
 const TABS = `const tabsOf = async () => {
@@ -105,7 +110,9 @@ describe.skipIf(!hasBrowser)('a busy multi-agent day, in a real browser', () => 
       expect(result.agentCount).toBe(String(REAL_DAY.ACTORS.length));
       expect(result.summary).toStartWith(`${REAL_DAY.ACTORS.length} agents`);
 
-      for (const tab of Object.values(result.tabs)) {
+      const tabViews = Object.values(result.tabs);
+
+      for (const tab of tabViews) {
         expect(tab.ids).not.toContain('Unsorted');
         expect(tab.text).not.toMatch(/no title yet|chưa có tên/);
       }
@@ -130,12 +137,18 @@ describe.skipIf(!hasBrowser)('a busy multi-agent day, in a real browser', () => 
       // Only the agent that asks the owner says so, and its row names the flow it asks in.
       expect(
         Object.entries(rows)
-          .filter(([, row]) => row.state.includes('st-you'))
-          .map(([name]) => name),
+          .filter(([, row]) => {
+            return row.state.includes('st-you');
+          })
+          .map(([name]) => {
+            return name;
+          }),
       ).toEqual(['acme-web']);
       expect(rows['acme-web'].now).toContain(REAL_DAY.YOU);
 
-      for (const [name, row] of Object.entries(rows)) {
+      const namedRows = Object.entries(rows);
+
+      for (const [name, row] of namedRows) {
         const count = Number(/^(\d+) pending/.exec(row.counts)?.[1]);
 
         expect(count, name).toBeLessThanOrEqual(REAL_DAY.UNANSWERED);
@@ -293,7 +306,11 @@ describe.skipIf(!hasBrowser)('a busy multi-agent day, in a real browser', () => 
         }
       }
 
-      expect(seen.details.some((one) => one.dock !== null && !one.shown.hoe)).toBe(true);
+      expect(
+        seen.details.some((one) => {
+          return one.dock !== null && !one.shown.hoe;
+        }),
+      ).toBe(true);
     },
     BROWSER_MS,
   );

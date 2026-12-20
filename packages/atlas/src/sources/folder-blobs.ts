@@ -1,14 +1,14 @@
+import { PRERELEASE_PART, VersionFolders } from '#src/changelogs/version-folder';
+import { GitLocal } from '#src/common/git-local';
+import type { IAtlasProject } from '#src/common/project-config';
+import { TextValue } from '#src/common/text';
+import { ReleaseTemplate } from '#src/releases/template';
+import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
 import { basename, relative } from 'node:path';
-import { PRERELEASE_PART, VersionFolders } from '@/changelogs/version-folder';
-import { GitLocal } from '@/common/git-local';
-import { TextValue } from '@/common/text';
-import { StderrLogger } from '@venizia/vulcan-okf';
-import type { IAtlasProject } from '@/common/project-config';
-import { ReleaseTemplate } from '@/releases/template';
-import { VulcanError } from '@venizia/vulcan-okf';
-import { GitRepository } from './git';
+import { GitRepository } from './git.ts';
 
 const FETCH_CHUNK = 100;
+
 const BLOB_LINE = /^\d+ blob ([0-9a-f]{40,64})\t/;
 
 interface IPrefetchOutcome {
@@ -35,8 +35,12 @@ export class FolderBlobs {
 
     return (listed ?? '')
       .split('\n')
-      .map((line) => line.trim())
-      .filter((path) => VersionFolders.isName({ name: basename(path) }));
+      .map((line) => {
+        return line.trim();
+      })
+      .filter((path) => {
+        return VersionFolders.isName({ name: basename(path) });
+      });
   }
 
   /** The same listing as `directoriesAt`, but a git failure is an error: a prefetch that cannot list what it fetches has done nothing. */
@@ -46,8 +50,12 @@ export class FolderBlobs {
       args: ['ls-tree', '-d', '--name-only', '--end-of-options', opts.sha, '--', `${opts.folder}/`],
     })
       .split('\n')
-      .map((line) => line.trim())
-      .filter((path) => VersionFolders.isName({ name: basename(path) }));
+      .map((line) => {
+        return line.trim();
+      })
+      .filter((path) => {
+        return VersionFolders.isName({ name: basename(path) });
+      });
   }
 
   /** The output of a local git read; a failure throws, naming git's own reason. */
@@ -132,9 +140,9 @@ export class FolderBlobs {
 
     const folder = relative(project.root, directory);
     const lines = new Set(
-      FolderBlobs.directoriesOf({ gitDir: opts.gitDir, sha: opts.sha, folder }).map((path) =>
-        basename(path),
-      ),
+      FolderBlobs.directoriesOf({ gitDir: opts.gitDir, sha: opts.sha, folder }).map((path) => {
+        return basename(path);
+      }),
     );
 
     if (lines.size === 0) {
@@ -143,7 +151,9 @@ export class FolderBlobs {
 
     // A tag is read for its own line only: a tag of 0.4.8-3 holds no reason to list the folder of 0.4.5.
     const reads = [
-      ...[...lines].map((line) => ({ ref: opts.sha, line })),
+      ...[...lines].map((line) => {
+        return { ref: opts.sha, line };
+      }),
       ...FolderBlobs.tagsOfLines({ project, gitDir: opts.gitDir, lines }),
     ];
     const oids = new Set<string>();
@@ -161,7 +171,9 @@ export class FolderBlobs {
         ],
       });
 
-      for (const entry of listed.split('\n')) {
+      const blobLines = listed.split('\n');
+
+      for (const entry of blobLines) {
         const oid = BLOB_LINE.exec(entry)?.[1];
 
         if (oid !== undefined) {
@@ -180,7 +192,9 @@ export class FolderBlobs {
     lines: Set<string>;
   }): { ref: string; line: string }[] {
     const patterns = [opts.project.tagPattern, ...(opts.project.legacyTagPatterns ?? [])].map(
-      (template) => ReleaseTemplate.compile({ template }),
+      (template) => {
+        return ReleaseTemplate.compile({ template });
+      },
     );
     const tags = FolderBlobs.must({
       cwd: opts.gitDir,
@@ -189,9 +203,15 @@ export class FolderBlobs {
 
     return tags
       .split('\n')
-      .filter((tag) => tag !== '')
+      .filter((tag) => {
+        return tag !== '';
+      })
       .flatMap((tag) => {
-        const version = patterns.map((pattern) => pattern.exec(tag)?.groups?.version).find(Boolean);
+        const version = patterns
+          .map((pattern) => {
+            return pattern.exec(tag)?.groups?.version;
+          })
+          .find(Boolean);
         const line = version?.replace(PRERELEASE_PART, '');
 
         return line !== undefined && opts.lines.has(line)
@@ -219,7 +239,11 @@ export class FolderBlobs {
 
     return checked.stdout
       .split('\n')
-      .filter((line) => line.endsWith(' missing'))
-      .map((line) => line.split(' ')[0]);
+      .filter((line) => {
+        return line.endsWith(' missing');
+      })
+      .map((line) => {
+        return line.split(' ')[0];
+      });
   }
 }

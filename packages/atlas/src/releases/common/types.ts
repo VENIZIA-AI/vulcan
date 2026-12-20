@@ -1,7 +1,7 @@
-import type { IPackageMapEntry } from '@/common/package-map';
-import type { IVersionFolder, TVersionSection } from '@/changelogs/version-folder';
-import type { TConstValue } from '@/common/types';
-import type { TMigrationItem } from '@/migrations/schema';
+import type { IVersionFolder, TVersionSection } from '#src/changelogs/version-folder';
+import type { IPackageMapEntry } from '#src/common/package-map';
+import type { TConstValue } from '#src/common/types';
+import type { TMigrationItem } from '#src/migrations/schema';
 
 /** Where a changelog record was read from. */
 export class ChangelogLayouts {
@@ -109,7 +109,7 @@ export interface IReleaseIndex {
   /** The words of the command that runs the codemods of the source that serves `package`; absent when it sets none (the default runner). */
   codemodCommandOf(opts: { package: string }): string[] | undefined;
   /** The address of the wiki of the source that serves `package` (`knowledge.siteUrl`); absent when it names none. */
-  siteUrlOf(opts: { package: string }): string | undefined;
+  siteURLOf(opts: { package: string }): string | undefined;
   /** The npm names of every package the source that serves `package` declares: the only places its codemod runner may be installed from. */
   codemodPackagesOf(opts: { package: string }): string[];
   /** The version folders of the source that serves `package`, at HEAD and at its tags; absent when the source keeps none. */

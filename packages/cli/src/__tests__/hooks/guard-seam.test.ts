@@ -1,6 +1,6 @@
+import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
@@ -12,6 +12,7 @@ const GUARDS = ['guard-writes', 'guard-git', 'guard-outside'] as const;
 const VARIABLE_GUARDS = ['guard-git', 'guard-outside'] as const;
 
 type TGuard = (typeof GUARDS)[number];
+
 type TVariableGuard = (typeof VARIABLE_GUARDS)[number];
 
 const root = createProject({ files: {} });
@@ -116,7 +117,11 @@ const THROUGH_SET_HOME: Record<TVariableGuard, string[]> = {
 
 describe('every guard reads a program under a variable the line sets', () => {
   test.each(
-    VARIABLE_GUARDS.flatMap((guard) => THROUGH_SET_HOME[guard].map((command) => [guard, command])),
+    VARIABLE_GUARDS.flatMap((guard) => {
+      return THROUGH_SET_HOME[guard].map((command) => {
+        return [guard, command];
+      });
+    }),
   )('%s asks or denies %s', async (guard, command) => {
     const result = await runGuard({ guard: guard as TVariableGuard, command: command ?? '' });
 

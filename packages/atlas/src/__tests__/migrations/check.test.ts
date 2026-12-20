@@ -1,3 +1,5 @@
+import { ProjectConfig } from '#src/common/project-config';
+import { ChangelogCheck } from '#src/migrations/index';
 import { afterAll, describe, expect, test } from 'bun:test';
 import {
   chmodSync,
@@ -10,8 +12,6 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { ProjectConfig } from '@/common/project-config';
-import { ChangelogCheck } from '@/migrations';
 
 const roots: string[] = [];
 
@@ -29,7 +29,9 @@ const ITEM = `migration:
 `;
 
 const BREAKING = '<Badge type="warning" text="Breaking Change" />';
+
 const SHORT_BREAKING = '<Badge type="danger" text="Breaking" />';
+
 const FEATURE = '<Badge type="tip" text="New Feature" />';
 
 /** A project whose changelog folder holds `files`; `migrationFrom` is the cutover, absent for none. */
@@ -39,7 +41,9 @@ const projectWith = (opts: { files: Record<string, string>; migrationFrom?: stri
   roots.push(root);
   mkdirSync(join(root, 'changes'));
 
-  for (const [file, text] of Object.entries(opts.files)) {
+  const changeFiles = Object.entries(opts.files);
+
+  for (const [file, text] of changeFiles) {
     writeFileSync(join(root, 'changes', file), text);
   }
 
@@ -63,8 +67,9 @@ const projectWith = (opts: { files: Record<string, string>; migrationFrom?: stri
   };
 };
 
-const entry = (opts: { badge: string; extra?: string }): string =>
-  `---\ntitle: A change\npackages: ['@a/kernel']\n${opts.extra ?? ''}---\n\n# Changelog - 2026-11-20\n\n${opts.badge}\n`;
+const entry = (opts: { badge: string; extra?: string }): string => {
+  return `---\ntitle: A change\npackages: ['@a/kernel']\n${opts.extra ?? ''}---\n\n# Changelog - 2026-11-20\n\n${opts.badge}\n`;
+};
 
 describe('ChangelogCheck.scan', () => {
   test('C1: a Breaking Change entry after the cutover without migration names its file', () => {
@@ -103,7 +108,13 @@ describe('ChangelogCheck.scan', () => {
     const owed = ChangelogCheck.scan({ project: missing.project });
     const spelling = ChangelogCheck.scan({ project: present.project });
 
-    expect(owed.map((problem) => problem.message).join('\n')).toContain('`migration:`');
+    expect(
+      owed
+        .map((problem) => {
+          return problem.message;
+        })
+        .join('\n'),
+    ).toContain('`migration:`');
     expect(owed).toHaveLength(2);
     expect(spelling).toHaveLength(1);
     expect(spelling[0].message).toContain('use "Breaking Change"');
@@ -223,8 +234,8 @@ describe('ChangelogCheck.scan', () => {
   });
 
   test('C3.2: a downgrade with both shapes fails; an upgrade may hold the steps with the code', () => {
-    const check = (opts: { upgrade: string; downgrade: string }) =>
-      ChangelogCheck.scan({
+    const check = (opts: { upgrade: string; downgrade: string }) => {
+      return ChangelogCheck.scan({
         project: projectWith({
           files: {
             '2026-11-20-a.md': entry({
@@ -240,6 +251,7 @@ describe('ChangelogCheck.scan', () => {
           migrationFrom: '2026-11-13',
         }).project,
       });
+    };
 
     expect(
       check({ upgrade: '{ steps: ["c"] }', downgrade: '{ before: "a", after: "b", steps: ["d"] }' })
@@ -481,7 +493,9 @@ else process.exit(2);
 
     roots.push(root);
 
-    for (const [file, text] of Object.entries(files)) {
+    const projectFiles = Object.entries(files);
+
+    for (const [file, text] of projectFiles) {
       mkdirSync(dirname(join(root, file)), { recursive: true });
       writeFileSync(join(root, file), text);
     }
@@ -504,7 +518,12 @@ else process.exit(2);
 
     const run = (): { code: number; output: string; ran: boolean } => {
       const lines: string[] = [];
-      const code = ChangelogCheck.run({ project, write: (text) => lines.push(text) });
+      const code = ChangelogCheck.run({
+        project,
+        write: (text) => {
+          return lines.push(text);
+        },
+      });
 
       return { code, output: lines.join(''), ran: existsSync(join(root, 'ran')) };
     };
@@ -570,7 +589,9 @@ else process.exit(2);
     mkdirSync(join(linked.root, 'packages/ardor/dist'));
     symlinkSync('../../../shared.js', join(linked.root, 'packages/ardor/dist/bin.js'));
 
-    for (const result of [byPath, linked.run()]) {
+    const refusals = [byPath, linked.run()];
+
+    for (const result of refusals) {
       expect(result.code).toBe(1);
       expect(result.ran).toBe(false);
       expect(result.output).toContain('is not inside');

@@ -1,6 +1,7 @@
+import { SourceResolver } from '#src/sources/index';
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
-import { SourceResolver } from '@/sources';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import {
   commitAll,
   git,
@@ -9,9 +10,8 @@ import {
   NO_REGISTRY,
   TEMP_DIRECTORIES,
   writeSourceFile,
-} from './source-repo.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
-import { SymbolFetches } from './symbol-fetches.helper';
+} from './source-repo.helper.ts';
+import { SymbolFetches } from './symbol-fetches.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -36,13 +36,20 @@ afterEach(() => {
   delete process.env.VULCAN_NPM_REGISTRY;
 });
 
-const consumer = (): string => makeTempDirectory({ prefix: 'atlas-consumer-' });
+const consumer = (): string => {
+  return makeTempDirectory({ prefix: 'atlas-consumer-' });
+};
 
-const failureOf = (promise: Promise<unknown>): Promise<string> =>
-  promise.then(
-    () => 'resolved',
-    (error: unknown) => String(error),
+const failureOf = (promise: Promise<unknown>): Promise<string> => {
+  return promise.then(
+    () => {
+      return 'resolved';
+    },
+    (error: unknown) => {
+      return String(error);
+    },
   );
+};
 
 /** One more commit on `develop`, pushed; its SHA. */
 const pushCommit = (opts: { work: string; name: string }): string => {

@@ -1,16 +1,18 @@
+import { AtlasGit, AtlasTimeouts } from '#src/common/constants';
+import { AtlasLimits, BoundedBody } from '#src/common/limits';
+import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { AtlasGit, AtlasTimeouts } from '@/common/constants';
-import { AtlasLimits, BoundedBody } from '@/common/limits';
-import { StderrLogger } from '@venizia/vulcan-okf';
-import { VulcanError } from '@venizia/vulcan-okf';
-import type { IRemoteRef } from './common';
-import { GitRepository } from './git';
+import type { IRemoteRef } from './common/index.ts';
+import { GitRepository } from './git.ts';
 
 const GITHUB = 'https://github.com';
+
 const CODELOAD = 'https://codeload.github.com';
+
 const ADVERTISED_REF = /([0-9a-f]{40}) (refs\/[^\0\n]+)/g;
+
 const LISTING_BUFFER = 256 * 1024 * 1024;
 
 /** A response's body, or `undefined` when the request failed, outlived `timeout` or was over `cap` bytes (`isOver`). */
@@ -59,7 +61,7 @@ export class GithubTarball {
    * The commit `ref` names, from the repository's smart-HTTP ref advertisement - what `git ls-remote`
    * reads, over plain HTTP. Never the GitHub REST API (60 requests an hour, unauthenticated).
    */
-  static async lsRemoteByHttp(opts: {
+  static async lsRemoteByHTTP(opts: {
     owner: string;
     repo: string;
     ref: string;
@@ -83,10 +85,9 @@ export class GithubTarball {
     }
 
     const refs = new Map(
-      [...Buffer.from(body).toString('utf8').matchAll(ADVERTISED_REF)].map((match) => [
-        match[2],
-        match[1],
-      ]),
+      [...Buffer.from(body).toString('utf8').matchAll(ADVERTISED_REF)].map((match) => {
+        return [match[2], match[1]];
+      }),
     );
 
     return {
@@ -147,12 +148,14 @@ export class GithubTarball {
       throw VulcanError.of({ message: `atlas: could not read the tarball: ${listed.stderr}` });
     }
 
-    const members = listed.stdout
-      .split('\n')
-      .map((member) => member.slice(member.indexOf('/') + 1));
-    const present = opts.paths.filter((path) =>
-      members.some((member) => member.startsWith(`${path}/`)),
-    );
+    const members = listed.stdout.split('\n').map((member) => {
+      return member.slice(member.indexOf('/') + 1);
+    });
+    const present = opts.paths.filter((path) => {
+      return members.some((member) => {
+        return member.startsWith(`${path}/`);
+      });
+    });
 
     mkdirSync(opts.directory, { recursive: true });
 
@@ -169,7 +172,9 @@ export class GithubTarball {
         opts.directory,
         '--strip-components=1',
         '--wildcards',
-        ...present.map((path) => `*/${path}/*`),
+        ...present.map((path) => {
+          return `*/${path}/*`;
+        }),
       ],
       { encoding: 'utf8' },
     );

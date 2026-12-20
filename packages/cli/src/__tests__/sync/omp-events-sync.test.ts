@@ -10,7 +10,9 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const EVENTS = '.omp/hooks/pre/vulcan-events.ts';
+
 const GUARDS = '.omp/hooks/pre/vulcan-guards.ts';
+
 const template = readFileSync(
   join(BASE_DIRECTORY, AgentConstants.EVENTS_EXTENSION_TEMPLATE),
   'utf8',
@@ -22,13 +24,17 @@ const apply = (opts: { root: string; hasEvents: boolean; hooksFolder?: string })
     agents: ['omp'],
     hasEvents: opts.hasEvents,
     hooksFolder: opts.hooksFolder,
-  }).filter((action) => action.path.includes('/.omp/'));
+  }).filter((action) => {
+    return action.path.includes('/.omp/');
+  });
 
   for (const action of actions) {
     action.apply();
   }
 
-  return actions.map((action) => `${action.status} ${action.path.slice(opts.root.length + 1)}`);
+  return actions.map((action) => {
+    return `${action.status} ${action.path.slice(opts.root.length + 1)}`;
+  });
 };
 
 describe('the omp events extension is written by sync', () => {
@@ -87,7 +93,9 @@ describe('the omp events extension is written by sync', () => {
     apply({ root, hasEvents: true });
     writeFileSync(join(root, 'keep.txt'), '');
 
-    for (const action of AgentRemoval.plan({ root, removed: ['omp'], remaining: [] })) {
+    const removalActions = AgentRemoval.plan({ root, removed: ['omp'], remaining: [] });
+
+    for (const action of removalActions) {
       action.apply();
     }
 

@@ -5,23 +5,33 @@ import { sampleData } from './sample-data.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
 
-afterAll(() => BrowserPage.close());
+afterAll(() => {
+  return BrowserPage.close();
+});
 
 const DAY = 24 * 60 * 60 * 1000;
+
 const AGENT = 'pnt-ignis-1';
 
 /** The local calendar day `offset` days from now, as YYYY-MM-DD. */
 const dayOf = (offset: number): string => {
   const date = new Date(Date.now() + offset * DAY);
-  const pad = (value: number): string => String(value).padStart(2, '0');
+
+  const pad = (value: number): string => {
+    return String(value).padStart(2, '0');
+  };
 
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 };
 
 const page = (): { html: string; ids: string[] } => {
   const data = sampleData({ base: Date.now() - 100 * 60_000 });
-  const work = data.flows.filter((flow) => flow.id !== 'Unsorted');
-  const ids = work.map((flow) => flow.id);
+  const work = data.flows.filter((flow) => {
+    return flow.id !== 'Unsorted';
+  });
+  const ids = work.map((flow) => {
+    return flow.id;
+  });
 
   Object.assign(work[0], { due: dayOf(-1) });
   Object.assign(work[1], { due: dayOf(2) });
@@ -46,7 +56,8 @@ interface IPanes {
   errors: string[];
 }
 
-const EXPRESSION = (ids: string[]): string => `(async () => {
+const EXPRESSION = (ids: string[]): string => {
+  return `(async () => {
   localStorage.clear();
   ${BoardTestPage.READY}
   const settle = async () => { ${BoardTestPage.SETTLE} };
@@ -95,6 +106,7 @@ const EXPRESSION = (ids: string[]): string => `(async () => {
   out.afterEsc = !open();
   return JSON.stringify(out);
 })()`;
+};
 
 describe.skipIf(!hasBrowser)('the panes: due days, picking an agent, closing the detail', () => {
   const { html, ids } = page();

@@ -6,11 +6,17 @@ import { sampleData } from './sample-data.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
 
-afterAll(() => BrowserPage.close());
+afterAll(() => {
+  return BrowserPage.close();
+});
 
 const DATA_TAG = '<script type="application/json"';
+
 const data = sampleData({ base: Date.now() - 100 * 60_000 });
-const asks = data.flows.filter((flow) => flow.id !== 'Unsorted' && flow.state === 'ask').length;
+
+const asks = data.flows.filter((flow) => {
+  return flow.id !== 'Unsorted' && flow.state === 'ask';
+}).length;
 
 /** The busy day where every running flow has an unfinished step, so each goes quiet once the clock is far enough ahead. */
 const openDay = () => {
@@ -18,11 +24,11 @@ const openDay = () => {
 
   return {
     ...day,
-    flows: day.flows.map((flow) =>
-      flow.state === 'doing' && flow.events.length > 0
+    flows: day.flows.map((flow) => {
+      return flow.state === 'doing' && flow.events.length > 0
         ? { ...flow, steps: [{ text: 'finish the last step', done: false }] }
-        : flow,
-    ),
+        : flow;
+    }),
   };
 };
 

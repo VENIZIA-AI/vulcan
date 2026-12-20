@@ -2,13 +2,15 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { WikiTheme } from '../../../../../docs/wiki/site/.vitepress/theme/shared/wiki-theme.ts';
 import { VulcanConfigSchema } from '../../config/schema.ts';
 import { ThemeTokens } from '../../theme/index.ts';
 import { ProjectTheme } from '../../visualize/theme.ts';
-import { WikiTheme } from '../../../../../docs/wiki/site/.vitepress/theme/shared/wiki-theme.ts';
 
 const ROOT = join(import.meta.dir, '../../../../..');
+
 const WIKI = join(ROOT, 'docs/wiki/site/.vitepress/theme');
+
 const TOKENS_CSS = readFileSync(join(WIKI, 'shared/tokens.css'), 'utf8');
 
 /** The `--name: value` declarations of the block that opens at `marker` (up to its closing brace). */
@@ -22,7 +24,9 @@ const declarations = (opts: {
   const block = body.slice(0, body.indexOf('}'));
 
   return Object.fromEntries(
-    [...block.matchAll(/--([a-z0-9-]+):\s*([^;]+?);/g)].map((match) => [match[1], match[2].trim()]),
+    [...block.matchAll(/--([a-z0-9-]+):\s*([^;]+?);/g)].map((match) => {
+      return [match[1], match[2].trim()];
+    }),
   );
 };
 
@@ -61,11 +65,15 @@ describe('the wiki takes the venizia palette from the manifest theme, value for 
     const light = declarations({ css, marker: ':root{' });
     const dark = declarations({ css, marker: '.dark{' });
 
-    for (const [name, value] of Object.entries(LIGHT)) {
+    const lightEntries = Object.entries(LIGHT);
+
+    for (const [name, value] of lightEntries) {
       expect(light[name], `light ${name}`).toBe(value);
     }
 
-    for (const [name, value] of Object.entries(DARK)) {
+    const darkEntries = Object.entries(DARK);
+
+    for (const [name, value] of darkEntries) {
       expect(dark[name], `dark ${name}`).toBe(value);
     }
 
@@ -81,7 +89,9 @@ describe('the wiki takes the venizia palette from the manifest theme, value for 
 
     expect(WikiTheme.css({ theme: fromManifest, accent2: '#c48a5a' })).toBe(css);
 
-    for (const name of Object.keys(LIGHT)) {
+    const lightNames = Object.keys(LIGHT);
+
+    for (const name of lightNames) {
       expect(declared[name], `tokens.css declares --${name}`).toBeUndefined();
     }
   });
@@ -90,14 +100,16 @@ describe('the wiki takes the venizia palette from the manifest theme, value for 
     const path = join(tmpdir(), `wiki-theme-${process.pid}.json`);
 
     writeFileSync(path, '{}');
-    expect(() => WikiTheme.read({ manifest: path })).toThrow(
-      'sync of @venizia/vulcan 0.4.10-3 or later',
-    );
+    expect(() => {
+      return WikiTheme.read({ manifest: path });
+    }).toThrow('sync of @venizia/vulcan 0.4.10-3 or later');
     rmSync(path);
   });
 
   test('a theme that lacks a token is refused, naming it', () => {
-    expect(() => WikiTheme.css({ theme: { light: { bg: '#fff' }, dark: {} } })).toThrow('has no');
+    expect(() => {
+      return WikiTheme.css({ theme: { light: { bg: '#fff' }, dark: {} } });
+    }).toThrow('has no');
   });
 });
 
@@ -131,7 +143,9 @@ describe('ThemeTokens.resolve', () => {
   });
 
   test('every preset passes its own check, and each text colour is read on the accent tint', () => {
-    for (const name of Object.keys(ThemeTokens.PRESETS)) {
+    const presetNames = Object.keys(ThemeTokens.PRESETS);
+
+    for (const name of presetNames) {
       const result = ThemeTokens.resolve({ theme: { preset: name } });
 
       expect(!result.ok && result.problems, name).toBe(false);
@@ -144,7 +158,9 @@ describe('ThemeTokens.resolve', () => {
 
     expect(
       !faint.ok &&
-        faint.problems.some((problem) => problem.includes('muted #6b6b6b as text on accent-soft')),
+        faint.problems.some((problem) => {
+          return problem.includes('muted #6b6b6b as text on accent-soft');
+        }),
     ).toBe(true);
   });
 
@@ -187,10 +203,16 @@ describe('ThemeTokens.resolve', () => {
     const alpha = ThemeTokens.resolve({ theme: { tokens: { muted: { dark: '#ffffff40' } } } });
 
     expect(
-      !mark.ok && mark.problems.some((problem) => problem.includes('fail #ffb4ab as a mark')),
+      !mark.ok &&
+        mark.problems.some((problem) => {
+          return problem.includes('fail #ffb4ab as a mark');
+        }),
     ).toBe(true);
     expect(
-      !alpha.ok && alpha.problems.some((problem) => problem.startsWith('dark: muted #ffffff40')),
+      !alpha.ok &&
+        alpha.problems.some((problem) => {
+          return problem.startsWith('dark: muted #ffffff40');
+        }),
     ).toBe(true);
   });
 
@@ -212,9 +234,9 @@ describe('ThemeTokens.resolve', () => {
     expect(result.ok).toBe(false);
     expect(
       !result.ok &&
-        result.problems.some((problem) =>
-          /accent-text #767676 as text on (ground|accent-soft)/.test(problem),
-        ),
+        result.problems.some((problem) => {
+          return /accent-text #767676 as text on (ground|accent-soft)/.test(problem);
+        }),
     ).toBe(true);
   });
 

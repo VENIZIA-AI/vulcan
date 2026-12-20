@@ -3,24 +3,27 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   statSync,
   symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { BoardOpenFile } from '../server/open-file.ts';
 import {
   createProject,
   removeProjects,
 } from '../../../cli/src/__tests__/helpers/project.helper.ts';
+import { BoardOpenFile } from '../server/open-file.ts';
 
 afterAll(removeProjects);
 
 const URL_WITH_TOKEN = 'http://board.localhost:4317/?t=0123456789abcdef0123456789abcdef';
-const folderOf = (): string => join(createProject({ files: {} }), 'tmp');
+
+const folderOf = (): string => {
+  return join(createProject({ files: {} }), 'tmp');
+};
 
 const ageOf = (opts: { path: string; ms: number }): void => {
   const when = new Date(Date.now() - opts.ms);
@@ -87,9 +90,9 @@ describe('BoardOpenFile.write', () => {
       return;
     }
 
-    expect(() => BoardOpenFile.write({ folder, url: URL_WITH_TOKEN, uid: uid + 1 })).toThrow(
-      'not a private folder',
-    );
+    expect(() => {
+      return BoardOpenFile.write({ folder, url: URL_WITH_TOKEN, uid: uid + 1 });
+    }).toThrow('not a private folder');
     expect(readdirSync(folder)).toEqual([]);
   });
 });
@@ -100,7 +103,9 @@ describe('BoardOpenFile.remove', () => {
 
     BoardOpenFile.remove({ directory });
     expect(existsSync(directory)).toBe(false);
-    expect(() => BoardOpenFile.remove({ directory })).not.toThrow();
+    expect(() => {
+      return BoardOpenFile.remove({ directory });
+    }).not.toThrow();
   });
 });
 
@@ -163,7 +168,9 @@ describe('BoardOpenFile.sweep', () => {
     const folder = folderOf();
     const uid = process.getuid?.();
 
-    expect(() => BoardOpenFile.sweep({ folder })).not.toThrow();
+    expect(() => {
+      return BoardOpenFile.sweep({ folder });
+    }).not.toThrow();
 
     const old = stale(folder, 'board-open-old', 2 * 60_000);
 

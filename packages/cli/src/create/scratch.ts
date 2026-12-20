@@ -1,14 +1,19 @@
-import { Fallback } from '../common/fallback.ts';
-import { ProjectTmp } from '../hooks/project-tmp.ts';
 import { mkdirSync, mkdtempSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { Fallback } from '../common/fallback.ts';
 import { ProjectLayout } from '../common/index.ts';
+import { ProjectTmp } from '../hooks/project-tmp.ts';
 import type { IPresetSpec } from './common/index.ts';
 import { SubProcess } from './process.ts';
 
 /** Removes `directory` when nothing is in it; one that holds anything stays. */
 const removeIfEmpty = (opts: { directory: string }): void => {
-  Fallback.of({ read: () => rmdirSync(opts.directory), orElse: undefined });
+  Fallback.of({
+    read: () => {
+      return rmdirSync(opts.directory);
+    },
+    orElse: undefined,
+  });
 };
 
 export class PresetScratch {

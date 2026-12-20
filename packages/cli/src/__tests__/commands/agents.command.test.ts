@@ -1,30 +1,35 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
 
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+
 const PROJECT = {
-  '.configs/vulcan.config.mts': "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+  '.configs/vulcan.config.mts':
+    "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
+
 const LOCAL = '.agents/local/profile.json';
+
 const hasScript = Bun.which('script') !== null;
 
 const ENV = hermeticEnv();
 
-const git = (opts: { root: string; args: string[] }) =>
-  Bun.spawnSync(['git', ...opts.args], {
+const git = (opts: { root: string; args: string[] }) => {
+  return Bun.spawnSync(['git', ...opts.args], {
     cwd: opts.root,
     env: { ...process.env, TERM: 'dumb', ...ENV },
     stdout: 'pipe',
     stderr: 'pipe',
   });
+};
 
 /** A git repository with `agents` already synced, so the stored choice and the exclude block exist. */
 const synced = (opts: { agents: string; files?: Record<string, string> }): string => {
@@ -36,17 +41,21 @@ const synced = (opts: { agents: string; files?: Record<string, string> }): strin
   return root;
 };
 
-const agents = (opts: { root: string; args: string[] }) =>
-  runCli({ args: ['agent', ...opts.args], cwd: opts.root, env: ENV });
+const agents = (opts: { root: string; args: string[] }) => {
+  return runCli({ args: ['agent', ...opts.args], cwd: opts.root, env: ENV });
+};
 
-const stored = (opts: { root: string }): string[] =>
-  JSON.parse(readFileSync(join(opts.root, LOCAL), 'utf8')).agent?.list;
+const stored = (opts: { root: string }): string[] => {
+  return JSON.parse(readFileSync(join(opts.root, LOCAL), 'utf8')).agent?.list;
+};
 
-const exclude = (opts: { root: string }): string =>
-  readFileSync(join(opts.root, '.git/info/exclude'), 'utf8');
+const exclude = (opts: { root: string }): string => {
+  return readFileSync(join(opts.root, '.git/info/exclude'), 'utf8');
+};
 
-const isLink = (opts: { path: string }): boolean =>
-  existsSync(opts.path) && lstatSync(opts.path).isSymbolicLink();
+const isLink = (opts: { path: string }): boolean => {
+  return existsSync(opts.path) && lstatSync(opts.path).isSymbolicLink();
+};
 
 describe('vulcan agent (list)', () => {
   test('prints the chosen agents, what was detected and the table, and writes nothing', () => {
@@ -297,7 +306,7 @@ describe('vulcan agent setup', () => {
     test('Enter keeps the stored list and the question says so', () => {
       const root = synced({ agents: 'omp' });
       const command = `'${process.execPath}' '${CLI}' agent setup`;
-      const child = SpawnUtility.spawnSyncBounded({
+      const child = Spawn.syncBounded({
         cmd: ['script', '-qec', command, '/dev/null'],
         cwd: root,
         env: { ...process.env, TERM: 'dumb', ...ENV },
@@ -314,7 +323,7 @@ describe('vulcan agent setup', () => {
     test('asks again with the stored list shown, and applies the answer', () => {
       const root = synced({ agents: 'omp' });
       const command = `'${process.execPath}' '${CLI}' agent setup`;
-      const child = SpawnUtility.spawnSyncBounded({
+      const child = Spawn.syncBounded({
         cmd: ['script', '-qec', command, '/dev/null'],
         cwd: root,
         env: { ...process.env, TERM: 'dumb', ...ENV },

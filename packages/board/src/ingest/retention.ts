@@ -1,8 +1,8 @@
-import type { Database } from 'bun:sqlite';
 import { getError } from '@venizia/ignis-helpers/core';
 import { EventConstants, EventStoreConstants } from '@venizia/vulcan/board';
 import { RetentionKeeps } from '@venizia/vulcan/ingest';
 import type { EventStore, IKeepRow } from '@venizia/vulcan/ingest';
+import type { Database } from 'bun:sqlite';
 import { IngestConstants } from './constants.ts';
 
 /** A row as retention reads it. */
@@ -74,7 +74,9 @@ export class IngestRetention {
 
     await IngestRetention.byAge({ taken, plan, cutoff, signal });
 
-    const loose = [...plan.removable.values()].reduce((sum, bytes) => sum + bytes, 0);
+    const loose = [...plan.removable.values()].reduce((sum, bytes) => {
+      return sum + bytes;
+    }, 0);
 
     if (loose > maxBytes) {
       await IngestRetention.bySize({ taken, plan, bytes: loose - maxBytes, signal });
@@ -118,7 +120,9 @@ export class IngestRetention {
 
       const high = Math.min(low + IngestConstants.RETENTION_RANGE, plan.last);
 
-      for (const row of range.all(low, high)) {
+      const rangeRows = range.all(low, high);
+
+      for (const row of rangeRows) {
         keeps.see(row);
         plan.bytes.set(row.project, (plan.bytes.get(row.project) ?? 0) + row.bytes);
       }
@@ -128,7 +132,9 @@ export class IngestRetention {
 
     plan.removable = new Map(plan.bytes);
 
-    for (const { seq, project, bytes } of keeps.rows()) {
+    const keptRows = keeps.rows();
+
+    for (const { seq, project, bytes } of keptRows) {
       plan.kept.add(seq);
       plan.removable.set(project, (plan.removable.get(project) ?? 0) - bytes);
     }
@@ -156,7 +162,9 @@ export class IngestRetention {
 
       const high = Math.min(low + IngestConstants.RETENTION_RANGE, plan.last);
 
-      for (const row of range.all(low, high)) {
+      const rangeRows = range.all(low, high);
+
+      for (const row of rangeRows) {
         if (row.receivedMs !== null && row.receivedMs < cutoff && !plan.kept.has(row.seq)) {
           IngestRetention.take({ taken, plan, row });
         }
@@ -191,7 +199,9 @@ export class IngestRetention {
 
       const high = Math.min(low + IngestConstants.RETENTION_RANGE, plan.last);
 
-      for (const row of range.all(low, high)) {
+      const rangeRows = range.all(low, high);
+
+      for (const row of rangeRows) {
         const quota = quotas.get(row.project);
 
         if (quota === undefined || plan.kept.has(row.seq)) {
@@ -215,17 +225,25 @@ export class IngestRetention {
   /** How much of each project goes for `bytes` to go in all: the largest are brought down to one level, as far as they can be. */
   private static quotasOf(opts: { plan: IPlan; bytes: number }): Map<string, number> {
     const { plan } = opts;
-    const above = (level: number): [string, number][] =>
-      [...plan.bytes].map(([project, held]) => [
-        project,
-        Math.max(0, Math.min(plan.removable.get(project) ?? 0, held - level)),
-      ]);
-    const sumAt = (level: number): number =>
-      above(level).reduce((sum, [, bytes]) => sum + bytes, 0);
+
+    const above = (level: number): [string, number][] => {
+      return [...plan.bytes].map(([project, held]) => {
+        return [project, Math.max(0, Math.min(plan.removable.get(project) ?? 0, held - level))];
+      });
+    };
+
+    const sumAt = (level: number): number => {
+      return above(level).reduce((sum, [, bytes]) => {
+        return sum + bytes;
+      }, 0);
+    };
+
     let low = 0;
     let high = 0;
 
-    for (const held of plan.bytes.values()) {
+    const heldBytes = plan.bytes.values();
+
+    for (const held of heldBytes) {
       high = Math.max(high, held);
     }
 
@@ -240,7 +258,11 @@ export class IngestRetention {
       }
     }
 
-    return new Map(above(low).filter(([, bytes]) => bytes > 0));
+    return new Map(
+      above(low).filter(([, bytes]) => {
+        return bytes > 0;
+      }),
+    );
   }
 
   private static take(opts: { taken: ITaken; plan: IPlan; row: IRetained }): void {

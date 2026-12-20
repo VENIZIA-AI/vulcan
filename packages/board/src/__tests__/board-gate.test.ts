@@ -3,7 +3,9 @@ import { BoardRoutes, BoardServe } from '../../../cli/src/board/common/index.ts'
 import { BoardGate } from '../server/gate.ts';
 
 const TOKEN = 'a'.repeat(32);
+
 const PORT = 4317;
+
 const HOSTNAME = BoardServe.DEFAULT_HOSTNAME;
 
 const check = (opts: {
@@ -13,8 +15,8 @@ const check = (opts: {
   origin?: string | null;
   token?: string | null;
   stopHeader?: boolean;
-}) =>
-  BoardGate.check({
+}) => {
+  return BoardGate.check({
     method: opts.method ?? 'GET',
     url: `http://127.0.0.1:${PORT}${opts.path ?? '/'}${opts.token === null ? '' : `?t=${opts.token ?? TOKEN}`}`,
     host: opts.host === undefined ? `127.0.0.1:${PORT}` : opts.host,
@@ -24,6 +26,7 @@ const check = (opts: {
     hostname: HOSTNAME,
     ...(opts.stopHeader === undefined ? {} : { stopHeader: opts.stopHeader }),
   });
+};
 
 describe('BoardGate.check: who may read the board', () => {
   test('the page and the stream, with the token and a local Host', () => {
@@ -76,8 +79,8 @@ describe('BoardGate.check: who may read the board', () => {
   });
 
   test('a project name replaces the default, which is then refused', () => {
-    const custom = (host: string) =>
-      BoardGate.check({
+    const custom = (host: string) => {
+      return BoardGate.check({
         method: 'GET',
         url: `http://127.0.0.1:${PORT}/?t=${TOKEN}`,
         host,
@@ -86,6 +89,7 @@ describe('BoardGate.check: who may read the board', () => {
         token: TOKEN,
         hostname: 'my-board.localhost',
       });
+    };
 
     expect(custom(`my-board.localhost:${PORT}`).status).toBe(200);
     expect(custom(`127.0.0.1:${PORT}`).status).toBe(200);

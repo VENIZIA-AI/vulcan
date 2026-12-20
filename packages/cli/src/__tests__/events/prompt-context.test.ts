@@ -1,6 +1,6 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { EventLog, EventStore, FlowState, PromptContext, VulzLogger } from '../../events/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { wire } from './wire.helper.ts';
@@ -8,9 +8,13 @@ import { wire } from './wire.helper.ts';
 afterAll(removeProjects);
 
 const T0 = Date.parse('2026-11-23T09:00:00Z');
+
 const FLOW = 'VULZ-ACME-1';
+
 const ACTOR = 'pnt-vulcan-1';
+
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
+
 const HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'board-context.ts');
 
 const project = (
@@ -53,14 +57,17 @@ const project = (
   return root;
 };
 
-const input = (root: string) => ({
-  hookEventName: 'UserPromptSubmit',
-  sessionId: SESSION,
-  cwd: root,
-  prompt: 'SECRET PROMPT',
-});
-const build = (opts: { root: string; actor?: string; session?: string }) =>
-  PromptContext.build({
+const input = (root: string) => {
+  return {
+    hookEventName: 'UserPromptSubmit',
+    sessionId: SESSION,
+    cwd: root,
+    prompt: 'SECRET PROMPT',
+  };
+};
+
+const build = (opts: { root: string; actor?: string; session?: string }) => {
+  return PromptContext.build({
     root: opts.root,
     input: wire({
       ...input(opts.root),
@@ -70,6 +77,7 @@ const build = (opts: { root: string; actor?: string; session?: string }) =>
     isOver: FlowState.isClosed,
     now: T0 + 60_000,
   });
+};
 
 describe('the prompt context block', () => {
   test('is framed as data, names the flow, its current step and the command with a placeholder, and never the prompt', () => {
@@ -89,10 +97,12 @@ describe('the prompt context block', () => {
   });
 
   test('only the first open step is shown, cut to 80 characters; the title is cut too', () => {
-    const steps = Array.from({ length: 7 }, (_, at) => ({
-      text: `${at} ${'x'.repeat(120)}`,
-      done: false,
-    }));
+    const steps = Array.from({ length: 7 }, (_, at) => {
+      return {
+        text: `${at} ${'x'.repeat(120)}`,
+        done: false,
+      };
+    });
     const text = build({ root: project({ steps }) })?.hookSpecificOutput.additionalContext ?? '';
 
     expect(text.split('\n')).toHaveLength(2);
@@ -109,8 +119,9 @@ describe('the prompt context block', () => {
   });
 
   test('names no step with no open one; a flow that is over, or no flow, gets the commands that start one', () => {
-    const textOf = (root: string): string =>
-      build({ root })?.hookSpecificOutput.additionalContext ?? '';
+    const textOf = (root: string): string => {
+      return build({ root })?.hookSpecificOutput.additionalContext ?? '';
+    };
 
     for (const steps of [[{ text: 'A', done: true }], []]) {
       const text = textOf(project({ steps }));
@@ -187,9 +198,11 @@ describe('the prompt context block', () => {
         },
       ],
     });
-    expect(EventStore.readAll({ root }).events.some((event) => event.flowId === hostile)).toBe(
-      true,
-    );
+    expect(
+      EventStore.readAll({ root }).events.some((event) => {
+        return event.flowId === hostile;
+      }),
+    ).toBe(true);
 
     const text = build({ root, actor: 'evil-1' })?.hookSpecificOutput.additionalContext ?? '';
 
@@ -202,8 +215,9 @@ describe('the prompt context block', () => {
   test('the script prints the JSON of the block, prints nothing for bad input, and exits 0', () => {
     // The script reads the real clock: a line of a fixed day leaves its window after three days.
     const root = project({ at: Date.now() });
-    const run = (stdin: string) =>
-      SpawnUtility.spawnSyncBounded({
+
+    const run = (stdin: string) => {
+      return Spawn.syncBounded({
         cmd: [process.execPath, HOOK],
         cwd: root,
         env: { ...process.env, CLAUDE_PROJECT_DIR: root, VULCAN_ACTOR: ACTOR },
@@ -211,6 +225,8 @@ describe('the prompt context block', () => {
         stdout: 'pipe',
         stderr: 'pipe',
       });
+    };
+
     const ok = run(JSON.stringify(wire(input(root))));
     const bad = run('not json');
 

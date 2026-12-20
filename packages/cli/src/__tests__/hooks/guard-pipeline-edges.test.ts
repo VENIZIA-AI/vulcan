@@ -11,17 +11,18 @@ import {
   GuardTools,
 } from '../../hooks/guard-pipeline/index.ts';
 import { ProjectGuards } from '../../hooks/project-guards.ts';
-import { GUARD_CORPUS, answerOf, corpusProject } from '../helpers/guard-corpus.helper.ts';
+import { answerOf, corpusProject, GUARD_CORPUS } from '../helpers/guard-corpus.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { NOT_REPAIRS, REPAIRS } from '../helpers/repair-lines.helper.ts';
 
 afterAll(removeProjects);
 
 const GUARD = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'guard.ts');
+
 const MANIFEST = '.agents/local/vulcan.manifest.json';
 
-const claude = (opts: { command: string; root: string }) =>
-  GuardInput.parse({
+const claude = (opts: { command: string; root: string }) => {
+  return GuardInput.parse({
     agent: 'claude',
     text: JSON.stringify(
       Object.fromEntries([
@@ -31,6 +32,7 @@ const claude = (opts: { command: string; root: string }) =>
       ]),
     ),
   });
+};
 
 describe('an event that names no tool is unreadable, for every agent', () => {
   const texts = [
@@ -100,7 +102,9 @@ describe('Antigravity: the project is the workspace, never the Cwd of the call',
         }),
       ),
       env: Object.fromEntries(
-        Object.entries(process.env).filter(([key]) => key !== 'CLAUDE_PROJECT_DIR'),
+        Object.entries(process.env).filter(([key]) => {
+          return key !== 'CLAUDE_PROJECT_DIR';
+        }),
       ),
     });
 
@@ -162,9 +166,15 @@ describe('GuardRoot', () => {
     const root = corpusProject({ kind: 'commands' });
     const sub = join(root, 'apps');
     const env = Object.fromEntries(
-      Object.entries(process.env).filter(([key]) => key !== 'CLAUDE_PROJECT_DIR'),
+      Object.entries(process.env).filter(([key]) => {
+        return key !== 'CLAUDE_PROJECT_DIR';
+      }),
     );
-    const wire = (extra: Record<string, unknown>) => JSON.stringify(extra);
+
+    const wire = (extra: Record<string, unknown>) => {
+      return JSON.stringify(extra);
+    };
+
     const events: [string, string][] = [
       [
         'claude',
@@ -219,8 +229,9 @@ describe('the repair line is one rule in every copy', () => {
     return file;
   })();
   const root = createProject({ files: { 'package.json': '{}' } });
-  const fallback = (command: string): string =>
-    Bun.spawnSync([process.execPath, alone, 'claude'], {
+
+  const fallback = (command: string): string => {
+    return Bun.spawnSync([process.execPath, alone, 'claude'], {
       cwd: root,
       stdin: new TextEncoder().encode(
         JSON.stringify(
@@ -235,6 +246,7 @@ describe('the repair line is one rule in every copy', () => {
     })
       .stdout.toString()
       .trim();
+  };
 
   test('GuardRepair and the hand-written fallback pass the same lines and refuse the same lines', () => {
     for (const command of REPAIRS) {
@@ -249,14 +261,15 @@ describe('the repair line is one rule in every copy', () => {
   });
 
   test('the fallback asks about JSON that is not an object and about an event with no tool, as GuardInput does', () => {
-    const answer = (text: string, agent: string): string =>
-      Bun.spawnSync([process.execPath, alone, agent], {
+    const answer = (text: string, agent: string): string => {
+      return Bun.spawnSync([process.execPath, alone, agent], {
         cwd: root,
         stdin: new TextEncoder().encode(text),
         env: { ...process.env, CLAUDE_PROJECT_DIR: root },
       })
         .stdout.toString()
         .trim();
+    };
 
     for (const text of ['null', '[]', '"x"', '{}', '{"tool_name":7}']) {
       expect(answer(text, 'claude'), text).toContain('"permissionDecision":"ask"');
@@ -294,7 +307,9 @@ describe('the flow rule and the policy', () => {
   const spies: { mockRestore: () => void }[] = [];
 
   afterEach(() => {
-    for (const spy of spies.splice(0)) {
+    const pendingSpies = spies.splice(0);
+
+    for (const spy of pendingSpies) {
       spy.mockRestore();
     }
   });
@@ -324,7 +339,7 @@ describe('the flow rule and the policy', () => {
     );
 
     expect(source).not.toMatch(/^import .*flow-guard/m);
-    expect(source).toContain("await import('../flow-guard.ts')");
+    expect(source).toContain("import('../flow-guard.ts')");
   });
 
   test('the manifest is read once for a call', async () => {
@@ -341,7 +356,9 @@ describe('the flow rule and the policy', () => {
 
 describe('Codex output is the shape codex-guards.ts printed', () => {
   test('the corpus line that asks prints only hookSpecificOutput, as a deny that says a human must confirm', async () => {
-    const guard = GUARD_CORPUS.find((item) => item.name === 'git: reset hard asks');
+    const guard = GUARD_CORPUS.find((item) => {
+      return item.name === 'git: reset hard asks';
+    });
     const root = corpusProject({ kind: 'plain' });
 
     if (guard === undefined) {

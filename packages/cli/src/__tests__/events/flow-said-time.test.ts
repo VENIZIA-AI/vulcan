@@ -6,15 +6,21 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
+
 setDefaultTimeout(30_000);
 
 const A = 'VULZ-ACME-1';
-const BEFORE_RANGE = '1969-12-31T23:59:59.999Z';
-const NOW = Date.now();
-const ago = (minutes: number): string => new Date(NOW - minutes * 60_000).toISOString();
 
-const text = (opts: { id: string; ts: string; state: string; at: string; by?: string }): string =>
-  JSON.stringify({
+const BEFORE_RANGE = '1969-12-31T23:59:59.999Z';
+
+const NOW = Date.now();
+
+const ago = (minutes: number): string => {
+  return new Date(NOW - minutes * 60_000).toISOString();
+};
+
+const text = (opts: { id: string; ts: string; state: string; at: string; by?: string }): string => {
+  return JSON.stringify({
     id: opts.id,
     ts: opts.ts,
     actor: 'a',
@@ -24,16 +30,26 @@ const text = (opts: { id: string; ts: string; state: string; at: string; by?: st
     flowId: A,
     said: { state: opts.state, by: opts.by ?? 'a', at: opts.at },
   });
-const read = (lines: string[]): IEvent[] => lines.flatMap((line) => EventLog.parse({ line }) ?? []);
-const isOver = (lines: string[]): boolean =>
-  FlowState.isOver({ events: read(lines), flowId: A, key: 'ACME' });
+};
+
+const read = (lines: string[]): IEvent[] => {
+  return lines.flatMap((line) => {
+    return EventLog.parse({ line }) ?? [];
+  });
+};
+
+const isOver = (lines: string[]): boolean => {
+  return FlowState.isOver({ events: read(lines), flowId: A, key: 'ACME' });
+};
+
 /** Lines in log order, ten minutes apart, each with its statement. */
-const logOf = (...said: [TFlowState, string?][]): string[] =>
-  said.map(([state, at], index) => {
+const logOf = (...said: [TFlowState, string?][]): string[] => {
+  return said.map(([state, at], index) => {
     const ts = ago(60 - index * 10);
 
     return text({ id: `e${index}`, ts, state, at: at ?? ts });
   });
+};
 
 describe('a statement with a time out of range may refuse a commit, never open one', () => {
   test.each([
@@ -127,15 +143,23 @@ describe('a statement with a time out of range may refuse a commit, never open o
         }),
       },
     });
-    const saidOf = () =>
-      FlowSteps.lastLine({ events: EventStore.readAll({ root }).events, flowId: A, key: 'ACME' })
-        ?.said;
-    const run = (...args: string[]) =>
-      runCli({
+
+    const saidOf = () => {
+      return FlowSteps.lastLine({
+        events: EventStore.readAll({ root }).events,
+        flowId: A,
+        key: 'ACME',
+      })?.said;
+    };
+
+    const run = (...args: string[]) => {
+      return runCli({
         args: ['flow', 'set', A, ...args],
         cwd: root,
         env: { ...hermeticEnv(), VULCAN_ACTOR: 'a' },
       }).code;
+    };
+
     const [bad] = read([
       text({ id: 'bad-line', ts: ago(5), state: 'waiting', at: '+010000-01-01T00:00:00.000Z' }),
     ]);
@@ -154,6 +178,7 @@ describe('a statement with a time out of range may refuse a commit, never open o
 });
 
 const BAD = '+010000-01-01T00:00:00.000Z';
+
 const LATE = '9999-06-01T00:00:00.000Z';
 
 const flowText = (opts: {
@@ -180,8 +205,8 @@ const flowText = (opts: {
   });
 };
 
-const other = (opts: { minutes: number; type: 'decision' | 'pr'; flowId?: string }): string =>
-  JSON.stringify({
+const other = (opts: { minutes: number; type: 'decision' | 'pr'; flowId?: string }): string => {
+  return JSON.stringify({
     id: `${opts.type}${opts.minutes}${opts.flowId ?? ''}`,
     ts: ago(opts.minutes),
     actor: 'a',
@@ -191,8 +216,11 @@ const other = (opts: { minutes: number; type: 'decision' | 'pr'; flowId?: string
     flowId: opts.flowId ?? A,
     ...(opts.type === 'decision' ? { status: 'park' } : { ref: 'merged:3' }),
   });
-const park = (minutes: number, flowId?: string): string =>
-  other({ minutes, type: 'decision', ...(flowId === undefined ? {} : { flowId }) });
+};
+
+const park = (minutes: number, flowId?: string): string => {
+  return other({ minutes, type: 'decision', ...(flowId === undefined ? {} : { flowId }) });
+};
 
 describe('a statement with a bad time, by its state', () => {
   test.each([
@@ -229,14 +257,17 @@ describe('a statement with a bad time, by its state', () => {
   });
 
   test.each(['ask', 'doing'] as const)('a bad %s opens nothing, in any mix', (state) => {
-    const open = (id: string, minutes: number, at = BAD) =>
-      flowText({ id, minutes, said: [state, at] });
-    const done = (id: string, minutes: number, at?: string) =>
-      flowText({
+    const open = (id: string, minutes: number, at = BAD) => {
+      return flowText({ id, minutes, said: [state, at] });
+    };
+
+    const done = (id: string, minutes: number, at?: string) => {
+      return flowText({
         id,
         minutes,
         said: ['done', ...(at === undefined ? [] : [at])] as [TFlowState, string?],
       });
+    };
 
     // With a valid statement that refuses, in both line orders.
     expect(isOver([done('v', 40), open('b', 30)])).toBe(true);
@@ -257,18 +288,24 @@ describe('a statement with a bad time, by its state', () => {
       flowText({ id: 'b', minutes: 30, said: ['ask', BAD] }),
       park(20),
     ];
-    const events = read(lines).sort((left, right) => left.ts.localeCompare(right.ts));
+    const events = read(lines).sort((left, right) => {
+      return left.ts.localeCompare(right.ts);
+    });
     const picked = FlowSteps.lastOpenedBy({
       events,
       session: 's1',
-      isOver: (flowId) => FlowState.isOver({ events, flowId, key: 'ACME' }),
+      isOver: (flowId) => {
+        return FlowState.isOver({ events, flowId, key: 'ACME' });
+      },
     });
 
     expect(picked).toBe('VULZ-ACME-2');
   });
 
   test('a bad ask is not shown as asking, and an older valid ask stays until a valid answer', () => {
-    const stateOf = (lines: string[]) => FlowSteps.newestSaid({ lines: read(lines) })?.state;
+    const stateOf = (lines: string[]) => {
+      return FlowSteps.newestSaid({ lines: read(lines) })?.state;
+    };
 
     expect(stateOf([flowText({ id: 'b', minutes: 30, said: ['ask', BAD] })])).toBeUndefined();
     expect(

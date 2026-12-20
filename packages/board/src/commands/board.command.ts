@@ -1,13 +1,10 @@
-import { spawn } from 'node:child_process';
-import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
 import {
   BoardConstants,
   BoardFlags,
   BoardServe,
   BoardSettings,
-  BoardStore,
   BoardStates,
+  BoardStore,
   EventConstants,
   EventSettings,
   ExitCodes,
@@ -23,11 +20,15 @@ import type {
   IFlowTokens,
   IThemeTokens,
 } from '@venizia/vulcan/board';
+import { spawn } from 'node:child_process';
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { BoardGithub } from '../hosts/github.ts';
 import { BoardGitlab } from '../hosts/gitlab.ts';
 import { BoardPage } from '../page/page.ts';
 
 const SHARED_FLAGS = `[${BoardFlags.OPEN}] [${BoardFlags.SINCE} <date>] [${BoardFlags.REPO} owner/name]... [${BoardFlags.NO_GITHUB}]`;
+
 const USAGE = `usage: vulcan board show [${BoardFlags.OUT} <file>] ${SHARED_FLAGS}\n       vulcan board ${BoardServe.COMMAND} [${BoardFlags.PORT} <n>] ${SHARED_FLAGS}`;
 
 /** Starts the program that opens the browser; `target` is what it is given, `fallback` what a person is told to open if it fails. */
@@ -54,10 +55,12 @@ export class BoardCommand {
       return ExitCodes.USAGE;
     }
 
-    const sinceOf = (): number =>
-      args.since === undefined
+    const sinceOf = (): number => {
+      return args.since === undefined
         ? Date.now() - FlowFoldConstants.DEFAULT_DAYS * FlowFoldConstants.DAY_MS
         : Date.parse(args.since);
+    };
+
     const since = sinceOf();
 
     if (!Number.isFinite(since)) {
@@ -159,7 +162,9 @@ export class BoardCommand {
     // The tokens are keyed by the flow id as the log carries it; the page shows the same id as the flow does.
     const tokens = new Map<string, IFlowTokens>();
 
-    for (const [id, found] of Object.entries(shown.tokens)) {
+    const shownTokens = Object.entries(shown.tokens);
+
+    for (const [id, found] of shownTokens) {
       tokens.set(BoardStore.canonOf({ id, key }), found);
     }
 
@@ -180,13 +185,15 @@ export class BoardCommand {
 
           return found === undefined ? flow : { ...flow, tokens: found };
         })
-        .sort(
-          (left, right) =>
+        .sort((left, right) => {
+          return (
             BoardStates.ORDER.indexOf(left.state) - BoardStates.ORDER.indexOf(right.state) ||
-            left.id.localeCompare(right.id),
-        ),
+            left.id.localeCompare(right.id)
+          );
+        }),
       decisions,
       agents: shown.agents,
+      ...(shown.rules.length === 0 ? {} : { rules: shown.rules }),
       sources: [
         `event log: ${read.count} line(s) in ${BoardStore.fileOf({ root: opts.root })}${read.skipped > 0 ? `, ${read.skipped} skipped` : ''}`,
         github.note,
@@ -217,7 +224,9 @@ export class BoardCommand {
     const gitUser = BoardSettings.gitUserOf({ root: opts.root });
     const { provider, hostname } = BoardSettings.read({
       root: opts.root,
-      readGitUser: () => gitUser,
+      readGitUser: () => {
+        return gitUser;
+      },
     });
     let github: { events: IFlowEvent[]; note: string } | undefined;
     let readAt = 0;
@@ -235,7 +244,9 @@ export class BoardCommand {
         since,
         args,
         ...(github === undefined ? {} : { github }),
-        readGitUser: () => gitUser,
+        readGitUser: () => {
+          return gitUser;
+        },
       });
     };
 
@@ -245,7 +256,10 @@ export class BoardCommand {
     // Kept until the stop is done: Ctrl+C reaches the board from the terminal and again through `vulcan board serve`. A
     // stop request closes the server without a signal: the process ends then too.
     const signal = Promise.withResolvers<void>();
-    const onSignal = (): void => signal.resolve();
+
+    const onSignal = (): void => {
+      return signal.resolve();
+    };
 
     const unlisten = (): void => {
       process.off('SIGINT', onSignal);
@@ -407,7 +421,9 @@ export class BoardCommand {
         stdio: 'ignore',
       });
 
-      child.on('error', () => process.stderr.write(hint));
+      child.on('error', () => {
+        return process.stderr.write(hint);
+      });
       child.unref();
     } catch {
       process.stderr.write(hint);

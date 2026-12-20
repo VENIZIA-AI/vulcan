@@ -8,6 +8,7 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const atlasBin = ToolRunner.resolveBin({ name: VulcanTools.ATLAS });
+
 const BREAKING_ENTRY = `---
 title: Removes a helper
 packages: ['@a/kernel']
@@ -17,17 +18,19 @@ packages: ['@a/kernel']
 
 <Badge type="warning" text="Breaking Change" />
 `;
+
 const CONFIG = `export default { project: { packages: [{ dir: 'kernel', name: '@a/kernel' }] }, knowledge: { bundle: '.agents/knowledge', changelogs: 'changes', migrationFrom: '2026-11-13' } };
 `;
 
-const projectWith = (opts: { entry: string }): string =>
-  createProject({
+const projectWith = (opts: { entry: string }): string => {
+  return createProject({
     files: {
       '.configs/vulcan.config.mts': CONFIG,
       '.agents/knowledge/index.md': '# Probe\n',
       'changes/2026-11-20-a.md': opts.entry,
     },
   });
+};
 
 describe('vulcan check changelog', () => {
   test.skipIf(atlasBin === undefined || !existsSync(atlasBin))(
@@ -73,8 +76,8 @@ describe('vulcan check changelog', () => {
 });
 
 describe('vulcan migrate notes', () => {
-  const folderProject = (): string =>
-    createProject({
+  const folderProject = (): string => {
+    return createProject({
       files: {
         '.configs/vulcan.config.mts': CONFIG.replace(
           "migrationFrom: '2026-11-13'",
@@ -86,6 +89,7 @@ describe('vulcan migrate notes', () => {
         'changes/0.4.8/migration.yaml': '{}\n',
       },
     });
+  };
 
   test.skipIf(atlasBin === undefined || !existsSync(atlasBin))(
     'prints the notes of a version folder, and nothing for --migration when there is no block',

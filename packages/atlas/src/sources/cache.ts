@@ -43,8 +43,12 @@ export class SourceCache {
     const segments = path
       .replace(/\.git\/?$/, '')
       .split('/')
-      .filter((segment) => segment.length > 0)
-      .map((segment) => segmentOf({ segment }));
+      .filter((segment) => {
+        return segment.length > 0;
+      })
+      .map((segment) => {
+        return segmentOf({ segment });
+      });
 
     return join(opts.cacheBase, 'atlas', CACHE_LAYOUT, segmentOf({ segment: host }), ...segments);
   }

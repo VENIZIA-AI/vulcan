@@ -1,10 +1,10 @@
+import { ProjectConfig } from '#src/common/project-config';
+import { RemoteSymbols } from '#src/server/remote-symbols';
+import { SymbolCompute } from '#src/symbols/index';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { ProjectConfig } from '@/common/project-config';
-import { RemoteSymbols } from '@/server/remote-symbols';
-import { SymbolCompute } from '@/symbols';
 
 const roots: string[] = [];
 
@@ -23,25 +23,29 @@ const temp = (): string => {
 };
 
 const write = (opts: { root: string; files: Record<string, string> }): void => {
-  for (const [path, text] of Object.entries(opts.files)) {
+  const projectFiles = Object.entries(opts.files);
+
+  for (const [path, text] of projectFiles) {
     mkdirSync(dirname(join(opts.root, path)), { recursive: true });
     writeFileSync(join(opts.root, path), text);
   }
 };
 
 /** A built package: its manifest and one declaration file, in which `greet` has `signature`. */
-const kit = (opts: { version: string; signature: string }): Record<string, string> => ({
-  'package.json': JSON.stringify({
-    name: '@x/kit',
-    version: opts.version,
-    exports: { '.': { types: './dist/index.d.ts', default: './dist/index.js' } },
-  }),
-  'dist/index.d.ts': `export declare function greet(${opts.signature}): string;\n`,
-});
+const kit = (opts: { version: string; signature: string }): Record<string, string> => {
+  return {
+    'package.json': JSON.stringify({
+      name: '@x/kit',
+      version: opts.version,
+      exports: { '.': { types: './dist/index.d.ts', default: './dist/index.js' } },
+    }),
+    'dist/index.d.ts': `export declare function greet(${opts.signature}): string;\n`,
+  };
+};
 
 /** What the source project (the one atlas reads, ignis for a consumer) declares. */
-const sourceProject = () =>
-  ProjectConfig.toAtlasProject({
+const sourceProject = () => {
+  return ProjectConfig.toAtlasProject({
     root: temp(),
     manifest: {
       schemaVersion: 1,
@@ -50,6 +54,7 @@ const sourceProject = () =>
       release: { tagPattern: '<dir>-v<version>', ignoreTags: [] },
     },
   });
+};
 
 const open = (opts: { cwd: string; newest?: string }) => {
   const cacheBase = temp();
@@ -61,7 +66,9 @@ const open = (opts: { cwd: string; newest?: string }) => {
       cwd: opts.cwd,
       cacheBase,
       releases: {
-        newestOf: () => (opts.newest === undefined ? undefined : { version: opts.newest }),
+        newestOf: () => {
+          return opts.newest === undefined ? undefined : { version: opts.newest };
+        },
       },
       packageMap: [{ dir: 'kit', name: '@x/kit', aliases: [] }],
     }),

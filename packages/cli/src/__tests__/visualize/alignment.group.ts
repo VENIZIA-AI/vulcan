@@ -12,8 +12,11 @@ export interface IGroup {
   mode?: 'rows' | 'column';
 }
 
-const upTo = (opts: { count: number; make: (index: number) => string }): string[] =>
-  Array.from({ length: opts.count }, (_unused, index) => opts.make(index + 1));
+const upTo = (opts: { count: number; make: (index: number) => string }): string[] => {
+  return Array.from({ length: opts.count }, (_unused, index) => {
+    return opts.make(index + 1);
+  });
+};
 
 export const GROUPS: IGroup[] = [
   {
@@ -26,11 +29,26 @@ export const GROUPS: IGroup[] = [
       'h3',
       '.ln',
       '.crit',
-      ...upTo({ count: 8, make: (n) => `.crit > div:nth-child(${n})` }),
+      ...upTo({
+        count: 8,
+        make: (n) => {
+          return `.crit > div:nth-child(${n})`;
+        },
+      }),
       '.proslist',
-      ...upTo({ count: 6, make: (n) => `.proslist li:nth-child(${n})` }),
+      ...upTo({
+        count: 6,
+        make: (n) => {
+          return `.proslist li:nth-child(${n})`;
+        },
+      }),
       '.conslist',
-      ...upTo({ count: 6, make: (n) => `.conslist li:nth-child(${n})` }),
+      ...upTo({
+        count: 6,
+        make: (n) => {
+          return `.conslist li:nth-child(${n})`;
+        },
+      }),
     ],
   },
   {

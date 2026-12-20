@@ -109,15 +109,16 @@ export class ShipperLock {
     const { db } = opts;
 
     return db
-      .transaction(
-        () =>
+      .transaction(() => {
+        return (
           db
             .prepare(
               `DELETE FROM shipper_lock WHERE transport = ? AND owner = ?
                AND NOT EXISTS (SELECT 1 FROM event WHERE seq > coalesce((SELECT acked_seq FROM ship_cursor WHERE transport = ?), 0))`,
             )
-            .run(opts.name, opts.owner, opts.name).changes > 0,
-      )
+            .run(opts.name, opts.owner, opts.name).changes > 0
+        );
+      })
       .immediate();
   }
 

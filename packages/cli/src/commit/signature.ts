@@ -3,10 +3,14 @@ import { CommitMessage } from './message.ts';
 
 /** Any `*-by:` trailer: Co-authored-by, Signed-off-by, Co-developed-by, Assisted-by, Reviewed-by. */
 const TRAILER = /^\s*[A-Za-z][A-Za-z-]*-by\s*:\s*(.*)$/i;
+
 const ADDRESS = /<([^>]+)>/;
+
 /** `noreply`, `no-reply`, `no_reply`, or GitHub's `<id>+noreply`: the local part of an address no person reads. */
 const NOREPLY_LOCAL = /^(?:\d+\+)?no[-_]?reply$/i;
+
 const LEADING_PICTOGRAPH = /^\s*(?:\p{Extended_Pictographic}\s*)?/u;
+
 /** Markup between "Generated with" and the name: `[`, `**`, a backtick, a space. */
 const MARKUP = /^[\s[\]*_`(]+/;
 
@@ -47,7 +51,9 @@ export class AgentSignature {
     const name = CommitMessage.compactOf({ text: display });
     const isAllowed =
       !isAgentAddress &&
-      opts.agents.allow.some((allowed) => CommitMessage.compactOf({ text: allowed }) === name);
+      opts.agents.allow.some((allowed) => {
+        return CommitMessage.compactOf({ text: allowed }) === name;
+      });
 
     return (
       !isAllowed &&
@@ -67,12 +73,18 @@ export class AgentSignature {
     const local = opts.address.slice(0, at);
     const bare = local.replace(/^\d+\+/, '').toLowerCase();
     const domain = opts.address.slice(at + 1).toLowerCase();
-    const isAt = (domains: string[]): boolean =>
-      domains.some((listed) => domain === listed || domain.endsWith(`.${listed}`));
+
+    const isAt = (domains: string[]): boolean => {
+      return domains.some((listed) => {
+        return domain === listed || domain.endsWith(`.${listed}`);
+      });
+    };
 
     return (
       (NOREPLY_LOCAL.test(local) && isAt(opts.agents.noreplyDomains)) ||
-      (opts.agents.addressNames.some((name) => name.toLowerCase() === bare) &&
+      (opts.agents.addressNames.some((name) => {
+        return name.toLowerCase() === bare;
+      }) &&
         isAt(opts.agents.addressDomains))
     );
   }
@@ -81,7 +93,9 @@ export class AgentSignature {
   private static isGeneratedLine(opts: { text: string; agents: ICommitAgents }): boolean {
     const body = opts.text.replace(LEADING_PICTOGRAPH, '').replace(MARKUP, '');
     const lower = body.toLowerCase();
-    const phrase = opts.agents.generatedPhrases.find((listed) => lower.startsWith(listed));
+    const phrase = opts.agents.generatedPhrases.find((listed) => {
+      return lower.startsWith(listed);
+    });
 
     return (
       phrase !== undefined &&

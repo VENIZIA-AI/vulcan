@@ -1,18 +1,18 @@
+import { MANIFEST_FILE, ProjectConfig } from '#src/common/project-config';
+import { Envelope, IndexPublish, PrebuiltFetch, PrebuiltKeys } from '#src/prebuilt/index';
+import type { IAssetInfo } from '#src/prebuilt/index';
+import { ReleaseCompute } from '#src/releases/compute';
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MANIFEST_FILE, ProjectConfig } from '@/common/project-config';
-import { Envelope, IndexPublish, PrebuiltFetch, PrebuiltKeys } from '@/prebuilt';
-import type { IAssetInfo } from '@/prebuilt';
-import { ReleaseCompute } from '@/releases/compute';
 import {
   git,
   makeSourceRepository,
   makeTempDirectory,
   TEMP_DIRECTORIES,
-} from '../sources/source-repo.helper';
-import { startFakeGithub } from './fake-github.helper';
-import type { IFakeGithub } from './fake-github.helper';
+} from '../sources/source-repo.helper.ts';
+import { startFakeGithub } from './fake-github.helper.ts';
+import type { IFakeGithub } from './fake-github.helper.ts';
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {
@@ -20,7 +20,9 @@ afterAll(() => {
   }
 });
 
-const SHA = (opts: { n: number }): string => opts.n.toString(16).padStart(40, '0');
+const SHA = (opts: { n: number }): string => {
+  return opts.n.toString(16).padStart(40, '0');
+};
 
 describe('the guard: only a push to a protected ref publishes (C24)', () => {
   const event = join(makeTempDirectory({ prefix: 'atlas-event-' }), 'event.json');
@@ -29,23 +31,27 @@ describe('the guard: only a push to a protected ref publishes (C24)', () => {
 
   const env = (
     changes: Record<string, string | undefined> = {},
-  ): Record<string, string | undefined> => ({
-    GITHUB_EVENT_NAME: 'push',
-    GITHUB_EVENT_PATH: event,
-    GITHUB_REF: 'refs/heads/develop',
-    GITHUB_SHA: SHA({ n: 1 }),
-    GITHUB_REPOSITORY: 'acme/src',
-    GITHUB_TOKEN: 'token',
-    ATLAS_INDEX_KEY: 'key',
-    ...changes,
-  });
-  const guard = (opts: { env: Record<string, string | undefined>; onBranch?: () => boolean }) =>
-    IndexPublish.publishGuard({
+  ): Record<string, string | undefined> => {
+    return {
+      GITHUB_EVENT_NAME: 'push',
+      GITHUB_EVENT_PATH: event,
+      GITHUB_REF: 'refs/heads/develop',
+      GITHUB_SHA: SHA({ n: 1 }),
+      GITHUB_REPOSITORY: 'acme/src',
+      GITHUB_TOKEN: 'token',
+      ATLAS_INDEX_KEY: 'key',
+      ...changes,
+    };
+  };
+
+  const guard = (opts: { env: Record<string, string | undefined>; onBranch?: () => boolean }) => {
+    return IndexPublish.publishGuard({
       root: '.',
       env: opts.env,
       keyEnv: 'ATLAS_INDEX_KEY',
       onBranch: opts.onBranch,
     });
+  };
 
   test.each([
     [
@@ -86,8 +92,22 @@ describe('the guard: only a push to a protected ref publishes (C24)', () => {
   test('a tag publishes when its commit is on a protected branch, and not when it is on none', () => {
     const tagged = env({ GITHUB_REF: 'refs/tags/kernel-v1.0.0' });
 
-    expect(guard({ env: tagged, onBranch: () => true })).toEqual({ publish: true });
-    expect(guard({ env: tagged, onBranch: () => false }).publish).toBe(false);
+    expect(
+      guard({
+        env: tagged,
+        onBranch: () => {
+          return true;
+        },
+      }),
+    ).toEqual({ publish: true });
+    expect(
+      guard({
+        env: tagged,
+        onBranch: () => {
+          return false;
+        },
+      }).publish,
+    ).toBe(false);
   });
 
   test('a tag is checked against develop and the default branch, nothing else', () => {
@@ -113,23 +133,32 @@ describe('the guard: only a push to a protected ref publishes (C24)', () => {
 });
 
 describe('what pruning removes (C22)', () => {
-  const asset = (opts: { n: number; kind: 'gz' | 'json'; minute: number }): IAssetInfo => ({
-    id: opts.n * 10 + (opts.kind === 'gz' ? 1 : 2),
-    name: `${SHA({ n: opts.n })}.atlas.${opts.kind}`,
-    createdAt: new Date(Date.UTC(2026, 0, 1, 0, opts.minute)).toISOString(),
-  });
-  const pair = (opts: { n: number; minute: number }): IAssetInfo[] => [
-    asset({ ...opts, kind: 'gz' }),
-    asset({ ...opts, kind: 'json' }),
-  ];
-  const names = (opts: { removed: IAssetInfo[] }): string[] =>
-    opts.removed.map((entry) => entry.name).sort();
+  const asset = (opts: { n: number; kind: 'gz' | 'json'; minute: number }): IAssetInfo => {
+    return {
+      id: opts.n * 10 + (opts.kind === 'gz' ? 1 : 2),
+      name: `${SHA({ n: opts.n })}.atlas.${opts.kind}`,
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, opts.minute)).toISOString(),
+    };
+  };
+
+  const pair = (opts: { n: number; minute: number }): IAssetInfo[] => {
+    return [asset({ ...opts, kind: 'gz' }), asset({ ...opts, kind: 'json' })];
+  };
+
+  const names = (opts: { removed: IAssetInfo[] }): string[] => {
+    return opts.removed
+      .map((entry) => {
+        return entry.name;
+      })
+      .sort();
+  };
+
   const NOW = Date.UTC(2026, 0, 3);
 
   test('the newest heads are kept, the older ones go, and every release-tag pair stays', () => {
-    const heads = Array.from({ length: 6 }, (_, index) =>
-      pair({ n: index + 1, minute: index + 10 }),
-    ).flat();
+    const heads = Array.from({ length: 6 }, (_, index) => {
+      return pair({ n: index + 1, minute: index + 10 });
+    }).flat();
     const tags = [pair({ n: 50, minute: 1 }), pair({ n: 51, minute: 2 })].flat();
     const result = IndexPublish.decidePrune({
       assets: [...heads, ...tags],
@@ -140,7 +169,11 @@ describe('what pruning removes (C22)', () => {
     });
 
     expect(names({ removed: result.remove })).toEqual(
-      [1, 2].flatMap((n) => [`${SHA({ n })}.atlas.gz`, `${SHA({ n })}.atlas.json`]).sort(),
+      [1, 2]
+        .flatMap((n) => {
+          return [`${SHA({ n })}.atlas.gz`, `${SHA({ n })}.atlas.json`];
+        })
+        .sort(),
     );
     expect(result.kept).toBe(6);
   });
@@ -166,12 +199,16 @@ describe('what pruning removes (C22)', () => {
   });
 
   test('past the total, the oldest tag pairs go first, and the pair being published never does', () => {
-    const tags = Array.from({ length: 8 }, (_, index) =>
-      pair({ n: index + 1, minute: index + 1 }),
-    ).flat();
+    const tags = Array.from({ length: 8 }, (_, index) => {
+      return pair({ n: index + 1, minute: index + 1 });
+    }).flat();
     const result = IndexPublish.decidePrune({
       assets: tags,
-      tagShas: new Set(Array.from({ length: 8 }, (_, index) => SHA({ n: index + 1 }))),
+      tagShas: new Set(
+        Array.from({ length: 8 }, (_, index) => {
+          return SHA({ n: index + 1 });
+        }),
+      ),
       protect: SHA({ n: 1 }),
       now: NOW,
       maxPairs: 5,
@@ -179,7 +216,11 @@ describe('what pruning removes (C22)', () => {
 
     // 3 over the total: the three oldest tag pairs, but the oldest of all is the one being published.
     expect(names({ removed: result.remove })).toEqual(
-      [2, 3, 4].flatMap((n) => [`${SHA({ n })}.atlas.gz`, `${SHA({ n })}.atlas.json`]).sort(),
+      [2, 3, 4]
+        .flatMap((n) => {
+          return [`${SHA({ n })}.atlas.gz`, `${SHA({ n })}.atlas.json`];
+        })
+        .sort(),
     );
     expect(result.kept).toBe(5);
   });
@@ -209,9 +250,9 @@ describe('what pruning removes (C22)', () => {
   });
 
   test('the defaults are 20 heads and 300 pairs', () => {
-    const heads = Array.from({ length: 25 }, (_, index) =>
-      pair({ n: index + 1, minute: index + 1 }),
-    ).flat();
+    const heads = Array.from({ length: 25 }, (_, index) => {
+      return pair({ n: index + 1, minute: index + 1 });
+    }).flat();
     const result = IndexPublish.decidePrune({
       assets: heads,
       tagShas: new Set(),
@@ -258,8 +299,14 @@ describe('publishing a pair (C21, C23)', () => {
     await fake.stop();
   });
 
-  const publish = () =>
-    IndexPublish.publish({ root: work, env, keyEnv: 'ATLAS_INDEX_KEY', atlasVersion: '9.9.9' });
+  const publish = () => {
+    return IndexPublish.publish({
+      root: work,
+      env,
+      keyEnv: 'ATLAS_INDEX_KEY',
+      atlasVersion: '9.9.9',
+    });
+  };
 
   test('the release is made once, as a pre-release that is not latest, and the pair is on it', async () => {
     const result = await publish();
@@ -308,14 +355,15 @@ describe('publishing a pair (C21, C23)', () => {
   test('the gz goes up before the envelope that names it', async () => {
     await publish();
 
-    const uploads = fake.requests.filter(
-      (request) => request.method === 'POST' && request.path.includes('/assets?name='),
-    );
+    const uploads = fake.requests.filter((request) => {
+      return request.method === 'POST' && request.path.includes('/assets?name=');
+    });
 
-    expect(uploads.map((request) => request.path.split('name=')[1].split('.atlas.')[1])).toEqual([
-      'gz',
-      'json',
-    ]);
+    expect(
+      uploads.map((request) => {
+        return request.path.split('name=')[1].split('.atlas.')[1];
+      }),
+    ).toEqual(['gz', 'json']);
   });
 
   test('a commit published twice has its old pair removed before the new one goes up', async () => {
@@ -326,8 +374,12 @@ describe('publishing a pair (C21, C23)', () => {
     await publish();
 
     const second = fake.requests.slice(before);
-    const firstDelete = second.findIndex((request) => request.method === 'DELETE');
-    const firstUpload = second.findIndex((request) => request.method === 'POST');
+    const firstDelete = second.findIndex((request) => {
+      return request.method === 'DELETE';
+    });
+    const firstUpload = second.findIndex((request) => {
+      return request.method === 'POST';
+    });
 
     expect(firstDelete).toBeGreaterThan(-1);
     expect(firstDelete).toBeLessThan(firstUpload);
@@ -336,9 +388,15 @@ describe('publishing a pair (C21, C23)', () => {
 
   test('every request goes to the API host with the token, and none to the storage host', async () => {
     await publish();
-    expect(fake.requests.every((request) => request.server === 'api')).toBe(true);
     expect(
-      fake.requests.every((request) => request.authorization === 'Bearer test-token-value'),
+      fake.requests.every((request) => {
+        return request.server === 'api';
+      }),
+    ).toBe(true);
+    expect(
+      fake.requests.every((request) => {
+        return request.authorization === 'Bearer test-token-value';
+      }),
     ).toBe(true);
   });
 
@@ -357,7 +415,11 @@ describe('publishing a pair (C21, C23)', () => {
     const result = await publish();
 
     expect(result.published && result.deleted.sort()).toEqual(
-      [1, 2].flatMap((n) => [`${SHA({ n })}.atlas.gz`, `${SHA({ n })}.atlas.json`]).sort(),
+      [1, 2]
+        .flatMap((n) => {
+          return [`${SHA({ n })}.atlas.gz`, `${SHA({ n })}.atlas.json`];
+        })
+        .sort(),
     );
   });
 
@@ -386,7 +448,11 @@ describe('publishing a pair (C21, C23)', () => {
     }
 
     expect(String(failure)).toContain('outside acme/src');
-    expect(fake.requests.filter((request) => request.server === 'storage')).toEqual([]);
+    expect(
+      fake.requests.filter((request) => {
+        return request.server === 'storage';
+      }),
+    ).toEqual([]);
     expect(fake.assets.size).toBe(0);
   });
 
@@ -416,7 +482,9 @@ describe('publishing a pair (C21, C23)', () => {
 
   test('the scratch folder is gone afterwards', async () => {
     await publish();
-    expect(() => readFileSync(join(work, '.agents/tmp/atlas-index-out', 'x'))).toThrow();
+    expect(() => {
+      return readFileSync(join(work, '.agents/tmp/atlas-index-out', 'x'));
+    }).toThrow();
     expect(git({ cwd: work, args: ['worktree', 'list'] }).split('\n')).toHaveLength(1);
   });
 });

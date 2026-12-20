@@ -1,8 +1,9 @@
-import { ReleaseTemplate } from '@/releases';
+import { ReleaseTemplate } from '#src/releases/index';
 import { describe, expect, test } from 'bun:test';
 
-const groupsOf = (opts: { template: string; subject: string }) =>
-  ReleaseTemplate.compile({ template: opts.template }).exec(opts.subject)?.groups;
+const groupsOf = (opts: { template: string; subject: string }) => {
+  return ReleaseTemplate.compile({ template: opts.template }).exec(opts.subject)?.groups;
+};
 
 describe('ReleaseTemplate.compile', () => {
   const IGNIS_FORM = '[#<issue>] chore(<dir>): release v<version>';

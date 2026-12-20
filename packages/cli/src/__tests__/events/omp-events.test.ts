@@ -1,19 +1,25 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { AgentTable } from '../../agents/index.ts';
-import { EventActorNames, EventStore } from '../../events/index.ts';
-import { EventInput, WireRecord } from '../../events/event-input.ts';
 import vulcanEvents from '../../../base/extensions/vulcan-events.ts';
+import { AgentTable } from '../../agents/index.ts';
+import { EventInput, WireRecord } from '../../events/event-input.ts';
+import { EventActorNames, EventStore } from '../../events/index.ts';
 import fixture from '../fixtures/omp-events-19.0.1.json';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
+
 const PACKAGE_ROOT = join(import.meta.dir, '../../..');
+
 const SESSION = fixture.context.sessionId;
+
 const ACTOR = `omp:${SESSION.slice(0, 8)}`;
-const isRecordValue = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
+
+const isRecordValue = (value: unknown): value is Record<string, unknown> => {
+  return typeof value === 'object' && value !== null;
+};
+
 const MANIFEST = JSON.stringify({ project: { key: 'ACME' }, events: { log: true } });
 
 interface IContext {
@@ -28,16 +34,26 @@ type THandler = (event: unknown, context: IContext) => unknown;
 const handlersOf = (): Map<string, THandler> => {
   const handlers = new Map<string, THandler>();
 
-  vulcanEvents({ on: (name, handler) => handlers.set(name, handler) });
+  vulcanEvents({
+    on: (name, handler) => {
+      return handlers.set(name, handler);
+    },
+  });
 
   return handlers;
 };
 
-const contextOf = (cwd: string): IContext => ({
-  cwd,
-  sessionManager: { getSessionId: () => SESSION },
-  model: { id: fixture.context.modelId },
-});
+const contextOf = (cwd: string): IContext => {
+  return {
+    cwd,
+    sessionManager: {
+      getSessionId: () => {
+        return SESSION;
+      },
+    },
+    model: { id: fixture.context.modelId },
+  };
+};
 
 const fire = async (opts: {
   handlers: Map<string, THandler>;
@@ -79,15 +95,19 @@ const countingProject = (
 
   return {
     root,
-    count: () =>
-      existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).length : 0,
-    records: () =>
-      existsSync(`${log}.stdin`)
+    count: () => {
+      return existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).length : 0;
+    },
+    records: () => {
+      return existsSync(`${log}.stdin`)
         ? readFileSync(`${log}.stdin`, 'utf8')
             .split('\n')
             .filter(Boolean)
-            .map((line) => JSON.parse(line))
-        : [],
+            .map((line) => {
+              return JSON.parse(line);
+            })
+        : [];
+    },
   };
 };
 
@@ -95,14 +115,20 @@ const withEnv = async (opts: {
   env: Record<string, string>;
   run: () => Promise<void>;
 }): Promise<void> => {
-  const before = Object.fromEntries(Object.keys(opts.env).map((name) => [name, process.env[name]]));
+  const before = Object.fromEntries(
+    Object.keys(opts.env).map((name) => {
+      return [name, process.env[name]];
+    }),
+  );
 
   Object.assign(process.env, opts.env);
 
   try {
     await opts.run();
   } finally {
-    for (const [name, value] of Object.entries(before)) {
+    const beforeEntries = Object.entries(before);
+
+    for (const [name, value] of beforeEntries) {
       if (value === undefined) {
         delete process.env[name];
       } else {
@@ -113,8 +139,10 @@ const withEnv = async (opts: {
 };
 
 describe('EventInput maps the events of omp 19.0.1 onto the Claude record', () => {
-  const parse = (payload: Record<string, unknown>) =>
-    EventInput.parse({ agent: 'omp', text: JSON.stringify(payload), hookCwd: '/hook' });
+  const parse = (payload: Record<string, unknown>) => {
+    return EventInput.parse({ agent: 'omp', text: JSON.stringify(payload), hookCwd: '/hook' });
+  };
+
   const base = { sessionId: SESSION, cwd: '/work/project', root: '/work/project' };
 
   test('session_start: a SessionStart with the session, the model, the actor and the project', () => {
@@ -122,6 +150,7 @@ describe('EventInput maps the events of omp 19.0.1 onto the Claude record', () =
 
     expect(parsed).toEqual({
       actor: ACTOR,
+      source: 'omp-hook',
       root: '/work/project',
       input: WireRecord.of({
         hookEventName: 'SessionStart',
@@ -155,9 +184,11 @@ describe('EventInput maps the events of omp 19.0.1 onto the Claude record', () =
   );
 
   test('every other tool, event and text logs nothing; the actor is never a named card', () => {
-    for (const toolName of fixture.tools.filter(
-      (name) => !['bash', 'write', 'edit'].includes(name),
-    )) {
+    const toolNames = fixture.tools.filter((name) => {
+      return !['bash', 'write', 'edit'].includes(name);
+    });
+
+    for (const toolName of toolNames) {
       expect(
         parse({ ...base, event: 'tool_result', toolName, input: {} })?.input,
         toolName,
@@ -187,9 +218,12 @@ describe('the omp events extension', () => {
     await fire({ handlers, name: 'agent_end', event: events.agentEnd, cwd: root });
 
     const lines = EventStore.readAll({ root }).events;
-    const start = lines.find((line) => line.type === 'session-start');
+    const start = lines.find((line) => {
+      return line.type === 'session-start';
+    });
 
     expect(start?.actor).toBe(ACTOR);
+    expect(start?.source).toBe('omp-hook');
     expect(start?.summary).toBe(fixture.context.modelId);
   });
 
@@ -246,10 +280,16 @@ describe('the omp events extension', () => {
     await fire({ handlers, name: 'tool_result', event: fixture.events.bashResult, cwd: root });
     await fire({ handlers, name: 'agent_end', event: fixture.events.agentEnd, cwd: root });
 
-    const commandOf = (record: Record<string, unknown>): unknown =>
-      isRecordValue(record.input) ? record.input.command : undefined;
-    const named = records().find((record) => commandOf(record) === 'git commit -m x');
-    const plain = records().find((record) => commandOf(record) !== 'git commit -m x');
+    const commandOf = (record: Record<string, unknown>): unknown => {
+      return isRecordValue(record.input) ? record.input.command : undefined;
+    };
+
+    const named = records().find((record) => {
+      return commandOf(record) === 'git commit -m x';
+    });
+    const plain = records().find((record) => {
+      return commandOf(record) !== 'git commit -m x';
+    });
 
     expect(named).toMatchObject({
       cwd: resolve(root, '../dep'),
@@ -401,7 +441,9 @@ process.kill(process.pid, 'SIGKILL');
 
     expect(run.signalCode).toBe('SIGKILL');
     expect(
-      EventStore.readAll({ root }).events.filter((line) => line.type === 'session-start'),
+      EventStore.readAll({ root }).events.filter((line) => {
+        return line.type === 'session-start';
+      }),
     ).toHaveLength(1);
   });
 });
@@ -409,15 +451,21 @@ process.kill(process.pid, 'SIGKILL');
 describe('sync writes the events extension for omp', () => {
   test('the table gives omp an events file beside its guards file, and no other agent one', () => {
     const entries = AgentTable.read();
-    const omp = entries.find((entry) => entry.id === 'omp');
+    const omp = entries.find((entry) => {
+      return entry.id === 'omp';
+    });
 
     expect(omp && AgentTable.eventsExtensionOf({ entry: omp })).toBe(
       '.omp/hooks/pre/vulcan-events.ts',
     );
     expect(
       entries
-        .filter((entry) => entry.id !== 'omp')
-        .map((entry) => AgentTable.eventsExtensionOf({ entry }))
+        .filter((entry) => {
+          return entry.id !== 'omp';
+        })
+        .map((entry) => {
+          return AgentTable.eventsExtensionOf({ entry });
+        })
         .filter(Boolean),
     ).toEqual([]);
   });
@@ -426,5 +474,144 @@ describe('sync writes the events extension for omp', () => {
     const text = readFileSync(join(PACKAGE_ROOT, 'base/extensions/vulcan-events.ts'), 'utf8');
 
     expect(text.startsWith('// Written by `vulcan project sync`')).toBe(true);
+  });
+});
+
+describe('EventInput maps omp tool_call records before a write or an edit', () => {
+  const base = { sessionId: SESSION, cwd: '/work/project', root: '/work/project' };
+
+  const call = (payload: Record<string, unknown>) => {
+    return EventInput.parse({ agent: 'omp', text: JSON.stringify(payload), hookCwd: '/hook' });
+  };
+
+  test.each([
+    ['write', 'Write'],
+    ['edit', 'Edit'],
+  ])(
+    'tool_call of %s is a PreToolUse of %s with the path as file_path and the session',
+    (toolName, tool) => {
+      const parsed = call({ ...base, event: 'tool_call', toolName, input: { path: 'src/a.ts' } });
+
+      expect(parsed).toEqual({
+        actor: ACTOR,
+        source: 'omp-hook',
+        root: '/work/project',
+        input: WireRecord.of({
+          hookEventName: 'PreToolUse',
+          sessionId: SESSION,
+          cwd: '/work/project',
+          toolName: tool,
+          toolInput: { filePath: 'src/a.ts' },
+        }),
+      });
+    },
+  );
+
+  test('tool_call of read gives no input', () => {
+    const parsed = call({
+      ...base,
+      event: 'tool_call',
+      toolName: 'read',
+      input: { path: 'src/a.ts' },
+    });
+
+    expect(parsed?.input).toBeUndefined();
+  });
+
+  test('tool_call of bash is not read: the rules hook asks about a file, never a command', () => {
+    const parsed = call({
+      ...base,
+      event: 'tool_call',
+      toolName: 'bash',
+      input: { command: 'git status' },
+    });
+
+    expect(parsed?.input).toBeUndefined();
+  });
+
+  test('tool_result of write is still a PostToolUse', () => {
+    const parsed = call({
+      ...base,
+      event: 'tool_result',
+      toolName: 'write',
+      input: { path: 'src/a.ts' },
+    });
+
+    expect(parsed).toMatchObject({
+      input: WireRecord.of({
+        hookEventName: 'PostToolUse',
+        sessionId: SESSION,
+        cwd: '/work/project',
+        toolName: 'Write',
+        toolInput: { filePath: 'src/a.ts' },
+      }),
+    });
+  });
+});
+
+describe('the omp events extension: tool_call asks the rules hook', () => {
+  const rulesProject = (): string => {
+    const root = installedProject();
+
+    mkdirSync(join(root, 'src'), { recursive: true });
+    writeFileSync(join(root, 'src', 'x.ts'), 'export const x = 1;\n');
+
+    return root;
+  };
+
+  test('a write of a src file gets one line of context the first time and nothing the second time', async () => {
+    const root = rulesProject();
+    const handler = handlersOf().get('tool_call');
+    const input = { path: join(root, 'src', 'x.ts') };
+
+    const first = await handler?.({ toolName: 'write', input }, contextOf(root));
+    const second = await handler?.({ toolName: 'write', input }, contextOf(root));
+
+    expect(first).toEqual({ block: true, reason: expect.stringContaining('rules search') });
+    expect(second).toBeUndefined();
+
+    const shown = EventStore.readAll({ root }).events.find((line) => {
+      return line.type === 'rules-shown';
+    });
+
+    expect(shown?.source).toBe('omp-hook');
+  });
+
+  test('an edit of a src file is asked too; a read and an input with no string path are not', async () => {
+    const root = rulesProject();
+    const handler = handlersOf().get('tool_call');
+    const path = join(root, 'src', 'x.ts');
+
+    const read = await handler?.({ toolName: 'read', input: { path } }, contextOf(root));
+    const noPath = await handler?.({ toolName: 'write', input: {} }, contextOf(root));
+    const numberPath = await handler?.({ toolName: 'write', input: { path: 7 } }, contextOf(root));
+    const edit = await handler?.({ toolName: 'edit', input: { path } }, contextOf(root));
+
+    expect(read).toBeUndefined();
+    expect(noPath).toBeUndefined();
+    expect(numberPath).toBeUndefined();
+    expect(edit).toEqual({ block: true, reason: expect.stringContaining('rules search') });
+  });
+
+  test('a relative path is resolved against the session folder: a react package under it is no kind', async () => {
+    const root = rulesProject();
+    const web = join(root, 'packages', 'web');
+    const handler = handlersOf().get('tool_call');
+
+    mkdirSync(join(web, 'src'), { recursive: true });
+    writeFileSync(join(web, 'package.json'), JSON.stringify({ dependencies: { react: '1' } }));
+    writeFileSync(join(web, 'src', 'x.ts'), 'export const x = 1;\n');
+
+    const inWeb = await handler?.(
+      { toolName: 'write', input: { path: 'src/x.ts' } },
+      contextOf(web),
+    );
+    const atRoot = await handler?.(
+      { toolName: 'write', input: { path: 'src/x.ts' } },
+      contextOf(root),
+    );
+
+    expect(inWeb).toBeUndefined();
+    expect(atRoot).toEqual({ block: true, reason: expect.stringContaining('rules search') });
   });
 });

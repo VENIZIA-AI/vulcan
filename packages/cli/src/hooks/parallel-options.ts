@@ -79,24 +79,28 @@ export class ParallelOptions {
     const end = index === -1 ? words.length : index + 1;
     const option = ParallelOptions.unknownIn({ words, end });
     const given = [...assignments, ...words.slice(0, end), ...(ASSIGNERS.has(name) ? args : [])];
-    const variable = given.find((word) => ENVIRONMENT.test(word));
+    const variable = given.find((word) => {
+      return ENVIRONMENT.test(word);
+    });
     const found = [
       ...(option === undefined ? [] : [`the option \`${option}\`, which the guard does not read`]),
       ...(variable === undefined ? [] : [`\`${variable}\`, whose words come before the command`]),
     ];
 
-    return found.map((what) => ({
-      rule: 'V-W-06',
-      message: `what \`parallel\` runs cannot be told from the line: it has ${what}`,
-    }));
+    return found.map((what) => {
+      return {
+        rule: 'V-W00-001',
+        message: `what \`parallel\` runs cannot be told from the line: it has ${what}`,
+      };
+    });
   }
 
   /** The first option of a `parallel` standing before `end` that the guards do not read; undefined when all are. */
   private static unknownIn(opts: { words: readonly string[]; end: number }): string | undefined {
     const { words, end } = opts;
-    const start = words
-      .slice(0, end)
-      .findIndex((word) => ShellPrograms.basenameOf({ word }) === 'parallel');
+    const start = words.slice(0, end).findIndex((word) => {
+      return ShellPrograms.basenameOf({ word }) === 'parallel';
+    });
 
     if (start === -1) {
       return undefined;
@@ -139,7 +143,10 @@ export class ParallelOptions {
 
       return (
         LONG_SWITCHES.has(word) ||
-        (word.includes('=') && !CODE_OPTIONS.some((code) => code.startsWith(name)))
+        (word.includes('=') &&
+          !CODE_OPTIONS.some((code) => {
+            return code.startsWith(name);
+          }))
       );
     }
 

@@ -1,8 +1,8 @@
+import { AtlasStatus } from '#src/cli/status';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { AtlasStatus } from '@/cli/status';
 
 const roots: string[] = [];
 
@@ -42,12 +42,13 @@ const project = (): string => {
   return root;
 };
 
-const install = (opts: { root: string; version: string }): void =>
-  write({
+const install = (opts: { root: string; version: string }): void => {
+  return write({
     root: opts.root,
     path: 'node_modules/@venizia/ignis-helpers/package.json',
     text: JSON.stringify({ name: '@venizia/ignis-helpers', version: opts.version }),
   });
+};
 
 describe('vulcan atlas status: what the last server run recorded', () => {
   const record = (opts: { root: string; name: string; entry: object; at?: string }): void => {
@@ -69,12 +70,19 @@ describe('vulcan atlas status: what the last server run recorded', () => {
     });
   };
 
-  const dead = (): boolean => false;
-  const live = (): boolean => true;
-  const kinds = (opts: { root: string; now: number; alive?: () => boolean }) =>
-    AtlasStatus.problemsOf({ ...opts, alive: opts.alive ?? dead }).map(
-      (problem) => `${problem.source}:${problem.type}`,
-    );
+  const dead = (): boolean => {
+    return false;
+  };
+
+  const live = (): boolean => {
+    return true;
+  };
+
+  const kinds = (opts: { root: string; now: number; alive?: () => boolean }) => {
+    return AtlasStatus.problemsOf({ ...opts, alive: opts.alive ?? dead }).map((problem) => {
+      return `${problem.source}:${problem.type}`;
+    });
+  };
 
   test('says nothing was recorded when no server has started, and is no problem', () => {
     const root = project();

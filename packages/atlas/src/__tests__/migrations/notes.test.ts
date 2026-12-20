@@ -1,9 +1,9 @@
+import { VersionNotes } from '#src/changelogs/notes';
+import { runChangelogsCommand } from '#src/migrations/index';
 import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { VersionNotes } from '@/changelogs/notes';
-import { runChangelogsCommand } from '@/migrations';
 
 const roots: string[] = [];
 
@@ -114,7 +114,9 @@ describe('vulcan migrate notes', () => {
   });
 
   afterEach(() => {
-    for (const spy of spies.splice(0)) {
+    const pendingSpies = spies.splice(0);
+
+    for (const spy of pendingSpies) {
       spy.mockRestore();
     }
 

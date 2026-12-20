@@ -1,28 +1,104 @@
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve, sep } from 'node:path';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { basename, dirname, join, resolve, sep } from 'node:path';
+import { GitFiles } from '../common/git-files.ts';
 import { ExitCodes, ProjectLayout } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
-import type { TCodemodResult } from '../config/common/index.ts';
-import { ConfigConstants, ConfigGroups, ConfigLayers, ConfigLoader } from '../config/index.ts';
 import { ConfigCodemod } from '../config/codemod.ts';
+import type { TCodemodResult } from '../config/common/index.ts';
+import { ConfigTypesCodemod } from '../config/config-types.ts';
 import { ConfigEventsStore } from '../config/events-store.ts';
 import { ConfigEventsUse } from '../config/events-use.ts';
-import { ConfigTypeNames } from '../config/type-names.ts';
-import { ConfigTypesCodemod } from '../config/config-types.ts';
 import { ConfigFormat } from '../config/format.ts';
+import { ConfigConstants, ConfigGroups, ConfigLayers, ConfigLoader } from '../config/index.ts';
+import { ConfigQuantities } from '../config/quantities.ts';
+import { ConfigTypeNames } from '../config/type-names.ts';
+import { ProjectScaffold } from '../init/scaffold.ts';
+import { ProjectRules, RuleIdsCodemod, RulesTreeCodemod } from '../rules/index.ts';
 
 const EFFECTIVE_FLAG = '--effective';
+
 const DIFF_FLAG = '--diff';
+
 const FORMAT_SUBCOMMAND = 'format';
+
 const CODEMOD_SUBCOMMAND = 'codemod';
+
 const CHECK_FLAG = '--check';
+
 const CODEMOD_NAMES: readonly string[] = [
   ConfigCodemod.NAME,
   ConfigTypeNames.NAME,
   ConfigTypesCodemod.NAME,
   ConfigEventsUse.NAME,
   ConfigEventsStore.NAME,
+  ConfigQuantities.NAME,
+  RulesTreeCodemod.NAME,
+  RuleIdsCodemod.NAME,
 ];
+
+/** What a codemod reads, writes and deletes, from the project root: a folder (with a slash) or a file; the config codemods keep to `.configs/`. */
+const RULES_TREE_ACCESS = {
+  read: [ProjectRules.FILE, `${ProjectRules.FOLDER}/`, 'AGENTS.md'],
+  write: [`${ProjectRules.FOLDER}/`, 'AGENTS.md', ProjectRules.FILE],
+  remove: [ProjectRules.FILE, `${ProjectRules.FOLDER}/`],
+};
+
+/**
+ * A rule file git ignores is never committed (a `build/` line in the .gitignore catches the build group): the group folder gets a
+ * negation, and the output says so.
+ */
+const unignoreRules = (opts: { root: string; written: string[] }): void => {
+  const ignored = GitFiles.ignored({ root: opts.root, paths: opts.written });
+  const folders = [
+    ...new Set(
+      ignored.map((path) => {
+        return path.split('/').slice(0, 3).join('/');
+      }),
+    ),
+  ];
+
+  if (folders.length === 0) {
+    return;
+  }
+
+  const file = join(opts.root, '.gitignore');
+  const text = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  const lines = folders
+    .map((folder) => {
+      return `!/${folder}/`;
+    })
+    .filter((line) => {
+      return !text.split('\n').includes(line);
+    });
+
+  writeFileSync(
+    file,
+    `${text}${text === '' || text.endsWith('\n') ? '' : '\n'}${lines.join('\n')}\n`,
+  );
+  process.stdout.write(`.gitignore: ${lines.join(', ')} added, git ignored these rule files\n`);
+};
+
+/** After a rule file is deleted: its folders go while they are empty, up to `.agents/rules/` (the reverse codemod leaves none behind). */
+const removeEmptyFolders = (opts: { root: string; from: string }): void => {
+  let folder = opts.from;
+
+  while (
+    folder.startsWith(`${ProjectRules.FOLDER}/`) &&
+    readdirSync(join(opts.root, folder)).length === 0
+  ) {
+    rmdirSync(join(opts.root, folder));
+    folder = dirname(folder);
+  }
+};
 
 /**
  * `vulcan config format [--check]`: puts the top-level keys of the config file in the order of `ConfigKeyOrder`, each with
@@ -81,7 +157,7 @@ const runFormat = async (opts: ICommandContext): Promise<number> => {
  * folder, and deletes only under `.configs/vulcan/`: a path that leaves them, by `..` or by a link, is refused before a file is touched.
  */
 /** Whether `path` of `root`, with every link in it followed, is inside `folder` of `root` (a path that does not exist yet counts by its nearest folder). */
-const isInside = (opts: { root: string; path: string; folder: string }): boolean => {
+export const isInside = (opts: { root: string; path: string; folder: string }): boolean => {
   const base = join(opts.root, opts.folder);
   let at = resolve(opts.root, opts.path);
 
@@ -102,13 +178,26 @@ const isInside = (opts: { root: string; path: string; folder: string }): boolean
   );
 };
 
+/** Whether `path` of `root` is one of the `allowed` files, or inside one of its folders (an entry ending in a slash). */
+export const isAllowed = (opts: { root: string; path: string; allowed: string[] }): boolean => {
+  return opts.allowed.some((entry) => {
+    return entry.endsWith('/')
+      ? isInside({ root: opts.root, path: opts.path, folder: entry.slice(0, -1) })
+      : opts.path === entry;
+  });
+};
+
 const runCodemod = (opts: ICommandContext): number => {
   const rest = opts.args.slice(1);
-  const flags = rest.filter((word) => word.startsWith('-'));
-  const words = rest.filter((word) => !word.startsWith('-'));
-  const unknown = flags.filter(
-    (flag) => !['--list', '--write', '--split', '--reverse'].includes(flag),
-  );
+  const flags = rest.filter((word) => {
+    return word.startsWith('-');
+  });
+  const words = rest.filter((word) => {
+    return !word.startsWith('-');
+  });
+  const unknown = flags.filter((flag) => {
+    return !['--list', '--write', '--split', '--reverse'].includes(flag);
+  });
 
   if (unknown.length > 0 || words.length > 2) {
     process.stderr.write(
@@ -139,7 +228,15 @@ const runCodemod = (opts: ICommandContext): number => {
   // atlas, which then prints the step as manual.
   const isReverse = flags.includes('--reverse');
 
-  if (isReverse && ![ConfigTypesCodemod.NAME, ConfigEventsUse.NAME].includes(name)) {
+  if (
+    isReverse &&
+    ![
+      ConfigTypesCodemod.NAME,
+      ConfigEventsUse.NAME,
+      RulesTreeCodemod.NAME,
+      RuleIdsCodemod.NAME,
+    ].includes(name)
+  ) {
     process.stdout.write('not reversible: restore the config from git\n');
 
     return ExitCodes.USAGE;
@@ -155,16 +252,62 @@ const runCodemod = (opts: ICommandContext): number => {
 
   const root = resolve(opts.cwd, directory);
   // A file whose real path is outside the folder it is read from (a link out of `.configs/`) is not read.
-  const read = (path: string): string | undefined =>
-    existsSync(join(root, path)) && isInside({ root, path, folder: ConfigConstants.DIRECTORY })
+  const reach =
+    name === RulesTreeCodemod.NAME
+      ? RULES_TREE_ACCESS
+      : name === RuleIdsCodemod.NAME
+        ? RuleIdsCodemod.ACCESS
+        : undefined;
+  const isRules = reach !== undefined;
+
+  const read = (path: string): string | undefined => {
+    return existsSync(join(root, path)) &&
+      (isRules
+        ? isAllowed({ root, path, allowed: reach?.read ?? [] })
+        : isInside({ root, path, folder: ConfigConstants.DIRECTORY }))
       ? readFileSync(join(root, path), 'utf8')
       : undefined;
+  };
+
   const runners: Record<string, () => TCodemodResult> = {
-    [ConfigCodemod.NAME]: () => ConfigCodemod.run({ root, read, split: flags.includes('--split') }),
-    [ConfigTypeNames.NAME]: () => ConfigTypeNames.run({ root, read }),
-    [ConfigTypesCodemod.NAME]: () => ConfigTypesCodemod.run({ root, read, isReverse }),
-    [ConfigEventsUse.NAME]: () => ConfigEventsUse.run({ root, read, isReverse }),
-    [ConfigEventsStore.NAME]: () => ConfigEventsStore.run({ root, read }),
+    [ConfigCodemod.NAME]: () => {
+      return ConfigCodemod.run({ root, read, split: flags.includes('--split') });
+    },
+    [ConfigTypeNames.NAME]: () => {
+      return ConfigTypeNames.run({ root, read });
+    },
+    [ConfigTypesCodemod.NAME]: () => {
+      return ConfigTypesCodemod.run({ root, read, isReverse });
+    },
+    [ConfigEventsUse.NAME]: () => {
+      return ConfigEventsUse.run({ root, read, isReverse });
+    },
+    [ConfigEventsStore.NAME]: () => {
+      return ConfigEventsStore.run({ root, read });
+    },
+    [ConfigQuantities.NAME]: () => {
+      return ConfigQuantities.run({ root, read });
+    },
+    [RuleIdsCodemod.NAME]: () => {
+      return RuleIdsCodemod.run({
+        read,
+        list: () => {
+          return RuleIdsCodemod.filesOf({ root });
+        },
+        map: RuleIdsCodemod.mapOf({ isReverse }),
+      });
+    },
+    [RulesTreeCodemod.NAME]: () => {
+      return RulesTreeCodemod.run({
+        root,
+        read,
+        list: () => {
+          return ProjectRules.treeFiles({ root });
+        },
+        readme: ProjectScaffold.renderTemplate({ template: 'rules.md', name: basename(root) }),
+        isReverse,
+      });
+    },
   };
   const result = runners[name]();
 
@@ -175,21 +318,26 @@ const runCodemod = (opts: ICommandContext): number => {
   }
 
   const isWriting = flags.includes('--write');
-  const outside = result.changes.find(
-    (change) =>
-      !isInside({
-        root,
-        path: change.path,
-        folder:
-          change.text === undefined
-            ? `${ConfigConstants.DIRECTORY}/vulcan`
-            : ConfigConstants.DIRECTORY,
-      }),
-  );
+  const outside = result.changes.find((change) => {
+    return isRules
+      ? !isAllowed({
+          root,
+          path: change.path,
+          allowed: change.text === undefined ? (reach?.remove ?? []) : (reach?.write ?? []),
+        })
+      : !isInside({
+          root,
+          path: change.path,
+          folder:
+            change.text === undefined
+              ? `${ConfigConstants.DIRECTORY}/vulcan`
+              : ConfigConstants.DIRECTORY,
+        });
+  });
 
   if (outside !== undefined) {
     process.stderr.write(
-      `vulcan config codemod: nothing was written: ${outside.path} is ${outside.text === undefined ? 'not under .configs/vulcan/, where it deletes' : 'not under .configs/, where it writes'}\n`,
+      `vulcan config codemod: nothing was written: ${outside.path} is ${isRules ? 'outside what this codemod may touch' : outside.text === undefined ? 'not under .configs/vulcan/, where it deletes' : 'not under .configs/, where it writes'}\n`,
     );
 
     return ExitCodes.USAGE;
@@ -210,10 +358,25 @@ const runCodemod = (opts: ICommandContext): number => {
 
     if (change.text === undefined) {
       rmSync(join(root, change.path), { force: true });
+
+      if (isRules) {
+        removeEmptyFolders({ root, from: dirname(change.path) });
+      }
     } else {
       mkdirSync(dirname(join(root, change.path)), { recursive: true });
       writeFileSync(join(root, change.path), change.text);
     }
+  }
+
+  if (isWriting && name === RulesTreeCodemod.NAME && !isReverse) {
+    unignoreRules({
+      root,
+      written: result.changes.flatMap((change) => {
+        return change.text === undefined || !change.path.startsWith(`${ProjectRules.FOLDER}/`)
+          ? []
+          : [change.path];
+      }),
+    });
   }
 
   return ExitCodes.OK;
@@ -233,7 +396,9 @@ export const runConfigCommand = async (opts: ICommandContext): Promise<number> =
     return runCodemod(opts);
   }
 
-  const wanted = opts.args.filter((arg) => arg === EFFECTIVE_FLAG || arg === DIFF_FLAG);
+  const wanted = opts.args.filter((arg) => {
+    return arg === EFFECTIVE_FLAG || arg === DIFF_FLAG;
+  });
 
   if (wanted.length !== 1 || opts.args.length !== 1) {
     process.stderr.write(
@@ -257,14 +422,13 @@ export const runConfigCommand = async (opts: ICommandContext): Promise<number> =
         {
           config: ConfigGroups.toGrouped({ flat: loaded.config }),
           from: Object.fromEntries(
-            Object.entries(loaded.layers.merge.from).map(([path, layer]) => [
-              ConfigGroups.groupedPathOf({ path }),
-              layer,
-            ]),
+            Object.entries(loaded.layers.merge.from).map(([path, layer]) => {
+              return [ConfigGroups.groupedPathOf({ path }), layer];
+            }),
           ),
-          unmatchedRemove: loaded.layers.merge.unmatched.map((entry) =>
-            ConfigGroups.groupedEntryOf({ entry }),
-          ),
+          unmatchedRemove: loaded.layers.merge.unmatched.map((entry) => {
+            return ConfigGroups.groupedEntryOf({ entry });
+          }),
         },
         null,
         2,
@@ -282,7 +446,11 @@ export const runConfigCommand = async (opts: ICommandContext): Promise<number> =
   process.stdout.write(
     same.length === 0
       ? 'nothing in the project config equals the shipped defaults\n'
-      : `${same.length} value(s) of the project config equal the shipped defaults; delete them:\n${same.map((path) => `  ${ConfigGroups.groupedPathOf({ path })}`).join('\n')}\n`,
+      : `${same.length} value(s) of the project config equal the shipped defaults; delete them:\n${same
+          .map((path) => {
+            return `  ${ConfigGroups.groupedPathOf({ path })}`;
+          })
+          .join('\n')}\n`,
   );
 
   return ExitCodes.OK;

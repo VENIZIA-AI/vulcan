@@ -5,10 +5,11 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
+
 setDefaultTimeout(30_000);
 
-const project = (): string =>
-  createProject({
+const project = (): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify({
         project: { key: 'ACME' },
@@ -16,16 +17,28 @@ const project = (): string =>
       }),
     },
   });
-const cli = (opts: { root: string; args: string[] }) =>
-  runCli({
+};
+
+const cli = (opts: { root: string; args: string[] }) => {
+  return runCli({
     args: opts.args,
     cwd: opts.root,
     env: { ...hermeticEnv(), VULCAN_ACTOR: 'pnt-vulcan-1' },
   });
-const flowsOf = (root: string) =>
-  EventStore.readAll({ root }).events.filter((line) => line.type === 'flow');
-const open = (root: string): string =>
-  cli({ root, args: ['flow', 'add', '--title', 'Sign in', '--step', 'Token'] }).stdout.trim();
+};
+
+const flowsOf = (root: string) => {
+  return EventStore.readAll({ root }).events.filter((line) => {
+    return line.type === 'flow';
+  });
+};
+
+const open = (root: string): string => {
+  return cli({
+    root,
+    args: ['flow', 'add', '--title', 'Sign in', '--step', 'Token'],
+  }).stdout.trim();
+};
 
 describe('the removed --order flag', () => {
   test('--order none on a new flow is refused', () => {

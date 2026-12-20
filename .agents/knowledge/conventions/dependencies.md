@@ -11,7 +11,7 @@ tags: [conventions, dependencies, catalog]
   siblings as `workspace:*`. `make catalog-check` guards both.
 - **Runtime dependencies are caret ranges.** `bun pm pack` copies the catalog range into the
   published manifest (npm then publishes that tarball); an exact pin would force a second copy of zod on every consumer. Dev-only
-  tools stay exact, and `bun.lock` pins every install (`V-S-05`: pinned, never `:latest`).
+  tools stay exact, and `bun.lock` pins every install (`V-S01-001`: pinned, never `:latest`).
 - `bun pm pack` resolves `workspace:*` from `bun.lock`: after a version change, `bun install` before
   packing, or the cli ships pinned to siblings that are not on npm (`make smoke-cli` catches it).
 - Bun only (B-01): `bun install`, `bun test`, `bun x`. Third-party code comes in as a pinned typed
@@ -22,5 +22,6 @@ tags: [conventions, dependencies, catalog]
 - **What the packages share lives in okf**, which has no dependencies: `VulcanError`, `TNullable` and `TConstValue`.
   atlas and cli depend on it as `workspace:*`, so it publishes first (`PUBLISH_ORDER`), and `make smoke-atlas` and
   `make smoke-cli` install the packed okf. atlas keeps its own public `TConstValue`.
-- **atlas is published as ESM** (`dist/esm/`). Its source imports carry no extension, so the build runs
-  `tsc-alias --resolve-full-paths`: without it a `nodenext` consumer silently loses the types.
+- **atlas is published as ESM** (`dist/esm/`). Its relative imports end in `.ts` and its own files are imported as `#src/...`: `tsc` writes `.js` (`rewriteRelativeImportExtensions`), and
+  the build writes `dist/esm/package.json` with `imports` (`scripts/build/esm-marker.ts`), so no alias tool runs and a `nodenext` consumer
+  keeps the types.

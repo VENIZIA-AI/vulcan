@@ -1,12 +1,12 @@
-import { Corpora } from '@/common';
-import { CorpusLoader } from '@/corpus';
-import type { IDocument } from '@/corpus';
+import { Corpora } from '#src/common/index';
+import { CorpusLoader } from '#src/corpus/index';
+import type { IDocument } from '#src/corpus/index';
+import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, spyOn, test, afterEach, beforeEach } from 'bun:test';
-import { BrokenPage } from '../helpers/broken-page.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
+import { BrokenPage } from '../helpers/broken-page.helper.ts';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -27,7 +27,9 @@ describe('CorpusLoader', () => {
       roots: [{ corpus: Corpora.WIKI, directory: join(FIXTURES_ROOT, 'wiki') }],
     });
 
-    const guide = documents.find((document) => document.path === 'guide.md');
+    const guide = documents.find((document) => {
+      return document.path === 'guide.md';
+    });
 
     expect(guide).toBeDefined();
     expect(guide?.corpus).toBe(Corpora.WIKI);
@@ -46,7 +48,9 @@ describe('CorpusLoader', () => {
       roots: [{ corpus: Corpora.WIKI, directory: join(FIXTURES_ROOT, 'wiki') }],
     });
 
-    const document = documents.find((entry) => entry.path === 'no-frontmatter.md');
+    const document = documents.find((entry) => {
+      return entry.path === 'no-frontmatter.md';
+    });
 
     expect(document).toBeDefined();
     expect(document?.title).toBe('No Frontmatter Title');
@@ -84,8 +88,16 @@ describe('CorpusLoader', () => {
       ],
     });
 
-    expect(documents.some((document) => document.path.startsWith('excluded/'))).toBe(false);
-    expect(documents.some((document) => document.path === 'guide.md')).toBe(true);
+    expect(
+      documents.some((document) => {
+        return document.path.startsWith('excluded/');
+      }),
+    ).toBe(false);
+    expect(
+      documents.some((document) => {
+        return document.path === 'guide.md';
+      }),
+    ).toBe(true);
 
     BrokenPage.claim({ stderr });
   });
@@ -97,15 +109,25 @@ describe('CorpusLoader', () => {
       ],
     });
 
-    expect(documents.some((document) => document.path === 'guide.md')).toBe(false);
-    expect(documents.some((document) => document.path === 'excluded/skip-me.md')).toBe(true);
+    expect(
+      documents.some((document) => {
+        return document.path === 'guide.md';
+      }),
+    ).toBe(false);
+    expect(
+      documents.some((document) => {
+        return document.path === 'excluded/skip-me.md';
+      }),
+    ).toBe(true);
 
     BrokenPage.claim({ stderr });
   });
 
   test('skips a document with invalid YAML frontmatter, records it, and warns through the logger', () => {
     const loader = CorpusLoader.getInstance();
-    const warnSpy = spyOn(console, 'error').mockImplementation(() => undefined);
+    const warnSpy = spyOn(console, 'error').mockImplementation(() => {
+      return undefined;
+    });
     let documents: IDocument[];
 
     try {
@@ -119,8 +141,16 @@ describe('CorpusLoader', () => {
       warnSpy.mockRestore();
     }
 
-    expect(documents.some((document) => document.path === 'broken.md')).toBe(false);
-    expect(documents.some((document) => document.path === 'guide.md')).toBe(true);
+    expect(
+      documents.some((document) => {
+        return document.path === 'broken.md';
+      }),
+    ).toBe(false);
+    expect(
+      documents.some((document) => {
+        return document.path === 'guide.md';
+      }),
+    ).toBe(true);
     expect(loader.skipped).toHaveLength(1);
     expect(loader.skipped[0].corpus).toBe(Corpora.WIKI);
     expect(loader.skipped[0].path).toBe('broken.md');
@@ -130,7 +160,9 @@ describe('CorpusLoader', () => {
 
   test('resets `skipped` on every call', () => {
     const loader = CorpusLoader.getInstance();
-    const warnSpy = spyOn(console, 'error').mockImplementation(() => undefined);
+    const warnSpy = spyOn(console, 'error').mockImplementation(() => {
+      return undefined;
+    });
 
     try {
       loader.load({ roots: [{ corpus: Corpora.WIKI, directory: join(FIXTURES_ROOT, 'wiki') }] });
@@ -153,7 +185,11 @@ describe('CorpusLoader', () => {
       ],
     });
 
-    expect(documents.every((document) => document.corpus === Corpora.WIKI)).toBe(true);
+    expect(
+      documents.every((document) => {
+        return document.corpus === Corpora.WIKI;
+      }),
+    ).toBe(true);
     expect(documents.length).toBeGreaterThan(0);
 
     BrokenPage.claim({ stderr });
@@ -164,7 +200,9 @@ describe('CorpusLoader', () => {
     const checkout = join(scratch, 'checkout');
     const outside = join(scratch, 'outside');
 
-    afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+    afterAll(() => {
+      return rmSync(scratch, { recursive: true, force: true });
+    });
 
     mkdirSync(join(checkout, 'wiki'), { recursive: true });
     mkdirSync(outside);
@@ -182,7 +220,11 @@ describe('CorpusLoader', () => {
         within: checkout,
       });
 
-      expect(documents.map((document) => document.path)).toEqual(['guide.md']);
+      expect(
+        documents.map((document) => {
+          return document.path;
+        }),
+      ).toEqual(['guide.md']);
 
       stderr.claim({
         parts: [

@@ -1,7 +1,7 @@
 import { OwnerConstants, OwnerDetails, OwnerFormalities, OwnerTones } from './constants.ts';
 import { OwnerLabelSetSchema, ProfileSchema } from './schema.ts';
-import { OwnerView } from './view.ts';
 import type { TOwnerLabelSet, TProfile } from './schema.ts';
+import { OwnerView } from './view.ts';
 
 interface ISurveyChoice {
   value: string;
@@ -26,49 +26,62 @@ export interface ISurveyIo {
   confirm: (opts: { message: string; initial: boolean }) => Promise<boolean | null>;
 }
 
-const labelProblem = (value: string): string | undefined =>
-  OwnerConstants.LABEL_PATTERN.test(value)
+const labelProblem = (value: string): string | undefined => {
+  return OwnerConstants.LABEL_PATTERN.test(value)
     ? undefined
     : 'one line of at most 80 characters, with no backtick, pipe or quote';
+};
 
-const optionalLabelProblem = (value: string): string | undefined =>
-  value === '' ? undefined : labelProblem(value);
+const optionalLabelProblem = (value: string): string | undefined => {
+  return value === '' ? undefined : labelProblem(value);
+};
 
-const aboutProblem = (value: string): string | undefined =>
-  value.length > 2000 ? 'at most 2000 characters' : undefined;
+const aboutProblem = (value: string): string | undefined => {
+  return value.length > 2000 ? 'at most 2000 characters' : undefined;
+};
 
-const codeTasteProblem = (value: string): string | undefined =>
-  value.length > 1000 ? 'at most 1000 characters' : undefined;
+const codeTasteProblem = (value: string): string | undefined => {
+  return value.length > 1000 ? 'at most 1000 characters' : undefined;
+};
 
 /** A single dash clears an optional value that an earlier run set: an empty answer keeps it. */
 const CLEAR_ANSWER = '-';
 
-const languageProblem = (value: string): string | undefined =>
-  OwnerConstants.LANGUAGE_PATTERN.test(value) ? undefined : 'a language code such as en or pt-BR';
+const languageProblem = (value: string): string | undefined => {
+  return OwnerConstants.LANGUAGE_PATTERN.test(value)
+    ? undefined
+    : 'a language code such as en or pt-BR';
+};
 
-const choicesOf = (opts: { set: Iterable<string> }): ISurveyChoice[] =>
-  [...opts.set].map((value) => ({ value, label: value }));
+const choicesOf = (opts: { set: Iterable<string> }): ISurveyChoice[] => {
+  return [...opts.set].map((value) => {
+    return { value, label: value };
+  });
+};
 
 /** The label set typed word by word, each default the English one; `null` when the user cancelled. */
 const askLabels = async (opts: { io: ISurveyIo }): Promise<TOwnerLabelSet | null> => {
   const english = OwnerConstants.DEFAULT_LABELS;
+
   const ask = (
     message: string,
     defaultValue: string,
     extra?: (value: string) => string | undefined,
-  ) =>
-    opts.io.text({
+  ) => {
+    return opts.io.text({
       message,
       defaultValue,
-      validate: (value) => labelProblem(value) ?? extra?.(value),
+      validate: (value) => {
+        return labelProblem(value) ?? extra?.(value);
+      },
     });
+  };
+
   const columns: string[] = [];
 
-  for (const [index, name] of [
-    'the number column',
-    'the task column',
-    'the status column',
-  ].entries()) {
+  const indexedColumns = ['the number column', 'the task column', 'the status column'].entries();
+
+  for (const [index, name] of indexedColumns) {
     const answer = await ask(`Header of ${name}`, english.minimapColumns[index]);
 
     if (answer === null) {
@@ -80,7 +93,9 @@ const askLabels = async (opts: { io: ISurveyIo }): Promise<TOwnerLabelSet | null
 
   const status: Record<string, string> = {};
 
-  for (const [key, value] of Object.entries(english.status)) {
+  const statusEntries = Object.entries(english.status);
+
+  for (const [key, value] of statusEntries) {
     const answer = await ask(`Word for the status "${value}"`, value);
 
     if (answer === null) {
@@ -92,11 +107,14 @@ const askLabels = async (opts: { io: ISurveyIo }): Promise<TOwnerLabelSet | null
 
   const labels: Record<string, string> = {};
 
-  for (const [key, value] of Object.entries(english.labels)) {
+  const labelEntries = Object.entries(english.labels);
+
+  for (const [key, value] of labelEntries) {
     const extra =
       key === 'recommend'
-        ? (text: string) =>
-            text.includes('{x}') ? undefined : 'must contain {x}, where the answer goes'
+        ? (text: string) => {
+            return text.includes('{x}') ? undefined : 'must contain {x}, where the answer goes';
+          }
         : undefined;
     const answer = await ask(`Label "${value}"`, value, extra);
 
@@ -136,11 +154,14 @@ export class OwnerSurvey {
     systemLanguage: string;
   }): Promise<TProfile | null> {
     const { io, existing } = opts;
+
     const text = async (
       message: string,
       defaultValue: string,
       validate?: (value: string) => string | undefined,
-    ) => io.text({ message, defaultValue, validate });
+    ) => {
+      return io.text({ message, defaultValue, validate });
+    };
 
     /** An optional free value: a single dash clears what an earlier run set. */
     const optional = async (
@@ -151,7 +172,9 @@ export class OwnerSurvey {
       const answer = await io.text({
         message: defaultValue === '' ? message : `${message} (${CLEAR_ANSWER} clears it)`,
         defaultValue,
-        validate: (value) => (value === CLEAR_ANSWER ? undefined : validate?.(value)),
+        validate: (value) => {
+          return value === CLEAR_ANSWER ? undefined : validate?.(value);
+        },
       });
 
       return answer === CLEAR_ANSWER ? '' : answer;
@@ -246,9 +269,9 @@ export class OwnerSurvey {
     const codeTaste = await askingCodeTaste;
 
     if (
-      [you, self, formality, tone, reportDetail, ask, commits, about, codeTaste].some(
-        (answer) => answer === null,
-      )
+      [you, self, formality, tone, reportDetail, ask, commits, about, codeTaste].some((answer) => {
+        return answer === null;
+      })
     ) {
       return null;
     }

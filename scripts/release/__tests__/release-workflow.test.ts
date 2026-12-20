@@ -1,3 +1,4 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import {
   chmodSync,
@@ -10,7 +11,6 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { PublishCondition } from '../../checks/publish-condition.ts';
 
 const WORKFLOW = join(
@@ -102,7 +102,7 @@ const findStep = (opts: { name: string }): IWorkflowStep => {
 };
 
 const run = (opts: { cmd: string[]; cwd: string; env?: Record<string, string> }) => {
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: opts.cmd,
     cwd: opts.cwd,
     env: {

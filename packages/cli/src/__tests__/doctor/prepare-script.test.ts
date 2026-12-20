@@ -1,6 +1,6 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { ProjectLayout } from '../../common/constants.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
 import { CloneChecks } from '../../doctor/clone-checks.ts';
@@ -8,19 +8,23 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
-const context = (root: string) => ({
-  root,
-  config: VulcanConfigSchema.parse({}),
-  configFile: '.configs/vulcan.config.mts',
-});
-const runPrepare = (root: string) =>
-  SpawnUtility.spawnSyncBounded({
+const context = (root: string) => {
+  return {
+    root,
+    config: VulcanConfigSchema.parse({}),
+    configFile: '.configs/vulcan.config.mts',
+  };
+};
+
+const runPrepare = (root: string) => {
+  return Spawn.syncBounded({
     cmd: ['sh', '-c', ProjectLayout.PREPARE_SCRIPT],
     cwd: root,
     env: { ...process.env },
     stdout: 'pipe',
     stderr: 'pipe',
   });
+};
 
 describe('the prepare script cannot fail an install', () => {
   test('without the bin it prints a note and exits 0', () => {
@@ -110,7 +114,9 @@ describe('doctor and the prepare script', () => {
       },
     };
 
-    for (const [name, files] of Object.entries(cases)) {
+    const caseEntries = Object.entries(cases);
+
+    for (const [name, files] of caseEntries) {
       const root = createProject({
         files: { ...files, 'package.json': JSON.stringify({ scripts: { prepare: 'make setup' } }) },
       });
@@ -138,7 +144,9 @@ describe('doctor and the prepare script', () => {
       continuation: [`setup: \\\n  x\n\techo hi\nx:\n\t${sync}\n`, true],
     };
 
-    for (const [name, [makefile, isPass]] of Object.entries(cases)) {
+    const caseEntries = Object.entries(cases);
+
+    for (const [name, [makefile, isPass]] of caseEntries) {
       const root = createProject({
         files: {
           Makefile: makefile,
@@ -174,7 +182,9 @@ describe('doctor and the prepare script', () => {
       cycle: 'setup:\n\tmake a\na:\n\tmake b\nb:\n\tmake a\n',
     };
 
-    for (const [name, makefile] of Object.entries(cases)) {
+    const caseEntries = Object.entries(cases);
+
+    for (const [name, makefile] of caseEntries) {
       const root = createProject({
         files: {
           Makefile: makefile,
@@ -220,12 +230,14 @@ describe('doctor and the prepare script', () => {
 
   test('a prepare that runs another script of the package is followed: bun run, npm run, yarn, two levels, make behind it; a script that never reaches sync keeps the note', () => {
     const sync = 'bun node_modules/.bin/vulcan project sync --quiet';
-    const check = (scripts: Record<string, string>, files: Record<string, string> = {}) =>
-      CloneChecks.checkPrepareScript(
+
+    const check = (scripts: Record<string, string>, files: Record<string, string> = {}) => {
+      return CloneChecks.checkPrepareScript(
         context(
           createProject({ files: { 'package.json': JSON.stringify({ scripts }), ...files } }),
         ),
       );
+    };
 
     expect(check({ prepare: 'bun run setup', setup: sync })).toEqual([]);
     expect(check({ prepare: 'npm run setup', setup: `echo hi && ${sync}` })).toEqual([]);

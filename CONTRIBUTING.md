@@ -8,7 +8,7 @@ Everyone here follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 | Tool | Version |
 |------|---------|
-| Bun | >= 1.4 (`curl -fsSL https://bun.sh/install \| bash`) |
+| Bun | >= 1.5 (`curl -fsSL https://bun.sh/install \| bash`) |
 | Git | any recent |
 
 ```bash
@@ -47,7 +47,7 @@ feature/*, fix/*, docs/*, chore/*, test/* (your work)
 3. Run the gates before you push:
 
 ```bash
-make lint-all          # oxlint, ESLint naming-convention, bun fmt, scripts
+make lint-all          # bun lint, bun fmt, scripts
 make test              # every package, then the root scripts
 make catalog-check     # catalogued dependencies stay catalog:
 make docs wiki-links-check wiki-anchors-check   # the wiki builds, its source links and #fragments resolve
@@ -63,7 +63,7 @@ bun node_modules/.bin/vulcan okf check
 ## Code
 
 The code follows the base coding style, `V-C-*` in
-[`packages/cli/base/rules.md`](packages/cli/base/rules.md): options objects, full-word names, const
+[`packages/cli/base/rules/`](packages/cli/base/rules/): options objects, full-word names, const
 classes for enumerable strings, scope folders with barrels, no casts, comments only for a constraint
 the code cannot show. `make lint-all` checks what a linter can.
 

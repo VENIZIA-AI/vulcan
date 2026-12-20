@@ -1,16 +1,16 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { LOCAL_AGENTS_FILE, LocalChoice } from '../agents/index.ts';
 import { AgentConstants } from '../agents/common/constants.ts';
+import { LOCAL_AGENTS_FILE, LocalChoice } from '../agents/index.ts';
 import { ProfileKeys } from '../agents/profile-keys.ts';
-import { RecordValue } from '../common/record.ts';
-import { OwnerProfile } from '../owner/profile.ts';
+import { Fallback } from '../common/fallback.ts';
 import { ProjectLayout } from '../common/index.ts';
+import { RecordValue } from '../common/record.ts';
 import { ProjectTmp } from '../hooks/project-tmp.ts';
+import { OwnerProfile } from '../owner/profile.ts';
 import { AgentFiles } from './agent-files.ts';
 import { SyncActions, SyncStatuses } from './common/index.ts';
 import type { ISyncAction } from './common/index.ts';
-import { Fallback } from '../common/fallback.ts';
 
 /** The file an earlier release wrote for `claude --settings`; nothing writes or reads it now. */
 const LEGACY_LAUNCH_FILE = `${ProjectLayout.LOCAL_DIRECTORY}/claude.launch.settings.json`;
@@ -30,7 +30,11 @@ const planIgnoreLine = (opts: {
 
   const text = readFileSync(path, 'utf8');
 
-  if (text.split('\n').some((line) => [opts.line, ...(opts.covered ?? [])].includes(line.trim()))) {
+  if (
+    text.split('\n').some((line) => {
+      return [opts.line, ...(opts.covered ?? [])].includes(line.trim());
+    })
+  ) {
     return [];
   }
 
@@ -43,7 +47,11 @@ const planIgnoreLine = (opts: {
       apply: () => {
         const current = readFileSync(path, 'utf8');
 
-        if (current.split('\n').some((line) => line.trim() === opts.line)) {
+        if (
+          current.split('\n').some((line) => {
+            return line.trim() === opts.line;
+          })
+        ) {
           return;
         }
 
@@ -125,7 +133,9 @@ export class LocalPlan {
     }
 
     const parsed = Fallback.of({
-      read: (): unknown => JSON.parse(readFileSync(path, 'utf8')),
+      read: (): unknown => {
+        return JSON.parse(readFileSync(path, 'utf8'));
+      },
       orElse: undefined,
     });
 
@@ -324,7 +334,9 @@ export class LocalPlan {
         path,
         status: SyncStatuses.REMOVED,
         note: 'the Claude Code launch file is no longer used',
-        apply: () => rmSync(path, { force: true }),
+        apply: () => {
+          return rmSync(path, { force: true });
+        },
       },
     ];
   }
@@ -336,10 +348,18 @@ export class LocalPlan {
   static planWorkspace(opts: { root: string; tmp?: string }): ISyncAction[] {
     const directory = join(opts.root, ProjectLayout.LOCAL_DIRECTORY);
     // `tmp` is the scratch folder of `planTmp` now (`.agents/tmp`, or `local.tmp`): `.agents/local/tmp` of an earlier release is left alone.
-    const missing = ProjectLayout.LOCAL_LAYOUT.filter((entry) => !('onDemand' in entry))
-      .map((entry) => entry.name)
-      .filter((name) => name !== 'tmp')
-      .filter((name) => !existsSync(join(directory, name)));
+    const missing = ProjectLayout.LOCAL_LAYOUT.filter((entry) => {
+      return !('onDemand' in entry);
+    })
+      .map((entry) => {
+        return entry.name;
+      })
+      .filter((name) => {
+        return name !== 'tmp';
+      })
+      .filter((name) => {
+        return !existsSync(join(directory, name));
+      });
 
     return [
       ...planIgnoreLine({ root: opts.root, line: `${ProjectLayout.LOCAL_DIRECTORY}/` }),

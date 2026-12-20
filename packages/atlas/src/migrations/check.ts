@@ -1,17 +1,19 @@
+import { DATED_ENTRY, VersionFolders } from '#src/changelogs/version-folder';
+import { CodemodRunner } from '#src/common/codemod-runner';
+import type { IAtlasPackage, IAtlasProject } from '#src/common/project-config';
+import { TextValue } from '#src/common/text';
+import { CorpusFrontmatter } from '#src/corpus/frontmatter';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CorpusFrontmatter } from '@/corpus/frontmatter';
-import { DATED_ENTRY, VersionFolders } from '@/changelogs/version-folder';
-import type { IAtlasPackage, IAtlasProject } from '@/common/project-config';
-import { CodemodRunner } from '@/common/codemod-runner';
-import { TextValue } from '@/common/text';
-import { BreakingBadge } from './badges';
-import { MigrationSchema } from './schema';
-import { VersionCheck } from './version-check';
+import { BreakingBadge } from './badges.ts';
+import { MigrationSchema } from './schema.ts';
+import { VersionCheck } from './version-check.ts';
 
 const BREAKING = BreakingBadge.CANONICAL;
+
 const BREAKING_SHORT = BreakingBadge.SHORT;
+
 const DEVZ_TIMEOUT_MS = 30_000;
 
 /** One reason an entry fails the check; `file` is the entry's name in the changelog folder. */
@@ -43,8 +45,12 @@ export class ChangelogCheck {
     const problems: IChangelogProblem[] = [];
     const idOwners = new Map<string, string>();
     const files = readdirSync(directory)
-      .filter((file) => DATED_ENTRY.test(file))
-      .sort((left, right) => TextValue.compare({ left, right }));
+      .filter((file) => {
+        return DATED_ENTRY.test(file);
+      })
+      .sort((left, right) => {
+        return TextValue.compare({ left, right });
+      });
 
     for (const file of files) {
       const date = DATED_ENTRY.exec(file)?.[1] ?? '';
@@ -210,8 +216,12 @@ export class ChangelogCheck {
     return {
       codemods: result.stdout
         .split('\n')
-        .map((line) => line.trim())
-        .filter((line) => line.length > 0),
+        .map((line) => {
+          return line.trim();
+        })
+        .filter((line) => {
+          return line.length > 0;
+        }),
     };
   }
 
@@ -224,7 +234,9 @@ export class ChangelogCheck {
     const listing = ChangelogCheck.listingOf({
       root: opts.project.root,
       command,
-      packages: opts.project.packages.map((entry) => entry.name),
+      packages: opts.project.packages.map((entry) => {
+        return entry.name;
+      }),
       workspace: opts.project.packages,
     });
     const codemods = 'codemods' in listing ? listing.codemods : undefined;

@@ -1,13 +1,13 @@
-import { IGNIS_PACKAGE_MAP } from '../fixtures/ignis-packages';
-import { Transport } from '@/protocol';
-import { ReleaseStore } from '@/releases';
-import type { IReleaseTable } from '@/releases';
-import { VersionTool } from '@/tools/version.tool';
+import { Transport } from '#src/protocol/index';
+import { ReleaseStore } from '#src/releases/index';
+import type { IReleaseTable } from '#src/releases/index';
+import { VersionTool } from '#src/tools/version.tool';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
-import { CapturedStderr } from '../helpers/stderr.helper';
+import { IGNIS_PACKAGE_MAP } from '../fixtures/ignis-packages.ts';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -33,6 +33,7 @@ const releases = new ReleaseStore({ table: TABLE });
 // $HOME/.cache, never /tmp: a fixture tree with a node_modules directory must live where the
 // developer's own caches live, not on a mount a sandbox may hide or mount noexec.
 const CACHE_ROOT = join(homedir(), '.cache');
+
 const directories: string[] = [];
 
 const makeDirectory = (): string => {
@@ -85,8 +86,9 @@ const callVersion = async (opts: {
   return JSON.parse(reply ?? 'null');
 };
 
-const payloadOf = (reply: { result?: { content: { text: string }[] } }): IVersionPayload =>
-  JSON.parse(reply.result?.content[0]?.text ?? '{}');
+const payloadOf = (reply: { result?: { content: { text: string }[] } }): IVersionPayload => {
+  return JSON.parse(reply.result?.content[0]?.text ?? '{}');
+};
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
 afterEach(() => {

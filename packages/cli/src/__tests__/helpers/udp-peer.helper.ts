@@ -1,6 +1,7 @@
+import type { IDuration } from '@venizia/vulcan-okf';
+import { generateKeyPairSync } from 'node:crypto';
 import { createSocket } from 'node:dgram';
 import type { RemoteInfo, Socket } from 'node:dgram';
-import { generateKeyPairSync } from 'node:crypto';
 import { z } from 'zod';
 import { Fallback } from '../../common/fallback.ts';
 import { UdpAdmission, UdpEventsPayload, UdpSessionTable, UdpWire } from '../../ingest/index.ts';
@@ -18,9 +19,9 @@ export interface IUdpPeerBehaviour {
   loses?: () => boolean;
   refuses?: (seq: number) => string | undefined;
   /** What answers EVENTS in place of the ack: its status, the version it speaks, the batch it names. */
-  answer?: { status: number; v?: number; retryMs?: number; batch?: number };
+  answer?: { status: number; v?: number; retry?: IDuration; batch?: number };
   /** What answers the token in place of its ack. */
-  auth?: { status: number; retryMs?: number; batch?: number };
+  auth?: { status: number; retry?: IDuration; batch?: number };
   /** Takes no part this holds for: it is neither stored nor answered. */
   ignores?: (part: { index: number; round: number }) => boolean;
   /** Sends a COOKIE of its own making ahead of the real one, from the server's own port. */
@@ -52,8 +53,8 @@ export class UdpPeer {
   private door: UdpAdmission | undefined;
   private hellos = 0;
 
-  private readonly store: TUdpStore = ({ entries }) =>
-    entries.flatMap(({ seq, line }) => {
+  private readonly store: TUdpStore = ({ entries }) => {
+    return entries.flatMap(({ seq, line }) => {
       const reason = this.behaviour.refuses?.(seq);
 
       if (reason !== undefined) {
@@ -64,6 +65,7 @@ export class UdpPeer {
 
       return [];
     });
+  };
 
   private constructor(public behaviour: IUdpPeerBehaviour) {
     this.socket.on('message', (datagram, from) => {
@@ -76,7 +78,11 @@ export class UdpPeer {
   static async listen(behaviour: IUdpPeerBehaviour = {}): Promise<UdpPeer> {
     const peer = new UdpPeer(behaviour);
 
-    await new Promise<void>((resolve) => peer.socket.bind(0, '127.0.0.1', () => resolve()));
+    await new Promise<void>((resolve) => {
+      return peer.socket.bind(0, '127.0.0.1', () => {
+        return resolve();
+      });
+    });
 
     return peer;
   }
@@ -164,7 +170,9 @@ export class UdpPeer {
     }
 
     const body: unknown = Fallback.of({
-      read: () => JSON.parse(plaintext.subarray(1).toString('utf8')),
+      read: () => {
+        return JSON.parse(plaintext.subarray(1).toString('utf8'));
+      },
       orElse: undefined,
     });
 

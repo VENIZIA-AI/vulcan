@@ -1,12 +1,12 @@
-import { AtlasConstants } from '@/common';
-import { RpcError, RpcErrorCodes } from '@/protocol/common';
-import type { IToolHandler } from '@/protocol/common';
-import type { IChunkIndex } from '@/search/common';
-import type { ISymbolIndex, ISymbolRecord } from '@/symbols';
+import { AtlasConstants } from '#src/common/index';
+import { RpcError, RpcErrorCodes } from '#src/protocol/common/index';
+import type { IToolHandler } from '#src/protocol/common/index';
+import type { IChunkIndex } from '#src/search/common/index';
+import type { ISymbolIndex, ISymbolRecord } from '#src/symbols/index';
 import { z } from 'zod';
-import { SymbolInputSchema, ToolInput, ToolTriggers } from './common';
-import { DeclarationReply } from './declaration-reply';
-import type { IDeclarationReply } from './declaration-reply';
+import { SymbolInputSchema, ToolInput, ToolTriggers } from './common/index.ts';
+import { DeclarationReply } from './declaration-reply.ts';
+import type { IDeclarationReply } from './declaration-reply.ts';
 
 const DESCRIPTION =
   'Locate one exported symbol by name: which package and import specifier it comes from, its ' +
@@ -20,6 +20,7 @@ const DESCRIPTION =
 const INPUT_JSON_SCHEMA = z.toJSONSchema(SymbolInputSchema);
 
 const DOCS_MAX = 5;
+
 const SUGGESTIONS_MAX = 5;
 
 /** One record plus the chunk ids that document it; `docs` is the same list for every match of one name. */
@@ -66,7 +67,9 @@ const responseOf = (opts: {
   records: ISymbolRecord[];
   docs: string[];
 }): ISymbolMatch | ISymbolMatchesResponse => {
-  const matches = opts.records.map((record) => matchOf({ record, docs: opts.docs }));
+  const matches = opts.records.map((record) => {
+    return matchOf({ record, docs: opts.docs });
+  });
 
   return matches.length === 1 ? matches[0] : { matches };
 };
@@ -82,8 +85,10 @@ const withinBudget = (opts: {
   const docs = [...opts.docs];
   let records = [...opts.records];
   let response = responseOf({ records, docs });
-  const isOverBudget = (): boolean =>
-    JSON.stringify(response).length > AtlasConstants.SEARCH_BUDGET_CHARS;
+
+  const isOverBudget = (): boolean => {
+    return JSON.stringify(response).length > AtlasConstants.SEARCH_BUDGET_CHARS;
+  };
 
   while (isOverBudget() && docs.length > 0) {
     docs.pop();
@@ -131,14 +136,13 @@ const withDeclarations = (opts: {
 };
 
 /** An answer, not an error: a store that holds symbols but not this name still knows what is close. */
-const unknownSymbolOf = (opts: {
-  name: string;
-  symbols: ISymbolIndex;
-}): IUnknownSymbolResponse => ({
-  name: opts.name,
-  matches: [],
-  closest: opts.symbols.suggest({ name: opts.name, limit: SUGGESTIONS_MAX }),
-});
+const unknownSymbolOf = (opts: { name: string; symbols: ISymbolIndex }): IUnknownSymbolResponse => {
+  return {
+    name: opts.name,
+    matches: [],
+    closest: opts.symbols.suggest({ name: opts.name, limit: SUGGESTIONS_MAX }),
+  };
+};
 
 export class SymbolTool {
   static build(opts: {
@@ -175,7 +179,12 @@ export class SymbolTool {
           offset: 0,
         });
 
-        const response = withinBudget({ records, docs: documented.hits.map((hit) => hit.id) });
+        const response = withinBudget({
+          records,
+          docs: documented.hits.map((hit) => {
+            return hit.id;
+          }),
+        });
 
         return withDeclarations({ response, records, symbols: opts.symbols });
       },

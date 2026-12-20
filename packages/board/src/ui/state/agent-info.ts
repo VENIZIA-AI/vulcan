@@ -1,6 +1,6 @@
 import { BoardConstants, FlowFoldConstants, FlowSources } from '@venizia/vulcan/board/shared';
 import type { IBoardData, IFlowEvent } from '@venizia/vulcan/board/shared';
-import { BoardUrl } from '../app/url.ts';
+import { BoardURL } from '../app/url.ts';
 import { BoardView } from './view.ts';
 
 export interface IOpenPr {
@@ -40,7 +40,7 @@ export class BoardAgentInfo {
   static prHref(opts: { pr: IOpenPr }): string | undefined {
     const { pr } = opts;
 
-    if (BoardUrl.safe({ value: pr.link ?? undefined })) {
+    if (BoardURL.safe({ value: pr.link ?? undefined })) {
       return pr.link ?? undefined;
     }
 
@@ -85,14 +85,22 @@ export class BoardAgentInfo {
 
       // A line without a repository belongs to the one pull request of that number in its flow; a named line takes the pull request of its repository, else one that has no repository yet.
       const { repo, pr: number } = event.ref;
-      const sameNumber = prs.filter((known) => known.n === number && known.flow === event.flowId);
+      const sameNumber = prs.filter((known) => {
+        return known.n === number && known.flow === event.flowId;
+      });
       const found =
         repo === undefined
           ? sameNumber.length === 1
             ? sameNumber[0]
-            : sameNumber.find((known) => known.repo === undefined)
-          : (sameNumber.find((known) => known.repo === repo) ??
-            sameNumber.find((known) => known.repo === undefined));
+            : sameNumber.find((known) => {
+                return known.repo === undefined;
+              })
+          : (sameNumber.find((known) => {
+              return known.repo === repo;
+            }) ??
+            sameNumber.find((known) => {
+              return known.repo === undefined;
+            }));
       let pr = found;
 
       if (pr === undefined) {
@@ -128,9 +136,15 @@ export class BoardAgentInfo {
     pending: IFlowEvent[];
   } {
     const { data, events, name } = opts;
-    const holders = new Map(data.flows.map((flow) => [flow.id, flow.holder]));
+    const holders = new Map(
+      data.flows.map((flow) => {
+        return [flow.id, flow.holder];
+      }),
+    );
     const messages = events
-      .filter((event) => event.action === 'msg')
+      .filter((event) => {
+        return event.action === 'msg';
+      })
       .filter((event) => {
         const { sender, receiver } = BoardAgentInfo.endsOf({ message: event });
 
@@ -140,13 +154,14 @@ export class BoardAgentInfo {
 
     return {
       // Its own are those it opened and those of the flows it holds: a code host names a person's login, never the agent.
-      open: BoardAgentInfo.prsOf({ events }).filter(
-        (pr) =>
+      open: BoardAgentInfo.prsOf({ events }).filter((pr) => {
+        return (
           !pr.merged &&
           !pr.closed &&
           (pr.by === name ||
-            (pr.flow !== FlowFoldConstants.UNSORTED && holders.get(pr.flow) === name)),
-      ),
+            (pr.flow !== FlowFoldConstants.UNSORTED && holders.get(pr.flow) === name))
+        );
+      }),
       // The messages to this agent that came after the last one it sent: it has not answered them yet.
       pending: BoardAgentInfo.pendingOf({ messages, name }),
     };
@@ -155,8 +170,17 @@ export class BoardAgentInfo {
   /** The messages to `name` newer than the last one it sent, each message once (sender, receiver, words and minute). */
   private static pendingOf(opts: { messages: IFlowEvent[]; name: string }): IFlowEvent[] {
     const { messages, name } = opts;
-    const ends = (message: IFlowEvent) => BoardAgentInfo.endsOf({ message });
-    const lastSent = messages.filter((message) => ends(message).sender === name).at(-1)?.ts ?? '';
+
+    const ends = (message: IFlowEvent) => {
+      return BoardAgentInfo.endsOf({ message });
+    };
+
+    const lastSent =
+      messages
+        .filter((message) => {
+          return ends(message).sender === name;
+        })
+        .at(-1)?.ts ?? '';
     const seen = new Set<string>();
 
     return messages.filter((message) => {

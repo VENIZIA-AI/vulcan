@@ -8,10 +8,15 @@ import { driveTerminal, KEYS } from '../helpers/terminal.helper.ts';
 afterAll(removeProjects);
 
 const FIXTURES = join(import.meta.dir, '..', 'fixtures');
+
 const BACKEND = `file:${join(FIXTURES, 'preset-backend')}`;
+
 const FRONTEND = `file:${join(FIXTURES, 'preset-frontend')}`;
+
 const ENV = { VULCAN_NO_INSTALL: '1' };
+
 const hasScript = Bun.which('script') !== null;
+
 const INIT = [
   'project',
   'init',
@@ -27,11 +32,13 @@ const INIT = [
   'core-api',
 ];
 
-const nameOf = (opts: { root: string; path: string }): string =>
-  JSON.parse(readFileSync(join(opts.root, opts.path, 'package.json'), 'utf8')).name;
+const nameOf = (opts: { root: string; path: string }): string => {
+  return JSON.parse(readFileSync(join(opts.root, opts.path, 'package.json'), 'utf8')).name;
+};
 
-const registered = (opts: { root: string }): string =>
-  readFileSync(join(opts.root, '.configs/vulcan/project.mts'), 'utf8');
+const registered = (opts: { root: string }): string => {
+  return readFileSync(join(opts.root, '.configs/vulcan/project.mts'), 'utf8');
+};
 
 const monorepo = (opts: { scope?: string } = {}): string => {
   const parent = createProject({ files: {} });

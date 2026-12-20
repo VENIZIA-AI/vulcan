@@ -1,15 +1,16 @@
+import { Spawn, SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, symlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { SPAWN_TIMEOUT_MS, SpawnUtility } from '@venizia/dev-configs/testing';
 import vulcanGuards from '../../../base/extensions/vulcan-guards.ts';
-import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
 import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
+import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
+
 const AGY_SCRIPT = join(PACKAGE_ROOT, 'base', 'hooks', 'antigravity-guards.ts');
 
 /** The forms the owner runs by hand: each rewinds or drops what the event log delivered. */
@@ -333,7 +334,7 @@ const claude = async (opts: { root: string; command: string }) => {
 };
 
 const agy = (opts: { root: string; command: string }) => {
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: [process.execPath, AGY_SCRIPT],
     cwd: opts.root,
     env: { ...process.env },
@@ -371,7 +372,15 @@ const omp = async (opts: { root: string; command: string }) => {
 
   const result = await captured?.(
     { toolName: 'bash', input: { command: opts.command } },
-    { cwd: opts.root, hasUI: false, ui: { confirm: async () => false } },
+    {
+      cwd: opts.root,
+      hasUI: false,
+      ui: {
+        confirm: async () => {
+          return false;
+        },
+      },
+    },
   );
 
   return { decision: result?.block === true ? 'deny' : '', reason: result?.reason ?? '' };
@@ -380,7 +389,9 @@ const omp = async (opts: { root: string; command: string }) => {
 describe('the owner-only forms of vulcan event ship are refused to an agent on every host', () => {
   const hosts = { claude, agy, omp };
 
-  for (const [host, run] of Object.entries(hosts)) {
+  const hostsEntries = Object.entries(hosts);
+
+  for (const [host, run] of hostsEntries) {
     test.each(OWNER_ONLY)(`${host}: %s is refused with the owner's line`, async (command) => {
       const answer = await run({ root: project(), command });
 
@@ -408,7 +419,9 @@ describe('the owner-only forms of vulcan event ship are refused to an agent on e
 describe('the token and key commands of an ingest server are refused to an agent on every host', () => {
   const hosts = { claude, agy, omp };
 
-  for (const [host, run] of Object.entries(hosts)) {
+  const hostsEntries = Object.entries(hosts);
+
+  for (const [host, run] of hostsEntries) {
     test.each([...INGEST_TOKEN, ...INGEST_KEY])(`${host}: %s is refused`, async (command) => {
       const answer = await run({ root: project(), command });
 

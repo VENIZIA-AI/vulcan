@@ -1,7 +1,7 @@
+import { line, sampleLines } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
 import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { FlowFold } from '../../../cli/src/events/fold/fold.ts';
 import { EventLog } from '../../../cli/src/events/index.ts';
-import { line, sampleLines } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
 
 const HOUR = 60;
 
@@ -9,8 +9,9 @@ const HOUR = 60;
 export class BoardSizesSample {
   static of(opts: { base: number }): IBoardData {
     const { base } = opts;
-    const usage = (entry: { flow: string; actor: string; agent?: string; out: number }) =>
-      EventLog.build({
+
+    const usage = (entry: { flow: string; actor: string; agent?: string; out: number }) => {
+      return EventLog.build({
         type: 'usage',
         summary: 'tokens',
         actor: entry.actor,
@@ -28,6 +29,8 @@ export class BoardSizesSample {
         mark: { offset: 1 },
         now: base + 88 * 60_000,
       });
+    };
+
     const log = FlowFold.fromLog({
       events: [
         line({
@@ -68,15 +71,17 @@ export class BoardSizesSample {
       shapes: {},
       generatedAt: new Date(base + 100 * 60_000).toISOString(),
       since: new Date(base - 60_000).toISOString(),
-      flows: flows.map((flow) => ({
-        ...flow,
-        events: flow.events.map((event) =>
-          event.action === 'pr'
-            ? { ...event, link: 'https://github.com/acme/app/pull/662' }
-            : event,
-        ),
-        ...(log.tokens[flow.id] === undefined ? {} : { tokens: log.tokens[flow.id] }),
-      })),
+      flows: flows.map((flow) => {
+        return {
+          ...flow,
+          events: flow.events.map((event) => {
+            return event.action === 'pr'
+              ? { ...event, link: 'https://github.com/acme/app/pull/662' }
+              : event;
+          }),
+          ...(log.tokens[flow.id] === undefined ? {} : { tokens: log.tokens[flow.id] }),
+        };
+      }),
       decisions,
       agents: log.agents,
       sources: ['event log: 22 line(s) in .agents/local/events'],

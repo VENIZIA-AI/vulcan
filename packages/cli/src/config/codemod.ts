@@ -1,12 +1,12 @@
 import { TypeScriptCompiler } from '@venizia/vulcan-atlas';
-import { CodemodConstants, ConfigKeyOrder } from './common/index.ts';
-import type { IFileChange, TCodemodResult } from './common/index.ts';
 import { CodemodItemReader } from './codemod-items.ts';
 import { CodemodLossReader } from './codemod-loss.ts';
 import { CodemodOutputBuilder } from './codemod-output.ts';
+import { CodemodConstants, ConfigKeyOrder } from './common/index.ts';
+import type { IFileChange, TCodemodResult } from './common/index.ts';
+import { ConfigTypeRewriter } from './config-types-rewrite.ts';
 import { ConfigFormat } from './format.ts';
 import type { TTypeScript } from './format.ts';
-import { ConfigTypeRewriter } from './config-types-rewrite.ts';
 
 /**
  * The seven-group shape of a config file, from the flat one (the codemod `config-groups` of `vulcan config codemod`). The file is
@@ -164,8 +164,14 @@ export class ConfigCodemod {
     read: (path: string) => string | undefined;
   }): TCodemodResult {
     const { typescript, result } = opts;
-    const written = new Set(result.changes.map((change) => change.path));
-    const config = result.changes.find((change) => change.path === CodemodConstants.CONFIG_PATH);
+    const written = new Set(
+      result.changes.map((change) => {
+        return change.path;
+      }),
+    );
+    const config = result.changes.find((change) => {
+      return change.path === CodemodConstants.CONFIG_PATH;
+    });
     const kept = CodemodOutputBuilder.moduleFiles({
       typescript,
       source: typescript.createSourceFile(
@@ -176,11 +182,15 @@ export class ConfigCodemod {
         typescript.ScriptKind.TS,
       ),
       read: opts.read,
-    }).filter((path) => !written.has(path));
+    }).filter((path) => {
+      return !written.has(path);
+    });
     const notes = [...result.notes];
     const renamed = [
       ...result.changes,
-      ...kept.map((path) => ({ path, text: opts.read(path) })),
+      ...kept.map((path) => {
+        return { path, text: opts.read(path) };
+      }),
     ].flatMap((change) => {
       if (change.text === undefined) {
         return written.has(change.path) ? [change] : [];
@@ -195,7 +205,11 @@ export class ConfigCodemod {
       const changed = rewrite.text === change.text ? '' : CodemodConstants.LINE_BEFORE_RUN;
       const suffix = written.has(change.path) ? CodemodConstants.LINE_OF_PLANNED : changed;
 
-      notes.push(...rewrite.notes.map((note) => `${note}${suffix}`));
+      notes.push(
+        ...rewrite.notes.map((note) => {
+          return `${note}${suffix}`;
+        }),
+      );
 
       if (written.has(change.path)) {
         return [{ path: change.path, text: rewrite.text }];

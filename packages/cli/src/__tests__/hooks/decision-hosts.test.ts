@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { fileToolEvent } from '../helpers/hook-event.helper.ts';
-import { HookDecision, WriteGuard } from '../../hooks/index.ts';
 import { GuardInput } from '../../hooks/guard-pipeline/index.ts';
+import { HookDecision, WriteGuard } from '../../hooks/index.ts';
+import { fileToolEvent } from '../helpers/hook-event.helper.ts';
 
 const ASK = {
   hookSpecificOutput: {
@@ -67,7 +67,7 @@ describe('forHost', () => {
   test('every builder of a PreToolUse decision goes through it', () => {
     const outputs = [
       HookDecision.buildTool({ decision: 'ask', reason: ['x'] }),
-      WriteGuard.buildDecision({ hits: [{ rule: 'V-W-03', message: 'deploy' }] }),
+      WriteGuard.buildDecision({ hits: [{ rule: 'V-W01-002', message: 'deploy' }] }),
     ];
 
     for (const output of outputs) {
@@ -80,21 +80,22 @@ describe('forHost', () => {
       HookDecision.buildTool({ decision: 'ask', reason: ['x'], asks: 'deny' }).permissionDecision,
     ).toBe('deny');
     expect(
-      WriteGuard.buildDecision({ hits: [{ rule: 'V-W-03', message: 'deploy' }], asks: 'deny' })
+      WriteGuard.buildDecision({ hits: [{ rule: 'V-W01-002', message: 'deploy' }], asks: 'deny' })
         .permissionDecision,
     ).toBe('deny');
   });
 });
 
 describe('the shell tool of another host is read as Bash', () => {
-  const eventOf = (tool: string): string =>
-    JSON.stringify(
+  const eventOf = (tool: string): string => {
+    return JSON.stringify(
       Object.fromEntries([
         ['tool_name', tool],
         ['tool_input', { command: 'echo x > notes.txt' }],
         ['cwd', '/p'],
       ]),
     );
+  };
 
   test.each(['Bash', 'Shell', 'shell', 'bash'])('%s: read as Bash, the command kept', (tool) => {
     const input = GuardInput.parse({ agent: 'claude', text: eventOf(tool) });

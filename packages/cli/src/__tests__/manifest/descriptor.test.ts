@@ -1,10 +1,10 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { git, initRepo } from '../helpers/git-repo.helper.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
 import { RuleChecks } from '../../doctor/rule-checks.ts';
 import { ManifestConstants, ProjectManifest } from '../../manifest/index.ts';
+import { git, initRepo } from '../helpers/git-repo.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
@@ -12,8 +12,9 @@ afterAll(removeProjects);
 
 const CONFIG_TEXT = `export default { project: { name: 'acme', packages: [{ dir: 'kernel', name: '@x/kernel' }], key: 'ACME' }, agent: { packs: ['venizia'] }, guard: { outside: 'deny' }, board: { events: { hooks: { use: true } } }, knowledge: { atlas: { index: { keys: ['RO71nPFQIg09uea7CNjO1QwvEOtD85330LwiiD0cPSQ='] } } } };
 `;
-const project = (opts: { legacy?: string } = {}): string =>
-  createProject({
+
+const project = (opts: { legacy?: string } = {}): string => {
+  return createProject({
     files: {
       '.configs/vulcan.config.mts': CONFIG_TEXT,
       'package.json': '{ "name": "@x/acme-workspace" }',
@@ -21,6 +22,7 @@ const project = (opts: { legacy?: string } = {}): string =>
       ...(opts.legacy === undefined ? {} : { [ManifestConstants.LEGACY_FILE]: opts.legacy }),
     },
   });
+};
 
 const configOf = (root: string) => {
   const parsed = VulcanConfigSchema.parse({
@@ -42,10 +44,14 @@ describe('the descriptor and the local manifest', () => {
     const descriptor = JSON.parse(ProjectManifest.renderDescriptor(configOf(root)));
 
     expect(Object.keys(descriptor)).toEqual(
-      Object.keys(whole).filter((key) => ManifestConstants.DESCRIPTOR_KEYS.includes(key)),
+      Object.keys(whole).filter((key) => {
+        return ManifestConstants.DESCRIPTOR_KEYS.includes(key);
+      }),
     );
 
-    for (const key of Object.keys(descriptor)) {
+    const descriptorKeys = Object.keys(descriptor);
+
+    for (const key of descriptorKeys) {
       expect(descriptor[key], key).toEqual(whole[key]);
     }
 
@@ -93,7 +99,9 @@ describe('the descriptor and the local manifest', () => {
       root,
       config: configOf(root).config,
       configFile: '.configs/vulcan.config.mts',
-    }).filter((entry) => entry.file === ManifestConstants.LEGACY_FILE);
+    }).filter((entry) => {
+      return entry.file === ManifestConstants.LEGACY_FILE;
+    });
 
     expect(found).toHaveLength(1);
     expect(found[0]?.message).toContain('temporary copy');
@@ -107,8 +115,12 @@ describe('the descriptor and the local manifest', () => {
       config: configOf(root).config,
       configFile: '.configs/vulcan.config.mts',
     });
-    const local = found.find((entry) => entry.file === ManifestConstants.FILE);
-    const descriptor = found.find((entry) => entry.file === ManifestConstants.DESCRIPTOR_FILE);
+    const local = found.find((entry) => {
+      return entry.file === ManifestConstants.FILE;
+    });
+    const descriptor = found.find((entry) => {
+      return entry.file === ManifestConstants.DESCRIPTOR_FILE;
+    });
 
     expect(local?.message).toContain('missing');
     expect(local?.message).not.toContain('commit');
@@ -118,8 +130,9 @@ describe('the descriptor and the local manifest', () => {
 
 describe('a repository that publishes no package has no descriptor', () => {
   const APP_CONFIG = "export default { project: { name: 'shop' }, guard: { outside: 'deny' } };\n";
-  const app = (files: Record<string, string> = {}): string =>
-    createProject({
+
+  const app = (files: Record<string, string> = {}): string => {
+    return createProject({
       files: {
         '.configs/vulcan.config.mts': APP_CONFIG,
         'package.json': '{ "name": "shop" }',
@@ -127,11 +140,15 @@ describe('a repository that publishes no package has no descriptor', () => {
         ...files,
       },
     });
-  const appConfig = (root: string) => ({
-    root,
-    config: VulcanConfigSchema.parse({ name: 'shop', guard: { outside: 'deny' } }),
-    configFile: '.configs/vulcan.config.mts',
-  });
+  };
+
+  const appConfig = (root: string) => {
+    return {
+      root,
+      config: VulcanConfigSchema.parse({ name: 'shop', guard: { outside: 'deny' } }),
+      configFile: '.configs/vulcan.config.mts',
+    };
+  };
 
   test('publishing is signing the atlas index, or tracking the descriptor already', () => {
     const tracked = app({ [ManifestConstants.DESCRIPTOR_FILE]: '{}\n' });
@@ -181,9 +198,11 @@ describe('a repository that publishes no package has no descriptor', () => {
       ],
     });
 
-    expect(RuleChecks.checkManifest(appConfig(root)).map((entry) => entry.message)).toContainEqual(
-      expect.stringContaining('left from an earlier sync'),
-    );
+    expect(
+      RuleChecks.checkManifest(appConfig(root)).map((entry) => {
+        return entry.message;
+      }),
+    ).toContainEqual(expect.stringContaining('left from an earlier sync'));
 
     const run = runCli({ args: ['project', 'sync', '--agents', 'claude'], cwd: root });
 

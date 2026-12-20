@@ -1,17 +1,17 @@
+import { AtlasConstants, AtlasGit } from '#src/common/constants';
+import { MANIFEST_FILE, ProjectConfig } from '#src/common/project-config';
+import { ReleaseCompute } from '#src/releases/compute';
+import { GitRepository } from '#src/sources/git';
+import { IndexBuild } from '#src/sources/index-build';
+import { VulcanError } from '@venizia/vulcan-okf';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { AtlasConstants, AtlasGit } from '@/common/constants';
-import { MANIFEST_FILE, ProjectConfig } from '@/common/project-config';
-import { ReleaseCompute } from '@/releases/compute';
-import { GitRepository } from '@/sources/git';
-import { IndexBuild } from '@/sources/index-build';
-import { VulcanError } from '@venizia/vulcan-okf';
-import { PrebuiltConstants, PairNames } from './constants';
-import { Envelope } from './envelope';
-import type { IIndexPayload } from './envelope';
+import { PairNames, PrebuiltConstants } from './constants.ts';
+import { Envelope } from './envelope.ts';
+import type { IIndexPayload } from './envelope.ts';
 
 export interface IBuiltPair {
   sha: string;
@@ -20,6 +20,7 @@ export interface IBuiltPair {
 }
 
 const REPOSITORY_NAME = /^[\w.-]+\/[\w.-]+$/;
+
 const GITHUB_REMOTE = /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/;
 
 /** HEAD, or `commit` when one is named; a name that is not a commit of this repository is refused. */
@@ -72,7 +73,11 @@ const localTagsFingerprint = (opts: { root: string }): string => {
   });
   const refs = new Map<string, string>();
 
-  for (const line of listed.split('\n').filter((entry) => entry.length > 0)) {
+  const refLines = listed.split('\n').filter((entry) => {
+    return entry.length > 0;
+  });
+
+  for (const line of refLines) {
     const [name, object, peeled] = line.split('\t');
 
     refs.set(name, object);

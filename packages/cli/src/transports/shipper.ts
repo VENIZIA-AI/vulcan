@@ -5,10 +5,10 @@ import { EventSources, EventStoreConstants, EventTypes } from '../events/common/
 import { EventLog } from '../events/log.ts';
 import { EventSettings } from '../events/settings.ts';
 import { EventStore } from '../events/store.ts';
-import { HaltFingerprint } from './fingerprint.ts';
 import { ActiveTransports } from './active.ts';
 import type { IActiveTransport } from './active.ts';
-import { ShipStatuses, ShipperConstants, ShipWriteResults, TransportLimits } from './constants.ts';
+import { ShipperConstants, ShipStatuses, ShipWriteResults, TransportLimits } from './constants.ts';
+import { HaltFingerprint } from './fingerprint.ts';
 import { ShipperLock } from './lock.ts';
 import { ShipOutbox } from './outbox.ts';
 import type { IShipRow, IShipSender, TShipOutcome, TShipWriteResult } from './types.ts';
@@ -22,8 +22,12 @@ export interface IShipperClock {
 /** What a shipper does for one transport name: hold its lock, send what is past its cursor, and leave when idle. */
 export class Shipper {
   static readonly CLOCK: IShipperClock = {
-    now: () => Date.now(),
-    sleep: (ms) => Bun.sleep(ms),
+    now: () => {
+      return Date.now();
+    },
+    sleep: (ms) => {
+      return Bun.sleep(ms);
+    },
   };
 
   /**
@@ -61,7 +65,11 @@ export class Shipper {
     }
 
     // Whatever ends this run, a throw too, the lock goes with it: it is dropped only while it is this one's.
-    using _lock = { [Symbol.dispose]: () => ShipperLock.drop({ db, name: opts.name, owner }) };
+    using _lock = {
+      [Symbol.dispose]: () => {
+        return ShipperLock.drop({ db, name: opts.name, owner });
+      },
+    };
 
     const full = opts.batch ?? {
       events: TransportLimits.BATCH_EVENTS,
@@ -135,11 +143,13 @@ export class Shipper {
       if (rows.length === 0) {
         idleSince ??= now;
 
-        if (now - idleSince >= ShipperConstants.IDLE_MS) {
-          if (ShipperLock.release({ db, name: opts.name, owner })) {
-            return ExitCodes.OK;
-          }
+        const isIdle = now - idleSince >= ShipperConstants.IDLE_MS;
 
+        if (isIdle && ShipperLock.release({ db, name: opts.name, owner })) {
+          return ExitCodes.OK;
+        }
+
+        if (isIdle) {
           idleSince = now;
         }
 
@@ -221,29 +231,22 @@ export class Shipper {
 
         if (only === undefined) {
           events = Math.ceil(rows.length / 2);
-        } else {
-          const result = ShipOutbox.advance({
-            ...base,
-            seq: only.seq,
-            dead: [{ row: only, reason: outcome.reason }],
-          });
 
-          if (result !== ShipWriteResults.DONE) {
-            return Shipper.left({ db, name: opts.name, owner, result });
-          }
+          continue;
+        }
 
-          const refused = ShipOutbox.countRefused({ db, name: opts.name, owner });
+        const code = Shipper.deadLetter({
+          ...base,
+          root: opts.root,
+          store,
+          fingerprint: opts.fingerprint,
+          only,
+          reason: outcome.reason,
+          error: outcome.error,
+        });
 
-          // A server or a proxy that refuses everything must not drain the log into the dead letters.
-          if (refused >= TransportLimits.MAX_REFUSED_IN_A_ROW) {
-            return Shipper.halted({
-              ...base,
-              root: opts.root,
-              store,
-              fingerprint: opts.fingerprint,
-              error: `the server refused ${refused} events one after another (${outcome.error}); they are kept as dead letters, and --backfill sends them again`,
-            });
-          }
+        if (code !== undefined) {
+          return code;
         }
       } else if (outcome.status === ShipStatuses.RETRY) {
         if (outcome.notice !== undefined) {
@@ -295,7 +298,9 @@ export class Shipper {
         db: opts.store.database(),
         name: opts.name,
         owner: opts.owner,
-        run: () => opts.store.metaWrite({ key: `${opts.key}:${opts.name}`, value: undefined }),
+        run: () => {
+          return opts.store.metaWrite({ key: `${opts.key}:${opts.name}`, value: undefined });
+        },
       });
     } catch (error) {
       Shipper.noticeOnce({
@@ -328,6 +333,55 @@ export class Shipper {
     }
   }
 
+  /** A batch of one that the server refused goes to the dead letters; `undefined` while the shipper goes on. */
+  private static deadLetter(opts: {
+    root: string;
+    store: EventStore;
+    db: Database;
+    name: string;
+    owner: string;
+    destination: string;
+    now: number;
+    fingerprint: string | undefined;
+    only: IShipRow;
+    reason: Extract<TShipOutcome, { status: typeof ShipStatuses.SPLIT }>['reason'];
+    error: string;
+  }): number | undefined {
+    const { db, name, owner } = opts;
+    const result = ShipOutbox.advance({
+      db,
+      name,
+      owner,
+      destination: opts.destination,
+      now: opts.now,
+      seq: opts.only.seq,
+      dead: [{ row: opts.only, reason: opts.reason }],
+    });
+
+    if (result !== ShipWriteResults.DONE) {
+      return Shipper.left({ db, name, owner, result });
+    }
+
+    const refused = ShipOutbox.countRefused({ db, name, owner });
+
+    // A server or a proxy that refuses everything must not drain the log into the dead letters.
+    if (refused < TransportLimits.MAX_REFUSED_IN_A_ROW) {
+      return undefined;
+    }
+
+    return Shipper.halted({
+      root: opts.root,
+      store: opts.store,
+      db,
+      name,
+      owner,
+      destination: opts.destination,
+      now: opts.now,
+      fingerprint: opts.fingerprint,
+      error: `the server refused ${refused} events one after another (${opts.error}); they are kept as dead letters, and --backfill sends them again`,
+    });
+  }
+
   /** Tells the owner, once for each cause, and halts the name. */
   private static halted(opts: {
     root: string;
@@ -358,7 +412,9 @@ export class Shipper {
   }
 
   private static entryOf(opts: { root: string; name: string }): IActiveTransport | undefined {
-    return ActiveTransports.read({ root: opts.root }).active.find((one) => one.name === opts.name);
+    return ActiveTransports.read({ root: opts.root }).active.find((one) => {
+      return one.name === opts.name;
+    });
   }
 
   /** A `--backfill` that was asked while this shipper held the lock: the cursor goes back before the time, once. */
@@ -441,7 +497,7 @@ export class Shipper {
 
         db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)').run(key, opts.text.slice(0, 200));
 
-        for (const line of EventLog.lineOf({
+        const needsOwnerLines = EventLog.lineOf({
           project,
           events: [
             EventLog.build({
@@ -451,7 +507,9 @@ export class Shipper {
               summary: opts.text,
             }),
           ],
-        })) {
+        });
+
+        for (const line of needsOwnerLines) {
           db.prepare(
             'INSERT INTO event (line) VALUES (?) ON CONFLICT (project, id) DO NOTHING',
           ).run(line);
@@ -465,10 +523,11 @@ export class Shipper {
       db: opts.db,
       name: opts.name,
       owner: opts.owner,
-      run: () =>
-        opts.db
+      run: () => {
+        return opts.db
           .prepare('DELETE FROM meta WHERE key IN (?, ?)')
-          .run(`notice:${opts.name}`, `refused:${opts.name}`),
+          .run(`notice:${opts.name}`, `refused:${opts.name}`);
+      },
     });
   }
 }

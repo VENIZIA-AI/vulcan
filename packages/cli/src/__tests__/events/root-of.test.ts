@@ -7,8 +7,9 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
-const project = (files: Record<string, string> = {}): string =>
-  realpathSync(createProject({ files: { [GUARD_MANIFEST_FILE]: '{}', ...files } }));
+const project = (files: Record<string, string> = {}): string => {
+  return realpathSync(createProject({ files: { [GUARD_MANIFEST_FILE]: '{}', ...files } }));
+};
 
 describe('EventSettings.rootOf', () => {
   test('a cwd in a subfolder of the project is the project', () => {

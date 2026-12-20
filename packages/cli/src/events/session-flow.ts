@@ -1,10 +1,10 @@
 import { RecordValue } from '../common/record.ts';
+import { EventActor } from './actor.ts';
 import { EventConstants } from './common/index.ts';
 import type { IEvent, TIsOver } from './common/index.ts';
-import { EventActor } from './actor.ts';
 import { FlowSteps } from './flow-steps.ts';
-import { EventStore } from './store.ts';
 import { EventSettings } from './settings.ts';
+import { EventStore } from './store.ts';
 
 /** What a hook knows of its session: who it is, the log it reads, and the flow it works on. */
 export interface ISessionFlow {
@@ -54,14 +54,27 @@ export class SessionFlow {
       since: (opts.now ?? Date.now()) - EventConstants.MIRROR_DAYS * EventConstants.DAY_MS,
     }).events;
     const cwd = typeof input.cwd === 'string' && input.cwd !== '' ? input.cwd : opts.root;
-    const isOver = (id: string): boolean => opts.isOver({ events: known, flowId: id, key });
+
+    const isOver = (id: string): boolean => {
+      return opts.isOver({ events: known, flowId: id, key });
+    };
+
     const found = FlowSteps.flowOf({ events: known, cwd, session, isOver });
-    const own = FlowSteps.lastOpenedBy({ events: known, session, isOver: () => false });
+    const own = FlowSteps.lastOpenedBy({
+      events: known,
+      session,
+      isOver: () => {
+        return false;
+      },
+    });
     const last =
       found === undefined ? undefined : FlowSteps.lastLine({ events: known, flowId: found, key });
+
     // An id goes into a command the agent may run: only a well-formed flow id is ever named.
-    const named = (id: string | undefined): string | undefined =>
-      id !== undefined && EventConstants.FLOW_EXACT.test(id) ? id : undefined;
+    const named = (id: string | undefined): string | undefined => {
+      return id !== undefined && EventConstants.FLOW_EXACT.test(id) ? id : undefined;
+    };
+
     const id = named(found);
 
     return {

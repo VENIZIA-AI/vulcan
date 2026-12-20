@@ -1,3 +1,4 @@
+import { DurationUnits } from '@venizia/ignis-helpers/common';
 import { ExitCodes, TextValue } from '@venizia/vulcan/board';
 import type { Database } from 'bun:sqlite';
 import { IngestConfig } from '../ingest/config.ts';
@@ -69,7 +70,9 @@ export class IngestCommand {
       config,
       prepare: (app) => {
         // The framework stops the application on a signal, and ends the process when that takes too long.
-        app.installShutdownSignals({ timeoutMs: IngestConstants.FORCED_EXIT_MS });
+        app.installShutdownSignals({
+          timeout: { value: IngestConstants.FORCED_EXIT_MS, unit: DurationUnits.MILLISECOND },
+        });
         process.off('SIGINT', early);
         process.off('SIGTERM', early);
 
@@ -86,7 +89,11 @@ export class IngestCommand {
     }
 
     process.stdout.write(
-      `${[started.url, started.tcp, started.udp].filter((url) => url !== undefined).join('\n')}\n`,
+      `${[started.url, started.tcp, started.udp]
+        .filter((url) => {
+          return url !== undefined;
+        })
+        .join('\n')}\n`,
     );
     await started.closed;
 
@@ -133,7 +140,9 @@ export class IngestCommand {
     }
 
     if (args.action === 'list') {
-      for (const token of IngestTokens.list({ db })) {
+      const tokens = IngestTokens.list({ db });
+
+      for (const token of tokens) {
         const bound = token.origin === undefined ? 'unbound' : `bound to ${token.origin}`;
         const revoked = token.revoked === undefined ? '' : `, revoked ${token.revoked}`;
 

@@ -1,8 +1,8 @@
-import { Corpora } from '@/common';
-import type { TCorpus } from '@/common';
-import type { IChunk } from '@/corpus';
-import { Authorities } from '@/search/common';
-import { ChunkStore } from '@/search/store';
+import { Corpora } from '#src/common/index';
+import type { TCorpus } from '#src/common/index';
+import type { IChunk } from '#src/corpus/index';
+import { Authorities } from '#src/search/common/index';
+import { ChunkStore } from '#src/search/store';
 import { describe, expect, test } from 'bun:test';
 
 const buildChunk = (opts: {
@@ -15,18 +15,20 @@ const buildChunk = (opts: {
   symbols?: string;
   metadata?: string;
   authority?: number;
-}): IChunk => ({
-  id: opts.id,
-  corpus: opts.corpus ?? Corpora.WIKI,
-  document: opts.document ?? 'guide.md',
-  anchor: opts.anchor,
-  headingPath: opts.title,
-  title: opts.title,
-  body: opts.body,
-  symbols: opts.symbols ?? '',
-  metadata: opts.metadata ?? '',
-  authority: opts.authority ?? Authorities.CANONICAL,
-});
+}): IChunk => {
+  return {
+    id: opts.id,
+    corpus: opts.corpus ?? Corpora.WIKI,
+    document: opts.document ?? 'guide.md',
+    anchor: opts.anchor,
+    headingPath: opts.title,
+    title: opts.title,
+    body: opts.body,
+    symbols: opts.symbols ?? '',
+    metadata: opts.metadata ?? '',
+    authority: opts.authority ?? Authorities.CANONICAL,
+  };
+};
 
 // AND_MATCH has both terms (the AND hit); OR_REGISTER_ONLY/OR_ARTIFACTS_ONLY have one each (OR
 // only); OTHER_CORPUS has both but in another corpus; SYMBOL_HIT/PROSE_HIT carry the same term in
@@ -113,8 +115,18 @@ describe('ChunkStore', () => {
       // All three WIKI matches share `guide.md` - diversification drops the third from the ranked
       // list before paging even runs, and there is no fourth WIKI document to fill the gap here, so
       // both the page and `total` reflect only the two survivors, not the raw three-way union.
-      expect(hits.map((hit) => hit.id)).toEqual([AND_MATCH.id, OR_REGISTER_ONLY.id]);
-      expect(new Set(hits.map((hit) => hit.id)).size).toBe(hits.length);
+      expect(
+        hits.map((hit) => {
+          return hit.id;
+        }),
+      ).toEqual([AND_MATCH.id, OR_REGISTER_ONLY.id]);
+      expect(
+        new Set(
+          hits.map((hit) => {
+            return hit.id;
+          }),
+        ).size,
+      ).toBe(hits.length);
       expect(total).toBe(2);
     });
 
@@ -143,8 +155,16 @@ describe('ChunkStore', () => {
         offset: 1,
       });
 
-      expect(firstPage.hits.map((hit) => hit.id)).toEqual([AND_MATCH.id]);
-      expect(secondPage.hits.map((hit) => hit.id)).toEqual([OR_REGISTER_ONLY.id]);
+      expect(
+        firstPage.hits.map((hit) => {
+          return hit.id;
+        }),
+      ).toEqual([AND_MATCH.id]);
+      expect(
+        secondPage.hits.map((hit) => {
+          return hit.id;
+        }),
+      ).toEqual([OR_REGISTER_ONLY.id]);
       expect(firstPage.total).toBe(2);
       expect(secondPage.total).toBe(2);
     });
@@ -159,7 +179,11 @@ describe('ChunkStore', () => {
         offset: 0,
       });
 
-      expect(hits.some((hit) => hit.id === OTHER_CORPUS.id)).toBe(false);
+      expect(
+        hits.some((hit) => {
+          return hit.id === OTHER_CORPUS.id;
+        }),
+      ).toBe(false);
       expect(total).toBe(2);
     });
 
@@ -171,7 +195,11 @@ describe('ChunkStore', () => {
         offset: 0,
       });
 
-      expect(hits.map((hit) => hit.id)).toEqual([OTHER_CORPUS.id]);
+      expect(
+        hits.map((hit) => {
+          return hit.id;
+        }),
+      ).toEqual([OTHER_CORPUS.id]);
       expect(total).toBe(1);
     });
   });
@@ -199,7 +227,11 @@ describe('ChunkStore', () => {
       const { hits, total } = store.search({ query: 'verifybindings', limit: 10, offset: 0 });
 
       expect(total).toBe(2);
-      expect(hits.map((hit) => hit.id)).toEqual([SYMBOL_HIT.id, PROSE_HIT.id]);
+      expect(
+        hits.map((hit) => {
+          return hit.id;
+        }),
+      ).toEqual([SYMBOL_HIT.id, PROSE_HIT.id]);
     });
   });
 
@@ -228,31 +260,35 @@ describe('ChunkStore', () => {
 
       const { hits } = isolated.search({ query: 'verifybindings', limit: 10, offset: 0 });
 
-      expect(hits.map((hit) => hit.id)).toEqual([canonical.id, history.id]);
+      expect(
+        hits.map((hit) => {
+          return hit.id;
+        }),
+      ).toEqual([canonical.id, history.id]);
       isolated.close();
     });
   });
 
   describe('per-document diversification', () => {
     test('a document with three matching sections contributes at most two hits, and total reflects the diversified count', () => {
-      const denseDocument = [1, 2, 3].map((index) =>
-        buildChunk({
+      const denseDocument = [1, 2, 3].map((index) => {
+        return buildChunk({
           id: `wiki:dense.md#section-${index}`,
           document: 'dense.md',
           anchor: `section-${index}`,
           title: `Section ${index}`,
           body: `Mentions verifybindings once in prose, in section ${index}.`,
-        }),
-      );
-      const otherDocuments = [1, 2].map((index) =>
-        buildChunk({
+        });
+      });
+      const otherDocuments = [1, 2].map((index) => {
+        return buildChunk({
           id: `wiki:other-${index}.md#section`,
           document: `other-${index}.md`,
           anchor: 'section',
           title: `Other document ${index}`,
           body: 'Also mentions verifybindings once in prose here.',
-        }),
-      );
+        });
+      });
 
       const isolated = new ChunkStore();
 
@@ -265,22 +301,26 @@ describe('ChunkStore', () => {
 
       expect(total).toBe(4);
       expect(hits).toHaveLength(4);
-      expect(hits.filter((hit) => hit.id.startsWith('wiki:dense.md#'))).toHaveLength(2);
+      expect(
+        hits.filter((hit) => {
+          return hit.id.startsWith('wiki:dense.md#');
+        }),
+      ).toHaveLength(2);
       isolated.close();
     });
   });
 
   describe('limit is a length guarantee', () => {
     test('limit: 3 returns 3 hits when the top 3 raw matches come from one document and a fourth document exists', () => {
-      const denseDocument = [1, 2, 3].map((index) =>
-        buildChunk({
+      const denseDocument = [1, 2, 3].map((index) => {
+        return buildChunk({
           id: `wiki:dense.md#section-${index}`,
           document: 'dense.md',
           anchor: `section-${index}`,
           title: `Section ${index}`,
           body: `Mentions verifybindings once in prose, in section ${index}. Verifybindings verifybindings.`,
-        }),
-      );
+        });
+      });
       // Diluted on purpose: a longer paragraph around the one mention keeps this chunk's raw score
       // below all three `dense.md` chunks, so it is genuinely the fourth-ranked candidate, not a
       // beneficiary of `dense.md`'s own cap by chance.
@@ -305,8 +345,16 @@ describe('ChunkStore', () => {
 
       expect(total).toBe(3);
       expect(hits).toHaveLength(3);
-      expect(hits.filter((hit) => hit.id.startsWith('wiki:dense.md#'))).toHaveLength(2);
-      expect(hits.some((hit) => hit.id === fourthDocument.id)).toBe(true);
+      expect(
+        hits.filter((hit) => {
+          return hit.id.startsWith('wiki:dense.md#');
+        }),
+      ).toHaveLength(2);
+      expect(
+        hits.some((hit) => {
+          return hit.id === fourthDocument.id;
+        }),
+      ).toBe(true);
       isolated.close();
     });
   });
@@ -325,9 +373,17 @@ describe('ChunkStore', () => {
     test('returns every chunk for one document, and none from another', () => {
       const chunks = store.list({ document: 'guide.md' });
 
-      expect(chunks.map((chunk) => chunk.id).sort()).toEqual(
+      expect(
+        chunks
+          .map((chunk) => {
+            return chunk.id;
+          })
+          .sort(),
+      ).toEqual(
         [AND_MATCH, OR_REGISTER_ONLY, OR_ARTIFACTS_ONLY, SYMBOL_HIT, PROSE_HIT]
-          .map((chunk) => chunk.id)
+          .map((chunk) => {
+            return chunk.id;
+          })
           .sort(),
       );
     });
@@ -341,8 +397,12 @@ describe('ChunkStore', () => {
       disposable.add({ chunks: [AND_MATCH] });
 
       disposable.close();
-      expect(() => disposable.close()).not.toThrow();
-      expect(() => disposable.search({ query: 'register', limit: 10, offset: 0 })).toThrow();
+      expect(() => {
+        return disposable.close();
+      }).not.toThrow();
+      expect(() => {
+        return disposable.search({ query: 'register', limit: 10, offset: 0 });
+      }).toThrow();
     });
   });
 });

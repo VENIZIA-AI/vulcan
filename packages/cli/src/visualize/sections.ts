@@ -1,5 +1,6 @@
 import { SpecArchitecture } from './architecture.ts';
 import { SpecCharts } from './charts.ts';
+import type { ISectionContext } from './common/index.ts';
 import { ChangeKinds, MinimapStates, NodeStates } from './constants.ts';
 import type { TChangeKind, TChrome } from './constants.ts';
 import { SpecDiagrams } from './diagrams.ts';
@@ -10,28 +11,36 @@ import { Labels } from './labels.ts';
 import { FigureLayout } from './layout.ts';
 import type { TVisualizeSpec } from './schema.ts';
 import { SourceRefs } from './sources.ts';
-import type { ISectionContext } from './common/index.ts';
 
 /** The numeral column and the gap of an explainer step: space a step diagram does not have beside the text. */
 const EXPLAINER_INSET = 128;
+
 /** The padding of a figure's frame (`.win`) on both sides: space the figure does not have. */
 const WIN_FRAME = 32;
 
 /** JSON for a `<script type="application/json">`: nothing in it can close the tag or start a comment. */
-const jsonForScript = (opts: { value: unknown }): string =>
-  JSON.stringify(opts.value)
+const jsonForScript = (opts: { value: unknown }): string => {
+  return JSON.stringify(opts.value)
     .replaceAll('<', '\\u003c')
     .replaceAll('>', '\\u003e')
     .replaceAll('&', '\\u0026')
     .replaceAll(' ', '\\u2028')
     .replaceAll(' ', '\\u2029');
+};
 
 /** One variant of an arrow as a short line, drawn with the same rules as the arrows of the figure. */
-const variantSwatch = (opts: { variant: string }): string =>
-  `<svg class="lg" viewBox="0 0 44 12" aria-hidden="true"><g class="edge ${FigureLayout.escapeText({ value: opts.variant })}"><path d="M0 6H44"/></g></svg>`;
+const variantSwatch = (opts: { variant: string }): string => {
+  return `<svg class="lg" viewBox="0 0 44 12" aria-hidden="true"><g class="edge ${FigureLayout.escapeText({ value: opts.variant })}"><path d="M0 6H44"/></g></svg>`;
+};
 
-const dots = (opts: { score: number }): string =>
-  `<span class="dots" role="img" aria-label="${opts.score} / 5">${Array.from({ length: 5 }, (_, index) => `<i${index < opts.score ? ' class="on"' : ''}></i>`).join('')}</span>`;
+const dots = (opts: { score: number }): string => {
+  return `<span class="dots" role="img" aria-label="${opts.score} / 5">${Array.from(
+    { length: 5 },
+    (_, index) => {
+      return `<i${index < opts.score ? ' class="on"' : ''}></i>`;
+    },
+  ).join('')}</span>`;
+};
 
 export class SpecSections {
   /** The word of a state in the page's language. */
@@ -53,7 +62,9 @@ export class SpecSections {
     chrome: TChrome;
   }): { id: string; title: string; count?: string }[] {
     const { spec, chrome } = opts;
-    const done = (spec.minimap ?? []).filter((row) => row.status === 'done').length;
+    const done = (spec.minimap ?? []).filter((row) => {
+      return row.status === 'done';
+    }).length;
     const parts: [unknown, string, string, string?][] = [
       [spec.actions ?? spec.strip, 'next', chrome.next],
       [
@@ -70,11 +81,9 @@ export class SpecSections {
           `${done}/${spec.minimap.length} ${SpecSections.stateWord({ chrome, state: 'done' })}`,
       ],
       [spec.flow, 'flow', chrome.flow],
-      ...(spec.sections ?? []).map((part, index): [unknown, string, string] => [
-        part,
-        `note-${index + 1}`,
-        part.title,
-      ]),
+      ...(spec.sections ?? []).map((part, index): [unknown, string, string] => {
+        return [part, `note-${index + 1}`, part.title];
+      }),
       [spec.architecture, 'architecture', chrome.architecture],
       [spec.compare, 'compare', chrome.compareView],
       [spec.sequence, 'sequence', chrome.sequence],
@@ -98,8 +107,12 @@ export class SpecSections {
     ];
 
     return parts
-      .filter(([exists]) => exists !== undefined && exists !== false)
-      .map(([, id, title, count]) => (count === undefined ? { id, title } : { id, title, count }));
+      .filter(([exists]) => {
+        return exists !== undefined && exists !== false;
+      })
+      .map(([, id, title, count]) => {
+        return count === undefined ? { id, title } : { id, title, count };
+      });
   }
 
   /**
@@ -116,28 +129,44 @@ export class SpecSections {
     }
 
     const width = FigureLayout.widthOf({ nodes: flow.nodes, edges: flow.edges });
-    const kinds = [...new Set(flow.nodes.map((node) => node.type ?? 'step'))];
-    const variants = [...new Set(flow.edges.map((edge) => edge.variant ?? 'main'))];
+    const kinds = [
+      ...new Set(
+        flow.nodes.map((node) => {
+          return node.type ?? 'step';
+        }),
+      ),
+    ];
+    const variants = [
+      ...new Set(
+        flow.edges.map((edge) => {
+          return edge.variant ?? 'main';
+        }),
+      ),
+    ];
     const states = [
-      ...new Set(flow.nodes.flatMap((node) => (node.state === undefined ? [] : [node.state]))),
+      ...new Set(
+        flow.nodes.flatMap((node) => {
+          return node.state === undefined ? [] : [node.state];
+        }),
+      ),
     ];
     const steps = flow.steps;
     const plain = steps.length <= 1;
     const legend = plain
       ? []
       : [
-          ...states.map((state) => `<li>${SpecSections.chip({ chrome, state })}</li>`),
+          ...states.map((state) => {
+            return `<li>${SpecSections.chip({ chrome, state })}</li>`;
+          }),
           ...(kinds.length > 1
-            ? kinds.map(
-                (kind) =>
-                  `<li>${FigureLayout.escapeText({ value: Labels.wordOf({ words: chrome.nodeKinds, key: kind }) ?? kind })}</li>`,
-              )
+            ? kinds.map((kind) => {
+                return `<li>${FigureLayout.escapeText({ value: Labels.wordOf({ words: chrome.nodeKinds, key: kind }) ?? kind })}</li>`;
+              })
             : []),
           ...(variants.length > 1
-            ? variants.map(
-                (variant) =>
-                  `<li>${variantSwatch({ variant })}<span>${FigureLayout.escapeText({ value: Labels.wordOf({ words: chrome.edgeVariants, key: variant }) ?? variant })}</span></li>`,
-              )
+            ? variants.map((variant) => {
+                return `<li>${variantSwatch({ variant })}<span>${FigureLayout.escapeText({ value: Labels.wordOf({ words: chrome.edgeVariants, key: variant }) ?? variant })}</span></li>`;
+              })
             : []),
         ];
     const play =
@@ -154,8 +183,8 @@ export class SpecSections {
     // A box that has a source says it in its detail line: on hover, and in the phone list.
     const shown = {
       ...flow,
-      nodes: flow.nodes.map((node) =>
-        node.source === undefined
+      nodes: flow.nodes.map((node) => {
+        return node.source === undefined
           ? node
           : {
               ...node,
@@ -163,31 +192,35 @@ export class SpecSections {
                 text: node.detail ?? node.sublabel,
                 source: node.source,
               }),
-            },
-      ),
+            };
+      }),
     };
     // The script reads the step's note whole: its source goes after it there, and in the markup it is its own element.
-    const stepsJson = steps.map((step) =>
-      step.source === undefined
+    const stepsJSON = steps.map((step) => {
+      return step.source === undefined
         ? step
         : {
             title: step.title,
             note: SourceRefs.withSource({ text: step.note, source: step.source }),
             nodes: step.nodes,
             edges: step.edges,
-          },
-    );
+          };
+    });
 
     // The figure, its phone list, the legend, then the steps: a sibling order the page CSS relies on to swap the figure for the list.
     return `<figure class="figure win"><div class="fig ${FigureLayout.fitName({ key: `${width}:0:${WIN_FRAME}` })}">${FigureLayout.render({ flow: shown })}</div>${FigureLayout.renderPathList({ flow: shown })}${
       legend.length === 0 ? '' : `<ul class="legend">${legend.join('')}</ul>`
     }${
       steps.length > 0
-        ? `<ol class="steps">${steps.map((step, index) => `<li><button type="button" aria-pressed="false"><b>${FigureLayout.escapeText({ value: step.title })}</b><span>${index + 1} / ${steps.length}</span></button><p class="explain">${FigureLayout.escapeText({ value: step.note })}${step.source === undefined ? '' : ` ${SourceRefs.html({ source: step.source })}`}</p></li>`).join('')}</ol>`
+        ? `<ol class="steps">${steps
+            .map((step, index) => {
+              return `<li><button type="button" aria-pressed="false"><b>${FigureLayout.escapeText({ value: step.title })}</b><span>${index + 1} / ${steps.length}</span></button><p class="explain">${FigureLayout.escapeText({ value: step.note })}${step.source === undefined ? '' : ` ${SourceRefs.html({ source: step.source })}`}</p></li>`;
+            })
+            .join('')}</ol>`
         : ''
     }<div class="say js-only"><p id="say" aria-live="polite">${plain ? '' : FigureLayout.escapeText({ value: chrome.detailHint })}</p><div class="ctl">${play}${all}</div></div>${
       steps.length > 0
-        ? `<script type="application/json" id="steps">${jsonForScript({ value: stepsJson })}</script>`
+        ? `<script type="application/json" id="steps">${jsonForScript({ value: stepsJSON })}</script>`
         : ''
     }</figure>`;
   }
@@ -218,34 +251,88 @@ export class SpecSections {
       return '';
     }
 
-    const totals = comparison.options.map((option) =>
-      option.scores.reduce((sum, score) => sum + score, 0),
-    );
-    const marked = comparison.options.findIndex((option) => option.recommended === true);
+    const totals = comparison.options.map((option) => {
+      return option.scores.reduce((sum, score) => {
+        return sum + score;
+      }, 0);
+    });
+    const marked = comparison.options.findIndex((option) => {
+      return option.recommended === true;
+    });
     const best = marked === -1 ? totals.indexOf(Math.max(...totals)) : marked;
     const max = comparison.criteria.length * 5;
     const { spans } = opts.ctx;
     // Every card spans the same rows of the grid: the badge slot (only when some option is recommended), the total, the
     // title, the line (only when some option has one), each criterion, then the most pros and the most cons of any option.
-    const hasBadge = comparison.options.some((option) => option.recommended === true);
-    const hasLine = comparison.options.some((option) => option.line !== undefined);
-    const mostPros = Math.max(0, ...comparison.options.map((option) => (option.pros ?? []).length));
-    const mostCons = Math.max(0, ...comparison.options.map((option) => (option.cons ?? []).length));
+    const hasBadge = comparison.options.some((option) => {
+      return option.recommended === true;
+    });
+    const hasLine = comparison.options.some((option) => {
+      return option.line !== undefined;
+    });
+    const mostPros = Math.max(
+      0,
+      ...comparison.options.map((option) => {
+        return (option.pros ?? []).length;
+      }),
+    );
+    const mostCons = Math.max(
+      0,
+      ...comparison.options.map((option) => {
+        return (option.cons ?? []).length;
+      }),
+    );
     const rows =
       (hasBadge ? 1 : 0) + 2 + (hasLine ? 1 : 0) + comparison.criteria.length + mostPros + mostCons;
-    const proRow = (row: { icon: string; word: string; text: string; kind: string }): string =>
-      `<li class="${row.kind}">${IconSet.iconSvg({ name: row.icon, size: 16 })}<span><span class="vh">${FigureLayout.escapeText({ value: row.word })}: </span>${FigureLayout.escapeText({ value: row.text })}</span></li>`;
+
+    const proRow = (row: { icon: string; word: string; text: string; kind: string }): string => {
+      return `<li class="${row.kind}">${IconSet.iconSvg({ name: row.icon, size: 16 })}<span><span class="vh">${FigureLayout.escapeText({ value: row.word })}: </span>${FigureLayout.escapeText({ value: row.text })}</span></li>`;
+    };
+
     const cards = comparison.options
-      .map(
-        (option, index) =>
-          `<article class="opt${option.recommended === true ? ' rec' : ''} ${GridSpans.classOf({ count: rows, spans })}">${hasBadge ? `<span class="tag-slot">${option.recommended === true ? `<span class="tag">${FigureLayout.escapeText({ value: chrome.recommended })}</span>` : ''}</span>` : ''}<p class="tot">${totals[index]}<small> ${FigureLayout.escapeText({ value: chrome.outOf })} ${max}</small></p><h3>${FigureLayout.escapeText({ value: option.name })}</h3>${hasLine ? `<p class="ln">${option.line === undefined ? '' : FigureLayout.escapeText({ value: option.line })}</p>` : ''}<div class="crit ${GridSpans.classOf({ count: comparison.criteria.length, spans })}">${comparison.criteria.map((criterion, i) => `<div><span>${FigureLayout.escapeText({ value: criterion })}</span>${dots({ score: option.scores[i] ?? 0 })}</div>`).join('')}</div>${mostPros === 0 ? '' : `<ul class="pc proslist ${GridSpans.classOf({ count: mostPros, spans })}">${(option.pros ?? []).map((pro) => proRow({ icon: 'plus', word: chrome.pros, text: pro, kind: 'p' })).join('')}</ul>`}${mostCons === 0 ? '' : `<ul class="pc conslist ${GridSpans.classOf({ count: mostCons, spans })}">${(option.cons ?? []).map((con) => proRow({ icon: 'minus', word: chrome.cons, text: con, kind: 'c' })).join('')}</ul>`}</article>`,
-      )
+      .map((option, index) => {
+        return `<article class="opt${option.recommended === true ? ' rec' : ''} ${GridSpans.classOf({ count: rows, spans })}">${hasBadge ? `<span class="tag-slot">${option.recommended === true ? `<span class="tag">${FigureLayout.escapeText({ value: chrome.recommended })}</span>` : ''}</span>` : ''}<p class="tot">${totals[index]}<small> ${FigureLayout.escapeText({ value: chrome.outOf })} ${max}</small></p><h3>${FigureLayout.escapeText({ value: option.name })}</h3>${hasLine ? `<p class="ln">${option.line === undefined ? '' : FigureLayout.escapeText({ value: option.line })}</p>` : ''}<div class="crit ${GridSpans.classOf({ count: comparison.criteria.length, spans })}">${comparison.criteria
+          .map((criterion, i) => {
+            return `<div><span>${FigureLayout.escapeText({ value: criterion })}</span>${dots({ score: option.scores[i] ?? 0 })}</div>`;
+          })
+          .join('')}</div>${
+          mostPros === 0
+            ? ''
+            : `<ul class="pc proslist ${GridSpans.classOf({ count: mostPros, spans })}">${(
+                option.pros ?? []
+              )
+                .map((pro) => {
+                  return proRow({ icon: 'plus', word: chrome.pros, text: pro, kind: 'p' });
+                })
+                .join('')}</ul>`
+        }${
+          mostCons === 0
+            ? ''
+            : `<ul class="pc conslist ${GridSpans.classOf({ count: mostCons, spans })}">${(
+                option.cons ?? []
+              )
+                .map((con) => {
+                  return proRow({ icon: 'minus', word: chrome.cons, text: con, kind: 'c' });
+                })
+                .join('')}</ul>`
+        }</article>`;
+      })
       .join('');
 
     return SpecSections.section({
       id: 'comparison',
       title: chrome.comparison,
-      body: `<div class="ranks"><p class="lab">${FigureLayout.escapeText({ value: chrome.total })}, ${FigureLayout.escapeText({ value: chrome.outOf })} ${max}</p>${SpecCharts.renderTotals({ names: comparison.options.map((option) => option.name), totals, best, max, chrome })}</div><div class="opts n${comparison.options.length}">${cards}</div>${comparison.note === undefined ? '' : `<p class="note">${IconSet.iconSvg({ name: 'info', size: 16 })} ${FigureLayout.escapeText({ value: comparison.note })}</p>`}`,
+      body: `<div class="ranks"><p class="lab">${FigureLayout.escapeText({ value: chrome.total })}, ${FigureLayout.escapeText({ value: chrome.outOf })} ${max}</p>${SpecCharts.renderTotals(
+        {
+          names: comparison.options.map((option) => {
+            return option.name;
+          }),
+          totals,
+          best,
+          max,
+          chrome,
+        },
+      )}</div><div class="opts n${comparison.options.length}">${cards}</div>${comparison.note === undefined ? '' : `<p class="note">${IconSet.iconSvg({ name: 'info', size: 16 })} ${FigureLayout.escapeText({ value: comparison.note })}</p>`}`,
     });
   }
 
@@ -272,10 +359,9 @@ export class SpecSections {
       id: 'explainer',
       title: opts.ctx.chrome.explainer,
       body: `<ol class="ex">${explainer.steps
-        .map(
-          (step, index) =>
-            `<li class="estep"><span class="no">${index + 1}</span><div class="sb"><h3>${FigureLayout.escapeText({ value: step.title })}</h3><p>${FigureLayout.escapeText({ value: step.text })}</p></div>${step.diagram === undefined ? '' : `<div class="dg">${SpecSections.figure({ ctx: opts.ctx, drawing: SpecDiagrams.render({ diagram: step.diagram }), inset: EXPLAINER_INSET })}</div>`}</li>`,
-        )
+        .map((step, index) => {
+          return `<li class="estep"><span class="no">${index + 1}</span><div class="sb"><h3>${FigureLayout.escapeText({ value: step.title })}</h3><p>${FigureLayout.escapeText({ value: step.text })}</p></div>${step.diagram === undefined ? '' : `<div class="dg">${SpecSections.figure({ ctx: opts.ctx, drawing: SpecDiagrams.render({ diagram: step.diagram }), inset: EXPLAINER_INSET })}</div>`}</li>`;
+        })
         .join('')}</ol>`,
     });
   }
@@ -292,10 +378,9 @@ export class SpecSections {
       id: 'timeline',
       title: chrome.timeline,
       body: `<ol class="tl">${timeline.items
-        .map(
-          (item) =>
-            `<li class="c-${item.state === undefined ? 'mut' : NodeStates.toneOf(item.state)}"><span class="dot">${item.state === undefined ? '' : SpecCharts.stateIcon({ state: item.state, size: 18 })}</span><time>${FigureLayout.escapeText({ value: item.date })}</time><h3>${FigureLayout.escapeText({ value: item.title })}</h3>${item.state === undefined ? '' : `<span class="vh">${FigureLayout.escapeText({ value: SpecSections.stateWord({ chrome, state: item.state }) })}</span>`}${item.text === undefined ? '' : `<p>${FigureLayout.escapeText({ value: item.text })}</p>`}</li>`,
-        )
+        .map((item) => {
+          return `<li class="c-${item.state === undefined ? 'mut' : NodeStates.toneOf(item.state)}"><span class="dot">${item.state === undefined ? '' : SpecCharts.stateIcon({ state: item.state, size: 18 })}</span><time>${FigureLayout.escapeText({ value: item.date })}</time><h3>${FigureLayout.escapeText({ value: item.title })}</h3>${item.state === undefined ? '' : `<span class="vh">${FigureLayout.escapeText({ value: SpecSections.stateWord({ chrome, state: item.state }) })}</span>`}${item.text === undefined ? '' : `<p>${FigureLayout.escapeText({ value: item.text })}</p>`}</li>`;
+        })
         .join('')}</ol>`,
     });
   }
@@ -312,14 +397,15 @@ export class SpecSections {
       title: string;
       items: { text: string; change?: string }[];
       kind: TChangeKind;
-    }): string =>
-      `<section class="ba"><h3>${FigureLayout.escapeText({ value: given.title })}</h3><ul>${given.items
-        .map((item) =>
-          item.change === given.kind
+    }): string => {
+      return `<section class="ba"><h3>${FigureLayout.escapeText({ value: given.title })}</h3><ul>${given.items
+        .map((item) => {
+          return item.change === given.kind
             ? `<li class="${given.kind === ChangeKinds.ADDED ? 'add' : 'del'}">${IconSet.iconSvg({ name: given.kind === ChangeKinds.ADDED ? 'plus' : 'minus', size: 16 })}<span><b class="wd">${FigureLayout.escapeText({ value: given.kind === ChangeKinds.ADDED ? chrome.added : chrome.removed })}</b><span class="tx">${FigureLayout.escapeText({ value: item.text })}</span></span></li>`
-            : `<li class="same">${IconSet.iconSvg({ name: 'minus', size: 16 })}<span>${FigureLayout.escapeText({ value: item.text })}</span></li>`,
-        )
+            : `<li class="same">${IconSet.iconSvg({ name: 'minus', size: 16 })}<span>${FigureLayout.escapeText({ value: item.text })}</span></li>`;
+        })
         .join('')}</ul></section>`;
+    };
 
     return SpecSections.section({
       id: 'before-after',
@@ -337,20 +423,25 @@ export class SpecSections {
     }
 
     // Every option spans the same rows: the badge slot (when one is chosen), the title and the summary.
-    const hasChosen = decisionRecord.options.some((option) => option.chosen === true);
+    const hasChosen = decisionRecord.options.some((option) => {
+      return option.chosen === true;
+    });
     const recordRows = (hasChosen ? 1 : 0) + 2;
 
     return SpecSections.section({
       id: 'decision-record',
       title: chrome.decisionRecord,
       body: `<div class="dr"><div><h3 class="dh">${FigureLayout.escapeText({ value: chrome.context })}</h3><p class="ctx">${FigureLayout.escapeText({ value: decisionRecord.context })}</p></div><div><h3 class="dh">${FigureLayout.escapeText({ value: chrome.optionsConsidered })}</h3><div class="opts n${decisionRecord.options.length}">${decisionRecord.options
-        .map(
-          (option) =>
-            `<article class="opt${option.chosen === true ? ' rec' : ''} ${GridSpans.classOf({ count: recordRows, spans: opts.ctx.spans })}">${hasChosen ? `<span class="tag-slot">${option.chosen === true ? `<span class="tag">${FigureLayout.escapeText({ value: chrome.chosen })}</span>` : ''}</span>` : ''}<h3>${FigureLayout.escapeText({ value: option.name })}</h3><p class="ln">${FigureLayout.escapeText({ value: option.summary })}</p></article>`,
-        )
+        .map((option) => {
+          return `<article class="opt${option.chosen === true ? ' rec' : ''} ${GridSpans.classOf({ count: recordRows, spans: opts.ctx.spans })}">${hasChosen ? `<span class="tag-slot">${option.chosen === true ? `<span class="tag">${FigureLayout.escapeText({ value: chrome.chosen })}</span>` : ''}</span>` : ''}<h3>${FigureLayout.escapeText({ value: option.name })}</h3><p class="ln">${FigureLayout.escapeText({ value: option.summary })}</p></article>`;
+        })
         .join(
           '',
-        )}</div></div><blockquote class="pull">${IconSet.iconSvg({ name: 'quote', size: 24 })}<h3 class="dh">${FigureLayout.escapeText({ value: chrome.decision })}</h3><p class="big">${FigureLayout.escapeText({ value: decisionRecord.decision })}</p></blockquote><div><h3 class="dh">${FigureLayout.escapeText({ value: chrome.consequences })}</h3><ul class="cons">${decisionRecord.consequences.map((consequence) => `<li>${IconSet.iconSvg({ name: 'check', size: 18 })}<span>${FigureLayout.escapeText({ value: consequence })}</span></li>`).join('')}</ul></div></div>`,
+        )}</div></div><blockquote class="pull">${IconSet.iconSvg({ name: 'quote', size: 24 })}<h3 class="dh">${FigureLayout.escapeText({ value: chrome.decision })}</h3><p class="big">${FigureLayout.escapeText({ value: decisionRecord.decision })}</p></blockquote><div><h3 class="dh">${FigureLayout.escapeText({ value: chrome.consequences })}</h3><ul class="cons">${decisionRecord.consequences
+        .map((consequence) => {
+          return `<li>${IconSet.iconSvg({ name: 'check', size: 18 })}<span>${FigureLayout.escapeText({ value: consequence })}</span></li>`;
+        })
+        .join('')}</ul></div></div>`,
     });
   }
 
@@ -367,17 +458,15 @@ export class SpecSections {
       id: 'decisions',
       title: chrome.decisions,
       body: `<ol class="decs">${decisions
-        .map(
-          (item) =>
-            `<li class="dec"><h3>${FigureLayout.escapeText({ value: item.question })}</h3><ul class="dopts">${item.options
-              .map(
-                (option) =>
-                  `<li class="dopt${option.recommended === true ? ' rec' : ''}"><b>${FigureLayout.escapeText({ value: option.label })}${option.recommended === true ? `<span class="tag">${FigureLayout.escapeText({ value: chrome.recommended })}</span>` : ''}</b><span>${FigureLayout.escapeText({ value: option.effect })}</span></li>`,
-              )
-              .join(
-                '',
-              )}</ul><p class="why"><b>${FigureLayout.escapeText({ value: chrome.why })}:</b> ${FigureLayout.escapeText({ value: item.why })}</p>${item.detail === undefined ? '' : `<p class="dt">${FigureLayout.escapeText({ value: item.detail })}</p>`}</li>`,
-        )
+        .map((item) => {
+          return `<li class="dec"><h3>${FigureLayout.escapeText({ value: item.question })}</h3><ul class="dopts">${item.options
+            .map((option) => {
+              return `<li class="dopt${option.recommended === true ? ' rec' : ''}"><b>${FigureLayout.escapeText({ value: option.label })}${option.recommended === true ? `<span class="tag">${FigureLayout.escapeText({ value: chrome.recommended })}</span>` : ''}</b><span>${FigureLayout.escapeText({ value: option.effect })}</span></li>`;
+            })
+            .join(
+              '',
+            )}</ul><p class="why"><b>${FigureLayout.escapeText({ value: chrome.why })}:</b> ${FigureLayout.escapeText({ value: item.why })}</p>${item.detail === undefined ? '' : `<p class="dt">${FigureLayout.escapeText({ value: item.detail })}</p>`}</li>`;
+        })
         .join('')}</ol>`,
     });
   }
@@ -391,23 +480,36 @@ export class SpecSections {
       return '';
     }
 
-    const next = minimap.findIndex((row) => row.status !== 'done' && row.status !== 'dropped');
+    const next = minimap.findIndex((row) => {
+      return row.status !== 'done' && row.status !== 'dropped';
+    });
     // A step not yet started is its plain number; only the other states take an icon, and the key names those.
-    const used = [...new Set(minimap.map((row) => row.status))].filter(
-      (state) => state !== 'not started',
-    );
+    const used = [
+      ...new Set(
+        minimap.map((row) => {
+          return row.status;
+        }),
+      ),
+    ].filter((state) => {
+      return state !== 'not started';
+    });
 
     return SpecSections.section({
       id: 'minimap',
       title: chrome.minimap,
       body: `<ol class="rows">${minimap
-        .map(
-          (row, index) =>
-            `<li class="srow c-${NodeStates.toneOf(row.status)}${row.status === 'done' ? ' done' : ''}${index === next ? ' next' : ''}">${row.status === 'not started' ? `<span class="no" aria-hidden="true">${index + 1}</span>` : SpecCharts.stateIcon({ state: row.status, size: 18 })}<b>${FigureLayout.escapeText({ value: row.task })}</b><span class="vh">${FigureLayout.escapeText({ value: SpecSections.stateWord({ chrome, state: row.status }) })}</span>${row.note === undefined ? '' : `<span class="nt">${FigureLayout.escapeText({ value: row.note })}</span>`}</li>`,
-        )
-        .join(
-          '',
-        )}</ol>${used.length === 0 ? '' : `<p class="key">${used.map((state) => SpecSections.chip({ chrome, state })).join('')}</p>`}`,
+        .map((row, index) => {
+          return `<li class="srow c-${NodeStates.toneOf(row.status)}${row.status === 'done' ? ' done' : ''}${index === next ? ' next' : ''}">${row.status === 'not started' ? `<span class="no" aria-hidden="true">${index + 1}</span>` : SpecCharts.stateIcon({ state: row.status, size: 18 })}<b>${FigureLayout.escapeText({ value: row.task })}</b><span class="vh">${FigureLayout.escapeText({ value: SpecSections.stateWord({ chrome, state: row.status }) })}</span>${row.note === undefined ? '' : `<span class="nt">${FigureLayout.escapeText({ value: row.note })}</span>`}</li>`;
+        })
+        .join('')}</ol>${
+        used.length === 0
+          ? ''
+          : `<p class="key">${used
+              .map((state) => {
+                return SpecSections.chip({ chrome, state });
+              })
+              .join('')}</p>`
+      }`,
     });
   }
 

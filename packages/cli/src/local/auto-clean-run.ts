@@ -3,8 +3,8 @@ import { EventSettings } from '../events/settings.ts';
 import { LocalAutoClean } from './auto-clean.ts';
 import { LocalClean } from './clean.ts';
 import { CleanScopes, LocalStates } from './constants.ts';
-import { LocalScan } from './scan.ts';
 import { Directories } from './directories.ts';
+import { LocalScan } from './scan.ts';
 import { TrackedEntries } from './tracked-entries.ts';
 
 /**
@@ -28,17 +28,20 @@ export class AutoCleanRun {
     // An entry whose own folder is a repository, or that holds one (a clone, a worktree, a bare one), stays.
     const known = new Map<string, boolean>();
     const tracked = new Map<string, ReadonlySet<string> | null>();
-    const remove = scanned.filter(
-      (entry) =>
+    const remove = scanned.filter((entry) => {
+      return (
         entry.removable &&
         (entry.state === LocalStates.STALE || entry.state === LocalStates.SHIPPED) &&
         !Directories.isInRepository({ path: entry.path, known }) &&
         !Directories.holdsRepository({ path: entry.path }) &&
-        !TrackedEntries.mightBeTracked({ path: entry.path, known: tracked }),
-    );
+        !TrackedEntries.mightBeTracked({ path: entry.path, known: tracked })
+      );
+    });
     const ran = LocalClean.run({ root: opts.root, plan: { remove, keep: [] } });
     let files = ran.removed.length;
-    let bytes = ran.removed.reduce((sum, entry) => sum + entry.bytes, 0);
+    let bytes = ran.removed.reduce((sum, entry) => {
+      return sum + entry.bytes;
+    }, 0);
     const settings = EventSettings.read({ root: opts.root });
 
     if (EventRetention.isActive({ settings })) {

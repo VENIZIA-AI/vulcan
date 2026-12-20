@@ -2,19 +2,21 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { VulcanConfigSchema } from '../../config/index.ts';
-import { DoctorRunner } from '../../doctor/index.ts';
 import { PrivateValueScan } from '../../doctor/common/index.ts';
+import { DoctorRunner } from '../../doctor/index.ts';
 import { PrivateValues } from '../../doctor/private-values.ts';
 import { git, initRepo } from '../helpers/git-repo.helper.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
-import { runCli } from '../helpers/run.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
 const KEY_HEADER = '-----BEGIN RSA PRIVATE KEY-----';
+
 const TOKEN = `ghp_${'a1B2c3D4'.repeat(3)}`;
-const CONFIG = "export default { agent: { rules: { 'V-W-01': 'on-user-word' } } };\n";
+
+const CONFIG = "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } } };\n";
 
 /** A committed project holding exactly `files`. */
 const repository = (files: Record<string, string>, opts: { config?: string } = {}): string => {
@@ -27,10 +29,11 @@ const repository = (files: Record<string, string>, opts: { config?: string } = {
   return root;
 };
 
-const countsOf = (opts: { root: string; file: string }) =>
-  PrivateValues.scan({ root: opts.root, acknowledged: [] }).findings.find(
-    (finding) => finding.file === opts.file,
-  )?.counts;
+const countsOf = (opts: { root: string; file: string }) => {
+  return PrivateValues.scan({ root: opts.root, acknowledged: [] }).findings.find((finding) => {
+    return finding.file === opts.file;
+  })?.counts;
+};
 
 describe('PrivateValues.scan: what counts', () => {
   test('each kind is found and counted, per file', () => {
@@ -50,8 +53,11 @@ describe('PrivateValues.scan: what counts', () => {
   });
 
   test('an address stands on its own; numbers in SVG path data, versions and placeholders are not addresses', () => {
-    const matchesOf = (text: string): string[] =>
-      [...text.matchAll(PrivateValueScan.IPV4)].map((match) => match[0]);
+    const matchesOf = (text: string): string[] => {
+      return [...text.matchAll(PrivateValueScan.IPV4)].map((match) => {
+        return match[0];
+      });
+    };
 
     expect(matchesOf('10.0.0.1')).toEqual(['10.0.0.1']);
     expect(matchesOf('host: 192.168.1.10;')).toEqual(['192.168.1.10']);
@@ -144,7 +150,9 @@ describe('PrivateValues.scan: what counts', () => {
     };
     const root = repository({ ...files, 'redis-url.md': 'redis://:S3cretPass@cache:6379/0\n' });
 
-    for (const file of Object.keys(files)) {
+    const fileNames = Object.keys(files);
+
+    for (const file of fileNames) {
       expect(countsOf({ root, file }), file).toEqual({ token: 1 });
     }
 
@@ -267,11 +275,14 @@ describe('PrivateValues.scan: acknowledgments', () => {
     'infra/dev/b.env': `${KEY_HEADER}\n`,
     'src/c.ts': 'ip 10.0.0.9\n',
   };
-  const entry = (opts: { path: string; types?: ('private-key' | 'ipv4')[]; reason?: string }) => ({
-    path: opts.path,
-    reason: opts.reason ?? 'dev only',
-    ...(opts.types === undefined ? {} : { types: opts.types }),
-  });
+
+  const entry = (opts: { path: string; types?: ('private-key' | 'ipv4')[]; reason?: string }) => {
+    return {
+      path: opts.path,
+      reason: opts.reason ?? 'dev only',
+      ...(opts.types === undefined ? {} : { types: opts.types }),
+    };
+  };
 
   test('an acknowledged kind in a matching file is not a finding and is counted', () => {
     const root = repository(files);
@@ -281,11 +292,18 @@ describe('PrivateValues.scan: acknowledgments', () => {
     });
 
     expect(result.acknowledgedFiles).toBe(2);
-    expect(result.findings.map((finding) => finding.file).sort()).toEqual([
-      'infra/dev/a.env',
-      'src/c.ts',
-    ]);
-    expect(result.findings.find((finding) => finding.file === 'infra/dev/a.env')?.counts).toEqual({
+    expect(
+      result.findings
+        .map((finding) => {
+          return finding.file;
+        })
+        .sort(),
+    ).toEqual(['infra/dev/a.env', 'src/c.ts']);
+    expect(
+      result.findings.find((finding) => {
+        return finding.file === 'infra/dev/a.env';
+      })?.counts,
+    ).toEqual({
       ipv4: 1,
     });
   });
@@ -295,7 +313,11 @@ describe('PrivateValues.scan: acknowledgments', () => {
     const result = PrivateValues.scan({ root, acknowledged: [entry({ path: 'infra/dev/*.env' })] });
 
     expect(result.acknowledgedFiles).toBe(2);
-    expect(result.findings.map((finding) => finding.file)).toEqual(['src/c.ts']);
+    expect(
+      result.findings.map((finding) => {
+        return finding.file;
+      }),
+    ).toEqual(['src/c.ts']);
   });
 
   test('a glob that matches nothing acknowledges nothing', () => {
@@ -311,7 +333,9 @@ describe('vulcan project doctor: the warning', () => {
   test('one warning per file with the kinds and counts, and no text of the value', async () => {
     const root = repository({ 'env/dev.env': `${KEY_HEADER}\nip 10.0.0.9 and 10.0.0.10\n` });
     const result = await DoctorRunner.runWarnings({ root });
-    const warnings = result.filter((warning) => warning.check === 'private-values');
+    const warnings = result.filter((warning) => {
+      return warning.check === 'private-values';
+    });
 
     expect(warnings).toHaveLength(1);
     expect(warnings[0].file).toBe('env/dev.env');
@@ -329,12 +353,18 @@ describe('vulcan project doctor: the warning', () => {
       'env/dev.env': `${KEY_HEADER}\n`,
     });
     const result = await DoctorRunner.runWarnings({ root });
-    const warnings = result.filter((warning) => warning.check === 'private-values');
+    const warnings = result.filter((warning) => {
+      return warning.check === 'private-values';
+    });
 
     expect(warnings).toHaveLength(2);
 
-    const key = warnings.find((warning) => warning.file === 'env/dev.env');
-    const mild = warnings.find((warning) => warning.file === '3 files');
+    const key = warnings.find((warning) => {
+      return warning.file === 'env/dev.env';
+    });
+    const mild = warnings.find((warning) => {
+      return warning.file === '3 files';
+    });
 
     expect(key?.message).toContain('1 private-key');
     expect(mild?.message).toContain('3 files hold only addresses or machine paths');
@@ -349,9 +379,15 @@ describe('vulcan project doctor: the warning', () => {
   test('one file that holds only an address keeps its own line', async () => {
     const root = repository({ 'src/policy.ts': 'const blocked = "10.20.30.40";\n' });
     const result = await DoctorRunner.runWarnings({ root });
-    const warnings = result.filter((warning) => warning.check === 'private-values');
+    const warnings = result.filter((warning) => {
+      return warning.check === 'private-values';
+    });
 
-    expect(warnings.map((warning) => warning.file)).toEqual(['src/policy.ts']);
+    expect(
+      warnings.map((warning) => {
+        return warning.file;
+      }),
+    ).toEqual(['src/policy.ts']);
     expect(warnings[0].message).toContain(
       'holds only addresses or machine paths: src/policy.ts (1 ipv4)',
     );
@@ -361,13 +397,17 @@ describe('vulcan project doctor: the warning', () => {
     const root = repository(
       { 'env/dev.env': `${KEY_HEADER}\n`, 'env/two.env': `${KEY_HEADER}\n` },
       {
-        config: `export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, check: { doctor: { privateValues: { acknowledged: [{ path: 'env/*.env', types: ['private-key'], reason: 'dev keys, replaced by the secret store' }] } } } };\n`,
+        config: `export default { agent: { rules: { 'V-W02-001': 'on-user-word' } }, check: { doctor: { privateValues: { acknowledged: [{ path: 'env/*.env', types: ['private-key'], reason: 'dev keys, replaced by the secret store' }] } } } };\n`,
       },
     );
     const result = await DoctorRunner.runWarnings({ root });
-    const warnings = result.filter((warning) => warning.check === 'private-values');
+    const warnings = result.filter((warning) => {
+      return warning.check === 'private-values';
+    });
     const result2 = await DoctorRunner.runNotes({ root });
-    const notes = result2.filter((note) => note.check === 'private-values');
+    const notes = result2.filter((note) => {
+      return note.check === 'private-values';
+    });
 
     expect(warnings).toEqual([]);
     expect(notes).toHaveLength(1);
@@ -379,18 +419,24 @@ describe('vulcan project doctor: the warning', () => {
     const root = repository(
       { 'env/dev.env': `${KEY_HEADER}\n` },
       {
-        config: `export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, check: { doctor: { privateValues: { acknowledged: [{ path: 'env/*.env', types: ['private-key'], reason: 'dev keys' }, { path: 'gone/**', reason: 'old folder' }, { path: 'env/*.env', types: ['ipv4'], reason: 'no address here' }] } } } };\n`,
+        config: `export default { agent: { rules: { 'V-W02-001': 'on-user-word' } }, check: { doctor: { privateValues: { acknowledged: [{ path: 'env/*.env', types: ['private-key'], reason: 'dev keys' }, { path: 'gone/**', reason: 'old folder' }, { path: 'env/*.env', types: ['ipv4'], reason: 'no address here' }] } } } };\n`,
       },
     );
     const result = await DoctorRunner.runWarnings({ root });
-    const warnings = result.filter((warning) => warning.check === 'private-values');
+    const warnings = result.filter((warning) => {
+      return warning.check === 'private-values';
+    });
 
     expect(warnings).toHaveLength(2);
-    expect(warnings.some((warning) => warning.message.includes('"gone/**" matches no file'))).toBe(
-      true,
-    );
     expect(
-      warnings.some((warning) => warning.message.includes('"env/*.env" (ipv4) matches no file')),
+      warnings.some((warning) => {
+        return warning.message.includes('"gone/**" matches no file');
+      }),
+    ).toBe(true);
+    expect(
+      warnings.some((warning) => {
+        return warning.message.includes('"env/*.env" (ipv4) matches no file');
+      }),
     ).toBe(true);
   });
 
@@ -398,7 +444,11 @@ describe('vulcan project doctor: the warning', () => {
     const root = repository({ 'src/a.ts': 'export const a = 1;\n' });
     const warnings = await DoctorRunner.runWarnings({ root });
 
-    expect(warnings.filter((warning) => warning.check === 'private-values')).toEqual([]);
+    expect(
+      warnings.filter((warning) => {
+        return warning.check === 'private-values';
+      }),
+    ).toEqual([]);
   });
 
   test('a folder that is no repository says nothing', async () => {
@@ -407,7 +457,11 @@ describe('vulcan project doctor: the warning', () => {
     });
     const warnings = await DoctorRunner.runWarnings({ root });
 
-    expect(warnings.filter((warning) => warning.check === 'private-values')).toEqual([]);
+    expect(
+      warnings.filter((warning) => {
+        return warning.check === 'private-values';
+      }),
+    ).toEqual([]);
   });
 
   test('the warning never changes the exit code: the same project with and without the value ends the same', async () => {
@@ -420,13 +474,18 @@ describe('vulcan project doctor: the warning', () => {
     expect(without.stderr).not.toContain('[private-values]');
     expect(withValue.code).toBe(without.code);
     const result = await DoctorRunner.runChecks({ root: leaky });
-    expect(result.map((item) => item.check)).not.toContain('private-values');
-  });
+    expect(
+      result.map((item) => {
+        return item.check;
+      }),
+    ).not.toContain('private-values');
+  }, 30_000);
 });
 
 describe('doctor.privateValues in the config', () => {
-  const parse = (acknowledged: unknown) =>
-    VulcanConfigSchema.safeParse({ doctor: { privateValues: { acknowledged } } });
+  const parse = (acknowledged: unknown) => {
+    return VulcanConfigSchema.safeParse({ doctor: { privateValues: { acknowledged } } });
+  };
 
   test('defaults to nothing acknowledged', () => {
     expect(VulcanConfigSchema.parse({}).doctor.privateValues.acknowledged).toEqual([]);

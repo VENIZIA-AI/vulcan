@@ -1,0 +1,35 @@
+# The format of every package, the wiki, the scripts and the root files. Every `bun fmt` call passes this file
+# with `--config` (see make/lint-names.mk); `flavor = "oxfmt"` keeps the output this repository was formatted
+# with once `oxfmt` is no longer installed.
+[fmt]
+printWidth = 100
+singleQuote = true
+arrowParens = "always"
+flavor = "oxfmt"
+# Markdown keeps its own table layout, board.html is a built bundle, and a package formats itself from its own folder (make/project.mk).
+ignorePatterns = ["**/*.md", "**/board.html", "packages/**"]
+
+[fmt.sortImports]
+newlinesBetween = false
+groups = [
+  "react",
+  { newlinesBetween = true },
+  [
+    "subpath",
+    "internal",
+  ],
+  [
+    "builtin",
+    "external",
+  ],
+  [
+    "parent",
+    "sibling",
+    "index",
+  ],
+  "unknown",
+]
+
+[[fmt.sortImports.customGroups]]
+groupName = "react"
+elementNamePattern = ["react"]

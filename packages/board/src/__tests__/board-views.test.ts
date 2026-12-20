@@ -1,26 +1,42 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
+import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { BoardTestPage } from './board-page.helper.ts';
 import { sampleData } from './sample-data.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
 
-afterAll(() => BrowserPage.close());
+afterAll(() => {
+  return BrowserPage.close();
+});
 
 const data = sampleData({ base: Date.now() - 100 * 60_000 });
-const WORK = data.flows.filter((flow) => flow.id !== 'Unsorted');
+
+const WORK = data.flows.filter((flow) => {
+  return flow.id !== 'Unsorted';
+});
+
 const TAB_STATES: Record<string, string[]> = {
   running: ['doing', 'ask'],
   paused: ['waiting'],
   todo: ['todo'],
   done: ['done', 'dropped'],
 };
-const idsOf = (tab: string): string[] =>
-  WORK.filter((flow) => TAB_STATES[tab]?.includes(flow.state))
-    .map((flow) => flow.id)
+
+const idsOf = (tab: string): string[] => {
+  return WORK.filter((flow) => {
+    return TAB_STATES[tab]?.includes(flow.state);
+  })
+    .map((flow) => {
+      return flow.id;
+    })
     .sort();
-const ASK = WORK.find((flow) => flow.state === 'ask');
+};
+
+const ASK = WORK.find((flow) => {
+  return flow.state === 'ask';
+});
+
 const TICKER_ACTIONS = ['merge', 'release', 'msg', 'commit', 'pr', 'decision'];
 
 /**
@@ -41,9 +57,9 @@ const TOOLS = `
 /** The page of `page`, its storage emptied and then filled with `storage` before the application reads it. */
 const htmlOf = (opts: { page?: IBoardData; storage?: Record<string, string> }): string => {
   const sets = Object.entries(opts.storage ?? {})
-    .map(
-      ([name, value]) => `localStorage.setItem(${JSON.stringify(name)},${JSON.stringify(value)});`,
-    )
+    .map(([name, value]) => {
+      return `localStorage.setItem(${JSON.stringify(name)},${JSON.stringify(value)});`;
+    })
     .join('');
 
   return BoardTestPage.html({ data: opts.page ?? data }).replace(
@@ -123,7 +139,9 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
       'PR · CI',
     ]);
 
-    for (const tab of Object.keys(TAB_STATES)) {
+    const tabNames = Object.keys(TAB_STATES);
+
+    for (const tab of tabNames) {
       expect(result.tabs[tab]?.ids, tab).toEqual(idsOf(tab));
       expect(result.tabs[tab]?.count, tab).toBe(String(idsOf(tab).length));
       expect(result.tabs[tab]?.selected, tab).toBe('true');
@@ -191,7 +209,9 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
         return JSON.stringify({ first, afterJ, afterK, copied: window.__copied, toast: document.getElementById('say').textContent, errors: window.__errs });
       `,
     });
-    const first = WORK.find((flow) => flow.id === result.first);
+    const first = WORK.find((flow) => {
+      return flow.id === result.first;
+    });
 
     expect(result.errors).toEqual([]);
     expect(result.afterJ).toEqual({
@@ -329,8 +349,12 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
       `,
     });
     const expected = data.flows
-      .flatMap((flow) => flow.events)
-      .filter((event) => event.plumbing !== true && TICKER_ACTIONS.includes(event.action));
+      .flatMap((flow) => {
+        return flow.events;
+      })
+      .filter((event) => {
+        return event.plumbing !== true && TICKER_ACTIONS.includes(event.action);
+      });
 
     expect(result.actions.length).toBe(Math.min(14, expected.length));
     expect(result.actions.length).toBeGreaterThan(0);
@@ -350,14 +374,20 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
         count: document.querySelector('#stripTitle b').textContent,
       });`,
     });
-    const asks = WORK.filter((flow) => flow.state === 'ask').map((flow) => flow.id);
+    const asks = WORK.filter((flow) => {
+      return flow.state === 'ask';
+    }).map((flow) => {
+      return flow.id;
+    });
 
     expect(asks.length).toBeGreaterThan(0);
     expect(result).toEqual({ asks: asks.sort(), merges: 0, count: String(asks.length) });
   });
 
   test('the flow details: the long summaries of all events wrap in the panel, and the text of a line ends above the next', async () => {
-    const flow = WORK.find((one) => one.state === 'doing' && one.events.length > 0);
+    const flow = WORK.find((one) => {
+      return one.state === 'doing' && one.events.length > 0;
+    });
     const first = flow?.events[0];
 
     if (flow === undefined || first === undefined) {
@@ -371,12 +401,14 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
         {
           ...flow,
           title: 'Backend dùng hết IGNIS (bảng adoption IGNIS)',
-          events: Array.from({ length: 30 }, (_, index) => ({
-            ...first,
-            id: `long-${index}`,
-            isTitle: index === 0,
-            summary: `${summary}${index}`,
-          })),
+          events: Array.from({ length: 30 }, (_, index) => {
+            return {
+              ...first,
+              id: `long-${index}`,
+              isTitle: index === 0,
+              summary: `${summary}${index}`,
+            };
+          }),
           lastId: 'long-29',
         },
       ],
@@ -474,7 +506,9 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
   for (const width of [1440, 390]) {
     for (const dark of [false, true]) {
       test(`the flow details at ${width}, ${dark ? 'dark' : 'light'}: in all events the time, the actor, the type and the summary never sit on each other`, async () => {
-        const flow = WORK.find((one) => one.state === 'doing' && one.events.length > 0);
+        const flow = WORK.find((one) => {
+          return one.state === 'doing' && one.events.length > 0;
+        });
         const first = flow?.events[0];
 
         if (flow === undefined || first === undefined) {
@@ -487,13 +521,15 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
           flows: [
             {
               ...flow,
-              events: actors.map((actor, index) => ({
-                ...first,
-                id: `named-${index}`,
-                actor,
-                action: 'flow title',
-                summary: 'Backend dùng hết IGNIS (bảng adoption IGNIS)',
-              })),
+              events: actors.map((actor, index) => {
+                return {
+                  ...first,
+                  id: `named-${index}`,
+                  actor,
+                  action: 'flow title',
+                  summary: 'Backend dùng hết IGNIS (bảng adoption IGNIS)',
+                };
+              }),
               lastId: 'named-1',
             },
           ],
@@ -543,7 +579,9 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
   for (const width of [390, 800]) {
     for (const dark of [false, true]) {
       test(`the flow details at ${width}, ${dark ? 'dark' : 'light'}: the open panel fills the screen under the header, and nothing behind it shows through`, async () => {
-        const flow = WORK.find((one) => one.state === 'doing' && one.events.length > 0);
+        const flow = WORK.find((one) => {
+          return one.state === 'doing' && one.events.length > 0;
+        });
 
         if (flow === undefined) {
           throw new Error('the sample day has no running flow with events');
@@ -592,14 +630,18 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
 
   test('the table: the code column fits the whole id, three digits or a long key, with the id as title, and a long title or current step leaves the columns fixed', async () => {
     const longIds = ['VULZ-ACME-140', 'VULZ-ACME-175', 'VULZ-VULCAN-1234'];
-    const running = WORK.filter((flow) => TAB_STATES['running']?.includes(flow.state));
+    const running = WORK.filter((flow) => {
+      return TAB_STATES['running']?.includes(flow.state);
+    });
     const wide: IBoardData = {
       ...data,
-      flows: running.slice(0, longIds.length).map((flow, index) => ({
-        ...flow,
-        id: longIds[index] ?? flow.id,
-        next: 'The current step.',
-      })),
+      flows: running.slice(0, longIds.length).map((flow, index) => {
+        return {
+          ...flow,
+          id: longIds[index] ?? flow.id,
+          next: 'The current step.',
+        };
+      }),
     };
     const result = await run<{
       kept: boolean;
@@ -716,9 +758,9 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
       title: 'Only plumbing',
       state: 'doing',
       steps: undefined,
-      events: base.events
-        .slice(0, 1)
-        .map((event) => ({ ...event, id: 'p-1', flowId: 'F-90', plumbing: true })),
+      events: base.events.slice(0, 1).map((event) => {
+        return { ...event, id: 'p-1', flowId: 'F-90', plumbing: true };
+      }),
       lastId: 'p-1',
     });
 

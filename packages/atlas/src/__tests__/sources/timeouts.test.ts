@@ -1,16 +1,16 @@
+import { AtlasTimeouts } from '#src/common/constants';
+import { SourceCache, SourceResolver } from '#src/sources/index';
 import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test';
 import { mkdirSync, renameSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { AtlasTimeouts } from '@/common/constants';
-import { SourceCache, SourceResolver } from '@/sources';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import {
   makeSourceRepository,
   makeTempDirectory,
   NO_REGISTRY,
   TEMP_DIRECTORIES,
-} from './source-repo.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
-import { SymbolFetches } from './symbol-fetches.helper';
+} from './source-repo.helper.ts';
+import { SymbolFetches } from './symbol-fetches.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -36,14 +36,25 @@ afterEach(() => {
 });
 
 const SHIPPED_REF_LOOKUP_MS = AtlasTimeouts.REF_LOOKUP_MS;
+
 /** The bound the test runs with, so it does not wait out the shipped one. */
 const REF_LOOKUP_MS = 1_000;
+
 /** That bound, and room for the cached start after it. */
 const REF_LOOKUP_BOUND_MS = 6_000;
 
 /** A host that accepts a connection and never answers - the hang no remote call may wait out. */
-const listenSilently = () =>
-  Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data: () => undefined } });
+const listenSilently = () => {
+  return Bun.listen({
+    hostname: '127.0.0.1',
+    port: 0,
+    socket: {
+      data: () => {
+        return undefined;
+      },
+    },
+  });
+};
 
 let fetches: SymbolFetches;
 

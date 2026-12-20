@@ -1,12 +1,15 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { EventConstants } from './common/index.ts';
 import { Fallback } from '../common/fallback.ts';
+import { EventConstants } from './common/index.ts';
 import { EventText } from './text.ts';
 
 const GITDIR_LINE = /^gitdir:\s*(.+)$/m;
+
 const HEAD_REF = /^ref:\s*refs\/heads\/(.+?)\s*$/m;
+
 const HEAD_FULL_REF = /^ref:\s*(\S.*?)\s*$/m;
+
 const BRANCH_FLOW = new RegExp(`(?:^|/)(${EventConstants.FLOW_ID})(?=-|/|$)`);
 
 /** The flow a line of the log belongs to: `VULZ-<key>-<number>` (or the older `F-<number>`), from the writer, the first line of a message or the branch. */
@@ -17,7 +20,10 @@ export class EventFlow {
 
   /** `Flow: <id>` in the first line of `text`. */
   static fromText(opts: { text: string }): string | undefined {
-    const first = opts.text.split(/\r\n|\r|\n/).find((line) => line.trim() !== '') ?? '';
+    const first =
+      opts.text.split(/\r\n|\r|\n/).find((line) => {
+        return line.trim() !== '';
+      }) ?? '';
 
     return EventConstants.FLOW_LINE.exec(first)?.[1];
   }
@@ -144,7 +150,9 @@ export class EventFlow {
           if (existsSync(packed)) {
             const line = readFileSync(packed, 'utf8')
               .split(/\r?\n/)
-              .find((entry) => entry.endsWith(` ${name}`));
+              .find((entry) => {
+                return entry.endsWith(` ${name}`);
+              });
             const sha = line?.split(' ')[0];
 
             if (sha !== undefined && EventConstants.COMMIT_SHA.test(sha)) {
@@ -211,7 +219,9 @@ export class EventFlow {
 
   private static headOf(opts: { gitdir: string }): string | undefined {
     return Fallback.of({
-      read: () => HEAD_REF.exec(readFileSync(join(opts.gitdir, 'HEAD'), 'utf8'))?.[1],
+      read: () => {
+        return HEAD_REF.exec(readFileSync(join(opts.gitdir, 'HEAD'), 'utf8'))?.[1];
+      },
       orElse: undefined,
     });
   }

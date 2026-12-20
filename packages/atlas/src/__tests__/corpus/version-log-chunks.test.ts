@@ -1,12 +1,12 @@
+import { Corpora } from '#src/common/index';
+import { Chunker, CorpusLoader } from '#src/corpus/index';
+import { Transport } from '#src/protocol/index';
+import { ChunkStore } from '#src/search/store';
+import { GetTool } from '#src/tools/get.tool';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Corpora } from '@/common';
-import { Chunker, CorpusLoader } from '@/corpus';
-import { Transport } from '@/protocol';
-import { ChunkStore } from '@/search/store';
-import { GetTool } from '@/tools/get.tool';
 
 const roots: string[] = [];
 
@@ -59,7 +59,11 @@ const storeOf = (): ChunkStore => {
   });
   const store = new ChunkStore();
 
-  store.add({ chunks: documents.flatMap((document) => Chunker.getInstance().chunk({ document })) });
+  store.add({
+    chunks: documents.flatMap((document) => {
+      return Chunker.getInstance().chunk({ document });
+    }),
+  });
 
   return store;
 };

@@ -8,11 +8,11 @@ Tool files (`CLAUDE.md`, ...) are per-developer pointers to this one, written by
 
 ## Must read first
 
-| Read before you touch anything               | What lives there                                   |
-| -------------------------------------------- | -------------------------------------------------- |
-| `node_modules/@venizia/vulcan/base/rules.md` | **THE base rules** (VULCAN), cited by ID           |
-| `.agents/rules.md`                           | this project's own rules - extensions with new IDs |
-| `.agents/knowledge/index.md`                 | **THE facts** about this project                   |
+| Read before you touch anything                            | What lives there                                                               |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `bun node_modules/.bin/vulcan rules search "<2-5 words>"` | **THE base rules** (VULCAN, one file per rule): look up, add `--get 3` to read |
+| `.agents/rules/`                                          | this project's own rules, one file each - extensions with new IDs              |
+| `.agents/knowledge/index.md`                              | **THE facts** about this project                                               |
 
 ## Commands
 

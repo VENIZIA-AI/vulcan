@@ -20,7 +20,9 @@ const checkSequence = (opts: { sequence: TSequence }): string[] => {
     ids.add(participant.id);
   }
 
-  for (const [index, message] of opts.sequence.messages.entries()) {
+  const indexedMessages = opts.sequence.messages.entries();
+
+  for (const [index, message] of indexedMessages) {
     const name = `${message.from}>${message.to}`;
 
     for (const end of [message.from, message.to]) {
@@ -73,14 +75,22 @@ const checkLifecycle = (opts: { lifecycle: TLifecycle }): string[] => {
     ids.add(state.id);
   }
 
-  const starts = lifecycle.states.filter((state) => state.type === LifecycleKinds.START);
-  const ends = lifecycle.states.filter((state) => state.type === LifecycleKinds.END);
+  const starts = lifecycle.states.filter((state) => {
+    return state.type === LifecycleKinds.START;
+  });
+  const ends = lifecycle.states.filter((state) => {
+    return state.type === LifecycleKinds.END;
+  });
 
   if (starts.length !== 1) {
     problems.push(
       starts.length === 0
         ? "lifecycle.states: there is no state of type 'start' - exactly one is needed"
-        : `lifecycle.states: ${starts.length} states are of type 'start' (${starts.map((state) => `'${state.id}'`).join(', ')}) - exactly one is needed`,
+        : `lifecycle.states: ${starts.length} states are of type 'start' (${starts
+            .map((state) => {
+              return `'${state.id}'`;
+            })
+            .join(', ')}) - exactly one is needed`,
     );
   }
 
@@ -111,7 +121,11 @@ const checkLifecycle = (opts: { lifecycle: TLifecycle }): string[] => {
 
     names.add(name);
 
-    if (ends.some((state) => state.id === transition.from)) {
+    if (
+      ends.some((state) => {
+        return state.id === transition.from;
+      })
+    ) {
       problems.push(
         `lifecycle.transitions: '${name}' leaves the end state '${transition.from}' - an end has nothing after it`,
       );

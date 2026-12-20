@@ -1,5 +1,5 @@
-import type { ISymbolIndex, ISymbolRecord } from '@/symbols';
-import { DeclarationText } from '@/symbols/declaration-text';
+import { DeclarationText } from '#src/symbols/declaration-text';
+import type { ISymbolIndex, ISymbolRecord } from '#src/symbols/index';
 
 /** The declaration text of one match of `symbol`, with the exported symbols it uses. */
 export interface IDeclarationReply {
@@ -41,10 +41,18 @@ export class DeclarationReply {
       const next: string[] = [];
       // Small declarations first: a huge class used in passing must not use the budget the small types need.
       const neighbours = level
-        .filter((name) => !seen.has(name))
-        .map((name) => DeclarationReply.neighbourOf({ name, record, symbols }))
-        .filter((item): item is ISymbolRecord => item !== undefined)
-        .sort((left, right) => (left.declaration?.length ?? 0) - (right.declaration?.length ?? 0));
+        .filter((name) => {
+          return !seen.has(name);
+        })
+        .map((name) => {
+          return DeclarationReply.neighbourOf({ name, record, symbols });
+        })
+        .filter((item): item is ISymbolRecord => {
+          return item !== undefined;
+        })
+        .sort((left, right) => {
+          return (left.declaration?.length ?? 0) - (right.declaration?.length ?? 0);
+        });
 
       for (const neighbour of neighbours) {
         if (seen.has(neighbour.name) || neighbour.declaration === undefined) {
@@ -53,7 +61,9 @@ export class DeclarationReply {
 
         seen.add(neighbour.name);
 
-        const paragraphs = neighbour.declaration.split('\n\n').filter((item) => !shown.has(item));
+        const paragraphs = neighbour.declaration.split('\n\n').filter((item) => {
+          return !shown.has(item);
+        });
 
         // Everything of it was shown with an earlier block: a header with no body would say nothing.
         if (paragraphs.length === 0) {
@@ -70,7 +80,9 @@ export class DeclarationReply {
         blocks.push(block);
         spent += block.length + 2;
 
-        for (const item of neighbour.declaration.split('\n\n')) {
+        const declarationParts = neighbour.declaration.split('\n\n');
+
+        for (const item of declarationParts) {
           shown.add(item);
         }
 
@@ -95,8 +107,12 @@ export class DeclarationReply {
     const found = opts.symbols.lookup({ name: opts.name });
 
     return (
-      found.find((item) => item.package === opts.record.package && item.declaration) ??
-      found.find((item) => item.declaration)
+      found.find((item) => {
+        return item.package === opts.record.package && item.declaration;
+      }) ??
+      found.find((item) => {
+        return item.declaration;
+      })
     );
   }
 }

@@ -5,12 +5,12 @@ import { IngestApplication } from './application.ts';
 import { IngestBatches } from './batches.ts';
 import { IngestConstants } from './constants.ts';
 import { IngestDatabase } from './database.ts';
-import { IngestHttp } from './http.ts';
+import { IngestHTTP } from './http.ts';
 import { IngestRetention } from './retention.ts';
 import { IngestSweeper } from './sweeper.ts';
 import { IngestTcp } from './tcp.ts';
-import { IngestUdp } from './udp.ts';
 import type { IIngestConfig } from './types.ts';
+import { IngestUdp } from './udp.ts';
 
 const logger = LoggerFactory.getLogger(['ingest']);
 
@@ -101,7 +101,7 @@ export class IngestServer {
     return new IngestApplication({
       port: config.http.port,
       base: config.http.base,
-      http: new IngestHttp({ db, batches }),
+      http: new IngestHTTP({ db, batches }),
       store,
       ...(config.tcp === undefined
         ? {}
@@ -113,7 +113,9 @@ export class IngestServer {
         ? {
             sweeper: new IngestSweeper({
               everyMs: IngestConstants.SWEEP_MS,
-              run: (signal) => IngestServer.sweep({ store, signal, limits: retention }),
+              run: (signal) => {
+                return IngestServer.sweep({ store, signal, limits: retention });
+              },
             }),
           }
         : {}),

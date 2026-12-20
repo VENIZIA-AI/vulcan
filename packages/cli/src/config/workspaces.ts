@@ -1,12 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { GitQueries } from '../hooks/git-queries.ts';
+import { Fallback } from '../common/fallback.ts';
 import { RecordValue } from '../common/record.ts';
+import { TextValue } from '../common/text.ts';
+import { GitQueries } from '../hooks/git-queries.ts';
 import { WorkspaceGlobs } from './common/index.ts';
 import type { IProjectPackage } from './packages.ts';
 import { VulcanConfigSchema } from './schema.ts';
-import { Fallback } from '../common/fallback.ts';
-import { TextValue } from '../common/text.ts';
 
 /** A workspace member that is not a package of the derived list, and why. */
 export interface ISkippedMember {
@@ -22,6 +22,7 @@ export interface IDerivedPackages {
 }
 
 const PackagesSchema = VulcanConfigSchema.shape.packages;
+
 const PACKAGE_FILE = 'package.json';
 
 /**
@@ -39,15 +40,17 @@ export class WorkspacePackages {
     const errors: string[] = [];
     const skipped: ISkippedMember[] = [];
     const patterns = WorkspaceGlobs.read({ root: opts.root });
-    const leaving = patterns.filter(
-      (pattern) => pattern.startsWith('/') || pattern.replace(/^!/, '').split('/').includes('..'),
-    );
+    const leaving = patterns.filter((pattern) => {
+      return pattern.startsWith('/') || pattern.replace(/^!/, '').split('/').includes('..');
+    });
 
     if (leaving.length > 0) {
       return {
         packages: [],
         skipped,
-        errors: leaving.map((pattern) => `workspaces: '${pattern}' leaves the project root`),
+        errors: leaving.map((pattern) => {
+          return `workspaces: '${pattern}' leaves the project root`;
+        }),
       };
     }
 
@@ -85,11 +88,19 @@ export class WorkspacePackages {
 
     for (const key of ['dir', 'name'] as const) {
       for (const entry of entries) {
-        const same = entries.filter((other) => other[key] === entry[key]);
+        const same = entries.filter((other) => {
+          return other[key] === entry[key];
+        });
 
         if (same.length > 1 && same[0] === entry) {
           errors.push(
-            `workspaces: ${same.map((other) => other.path).join(' and ')} give the same package ${key} '${entry[key]}'; write \`packages\` to set each one`,
+            `workspaces: ${same
+              .map((other) => {
+                return other.path;
+              })
+              .join(
+                ' and ',
+              )} give the same package ${key} '${entry[key]}'; write \`packages\` to set each one`,
           );
         }
       }
@@ -110,12 +121,14 @@ export class WorkspacePackages {
       for (const file of files) {
         const folder = file.slice(0, -`/${PACKAGE_FILE}`.length);
 
-        if (glob.match(folder)) {
-          if (negated) {
-            folders.delete(folder);
-          } else {
-            folders.add(folder);
-          }
+        if (!glob.match(folder)) {
+          continue;
+        }
+
+        if (negated) {
+          folders.delete(folder);
+        } else {
+          folders.add(folder);
         }
       }
     }
@@ -132,14 +145,18 @@ export class WorkspacePackages {
 
     return tracked === undefined
       ? WorkspacePackages.walk({ root: opts.root, folder: '' })
-      : tracked.split('\n').filter((file) => file.endsWith(`/${PACKAGE_FILE}`));
+      : tracked.split('\n').filter((file) => {
+          return file.endsWith(`/${PACKAGE_FILE}`);
+        });
   }
 
   /** Outside git: the `package.json` files found by reading the folders, never entering `node_modules` or a dot folder. */
   private static walk(opts: { root: string; folder: string }): string[] {
     const found: string[] = [];
 
-    for (const entry of readdirSync(join(opts.root, opts.folder), { withFileTypes: true })) {
+    const folderEntries = readdirSync(join(opts.root, opts.folder), { withFileTypes: true });
+
+    for (const entry of folderEntries) {
       const path = opts.folder === '' ? entry.name : `${opts.folder}/${entry.name}`;
 
       if (entry.isDirectory() && entry.name !== 'node_modules' && !entry.name.startsWith('.')) {

@@ -1,11 +1,11 @@
+import { TypeScriptCompiler } from '#src/common/compiler';
 import type TypeScript from 'typescript';
-import { TypeScriptCompiler } from '@/common/compiler';
-import type { ISymbolRecord } from './common';
-import { DeclarationText } from './declaration-text';
-import type { IDeclarationParts } from './declaration-text';
-import { SymbolShape } from './shape';
-import { SourceSignature } from './source-signature';
-import { ThirdParty } from './third-party';
+import type { ISymbolRecord } from './common/index.ts';
+import { DeclarationText } from './declaration-text.ts';
+import type { IDeclarationParts } from './declaration-text.ts';
+import { SymbolShape } from './shape.ts';
+import { SourceSignature } from './source-signature.ts';
+import { ThirdParty } from './third-party.ts';
 
 interface IWalk {
   checker: TypeScript.TypeChecker;
@@ -19,6 +19,7 @@ interface IWalk {
 }
 
 const INDENT = '    ';
+
 const MODIFIERS = /^(?:export\s+)?(?:default\s+)?(?:declare\s+)?/;
 
 /**
@@ -71,7 +72,9 @@ export class NamespaceText {
 
     return {
       declaration: DeclarationText.cut({ text, max: DeclarationText.RECORD_MAX_CHARS }),
-      uses: [...walk.uses].filter((used) => !walk.members.has(used)),
+      uses: [...walk.uses].filter((used) => {
+        return !walk.members.has(used);
+      }),
       isModuleNamespace: true,
       shape: SymbolShape.digestOf({ text: walk.shapes.join('\n') }),
     };
@@ -86,9 +89,9 @@ export class NamespaceText {
     outer: ReadonlySet<TypeScript.Node>;
   }): string[] {
     const compiler = TypeScriptCompiler.get();
-    const exported = opts.walk.checker
-      .getExportsOfModule(opts.module)
-      .sort((left, right) => (left.getName() < right.getName() ? -1 : 1));
+    const exported = opts.walk.checker.getExportsOfModule(opts.module).sort((left, right) => {
+      return left.getName() < right.getName() ? -1 : 1;
+    });
     const shown = new Set(opts.outer);
     const declarations: TypeScript.Declaration[] = [];
 
@@ -110,7 +113,9 @@ export class NamespaceText {
     const locals: string[] = [];
 
     for (const declaration of declarations) {
-      for (const local of NamespaceText.partsOf({ ...opts, declaration })?.locals ?? []) {
+      const declarationLocals = NamespaceText.partsOf({ ...opts, declaration })?.locals ?? [];
+
+      for (const local of declarationLocals) {
         if (!shown.has(local.statement)) {
           shown.add(local.statement);
           locals.push(NamespaceText.indented({ text: local.text.replace(MODIFIERS, '') }));
@@ -118,9 +123,9 @@ export class NamespaceText {
       }
     }
 
-    const lines = exported.flatMap((symbol) =>
-      NamespaceText.memberOf({ walk: opts.walk, path: opts.path, symbol, shown }),
-    );
+    const lines = exported.flatMap((symbol) => {
+      return NamespaceText.memberOf({ walk: opts.walk, path: opts.path, symbol, shown });
+    });
 
     return [...lines, ...locals];
   }
@@ -155,7 +160,10 @@ export class NamespaceText {
     const name = symbol.getName();
     const resolved = NamespaceText.resolvedOf(opts);
     const declarations = resolved.getDeclarations() ?? [];
-    const note = (text: string): string[] => [`${INDENT}// \`${name}\`: ${text}`];
+
+    const note = (text: string): string[] => {
+      return [`${INDENT}// \`${name}\`: ${text}`];
+    };
 
     if (declarations.length === 0) {
       walk.shapes.push(name);
@@ -263,7 +271,9 @@ export class NamespaceText {
   private static indented(opts: { text: string }): string {
     return opts.text
       .split('\n')
-      .map((line) => (line === '' ? line : `${INDENT}${line}`))
+      .map((line) => {
+        return line === '' ? line : `${INDENT}${line}`;
+      })
       .join('\n');
   }
 }

@@ -18,22 +18,19 @@
       "@clack/prompts": "1.9.0",
       "@reduxjs/toolkit": "2.16.0",
       "@tanstack/react-query": "5.108.7",
-      "@types/bun": "1.4.5",
+      "@types/bun": "1.5.0",
       "@types/react": "19.3.3",
       "@types/react-dom": "19.3.0",
-      "@venizia/ardor": "0.5.0",
-      "@venizia/dev-configs": "0.5.0",
-      "@venizia/ignis": "^0.5.0",
-      "@venizia/ignis-boot": "0.5.0",
-      "@venizia/ignis-filter": "0.5.0",
-      "@venizia/ignis-helpers": "^0.5.0",
-      "@venizia/ignis-inversion": "0.5.0",
-      "@venizia/ignis-kernel": "0.5.0",
+      "@venizia/ardor": "0.5.1",
+      "@venizia/dev-configs": "0.5.1",
+      "@venizia/ignis": "^0.5.1",
+      "@venizia/ignis-boot": "0.5.1",
+      "@venizia/ignis-filter": "0.5.1",
+      "@venizia/ignis-helpers": "^0.5.1",
+      "@venizia/ignis-inversion": "0.5.1",
+      "@venizia/ignis-kernel": "0.5.1",
       "@vitejs/plugin-react": "6.3.1",
-      "eslint": "10.17.0",
       "hono": "^5.0.2",
-      "oxlint": "1.97.0",
-      "oxlint-tsgolint": "7.0.2009",
       "ra-core": "5.15.8",
       "ra-i18n-polyglot": "5.15.8",
       "react": "19.3.1",
@@ -41,7 +38,6 @@
       "react-redux": "9.3.1",
       "react-router-dom": "7.18.7",
       "reflect-metadata": "0.2.2",
-      "tsc-alias": "1.9.12",
       "typescript": "^6.0.3",
       "vite": "8.4.2",
       "winston": "3.19.0",
@@ -50,6 +46,7 @@
   },
   "type": "module",
   "scripts": {
+    "fmt": "bun --config=.configs/formatters/fmt.toml fmt --no-script",
     "prepare": "[ ! -f .agents/guard/package.json ] || bun install --cwd .agents/guard --frozen-lockfile >/dev/null 2>&1 || echo 'vulcan: the pinned guard did not install: run bun install --cwd .agents/guard'; if [ -f node_modules/.bin/vulcan ]; then bun node_modules/.bin/vulcan project sync --quiet < /dev/null || echo 'vulcan: sync did not finish: if the config is in the flat shape run bun node_modules/.bin/vulcan config codemod config-groups . --write, if it still has board.events.log run bun node_modules/.bin/vulcan config codemod events-use . --write, else run bun node_modules/.bin/vulcan project sync'; else echo 'vulcan: not installed yet: run bun install'; fi; exit 0",
     "force-update": "bun run --filter \"@venizia/*\" force-update"
   },
@@ -60,6 +57,6 @@
     "@venizia/vulcan-board": "workspace:*"
   },
   "engines": {
-    "bun": ">=1.4"
+    "bun": ">=1.5"
   }
 }

@@ -1,3 +1,9 @@
+import { AtlasTimeouts } from '#src/common/constants';
+import { AtlasLimits, BoundedBody } from '#src/common/limits';
+import { PackageEntries } from '#src/common/package-entries';
+import { ProjectConfig } from '#src/common/project-config';
+import type { IAtlasProject } from '#src/common/project-config';
+import { VulcanError } from '@venizia/vulcan-okf';
 import { spawnSync } from 'node:child_process';
 import {
   existsSync,
@@ -10,18 +16,14 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { AtlasTimeouts } from '@/common/constants';
-import { AtlasLimits, BoundedBody } from '@/common/limits';
-import { PackageEntries } from '@/common/package-entries';
-import { ProjectConfig } from '@/common/project-config';
-import { VulcanError } from '@venizia/vulcan-okf';
-import type { IAtlasProject } from '@/common/project-config';
-import type { ISymbolRecord } from './common';
-import { AtlasSymbols } from './generator';
+import type { ISymbolRecord } from './common/index.ts';
+import { AtlasSymbols } from './generator.ts';
 
 /** The cache layout this atlas reads and writes (V4); a cache from another layout is never read. */
-const SYMBOLS_SCHEMA_VERSION = 4;
+const SYMBOLS_SCHEMA_VERSION = 5;
+
 const DEFAULT_REGISTRY = 'https://registry.npmjs.org';
+
 /** The characters a semver version is spelled with - never a `/`. */
 const CACHEABLE_VERSION = /^[0-9A-Za-z.+-]+$/;
 
@@ -33,8 +35,9 @@ interface ISymbolsCache {
 }
 
 /** `<cacheBase>/atlas/v1/symbols` - a published version never changes, so it never expires. */
-const symbolsDirectoryOf = (opts: { cacheBase: string }): string =>
-  join(opts.cacheBase, 'atlas', 'v1', 'symbols');
+const symbolsDirectoryOf = (opts: { cacheBase: string }): string => {
+  return join(opts.cacheBase, 'atlas', 'v1', 'symbols');
+};
 
 /**
  * `@scope+name@version.json`: `+` is in no npm name, so two names never share a file. A name or a
@@ -69,7 +72,9 @@ const writeCache = (opts: {
 };
 
 const DECLARATIONS = new Bun.Glob('**/*.d.{ts,mts,cts}');
+
 const TYPESCRIPT = new Bun.Glob('**/*.{ts,mts,cts}');
+
 const DECLARATION_FILE = /\.d\.[cm]?ts$/;
 
 export class SymbolCompute {
@@ -194,7 +199,9 @@ export class SymbolCompute {
         return;
       }
 
-      for (const relativePath of glob.scanSync({ cwd: folder })) {
+      const relativePaths = glob.scanSync({ cwd: folder });
+
+      for (const relativePath of relativePaths) {
         if (relativePath.split('/').includes('node_modules')) {
           continue;
         }
@@ -207,7 +214,11 @@ export class SymbolCompute {
       }
     };
 
-    for (const entry of opts.project.packages.filter((item) => !item.retired)) {
+    const activePackages = opts.project.packages.filter((item) => {
+      return !item.retired;
+    });
+
+    for (const entry of activePackages) {
       const directory = join(opts.project.root, entry.path);
 
       if (!existsSync(directory)) {
@@ -218,9 +229,17 @@ export class SymbolCompute {
 
       if (existsSync(join(directory, 'package.json'))) {
         const { entries } = PackageEntries.readDirectory({ directory, withSource: true });
-        const sources = entries.filter((item) => !DECLARATION_FILE.test(item.file));
+        const sources = entries.filter((item) => {
+          return !DECLARATION_FILE.test(item.file);
+        });
 
-        for (const folder of new Set(sources.map((item) => dirname(item.file)))) {
+        const sourceFolders = new Set(
+          sources.map((item) => {
+            return dirname(item.file);
+          }),
+        );
+
+        for (const folder of sourceFolders) {
           scan(folder, TYPESCRIPT);
         }
       }
@@ -236,17 +255,16 @@ export class SymbolCompute {
     withSource?: boolean;
   }): ISymbolRecord[] {
     const packages = opts.project.packages
-      .filter(
-        (entry) =>
-          !entry.retired && existsSync(join(opts.project.root, entry.path, 'package.json')),
-      )
-      .map((entry) =>
-        PackageEntries.readDirectory({
+      .filter((entry) => {
+        return !entry.retired && existsSync(join(opts.project.root, entry.path, 'package.json'));
+      })
+      .map((entry) => {
+        return PackageEntries.readDirectory({
           directory: join(opts.project.root, entry.path),
           name: entry.dir,
           withSource: opts.withSource,
-        }),
-      );
+        });
+      });
 
     return packages.length === 0
       ? []

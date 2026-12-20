@@ -10,9 +10,10 @@ import { ShipStatuses } from '../../transports/constants.ts';
 import { ShipperLock } from '../../transports/lock.ts';
 import { ShipOutbox } from '../../transports/outbox.ts';
 import { ParentSender } from '../../transports/parent-sender.ts';
-import { Shipper } from '../../transports/shipper.ts';
 import { ShipCommand } from '../../transports/ship-command.ts';
+import { Shipper } from '../../transports/shipper.ts';
 import { ShipperSpawner } from '../../transports/spawner.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import {
   all,
   child,
@@ -26,7 +27,6 @@ import {
   sent,
   write,
 } from '../helpers/ship-fixtures.helper.ts';
-import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
@@ -65,7 +65,9 @@ const spawned = async (opts: {
     const lines = existsSync(opts.log)
       ? readFileSync(opts.log, 'utf8')
           .split('\n')
-          .filter((line) => line !== '')
+          .filter((line) => {
+            return line !== '';
+          })
       : [];
 
     if (lines.length >= opts.count) {
@@ -73,8 +75,12 @@ const spawned = async (opts: {
 
       return readFileSync(opts.log, 'utf8')
         .split('\n')
-        .filter((line) => line !== '')
-        .map((line) => JSON.parse(line));
+        .filter((line) => {
+          return line !== '';
+        })
+        .map((line) => {
+          return JSON.parse(line);
+        });
     }
 
     await Bun.sleep(50);
@@ -103,7 +109,11 @@ describe('the spawner starts one process per hook process', () => {
     }
 
     const single = await spawned({ log: oneLog, count: 1 });
-    expect(single.map((line) => line.argv)).toEqual([['event', 'ship', 'a']]);
+    expect(
+      single.map((line) => {
+        return line.argv;
+      }),
+    ).toEqual([['event', 'ship', 'a']]);
 
     ShipperSpawner.resetForTest();
 
@@ -123,7 +133,11 @@ describe('the spawner starts one process per hook process', () => {
     }
 
     const woken = await spawned({ log: twoLog, count: 1 });
-    expect(woken.map((line) => line.argv)).toEqual([['event', 'ship', '--wake']]);
+    expect(
+      woken.map((line) => {
+        return line.argv;
+      }),
+    ).toEqual([['event', 'ship', '--wake']]);
   });
 
   test("another project's binary is started only when its manifest is there and its binary is a file inside it, with PATH and HOME only", async () => {
@@ -310,7 +324,15 @@ describe('a running shipper and the owner commands', () => {
     const exit = await Shipper.run({ root, name: 'up', sender: fake, clock: clock() });
     expect(exit).toBe(0);
     expect(fake.calls.length).toBeGreaterThanOrEqual(2);
-    expect(fake.calls[1]?.map((row) => row.seq)).toEqual(fake.calls[0]?.map((row) => row.seq));
+    expect(
+      fake.calls[1]?.map((row) => {
+        return row.seq;
+      }),
+    ).toEqual(
+      fake.calls[0]?.map((row) => {
+        return row.seq;
+      }),
+    );
     expect(all({ root, sql: "SELECT 1 FROM meta WHERE key = 'backfill_request:up'" })).toEqual([]);
   });
 
@@ -352,10 +374,12 @@ describe('what the parent sender refuses', () => {
     source: 'cli',
     summary: 's',
   });
-  const send = (opts: { root: string; parent: string }) =>
-    new ParentSender({ root: opts.root, path: dbOf(opts.parent), origin: 'o' }).send({
+
+  const send = (opts: { root: string; parent: string }) => {
+    return new ParentSender({ root: opts.root, path: dbOf(opts.parent), origin: 'o' }).send({
       rows: [{ seq: 1, line }],
     });
+  };
 
   const version = (opts: { parent: string; value: number }): void => {
     sql({ root: opts.parent, text: `PRAGMA user_version = ${opts.value}` });
@@ -467,7 +491,11 @@ describe('a parent that cannot be woken', () => {
     const exit = await Shipper.run({ root, name: 'up', sender: toParent, clock: clock() });
 
     expect(exit).toBe(0);
-    expect(notes(root).filter((text) => text.includes('not woken'))).toHaveLength(1);
+    expect(
+      notes(root).filter((text) => {
+        return text.includes('not woken');
+      }),
+    ).toHaveLength(1);
   });
 });
 

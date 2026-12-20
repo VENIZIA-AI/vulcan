@@ -7,29 +7,48 @@ import { FigureLayout } from './layout.ts';
 import type { TVisualizeSpec } from './schema.ts';
 
 type TArchitecture = NonNullable<TVisualizeSpec['architecture']>;
+
 type TBox = TArchitecture['layers'][number]['boxes'][number];
+
 type TLink = TArchitecture['links'][number];
+
 type TSide = 'top' | 'bottom';
+
 type TPoint = [number, number];
 
 const PAD = 24;
+
 const GAP = 48;
+
 const MIN_BOX_WIDTH = 128;
+
 const MAX_BOX_WIDTH = 192;
+
 /** The widest the drawing is made: the wide column (1088), less its frame, holds it at 92% (see the fit rule of the page). */
 const TARGET_WIDTH = 1140;
+
 const TOP_ZONE = 32;
+
 const BOTTOM_PAD = 14;
+
 /** The least distance between two parallel lines, and so between two lanes, two margin lanes and two ends on one edge. */
 const SPACING = 24;
+
 const EDGE_INSET = 14;
+
 const TITLE_SIZE = 13;
+
 const SUB_SIZE = 13;
+
 const LABEL_SIZE = 13;
+
 const TITLE_LINE = 18;
+
 const SUB_LINE = 15;
+
 /** How far from its own line a label may sit, and how much closer it must be to it than to any other line. */
 const LABEL_REACH = 12;
+
 const LABEL_MARGIN = 6;
 
 interface IRect {
@@ -65,18 +84,23 @@ interface IPlannedLink {
   marginLane?: number;
 }
 
-const touches = (one: IRect, other: IRect): boolean =>
-  one.left < other.right &&
-  one.right > other.left &&
-  one.top < other.bottom &&
-  one.bottom > other.top;
+const touches = (one: IRect, other: IRect): boolean => {
+  return (
+    one.left < other.right &&
+    one.right > other.left &&
+    one.top < other.bottom &&
+    one.bottom > other.top
+  );
+};
 
-const grow = (rect: IRect, by: number): IRect => ({
-  left: rect.left - by,
-  right: rect.right + by,
-  top: rect.top - by,
-  bottom: rect.bottom + by,
-});
+const grow = (rect: IRect, by: number): IRect => {
+  return {
+    left: rect.left - by,
+    right: rect.right + by,
+    top: rect.top - by,
+    bottom: rect.bottom + by,
+  };
+};
 
 /** The distance from a rectangle to a straight axis-aligned segment (a rectangle of no thickness). */
 const distanceTo = (opts: { rect: IRect; segment: IRect }): number => {
@@ -87,12 +111,14 @@ const distanceTo = (opts: { rect: IRect; segment: IRect }): number => {
   return Math.hypot(across, down);
 };
 
-const legOf = (opts: { from: TPoint; to: TPoint }): IRect => ({
-  left: Math.min(opts.from[0], opts.to[0]),
-  right: Math.max(opts.from[0], opts.to[0]),
-  top: Math.min(opts.from[1], opts.to[1]),
-  bottom: Math.max(opts.from[1], opts.to[1]),
-});
+const legOf = (opts: { from: TPoint; to: TPoint }): IRect => {
+  return {
+    left: Math.min(opts.from[0], opts.to[0]),
+    right: Math.max(opts.from[0], opts.to[0]),
+    top: Math.min(opts.from[1], opts.to[1]),
+    bottom: Math.max(opts.from[1], opts.to[1]),
+  };
+};
 
 /**
  * The boxes of each layer in the order that crosses the fewest lines: a few sweeps down and up the layers, each box
@@ -100,15 +126,25 @@ const legOf = (opts: { from: TPoint; to: TPoint }): IRect => ({
  * place, and equal averages keep the order the spec gave.
  */
 const ordered = (opts: { architecture: TArchitecture }): TArchitecture => {
-  const layers = opts.architecture.layers.map((layer) => ({ ...layer, boxes: [...layer.boxes] }));
+  const layers = opts.architecture.layers.map((layer) => {
+    return { ...layer, boxes: [...layer.boxes] };
+  });
   const rowOf = new Map<string, number>();
 
-  layers.forEach((layer, row) => layer.boxes.forEach((box) => rowOf.set(box.id, row)));
+  layers.forEach((layer, row) => {
+    return layer.boxes.forEach((box) => {
+      return rowOf.set(box.id, row);
+    });
+  });
 
   const positionOf = (box: { id: string }): number => {
     const row = layers[rowOf.get(box.id) ?? 0];
 
-    return row === undefined ? 0 : row.boxes.findIndex((item) => item.id === box.id);
+    return row === undefined
+      ? 0
+      : row.boxes.findIndex((item) => {
+          return item.id === box.id;
+        });
   };
 
   const sortLayer = (move: { row: number; towards: number }): void => {
@@ -122,21 +158,32 @@ const ordered = (opts: { architecture: TArchitecture }): TArchitecture => {
     const wanted = new Map<string, number>(
       layer.boxes.map((box, at) => {
         const near = opts.architecture.links
-          .filter((link) => link.from === box.id || link.to === box.id)
-          .map((link) => (link.from === box.id ? link.to : link.from))
-          .filter((other) => rowOf.get(other) === towards);
+          .filter((link) => {
+            return link.from === box.id || link.to === box.id;
+          })
+          .map((link) => {
+            return link.from === box.id ? link.to : link.from;
+          })
+          .filter((other) => {
+            return rowOf.get(other) === towards;
+          });
 
         return [
           box.id,
           near.length === 0
             ? at
-            : (near.reduce((sum, other) => sum + positionOf({ id: other }), 0) / near.length) *
+            : (near.reduce((sum, other) => {
+                return sum + positionOf({ id: other });
+              }, 0) /
+                near.length) *
               ((layer.boxes.length - 1) / Math.max(1, (layers[towards]?.boxes.length ?? 1) - 1)),
         ];
       }),
     );
 
-    layer.boxes.sort((one, other) => (wanted.get(one.id) ?? 0) - (wanted.get(other.id) ?? 0));
+    layer.boxes.sort((one, other) => {
+      return (wanted.get(one.id) ?? 0) - (wanted.get(other.id) ?? 0);
+    });
   };
 
   for (let sweep = 0; sweep < 3; sweep += 1) {
@@ -163,17 +210,25 @@ const ordered = (opts: { architecture: TArchitecture }): TArchitecture => {
 export class SpecArchitecture {
   static render(opts: { architecture: TArchitecture; chrome: TChrome }): IDrawing {
     const architecture = ordered({ architecture: opts.architecture });
-    const most = Math.max(...architecture.layers.map((layer) => layer.boxes.length));
+    const most = Math.max(
+      ...architecture.layers.map((layer) => {
+        return layer.boxes.length;
+      }),
+    );
     const rowOf = new Map<string, number>();
 
-    architecture.layers.forEach((layer, row) =>
-      layer.boxes.forEach((spec) => rowOf.set(spec.id, row)),
-    );
+    architecture.layers.forEach((layer, row) => {
+      return layer.boxes.forEach((spec) => {
+        return rowOf.set(spec.id, row);
+      });
+    });
 
-    const known = architecture.links.filter((link) => rowOf.has(link.from) && rowOf.has(link.to));
-    const farCount = known.filter(
-      (link) => Math.abs((rowOf.get(link.from) ?? 0) - (rowOf.get(link.to) ?? 0)) > 1,
-    ).length;
+    const known = architecture.links.filter((link) => {
+      return rowOf.has(link.from) && rowOf.has(link.to);
+    });
+    const farCount = known.filter((link) => {
+      return Math.abs((rowOf.get(link.from) ?? 0) - (rowOf.get(link.to) ?? 0)) > 1;
+    }).length;
     const marginRoom = farCount === 0 ? 0 : 20 + SPACING * farCount;
     const boxWidth = Math.min(
       MAX_BOX_WIDTH,
@@ -183,7 +238,11 @@ export class SpecArchitecture {
       ),
     );
     const width = 2 * PAD + marginRoom + most * boxWidth + (most - 1) * GAP;
-    const textWidthOf = (spec: TBox): number => boxWidth - (spec.state === undefined ? 24 : 50);
+
+    const textWidthOf = (spec: TBox): number => {
+      return boxWidth - (spec.state === undefined ? 24 : 50);
+    };
+
     const placed = new Map<string, IPlacedBox>();
 
     const boxOf = (id: string): IPlacedBox => {
@@ -224,10 +283,19 @@ export class SpecArchitecture {
       });
     });
 
-    const textHeight = (box: IPlacedBox): number =>
-      box.titleLines.length * TITLE_LINE +
-      (box.subLines.length === 0 ? 0 : 4 + box.subLines.length * SUB_LINE);
-    const boxHeight = Math.max(60, ...[...placed.values()].map((box) => 20 + textHeight(box)));
+    const textHeight = (box: IPlacedBox): number => {
+      return (
+        box.titleLines.length * TITLE_LINE +
+        (box.subLines.length === 0 ? 0 : 4 + box.subLines.length * SUB_LINE)
+      );
+    };
+
+    const boxHeight = Math.max(
+      60,
+      ...[...placed.values()].map((box) => {
+        return 20 + textHeight(box);
+      }),
+    );
 
     // Plan each link: the edges it leaves and enters, and a lane of each channel it runs along.
     const lanes = new Map<number, number>();
@@ -300,12 +368,14 @@ export class SpecArchitecture {
       const box = boxOf(key.split(':')[0] ?? '');
       const left = box.x + EDGE_INSET;
       const right = box.x + boxWidth - EDGE_INSET;
-      const sorted = [...entries].sort(
-        (one, other) => one.wanted - other.wanted || one.index - other.index,
-      );
+      const sorted = [...entries].sort((one, other) => {
+        return one.wanted - other.wanted || one.index - other.index;
+      });
       const spacing =
         sorted.length < 2 ? 0 : Math.min(SPACING, (right - left) / (sorted.length - 1));
-      const xs = sorted.map((entry) => Math.min(right, Math.max(left, entry.wanted)));
+      const xs = sorted.map((entry) => {
+        return Math.min(right, Math.max(left, entry.wanted));
+      });
 
       for (let at = 1; at < xs.length; at += 1) {
         xs[at] = Math.max(xs[at] ?? 0, (xs[at - 1] ?? 0) + spacing);
@@ -315,7 +385,9 @@ export class SpecArchitecture {
         xs[at] = Math.min(xs[at] ?? 0, (xs[at + 1] ?? 0) - spacing);
       }
 
-      sorted.forEach((entry, at) => xOf.set(`${entry.index}:${entry.end}`, xs[at] ?? box.centre));
+      sorted.forEach((entry, at) => {
+        return xOf.set(`${entry.index}:${entry.end}`, xs[at] ?? box.centre);
+      });
     }
 
     // A link whose two ends are less than a lane apart takes one x at both ends, so it has no step.
@@ -326,11 +398,12 @@ export class SpecArchitecture {
       const toX = xOf.get(toKey) ?? 0;
 
       const move = (key: string, target: number, box: IPlacedBox, side: TSide): boolean => {
-        const clash = (ends.get(`${box.spec.id}:${side}`) ?? []).some(
-          (entry) =>
+        const clash = (ends.get(`${box.spec.id}:${side}`) ?? []).some((entry) => {
+          return (
             `${entry.index}:${entry.end}` !== key &&
-            Math.abs((xOf.get(`${entry.index}:${entry.end}`) ?? 0) - target) < SPACING,
-        );
+            Math.abs((xOf.get(`${entry.index}:${entry.end}`) ?? 0) - target) < SPACING
+          );
+        });
 
         if (clash || target < box.x + EDGE_INSET || target > box.x + boxWidth - EDGE_INSET) {
           return false;
@@ -371,11 +444,22 @@ export class SpecArchitecture {
     }
 
     const height = y + 4;
-    const boxTop = (row: number): number => (bandTops[row] ?? 0) + TOP_ZONE;
-    const boxBottom = (row: number): number => boxTop(row) + boxHeight;
-    const laneY = (step: IStep): number =>
-      (channelTops[step.channel] ?? 0) + 22 + SPACING * step.lane;
-    const marginX = (lane: number): number => width - PAD - marginRoom + 20 + SPACING * (lane - 1);
+
+    const boxTop = (row: number): number => {
+      return (bandTops[row] ?? 0) + TOP_ZONE;
+    };
+
+    const boxBottom = (row: number): number => {
+      return boxTop(row) + boxHeight;
+    };
+
+    const laneY = (step: IStep): number => {
+      return (channelTops[step.channel] ?? 0) + 22 + SPACING * step.lane;
+    };
+
+    const marginX = (lane: number): number => {
+      return width - PAD - marginRoom + 20 + SPACING * (lane - 1);
+    };
 
     const head = (point: { x: number; y: number; toward: TArrowDirection }): string => {
       const tip = point.toward === 'down' ? -7 : 7;
@@ -384,10 +468,9 @@ export class SpecArchitecture {
     };
 
     const bands = architecture.layers
-      .map(
-        (layer, row) =>
-          `<rect x="2" y="${bandTops[row]}" width="${width - 4}" height="${bandHeight}" rx="4" class="dband"/><text class="dlab" x="14" y="${(bandTops[row] ?? 0) + 22}">${FigureLayout.escapeText({ value: layer.label })}</text>`,
-      )
+      .map((layer, row) => {
+        return `<rect x="2" y="${bandTops[row]}" width="${width - 4}" height="${bandHeight}" rx="4" class="dband"/><text class="dlab" x="14" y="${(bandTops[row] ?? 0) + 22}">${FigureLayout.escapeText({ value: layer.label })}</text>`;
+      })
       .join('');
     // Every route first, so a label can be placed clear of the lines of the other links.
     const routes = plans.map((plan, index) => {
@@ -419,15 +502,17 @@ export class SpecArchitecture {
     const legsOf = (index: number): IRect[] => {
       const points = routes[index]?.points ?? [];
 
-      return points.slice(1).map((point, at) => legOf({ from: points[at] ?? point, to: point }));
+      return points.slice(1).map((point, at) => {
+        return legOf({ from: points[at] ?? point, to: point });
+      });
     };
 
-    const boxRects: IRect[] = [...placed.values()].map((box) =>
-      grow(
+    const boxRects: IRect[] = [...placed.values()].map((box) => {
+      return grow(
         { left: box.x, right: box.x + boxWidth, top: boxTop(box.row), bottom: boxBottom(box.row) },
         3,
-      ),
-    );
+      );
+    });
     const placedLabels: IRect[] = [];
 
     const labelOf = (index: number): string => {
@@ -440,24 +525,29 @@ export class SpecArchitecture {
 
       const textWidth = FigureLayout.textWidth({ text: label, size: LABEL_SIZE });
       const own = legsOf(index);
-      const others = routes.flatMap((_, at) => (at === index ? [] : legsOf(at)));
+      const others = routes.flatMap((_, at) => {
+        return at === index ? [] : legsOf(at);
+      });
       type TCandidate = { x: number; y: number; anchor: TTextAnchor };
       const candidates: TCandidate[] = [];
-      const longestFirst = [...own].sort(
-        (one, other) =>
+      const longestFirst = [...own].sort((one, other) => {
+        return (
           other.right -
           other.left +
           (other.bottom - other.top) -
-          (one.right - one.left + (one.bottom - one.top)),
-      );
+          (one.right - one.left + (one.bottom - one.top))
+        );
+      });
 
-      for (const leg of longestFirst) {
+      const spotsOf = (leg: IRect): TCandidate[] => {
+        const spots: TCandidate[] = [];
+
         if (leg.bottom - leg.top === 0 && leg.right - leg.left >= textWidth + 8) {
           for (const share of [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9]) {
             const x = leg.left + (leg.right - leg.left) * share;
 
             if (x - textWidth / 2 >= leg.left + 2 && x + textWidth / 2 <= leg.right - 2) {
-              candidates.push(
+              spots.push(
                 { x, y: leg.top - 5, anchor: 'middle' },
                 { x, y: leg.top + 17, anchor: 'middle' },
               );
@@ -467,12 +557,18 @@ export class SpecArchitecture {
           for (const share of [0.5, 0.3, 0.7, 0.15, 0.85]) {
             const at = leg.top + (leg.bottom - leg.top) * share + 4;
 
-            candidates.push(
+            spots.push(
               { x: leg.left + 8, y: at, anchor: 'start' },
               { x: leg.left - 8, y: at, anchor: 'end' },
             );
           }
         }
+
+        return spots;
+      };
+
+      for (const leg of longestFirst) {
+        candidates.push(...spotsOf(leg));
       }
 
       const rectOf = (candidate: TCandidate): IRect => {
@@ -493,9 +589,15 @@ export class SpecArchitecture {
 
       const usable = (candidate: TCandidate): boolean => {
         const rect = rectOf(candidate);
-        const nearest = Math.min(...own.map((segment) => distanceTo({ rect, segment })));
+        const nearest = Math.min(
+          ...own.map((segment) => {
+            return distanceTo({ rect, segment });
+          }),
+        );
         const rival = Math.min(
-          ...others.map((segment) => distanceTo({ rect, segment })),
+          ...others.map((segment) => {
+            return distanceTo({ rect, segment });
+          }),
           Number.POSITIVE_INFINITY,
         );
 
@@ -504,9 +606,15 @@ export class SpecArchitecture {
           rect.right < width - 4 &&
           nearest <= LABEL_REACH &&
           rival > nearest + LABEL_MARGIN &&
-          !others.some((segment) => touches(rect, grow(segment, 3))) &&
-          !boxRects.some((box) => touches(rect, box)) &&
-          !placedLabels.some((other) => touches(rect, other))
+          !others.some((segment) => {
+            return touches(rect, grow(segment, 3));
+          }) &&
+          !boxRects.some((box) => {
+            return touches(rect, box);
+          }) &&
+          !placedLabels.some((other) => {
+            return touches(rect, other);
+          })
         );
       };
 
@@ -523,7 +631,11 @@ export class SpecArchitecture {
 
     const links = routes
       .map((route, index) => {
-        const linePath = `M${route.points.map((point) => point.join(' ')).join('L')}`;
+        const linePath = `M${route.points
+          .map((point) => {
+            return point.join(' ');
+          })
+          .join('L')}`;
         const arrow = head({
           x: route.endX,
           y: route.endY,
@@ -542,16 +654,14 @@ export class SpecArchitecture {
         const anchor = hasIcon ? 'start' : 'middle';
         const first = top + (boxHeight - textHeight(box)) / 2;
         const titles = box.titleLines
-          .map(
-            (line, index) =>
-              `<text class="t" x="${textX}" y="${first + 14 + index * TITLE_LINE}" text-anchor="${anchor}">${FigureLayout.escapeText({ value: line })}</text>`,
-          )
+          .map((line, index) => {
+            return `<text class="t" x="${textX}" y="${first + 14 + index * TITLE_LINE}" text-anchor="${anchor}">${FigureLayout.escapeText({ value: line })}</text>`;
+          })
           .join('');
         const subs = box.subLines
-          .map(
-            (line, index) =>
-              `<text class="s" x="${textX}" y="${first + box.titleLines.length * TITLE_LINE + 15 + index * SUB_LINE}" text-anchor="${anchor}">${FigureLayout.escapeText({ value: line })}</text>`,
-          )
+          .map((line, index) => {
+            return `<text class="s" x="${textX}" y="${first + box.titleLines.length * TITLE_LINE + 15 + index * SUB_LINE}" text-anchor="${anchor}">${FigureLayout.escapeText({ value: line })}</text>`;
+          })
           .join('');
         const icon = hasIcon
           ? `<g class="st" transform="translate(${box.x + 10} ${top + boxHeight / 2 - 10})">${SpecCharts.stateIcon({ state: box.spec.state ?? '', size: 20 }).replace('<svg', '<svg x="0" y="0"')}</g>`
@@ -561,9 +671,11 @@ export class SpecArchitecture {
       })
       .join('');
     const names = new Map(
-      architecture.layers.flatMap((layer) =>
-        layer.boxes.map((spec) => [spec.id, spec.label] as const),
-      ),
+      architecture.layers.flatMap((layer) => {
+        return layer.boxes.map((spec) => {
+          return [spec.id, spec.label] as const;
+        });
+      }),
     );
 
     // The state mark and the first word of a name stay together, so a break never leaves the mark behind.
@@ -577,7 +689,15 @@ export class SpecArchitecture {
       return `<span class="nb"><span class="c-${NodeStates.toneOf(spec.state)} inl">${SpecCharts.stateIcon({ state: spec.state, size: 16 })}</span>${FigureLayout.escapeText({ value: first })}</span>${rest.length === 0 ? '' : ` ${FigureLayout.escapeText({ value: rest.join(' ') })}`}`;
     };
 
-    const fallback = `<ul class="path">${architecture.layers.map((layer) => `<li><b>${FigureLayout.escapeText({ value: layer.label })}:</b> <span>${layer.boxes.map(nameOf).join(', ')}</span></li>`).join('')}${architecture.links.map((link) => `<li>${FigureLayout.escapeText({ value: names.get(link.from) ?? link.from })} <span class="verb">${FigureLayout.escapeText({ value: link.label ?? opts.chrome.uses })}</span> ${FigureLayout.escapeText({ value: names.get(link.to) ?? link.to })}</li>`).join('')}</ul>`;
+    const fallback = `<ul class="path">${architecture.layers
+      .map((layer) => {
+        return `<li><b>${FigureLayout.escapeText({ value: layer.label })}:</b> <span>${layer.boxes.map(nameOf).join(', ')}</span></li>`;
+      })
+      .join('')}${architecture.links
+      .map((link) => {
+        return `<li>${FigureLayout.escapeText({ value: names.get(link.from) ?? link.from })} <span class="verb">${FigureLayout.escapeText({ value: link.label ?? opts.chrome.uses })}</span> ${FigureLayout.escapeText({ value: names.get(link.to) ?? link.to })}</li>`;
+      })
+      .join('')}</ul>`;
 
     return {
       svg: `<svg width="${width}" viewBox="0 0 ${width} ${height}" role="group" aria-label="${FigureLayout.escapeText({ value: opts.chrome.architecture })}">${bands}${links}${boxes}</svg>`,

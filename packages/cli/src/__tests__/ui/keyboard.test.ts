@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { MenuInput, PipedInputRefusal } from '../../ui/keyboard.ts';
 
-const never = (): Promise<string> => new Promise(() => {});
+const never = (): Promise<string> => {
+  return new Promise(() => {});
+};
 
 afterEach(() => {
   process.stdin.removeAllListeners('data');
@@ -9,8 +11,12 @@ afterEach(() => {
 
 describe('MenuInput.guardAgainstPipedLines', () => {
   test('a line feed while the menu is open rejects with the typed refusal, and prints the way out', async () => {
-    const stderr = spyOn(process.stderr, 'write').mockImplementation(() => true);
-    const stdout = spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const stderr = spyOn(process.stderr, 'write').mockImplementation(() => {
+      return true;
+    });
+    const stdout = spyOn(process.stdout, 'write').mockImplementation(() => {
+      return true;
+    });
 
     try {
       const pending = MenuInput.guardAgainstPipedLines(never);
@@ -34,8 +40,12 @@ describe('MenuInput.guardAgainstPipedLines', () => {
   });
 
   test('the caller finally blocks run: the refusal travels as an error, not as process.exit', async () => {
-    const stderr = spyOn(process.stderr, 'write').mockImplementation(() => true);
-    const stdout = spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const stderr = spyOn(process.stderr, 'write').mockImplementation(() => {
+      return true;
+    });
+    const stdout = spyOn(process.stdout, 'write').mockImplementation(() => {
+      return true;
+    });
     const cleaned: string[] = [];
 
     try {
@@ -69,7 +79,9 @@ describe('MenuInput.guardAgainstPipedLines', () => {
   });
 
   test('key presses without a line feed pass, and the answer comes back', async () => {
-    const pending = MenuInput.guardAgainstPipedLines(async () => 'picked');
+    const pending = MenuInput.guardAgainstPipedLines(async () => {
+      return 'picked';
+    });
 
     process.stdin.emit('data', Buffer.from('\r'));
 
@@ -80,7 +92,9 @@ describe('MenuInput.guardAgainstPipedLines', () => {
   test('the listener is removed when the menu ends', async () => {
     const before = process.stdin.listenerCount('data');
 
-    await MenuInput.guardAgainstPipedLines(async () => 'done');
+    await MenuInput.guardAgainstPipedLines(async () => {
+      return 'done';
+    });
 
     expect(process.stdin.listenerCount('data')).toBe(before);
   });

@@ -9,15 +9,17 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import type { ILocatedPreset } from '../../create/index.ts';
 import { LibPreset } from '../../create/lib-preset.ts';
 import { Preset } from '../../create/preset.ts';
-import type { ILocatedPreset } from '../../create/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
 const FIXTURE = join(import.meta.dir, '..', 'fixtures', 'preset-backend');
+
 const FRONTEND_FIXTURE = join(import.meta.dir, '..', 'fixtures', 'preset-frontend');
+
 const SHARED_FIXTURE = join(import.meta.dir, '..', 'fixtures', 'preset-with-shared');
 
 const PRESET_JSON = JSON.stringify({
@@ -207,8 +209,8 @@ describe('Preset.locate', () => {
 });
 
 describe('Preset.locate shared kind', () => {
-  const sharedPackageJson = (opts: { shared?: string; lib?: string }): string =>
-    JSON.stringify({
+  const sharedPackageJson = (opts: { shared?: string; lib?: string }): string => {
+    return JSON.stringify({
       name: '@acme/kit',
       version: '1.0.0',
       vulcan: {
@@ -219,10 +221,14 @@ describe('Preset.locate shared kind', () => {
         },
       },
     });
-  const KIND_JSON = (opts: { summary: string }): string =>
-    JSON.stringify({ presetVersion: 1, summary: opts.summary, files: './kind-files' });
-  const sourceOf = (opts: { files: Record<string, string> }): string =>
-    createProject({
+  };
+
+  const KIND_JSON = (opts: { summary: string }): string => {
+    return JSON.stringify({ presetVersion: 1, summary: opts.summary, files: './kind-files' });
+  };
+
+  const sourceOf = (opts: { files: Record<string, string> }): string => {
+    return createProject({
       files: {
         'preset.json': PRESET_JSON,
         'files/.keep': '',
@@ -230,6 +236,7 @@ describe('Preset.locate shared kind', () => {
         ...opts.files,
       },
     });
+  };
 
   const locateSource = (opts: { source: string }): ILocatedPreset => {
     const result = Preset.locate({ spec: { range: `file:${opts.source}` }, root: '/unused' });
@@ -378,8 +385,8 @@ describe('Preset.locate shared kind', () => {
 });
 
 describe('Preset.locate urls', () => {
-  const withUrls = (opts: { urls?: unknown }): string =>
-    createProject({
+  const withUrls = (opts: { urls?: unknown }): string => {
+    return createProject({
       files: {
         'package.json':
           '{ "name": "@acme/kit", "version": "1.0.0", "vulcan": { "presets": { "app": "./preset.json" } } }',
@@ -393,6 +400,7 @@ describe('Preset.locate urls', () => {
         }),
       },
     });
+  };
 
   test('urls are read as paths', () => {
     const located = locateFixture({
@@ -420,8 +428,8 @@ describe('Preset.locate urls', () => {
 });
 
 describe('Preset.locate imports', () => {
-  const withImports = (opts: { imports?: unknown }): string =>
-    createProject({
+  const withImports = (opts: { imports?: unknown }): string => {
+    return createProject({
       files: {
         'package.json':
           '{ "name": "@acme/kit", "version": "1.0.0", "vulcan": { "presets": { "app": "./preset.json" } } }',
@@ -435,6 +443,7 @@ describe('Preset.locate imports', () => {
         }),
       },
     });
+  };
 
   test('imports are read as they are written', () => {
     const imports = { '#src/*.json': './src/*.json', '#src/*': './src/*.js' };

@@ -1,10 +1,11 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+
 const OKF_INDEX = join(import.meta.dir, '..', '..', 'index.ts');
 
 const roots: string[] = [];
@@ -26,8 +27,8 @@ interface IModule {
  * A renderer module that writes `content` at `path` (throws when `content` is undefined), and with
  * `region` renders that body into a managed region; without `path`, a region-only renderer.
  */
-const moduleText = (opts: IModule): string =>
-  `import { defineRenderer } from '${OKF_INDEX}';
+const moduleText = (opts: IModule): string => {
+  return `import { defineRenderer } from '${OKF_INDEX}';
 
 export default defineRenderer({
   id: '${opts.id}',
@@ -42,8 +43,14 @@ ${
       },\n`
 }${opts.region === undefined ? '' : `  region: () => ${JSON.stringify(opts.region)},\n`}});
 `;
+};
 
-const LONG_PAGE = `---\ntype: Reference\ntitle: Long\ndescription: A long page.\n---\n\n# Long\n\n## Part\n\n${Array.from({ length: 110 }, (_unused, index) => `Row ${index}.`).join('\n')}\n`;
+const LONG_PAGE = `---\ntype: Reference\ntitle: Long\ndescription: A long page.\n---\n\n# Long\n\n## Part\n\n${Array.from(
+  { length: 110 },
+  (_unused, index) => {
+    return `Row ${index}.`;
+  },
+).join('\n')}\n`;
 
 const makeProject = (opts: {
   modules: IModule[];
@@ -56,7 +63,9 @@ const makeProject = (opts: {
   mkdirSync(join(root, '.agents', 'knowledge'), { recursive: true });
   writeFileSync(join(root, '.agents', 'knowledge', 'index.md'), '# Knowledge\n');
 
-  for (const [path, text] of Object.entries(opts.files ?? {})) {
+  const projectFiles = Object.entries(opts.files ?? {});
+
+  for (const [path, text] of projectFiles) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   }
@@ -70,16 +79,18 @@ const makeProject = (opts: {
 
   const config = {
     okf: {
-      renderers: opts.modules.map((module) => ({
-        id: module.id,
-        module: `.agents/okf/${module.id}.ts`,
-      })),
+      renderers: opts.modules.map((module) => {
+        return {
+          id: module.id,
+          module: `.agents/okf/${module.id}.ts`,
+        };
+      }),
       regions: opts.regions ?? [],
     },
   };
 
   const run = (args: string[]) => {
-    const child = SpawnUtility.spawnSyncBounded({
+    const child = Spawn.syncBounded({
       cmd: [process.execPath, CLI, ...args],
       env: { ...process.env, VULCAN_CONFIG: JSON.stringify(config), VULCAN_PROJECT_ROOT: root },
       stdout: 'pipe',
@@ -157,12 +168,14 @@ test('a renderer that throws is named, and nothing is written', () => {
 });
 
 const HOST = '.agents/knowledge/overview/host.md';
+
 const START = '<!-- okf:generated:table start -->';
+
 const END = '<!-- okf:generated:table end -->';
 
 /** A project whose `table` region lives in `host`, beside a renderer page gen would write. */
-const regionProject = (opts: { host: string }) =>
-  makeProject({
+const regionProject = (opts: { host: string }) => {
+  return makeProject({
     modules: [
       { id: 'fine', path: 'reference/fine.md', content: '# Fine\n' },
       { id: 'table', region: '| a |' },
@@ -170,6 +183,7 @@ const regionProject = (opts: { host: string }) =>
     regions: [{ id: 'table', file: 'overview/host.md', renderer: 'table' }],
     files: { [HOST]: opts.host },
   });
+};
 
 test('a malformed region stops gen naming the file, without a stack, before anything is written', () => {
   const host = `# Host\n\n${END}\n${START}\n`;

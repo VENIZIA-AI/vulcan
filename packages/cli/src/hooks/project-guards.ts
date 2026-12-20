@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { Fallback } from '../common/fallback.ts';
 import { GuardDecisions, HookConstants } from './common/index.ts';
 import type { TWriteRule } from './common/index.ts';
-import { Fallback } from '../common/fallback.ts';
 
 /** A command the project says is a database write or a deploy: guard-writes asks on a match. */
 export interface IProjectCommandCheck {
@@ -37,11 +37,18 @@ export interface IGuardPolicy {
 /** Spelt out: the blocking hooks import nothing that reads the package. */
 const GUARD_MANIFEST_FILE = '.agents/local/vulcan.manifest.json';
 
-const isRecord = (opts: { value: unknown }): opts is { value: Record<string, unknown> } =>
-  typeof opts.value === 'object' && opts.value !== null && !Array.isArray(opts.value);
+const isRecord = (opts: { value: unknown }): opts is { value: Record<string, unknown> } => {
+  return typeof opts.value === 'object' && opts.value !== null && !Array.isArray(opts.value);
+};
 
-const ruleOf = (opts: { value: unknown }): 'V-W-02' | 'V-W-03' | undefined =>
-  opts.value === 'V-W-02' || opts.value === 'V-W-03' ? opts.value : undefined;
+const ruleOf = (opts: { value: unknown }): 'V-W01-001' | 'V-W01-002' | undefined => {
+  // The IDs the rules had before 0.5.1 name the same two rules.
+  return opts.value === 'V-W01-001' || opts.value === 'V-W-02'
+    ? 'V-W01-001'
+    : opts.value === 'V-W01-002' || opts.value === 'V-W-03'
+      ? 'V-W01-002'
+      : undefined;
+};
 
 const note = (opts: { message: string }): void => {
   console.error(`vulcan: [guard] ${opts.message}`);
@@ -120,8 +127,11 @@ export class ProjectGuards {
   /** Whether the project at `root` has a config file (`.configs/vulcan.config.*`): a project with none has no policy to miss. */
   static hasConfig(opts: { root: string }): boolean {
     return Fallback.of({
-      read: () =>
-        readdirSync(join(opts.root, '.configs')).some((name) => name.startsWith('vulcan.config.')),
+      read: () => {
+        return readdirSync(join(opts.root, '.configs')).some((name) => {
+          return name.startsWith('vulcan.config.');
+        });
+      },
       orElse: false,
     });
   }
@@ -189,10 +199,12 @@ export class ProjectGuards {
     const targets = isRecord(git) ? git.value['askPush'] : undefined;
     const owned = guard.value['toolOwnedPaths'];
     const runners = { value: guard.value['runners'] };
-    const words = (value: unknown): string[] =>
-      (Array.isArray(value) ? value : []).filter(
-        (item): item is string => typeof item === 'string' && item !== '',
-      );
+
+    const words = (value: unknown): string[] => {
+      return (Array.isArray(value) ? value : []).filter((item): item is string => {
+        return typeof item === 'string' && item !== '';
+      });
+    };
 
     return {
       commands: (Array.isArray(listed) ? listed : []).flatMap((entry) => {
@@ -227,13 +239,15 @@ export class ProjectGuards {
 
   /** Whether a branch name is one of the listed names; `*` stands for any run of characters, nothing else is special. */
   static matchesBranch(opts: { name: string; patterns: string[] }): boolean {
-    return opts.patterns.some((pattern) =>
-      new RegExp(
+    return opts.patterns.some((pattern) => {
+      return new RegExp(
         `^${pattern
           .split('*')
-          .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+          .map((part) => {
+            return part.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+          })
           .join('.*')}$`,
-      ).test(opts.name),
-    );
+      ).test(opts.name);
+    });
   }
 }

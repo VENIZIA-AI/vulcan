@@ -1,9 +1,9 @@
-import type { IAtlasProject } from '@/common/project-config';
+import type { IAtlasProject } from '#src/common/project-config';
 
 const FLAG = '--package';
 
 /** The packages a `--package` value can stand for: a directory id, an npm name or the path from the project root. */
-export class ApiPackages {
+export class APIPackages {
   /** A path as the manifest writes it: no leading `./`, no trailing slash. */
   private static pathOf(opts: { value: string }): string {
     return opts.value.replace(/^\.\//, '').replace(/\/+$/, '');
@@ -31,24 +31,43 @@ export class ApiPackages {
     names?: string[];
     unmatched: string[];
   } {
-    const wanted = ApiPackages.valuesOf({ args: opts.args });
+    const wanted = APIPackages.valuesOf({ args: opts.args });
 
     if (wanted.length === 0) {
       return { unmatched: [] };
     }
 
-    const live = opts.project.packages.filter((entry) => !entry.retired);
-    const matches = (value: string) =>
-      live.filter(
-        (entry) =>
+    const live = opts.project.packages.filter((entry) => {
+      return !entry.retired;
+    });
+
+    const matches = (value: string) => {
+      return live.filter((entry) => {
+        return (
           entry.dir === value ||
           entry.name === value ||
-          entry.path === ApiPackages.pathOf({ value }),
-      );
+          entry.path === APIPackages.pathOf({ value })
+        );
+      });
+    };
 
     return {
-      names: [...new Set(wanted.flatMap((value) => matches(value).map((entry) => entry.name)))],
-      unmatched: [...new Set(wanted.filter((value) => matches(value).length === 0))],
+      names: [
+        ...new Set(
+          wanted.flatMap((value) => {
+            return matches(value).map((entry) => {
+              return entry.name;
+            });
+          }),
+        ),
+      ],
+      unmatched: [
+        ...new Set(
+          wanted.filter((value) => {
+            return matches(value).length === 0;
+          }),
+        ),
+      ],
     };
   }
 }

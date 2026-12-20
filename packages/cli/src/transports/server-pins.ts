@@ -1,6 +1,7 @@
-import { X509Certificate, createHash } from 'node:crypto';
+import { createHash, X509Certificate } from 'node:crypto';
 import { checkServerIdentity } from 'node:tls';
 import type { PeerCertificate } from 'node:tls';
+import { TransportLimits } from './constants.ts';
 
 /** What a connection trusts, as both stream senders pass it to Bun. */
 export interface ITlsTrust {
@@ -19,11 +20,12 @@ export class ServerPins {
     return createHash('sha256').update(key).digest('hex');
   }
 
-  /** The TLS options of a stream sender, all but the floor, whose form differs between `fetch` and `node:tls`. */
+  /** The TLS options of a stream sender: the floor, the trust and the pin check; `fetch` and `node:tls` take the same ones. */
   static options(opts: { tls: ITlsTrust; onMismatch: () => void }) {
     const { ca, cert, key, pins = [] } = opts.tls;
 
     return {
+      minVersion: TransportLimits.TLS_FLOOR.NAME,
       // Said here, or `NODE_TLS_REJECT_UNAUTHORIZED=0` in the environment turns verification and the pin check off.
       rejectUnauthorized: true,
       ...(ca === undefined ? {} : { ca }),

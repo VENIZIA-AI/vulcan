@@ -1,6 +1,6 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { onTestFinished } from 'bun:test';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { Fallback } from '../../common/fallback.ts';
 
 export const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
@@ -19,7 +19,7 @@ export const runCli = (opts: {
   /** Flags for `bun` itself, before the entry: what auto-start passes, say. */
   bunFlags?: string[];
 }): ICliResult => {
-  const child = SpawnUtility.spawnSyncBounded({
+  const child = Spawn.syncBounded({
     cmd: [process.execPath, ...(opts.bunFlags ?? []), opts.entry ?? CLI, ...opts.args],
     cwd: opts.cwd,
     env: { ...process.env, ...opts.env },
@@ -41,6 +41,11 @@ export const runCli = (opts: {
 export const killGroupAfterTest = (opts: { pid: number }): void => {
   onTestFinished(() => {
     // No group left is the normal case.
-    Fallback.of({ read: () => process.kill(-opts.pid, 'SIGKILL'), orElse: false });
+    Fallback.of({
+      read: () => {
+        return process.kill(-opts.pid, 'SIGKILL');
+      },
+      orElse: false,
+    });
   });
 };

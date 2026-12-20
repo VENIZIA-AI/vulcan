@@ -1,10 +1,10 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { Database } from 'bun:sqlite';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
-import { GitActivity } from '../../hooks/git-activity.ts';
-import type { TGitActivity } from '../../events/index.ts';
+import { EventConstants } from '../../events/common/index.ts';
+import type { IEvent, TGitActivity } from '../../events/index.ts';
 import {
   BoardStop,
   EventHook,
@@ -13,9 +13,8 @@ import {
   FlowState,
   VulzLogger,
 } from '../../events/index.ts';
-import type { IEvent } from '../../events/index.ts';
 import { SessionMark } from '../../events/session-mark.ts';
-import { EventConstants } from '../../events/common/index.ts';
+import { GitActivity } from '../../hooks/git-activity.ts';
 import { git as inRepo, initRepo } from '../helpers/git-repo.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { wire } from './wire.helper.ts';
@@ -23,14 +22,19 @@ import { wire } from './wire.helper.ts';
 afterAll(removeProjects);
 
 const T0 = Date.parse('2026-11-23T09:00:00Z');
+
 const MINUTE = 60 * 1000;
+
 const FLOW = 'VULZ-ACME-1';
+
 const ACTOR = 'pnt-vulcan-1';
+
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
+
 const HOOKS = join(import.meta.dir, '..', '..', '..', 'base', 'hooks');
 
-const project = (opts: { log?: boolean } = {}): string =>
-  createProject({
+const project = (opts: { log?: boolean } = {}): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify({
         project: { key: 'ACME' },
@@ -38,6 +42,7 @@ const project = (opts: { log?: boolean } = {}): string =>
       }),
     },
   });
+};
 
 const write = (opts: { root: string; event: IEvent }): void => {
   VulzLogger.commit({ source: 'cli', root: opts.root, events: [opts.event] });
@@ -62,8 +67,8 @@ const flowLine = (opts: {
   root: string;
   at: number;
   steps?: { text: string; done: boolean }[];
-}): void =>
-  write({
+}): void => {
+  return write({
     root: opts.root,
     event: EventLog.build({
       type: 'flow',
@@ -79,14 +84,16 @@ const flowLine = (opts: {
       now: opts.at,
     }),
   });
+};
+
 const line = (opts: {
   root: string;
   type: 'commit' | 'pr' | 'deploy';
   summary: string;
   at: number;
   actor?: string;
-}): void =>
-  write({
+}): void => {
+  return write({
     root: opts.root,
     event: EventLog.build({
       type: opts.type,
@@ -97,6 +104,8 @@ const line = (opts: {
       now: opts.at,
     }),
   });
+};
+
 const editCall = (opts: {
   root: string;
   actor?: string;
@@ -104,8 +113,8 @@ const editCall = (opts: {
   at: number;
   tool?: string;
   result?: Record<string, unknown>;
-}) =>
-  EventHook.run({
+}) => {
+  return EventHook.run({
     root: opts.root,
     input: wire({
       hookEventName: 'PostToolUse',
@@ -122,14 +131,16 @@ const editCall = (opts: {
     env: { VULCAN_ACTOR: opts.actor ?? ACTOR },
     now: opts.at,
   });
+};
+
 const stop = (opts: {
   root: string;
   active?: boolean;
   actor?: string;
   session?: string;
   now?: number;
-}) =>
-  BoardStop.decide({
+}) => {
+  return BoardStop.decide({
     root: opts.root,
     input: wire({
       hookEventName: 'Stop',
@@ -141,6 +152,7 @@ const stop = (opts: {
     isOver: FlowState.isClosed,
     now: opts.now ?? T0 + 60_000,
   });
+};
 
 describe('the Stop hook decides', () => {
   test('a quiet turn, and a turn after the flow line, end', () => {
@@ -423,8 +435,8 @@ describe('the Bash line of the event hook', () => {
     activity?: TGitActivity;
     env?: Record<string, string>;
     result?: Record<string, unknown>;
-  }) =>
-    EventHook.run({
+  }) => {
+    return EventHook.run({
       root: opts.root,
       input: wire({
         hookEventName: 'PostToolUse',
@@ -438,6 +450,7 @@ describe('the Bash line of the event hook', () => {
       isOver: FlowState.isClosed,
       ...(opts.activity === undefined ? {} : { activity: opts.activity }),
     });
+  };
 
   test('a commit, a pull request and a merge are lines with fixed labels on the flow the session last opened', () => {
     const root = project();
@@ -513,8 +526,8 @@ describe('the Bash line of the event hook', () => {
 });
 
 describe('the scripts', () => {
-  const run = (opts: { script: string; root: string; input: unknown }) =>
-    SpawnUtility.spawnSyncBounded({
+  const run = (opts: { script: string; root: string; input: unknown }) => {
+    return Spawn.syncBounded({
       cmd: [process.execPath, join(HOOKS, opts.script)],
       cwd: opts.root,
       env: { ...process.env, CLAUDE_PROJECT_DIR: opts.root, VULCAN_ACTOR: ACTOR },
@@ -522,13 +535,17 @@ describe('the scripts', () => {
       stdout: 'pipe',
       stderr: 'pipe',
     });
-  const bashCall = (root: string, command: string) => ({
-    hookEventName: 'PostToolUse',
-    toolName: 'Bash',
-    sessionId: 'abcdef12-3456-7890-abcd-ef1234567890',
-    cwd: root,
-    toolInput: { command },
-  });
+  };
+
+  const bashCall = (root: string, command: string) => {
+    return {
+      hookEventName: 'PostToolUse',
+      toolName: 'Bash',
+      sessionId: 'abcdef12-3456-7890-abcd-ef1234567890',
+      cwd: root,
+      toolInput: { command },
+    };
+  };
 
   test('a git commit through the event script is a commit line; the command is nowhere in the log', () => {
     const root = project();
@@ -548,14 +565,15 @@ describe('the scripts', () => {
     expect(JSON.stringify(EventStore.readAll({ root }).events)).not.toContain('secret');
   });
 
-  const git = (cwd: string, ...args: string[]): string =>
-    Bun.spawnSync({
+  const git = (cwd: string, ...args: string[]): string => {
+    return Bun.spawnSync({
       cmd: ['git', '-c', 'user.name=t', '-c', 'user.email=t@t', ...args],
       cwd,
       stdout: 'pipe',
     })
       .stdout.toString()
       .trim();
+  };
 
   test('a commit line carries the sha of HEAD as its ref, from a loose ref and from packed-refs', () => {
     const root = project();
@@ -569,12 +587,15 @@ describe('the scripts', () => {
     git(root, 'pack-refs', '--all');
     run({ script: 'event.ts', root, input: bashCall(root, 'git commit -m second') });
 
-    const lines = EventStore.readAll({ root }).events.filter((event) => event.type === 'commit');
+    const lines = EventStore.readAll({ root }).events.filter((event) => {
+      return event.type === 'commit';
+    });
 
-    expect(lines.map((entry) => entry.ref)).toEqual([
-      git(root, 'rev-parse', 'HEAD~1'),
-      git(root, 'rev-parse', 'HEAD'),
-    ]);
+    expect(
+      lines.map((entry) => {
+        return entry.ref;
+      }),
+    ).toEqual([git(root, 'rev-parse', 'HEAD~1'), git(root, 'rev-parse', 'HEAD')]);
   });
 
   test('no ref when a later command moves HEAD or the commit left HEAD where it was; a cd after the commit does not skip it', () => {
@@ -595,12 +616,16 @@ describe('the scripts', () => {
 
     expect(
       EventStore.readAll({ root })
-        .events.filter((event) => event.type === 'commit')
-        .map((event) => event.ref),
+        .events.filter((event) => {
+          return event.type === 'commit';
+        })
+        .map((event) => {
+          return event.ref;
+        }),
     ).toEqual([undefined, git(root, 'rev-parse', 'HEAD'), undefined, undefined]);
   });
 
-  test('a commit that runs in the project through -C or a cd is logged; GIT_DIR and an amend are not', () => {
+  test('a commit that runs in the project through -C or a cd is logged; GIT_DIR and an amend are not, and a message holding GIT_DIR= is', () => {
     const root = project();
     const sub = join(root, 'sub');
 
@@ -609,7 +634,12 @@ describe('the scripts', () => {
     git(root, 'init', '-q');
     git(root, 'commit', '-q', '--allow-empty', '-m', 'first');
 
-    const commits = () => EventStore.readAll({ root }).events.filter((e) => e.type === 'commit');
+    const commits = () => {
+      return EventStore.readAll({ root }).events.filter((e) => {
+        return e.type === 'commit';
+      });
+    };
+
     const counts: number[] = [];
 
     for (const command of [
@@ -619,12 +649,13 @@ describe('the scripts', () => {
       `GIT_DIR=${root}/.git git commit -m x`,
       `env GIT_DIR=${root}/.git git commit -m x`,
       'git commit --amend -m x',
+      'git commit -m "GIT_DIR=x"',
     ]) {
       run({ script: 'event.ts', root, input: bashCall(root, command) });
       counts.push(commits().length);
     }
 
-    expect(counts).toEqual([1, 2, 3, 3, 3, 3]);
+    expect(counts).toEqual([1, 2, 3, 3, 3, 3, 4]);
   });
 
   test('a detached HEAD records its sha', () => {
@@ -637,9 +668,11 @@ describe('the scripts', () => {
     git(root, 'commit', '-q', '--allow-empty', '-m', 'second');
     run({ script: 'event.ts', root, input: bashCall(root, 'git commit -m second') });
 
-    expect(EventStore.readAll({ root }).events.find((e) => e.type === 'commit')?.ref).toBe(
-      git(root, 'rev-parse', 'HEAD'),
-    );
+    expect(
+      EventStore.readAll({ root }).events.find((e) => {
+        return e.type === 'commit';
+      })?.ref,
+    ).toBe(git(root, 'rev-parse', 'HEAD'));
   });
 
   test('a commit in another repository logs nothing here', () => {
@@ -658,7 +691,11 @@ describe('the scripts', () => {
       run({ script: 'event.ts', root, input: bashCall(root, command) });
     }
 
-    expect(EventStore.readAll({ root }).events.some((e) => e.type === 'commit')).toBe(false);
+    expect(
+      EventStore.readAll({ root }).events.some((e) => {
+        return e.type === 'commit';
+      }),
+    ).toBe(false);
   });
 
   test('a shell call that is not git writes nothing', () => {
@@ -670,26 +707,37 @@ describe('the scripts', () => {
     expect(EventStore.readAll({ root }).events).toHaveLength(1);
   });
 
-  const stopInput = (root: string) => ({
-    hookEventName: 'Stop',
-    sessionId: SESSION,
-    cwd: root,
-  });
-  const editInput = (root: string) => ({
-    hookEventName: 'PostToolUse',
-    toolName: 'Edit',
-    sessionId: SESSION,
-    cwd: root,
-    toolInput: { filePath: join(root, 'a.txt') },
-  });
+  const stopInput = (root: string) => {
+    return {
+      hookEventName: 'Stop',
+      sessionId: SESSION,
+      cwd: root,
+    };
+  };
+
+  const editInput = (root: string) => {
+    return {
+      hookEventName: 'PostToolUse',
+      toolName: 'Edit',
+      sessionId: SESSION,
+      cwd: root,
+      toolInput: { filePath: join(root, 'a.txt') },
+    };
+  };
 
   test('the stop script prints the block, once, and prints nothing for a quiet turn or an active hook', () => {
     const root = project();
 
     flowLine({ root, at: Date.now() - 40 * MINUTE });
 
-    const stopRun = (active: boolean) =>
-      run({ script: 'board-stop.ts', root, input: { ...stopInput(root), stopHookActive: active } });
+    const stopRun = (active: boolean) => {
+      return run({
+        script: 'board-stop.ts',
+        root,
+        input: { ...stopInput(root), stopHookActive: active },
+      });
+    };
+
     const quiet = stopRun(false);
 
     run({ script: 'event.ts', root, input: editInput(root) });

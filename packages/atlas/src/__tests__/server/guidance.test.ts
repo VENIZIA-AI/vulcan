@@ -1,44 +1,52 @@
+import type { IAtlasProject } from '#src/common/project-config';
+import { ServerGuidance } from '#src/server/guidance';
+import type { IResolvedSource } from '#src/sources/common/index';
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { buildRepositoryServer } from '../helpers/server.helper';
-import { ServerGuidance } from '@/server/guidance';
-import type { IAtlasProject } from '@/common/project-config';
-import type { IResolvedSource } from '@/sources/common';
+import { buildRepositoryServer } from '../helpers/server.helper.ts';
 
 const ACME = join(__dirname, '..', 'fixtures', 'acme');
 
-const projectOf = (opts: { name: string; packages: string[] }): IAtlasProject => ({
-  root: '/work',
-  name: opts.name,
-  packages: opts.packages.map((name) => ({
-    dir: name.replace(/^@[^/]+\//, ''),
-    name,
-    path: `packages/${name}`,
-    aliases: [],
-    retired: false,
-  })),
-  tagPattern: 'v{version}',
-  ignoreTags: [],
-  typescriptFrom: '/work',
-  knowledge: { bundle: '/work/.agents/knowledge' },
-  sources: [],
-});
+const projectOf = (opts: { name: string; packages: string[] }): IAtlasProject => {
+  return {
+    root: '/work',
+    name: opts.name,
+    packages: opts.packages.map((name) => {
+      return {
+        dir: name.replace(/^@[^/]+\//, ''),
+        name,
+        path: `packages/${name}`,
+        aliases: [],
+        retired: false,
+      };
+    }),
+    tagPattern: 'v{version}',
+    ignoreTags: [],
+    typescriptFrom: '/work',
+    knowledge: { bundle: '/work/.agents/knowledge' },
+    sources: [],
+  };
+};
 
-const repositoryOf = (opts: { name: string; packages: string[] }): IResolvedSource => ({
-  name: opts.name,
-  root: '/work',
-  mode: 'repository',
-  project: projectOf(opts),
-});
+const repositoryOf = (opts: { name: string; packages: string[] }): IResolvedSource => {
+  return {
+    name: opts.name,
+    root: '/work',
+    mode: 'repository',
+    project: projectOf(opts),
+  };
+};
 
-const remoteOf = (opts: { name: string; packages: string[] }): IResolvedSource => ({
-  name: opts.name,
-  origin: `VENIZIA-AI/${opts.name}@develop`,
-  root: '/cache',
-  sha: '6974e8ba1234',
-  mode: 'cache',
-  project: projectOf(opts),
-});
+const remoteOf = (opts: { name: string; packages: string[] }): IResolvedSource => {
+  return {
+    name: opts.name,
+    origin: `VENIZIA-AI/${opts.name}@develop`,
+    root: '/cache',
+    sha: '6974e8ba1234',
+    mode: 'cache',
+    project: projectOf(opts),
+  };
+};
 
 describe('ServerGuidance.projectsOf', () => {
   test('one project is its name; two are joined with "and"; three with commas and "and"', () => {
@@ -57,7 +65,10 @@ describe('ServerGuidance.projectsOf', () => {
 describe('ServerGuidance.instructionsOf', () => {
   const acme = repositoryOf({ name: 'acme', packages: ['@acme/core', '@acme/web'] });
   const ignis = remoteOf({ name: 'ignis', packages: ['@venizia/ignis', '@venizia/ignis-boot'] });
-  const leadOf = (opts: { text: string }): string => opts.text.split('\n\n')[0] ?? '';
+
+  const leadOf = (opts: { text: string }): string => {
+    return opts.text.split('\n\n')[0] ?? '';
+  };
 
   test('a repository alone still gets instructions: the corpus, the rule and the three triggers in one lead', () => {
     const lead = leadOf({
@@ -128,9 +139,9 @@ describe('ServerGuidance.instructionsOf', () => {
   });
 
   test('more than four corpora are shortened to "and N more" so the lead still fits', () => {
-    const many = ['forge', 'anvil', 'bellows', 'tongs', 'quench', 'temper'].map((name) =>
-      remoteOf({ name, packages: [`@${name}/pkg`] }),
-    );
+    const many = ['forge', 'anvil', 'bellows', 'tongs', 'quench', 'temper'].map((name) => {
+      return remoteOf({ name, packages: [`@${name}/pkg`] });
+    });
     const lead = leadOf({
       text: ServerGuidance.instructionsOf({ sources: many, unavailable: [] }),
     });
@@ -209,7 +220,10 @@ describe('skills in the instructions', () => {
 
   test('a long trigger is cut at a comma or a word, never mid-word, at 110 characters', () => {
     const text = ServerGuidance.instructionsOf({ sources: [acme], unavailable: [], skills });
-    const line = text.split('\n').find((row) => row.startsWith('- `vulz-build`')) ?? '';
+    const line =
+      text.split('\n').find((row) => {
+        return row.startsWith('- `vulz-build`');
+      }) ?? '';
 
     expect(line.length).toBeLessThanOrEqual('- `vulz-build`: '.length + 110);
     expect(line.endsWith(',')).toBe(false);
@@ -279,7 +293,9 @@ describe('a server built from a project', () => {
 
   test('every tool description names the project', async () => {
     const reply = await call({ method: 'tools/list' });
-    const names = reply.result.tools.map((tool: { name: string }) => tool.name);
+    const names = reply.result.tools.map((tool: { name: string }) => {
+      return tool.name;
+    });
 
     expect(names).toEqual(['search', 'get', 'symbol', 'version', 'changes', 'migrate', 'presets']);
 
@@ -294,12 +310,14 @@ describe('a server built from a project', () => {
 describe('ServerGuidance.instructionsOf, a source still indexing', () => {
   const source = { name: 'ignis', repo: 'VENIZIA-AI/ignis', ref: 'develop' };
   const acme = repositoryOf({ name: 'acme', packages: ['@acme/core'] });
-  const textOf = (opts: { pin?: 'ref' }): string =>
-    ServerGuidance.instructionsOf({
+
+  const textOf = (opts: { pin?: 'ref' }): string => {
+    return ServerGuidance.instructionsOf({
       sources: [acme],
       unavailable: [],
       indexing: [{ ...source, ...opts }],
     });
+  };
 
   test('the configured ref is named as the fallback, not as what is served', () => {
     expect(textOf({})).toContain(

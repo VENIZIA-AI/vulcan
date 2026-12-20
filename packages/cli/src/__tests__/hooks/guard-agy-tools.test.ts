@@ -1,9 +1,9 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
-import { AntigravityTools } from '../../hooks/guard-tools.ts';
 import { GuardInput, GuardTools, ToolVerdict } from '../../hooks/guard-pipeline/index.ts';
+import { AntigravityTools } from '../../hooks/guard-tools.ts';
 import type { IGuardPolicy } from '../../hooks/index.ts';
 import tools from '../fixtures/antigravity-tools-1.5.25.json';
 import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
@@ -12,7 +12,9 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
+
 const SUPERVISOR = join(PACKAGE_ROOT, 'base', 'hooks', 'antigravity-guards.ts');
+
 const GUARD = join(PACKAGE_ROOT, 'base', 'hooks', 'guard.ts');
 
 const POLICY: IGuardPolicy = {
@@ -57,7 +59,7 @@ const answerOf = (opts: {
   root: string;
   env?: Record<string, string>;
 }): { decision?: string; reason?: string; code: number | null } => {
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: [process.execPath, opts.script ?? SUPERVISOR, ...(opts.args ?? [])],
     cwd: opts.root,
     env: { ...process.env, ...opts.env },
@@ -99,17 +101,23 @@ const withArgs = (opts: {
   );
 };
 
-const guardInputOf = (opts: { name: keyof typeof tools; as?: string }) =>
-  GuardInput.parse({
+const guardInputOf = (opts: { name: keyof typeof tools; as?: string }) => {
+  return GuardInput.parse({
     agent: 'antigravity',
     text: recorded({ name: opts.name, root: '/p', as: opts.as }),
   });
+};
 
 describe('GuardInput reads the tools of agy 1.5.25 from recorded payloads', () => {
   test('run_workflow is one workflow call: its Python is not read', () => {
     const input = guardInputOf({ name: 'run_workflow' });
 
-    expect(input.isReadable && input.calls.map((call) => call.tool)).toEqual([GuardTools.WORKFLOW]);
+    expect(
+      input.isReadable &&
+        input.calls.map((call) => {
+          return call.tool;
+        }),
+    ).toEqual([GuardTools.WORKFLOW]);
   });
 
   test.each(SAFE_FIXTURES)('%s writes nothing itself: no call, readable', (name) => {
@@ -177,7 +185,11 @@ describe('GuardInput reads the tools of agy 1.5.25 from recorded payloads', () =
   test('the covered tools stand for the guard tools, and no tool is on two lists', () => {
     const guardTools = new Set<string>([GuardTools.BASH, GuardTools.WRITE, GuardTools.EDIT]);
 
-    expect([...AntigravityTools.COVERED.values()].every((tool) => guardTools.has(tool))).toBe(true);
+    expect(
+      [...AntigravityTools.COVERED.values()].every((tool) => {
+        return guardTools.has(tool);
+      }),
+    ).toBe(true);
 
     for (const name of [...AntigravityTools.SAFE, ...AntigravityTools.SAFE_IN_WORKSPACE]) {
       expect(AntigravityTools.COVERED.has(name) || name === AntigravityTools.WORKFLOW).toBe(false);
@@ -194,11 +206,11 @@ describe('ToolVerdict', () => {
   };
   const unknown = { ...workflow, tool: GuardTools.UNKNOWN, toolName: 'apply_edit' };
 
-  test('run_workflow is denied by default, naming V-W-06 and the switch', () => {
+  test('run_workflow is denied by default, naming V-W00-001 and the switch', () => {
     const outcome = ToolVerdict.of({ call: workflow, policy: POLICY });
 
     expect(outcome?.decision).toBe('deny');
-    expect(outcome?.reason).toContain('V-W-06');
+    expect(outcome?.reason).toContain('V-W00-001');
     expect(outcome?.reason).toContain('guard.antigravity.runWorkflow: { use: true }');
     expect(outcome?.reason).not.toMatch(/python through the shell|python3|shell/i);
   });
@@ -268,7 +280,7 @@ describe('the whole Antigravity hook on the new tools', () => {
     });
 
     expect(answer.decision).toBe('deny');
-    expect(answer.reason).toContain('V-W-06');
+    expect(answer.reason).toContain('V-W00-001');
   });
 
   test('VULCAN_GUARDS=off does not silence it', () => {
@@ -383,14 +395,15 @@ describe('guard.ts when the guards cannot load never allows what it does not kno
     return folder;
   };
 
-  const run = (opts: { folder: string; stdin: string; env?: Record<string, string> }) =>
-    answerOf({
+  const run = (opts: { folder: string; stdin: string; env?: Record<string, string> }) => {
+    return answerOf({
       script: join(opts.folder, 'guard.ts'),
       args: ['antigravity'],
       root: opts.folder,
       stdin: opts.stdin,
       ...(opts.env === undefined ? {} : { env: opts.env }),
     });
+  };
 
   test('a call from a link out of a held project is judged against that project, as the pipeline does', () => {
     const folder = brokenCopy();
@@ -446,8 +459,8 @@ describe('one list decides', () => {
   ];
   const SOURCE = /\.(ts|mts|js|json)$/;
 
-  const sourcesOf = (opts: { directory: string }): string[] =>
-    readdirSync(opts.directory).flatMap((entry) => {
+  const sourcesOf = (opts: { directory: string }): string[] => {
+    return readdirSync(opts.directory).flatMap((entry) => {
       const path = join(opts.directory, entry);
 
       if (statSync(path).isDirectory()) {
@@ -458,31 +471,46 @@ describe('one list decides', () => {
 
       return SOURCE.test(path) ? [path] : [];
     });
+  };
 
   /** The text of a file without its comment lines: prose may name a tool, code may not spell it. */
-  const codeOf = (opts: { path: string }): string =>
-    readFileSync(opts.path, 'utf8')
+  const codeOf = (opts: { path: string }): string => {
+    return readFileSync(opts.path, 'utf8')
       .split('\n')
-      .filter((line) => !/^\s*(\/\/|\/?\*)/.test(line))
+      .filter((line) => {
+        return !/^\s*(\/\/|\/?\*)/.test(line);
+      })
       .join('\n');
+  };
 
-  const isSpelled = (opts: { text: string; name: string }): boolean =>
-    new RegExp(`(?<![A-Za-z0-9_])${opts.name}(?![A-Za-z0-9_])`).test(opts.text);
+  const isSpelled = (opts: { text: string; name: string }): boolean => {
+    return new RegExp(`(?<![A-Za-z0-9_])${opts.name}(?![A-Za-z0-9_])`).test(opts.text);
+  };
 
   test('no source outside guard-tools.ts spells a tool of the lists, in quotes, in a matcher, in a regex or in a data file', () => {
     const files = [
       ...sourcesOf({ directory: join(PACKAGE_ROOT, 'src') }),
       ...sourcesOf({ directory: join(PACKAGE_ROOT, 'base') }),
-    ].filter((path) => !path.endsWith(join('hooks', 'guard-tools.ts')));
+    ].filter((path) => {
+      return !path.endsWith(join('hooks', 'guard-tools.ts'));
+    });
     const spelled = files.flatMap((path) => {
       const text = codeOf({ path });
 
-      return NAMES.filter(
-        (name) =>
+      return NAMES.filter((name) => {
+        return (
           isSpelled({ text, name }) &&
-          !(name === 'run_command' && SHELL_NAME_FILES.some((file) => path.endsWith(file))) &&
-          !(PROSE.get(path.split('/').pop() ?? '') ?? []).includes(name),
-      ).map((name) => `${path}: ${name}`);
+          !(
+            name === 'run_command' &&
+            SHELL_NAME_FILES.some((file) => {
+              return path.endsWith(file);
+            })
+          ) &&
+          !(PROSE.get(path.split('/').pop() ?? '') ?? []).includes(name)
+        );
+      }).map((name) => {
+        return `${path}: ${name}`;
+      });
     });
 
     expect(spelled).toEqual([]);
@@ -493,11 +521,17 @@ describe('one list decides', () => {
 
     for (const text of [matcher, '/^write_file$/', '{ "matcher": "send_message" }']) {
       expect(
-        NAMES.some((name) => isSpelled({ text, name })),
+        NAMES.some((name) => {
+          return isSpelled({ text, name });
+        }),
         text,
       ).toBe(true);
     }
 
-    expect(NAMES.some((name) => isSpelled({ text: 'my_read_file_tool', name }))).toBe(false);
+    expect(
+      NAMES.some((name) => {
+        return isSpelled({ text: 'my_read_file_tool', name });
+      }),
+    ).toBe(false);
   });
 });

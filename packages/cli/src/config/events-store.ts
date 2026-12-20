@@ -1,7 +1,7 @@
 import { TypeScriptCompiler } from '@venizia/vulcan-atlas';
+import { EventConstants } from '../events/common/constants.ts';
 import { CodemodConstants } from './common/index.ts';
 import type { IFileChange, TCodemodResult } from './common/index.ts';
-import { EventConstants } from '../events/common/constants.ts';
 import { ConfigEventsUse } from './events-use.ts';
 
 /**
@@ -21,7 +21,9 @@ export class ConfigEventsStore {
     const typescript = TypeScriptCompiler.load({ from: opts.root });
     const changes: IFileChange[] = [];
 
-    for (const path of ConfigEventsUse.configPaths({ typescript, read: opts.read })) {
+    const configPaths = ConfigEventsUse.configPaths({ typescript, read: opts.read });
+
+    for (const path of configPaths) {
       const text = opts.read(path);
 
       if (text === undefined) {
@@ -48,21 +50,26 @@ export class ConfigEventsStore {
       }
 
       for (const events of found.events) {
-        const named = (name: string) =>
-          typescript.isObjectLiteralExpression(events)
-            ? events.properties.find(
-                (property) =>
+        const named = (name: string) => {
+          return typescript.isObjectLiteralExpression(events)
+            ? events.properties.find((property) => {
+                return (
                   (typescript.isPropertyAssignment(property) ||
                     typescript.isShorthandPropertyAssignment(property)) &&
                   (typescript.isIdentifier(property.name) ||
                     typescript.isStringLiteral(property.name)) &&
-                  property.name.text === name,
-              )
+                  property.name.text === name
+                );
+              })
             : undefined;
+        };
+
         const dir = named('dir');
         const shorthand = named('maxFiles');
-        const line = (position: number): number =>
-          source.getLineAndCharacterOfPosition(position).line + 1;
+
+        const line = (position: number): number => {
+          return source.getLineAndCharacterOfPosition(position).line + 1;
+        };
 
         if (dir !== undefined) {
           return {
@@ -79,25 +86,26 @@ export class ConfigEventsStore {
         }
       }
 
-      const ranges = found.events.flatMap((events) =>
-        typescript.isObjectLiteralExpression(events)
+      const ranges = found.events.flatMap((events) => {
+        return typescript.isObjectLiteralExpression(events)
           ? events.properties
-              .filter(
-                (property) =>
+              .filter((property) => {
+                return (
                   typescript.isPropertyAssignment(property) &&
                   (typescript.isIdentifier(property.name) ||
                     typescript.isStringLiteral(property.name)) &&
-                  property.name.text === 'maxFiles',
-              )
-              .map((property) =>
-                ConfigEventsStore.rangeOf({
+                  property.name.text === 'maxFiles'
+                );
+              })
+              .map((property) => {
+                return ConfigEventsStore.rangeOf({
                   text,
                   start: property.getStart(source),
                   end: property.getEnd(),
-                }),
-              )
-          : [],
-      );
+                });
+              })
+          : [];
+      });
 
       if (ranges.length === 0) {
         continue;
@@ -106,11 +114,12 @@ export class ConfigEventsStore {
       changes.push({
         path,
         text: [...ranges]
-          .sort((left, right) => right.start - left.start)
-          .reduce(
-            (result, range) => `${result.slice(0, range.start)}${result.slice(range.end)}`,
-            text,
-          ),
+          .sort((left, right) => {
+            return right.start - left.start;
+          })
+          .reduce((result, range) => {
+            return `${result.slice(0, range.start)}${result.slice(range.end)}`;
+          }, text),
       });
     }
 
@@ -120,7 +129,9 @@ export class ConfigEventsStore {
       notes:
         changes.length === 0
           ? ['no board.events.maxFiles to delete: nothing to do']
-          : changes.map(({ path }) => `${path}: board.events.maxFiles is deleted`),
+          : changes.map(({ path }) => {
+              return `${path}: board.events.maxFiles is deleted`;
+            }),
     };
   }
 

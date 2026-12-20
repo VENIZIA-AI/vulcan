@@ -3,7 +3,9 @@ import { ShellPrograms } from './shell-programs.ts';
 
 /** The programs that put hooks of their own into the repository. `husky` does it however it is called. */
 const INSTALLERS: ReadonlySet<string> = new Set(['lefthook', 'overcommit', 'pre-commit', 'prek']);
+
 const ALWAYS = 'husky';
+
 const INSTALLS: ReadonlySet<string> = new Set(['--install', '-i', 'add', 'install']);
 
 /** The programs that run another by its name or path. */
@@ -35,18 +37,24 @@ export class HookInstallers {
       ? HookInstallers.programsOf({ args })
       : [{ name: program, rest: args }];
 
-    return starts.some(
-      (start) =>
+    return starts.some((start) => {
+      return (
         start.name === ALWAYS ||
-        (INSTALLERS.has(start.name) && start.rest.some((word) => INSTALLS.has(word))),
-    );
+        (INSTALLERS.has(start.name) &&
+          start.rest.some((word) => {
+            return INSTALLS.has(word);
+          }))
+      );
+    });
   }
 
   /** The words that may be the program a runner runs: the first one, and one after what may be the value of an option. */
   private static programsOf(opts: { args: string[] }): { name: string; rest: string[] }[] {
     const programs: { name: string; rest: string[] }[] = [];
 
-    for (const [index, word] of opts.args.entries()) {
+    const indexedArgs = opts.args.entries();
+
+    for (const [index, word] of indexedArgs) {
       if (word.startsWith('-') || BEFORE_PROGRAM.has(word)) {
         continue;
       }

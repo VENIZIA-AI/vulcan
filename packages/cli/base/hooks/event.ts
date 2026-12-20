@@ -1,10 +1,11 @@
 /**
- * Event log hook (`event.ts <agent>`: Claude Code when none is given, or `antigravity`, whose payload `src/events/event-input.ts` maps onto Claude's; SessionStart, SubagentStart, SubagentStop and PostToolUse of SendMessage, Bash and the edit
+ * Event log hook (`event.ts <agent>`: Claude Code when none is given, or `antigravity` or `omp`, whose payload `src/events/event-input.ts` maps onto Claude's; SessionStart, SubagentStart, SubagentStop and PostToolUse of SendMessage, Bash and the edit
  * tools): appends at most one line to the agent event log (src/events/hook.ts) when the manifest says `events.log` is
  * on; a Write, Edit, MultiEdit or NotebookEdit call writes no line, only the time of the session's last edit, for the
  * Stop hook. It stores names and short labels only - never a message body, the last reply, a command, a path or
  * anything of a tool's input or result, except the class of a `Bash` call (a commit, a pull request opened or merged:
- * the command is read here only to classify it and never logged), and, at a subagent's stop, the transcript of that
+ * the command is read here only to classify it and never logged; a shell call that reads the rules, `vulcan rules get` or
+ * `rules search --get`, writes a `rules-read` line), and, at a subagent's stop, the transcript of that
  * subagent, of which only the ids, the model and the token counts are read and stored.
  *
  * It fails OPEN and says nothing on stdout: input it cannot read, a missing module or a write that fails
@@ -20,8 +21,10 @@ if (process.env.VULCAN_GUARDS === 'off') {
 }
 
 try {
-  const { EventHook } = await import('../../src/events/hook.ts');
-  const { EventInput } = await import('../../src/events/event-input.ts');
+  const [{ EventHook }, { EventInput }] = await Promise.all([
+    import('../../src/events/hook.ts'),
+    import('../../src/events/event-input.ts'),
+  ]);
   const agent = process.argv[2] ?? EventInput.CLAUDE;
 
   if (!EventInput.AGENTS.includes(agent)) {
@@ -53,6 +56,7 @@ try {
   let refuses;
   let activity;
   let isHeadMoved;
+  let lookup;
   // The project of the payload `cwd` through `rootOf`, as the CLI finds it, else the one the agent named.
   const { EventSettings } = await import('../../src/events/settings.ts');
   const root = EventSettings.hookRootOf({
@@ -96,6 +100,13 @@ try {
     }
   }
 
+  // A line that names the rules lookup is told by its class; the command itself is never logged.
+  if (input?.tool_name === 'Bash' && typeof command === 'string' && /\brules\b/.test(command)) {
+    const found = await import('../../src/rules/lookup-command.ts');
+
+    lookup = found.RulesLookupCommand.describe({ command });
+  }
+
   EventHook.run({
     root,
     input,
@@ -104,6 +115,8 @@ try {
     ...(refuses === undefined ? {} : { refuses }),
     ...(activity === undefined ? {} : { activity }),
     ...(isHeadMoved === undefined ? {} : { isHeadMoved }),
+    ...(lookup === undefined ? {} : { lookup }),
+    ...(parsed.source === undefined ? {} : { source: parsed.source }),
   });
 
   // A subagent that stopped: its tokens go to the log, on the flow of its branch, else its parent session's. A meter that fails is its own note

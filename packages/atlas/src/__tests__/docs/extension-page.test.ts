@@ -1,14 +1,15 @@
-import { ignisProjectAt } from '../fixtures/ignis-packages';
-import { Chunker, CorpusLoader, RepositoryRoots } from '@/corpus';
-import { Transport } from '@/protocol';
-import { ChunkStore } from '@/search';
-import { GetTool } from '@/tools/get.tool';
+import { Chunker, CorpusLoader, RepositoryRoots } from '#src/corpus/index';
+import { Transport } from '#src/protocol/index';
+import { ChunkStore } from '#src/search/index';
+import { GetTool } from '#src/tools/get.tool';
+import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, test } from 'bun:test';
-import { IGNIS_ROOT } from '../helpers/ignis-root.helper';
+import { ignisProjectAt } from '../fixtures/ignis-packages.ts';
+import { IGNIS_ROOT } from '../helpers/ignis-root.helper.ts';
 
 const REPOSITORY_ROOT = IGNIS_ROOT;
+
 // Atlas's page moved with atlas: IGNIS's extension page is a pointer now, VULCAN's atlas tools reference quotes the ids.
 const EXTENSION_PAGE = join(
   __dirname,
@@ -22,7 +23,9 @@ const ID_PATTERN = /`((?:wiki|changelog|okf):[^`<>]+)`/g;
 const idsQuotedOn = (opts: { page: string }): string[] => {
   const text = readFileSync(opts.page, 'utf8');
 
-  return [...text.matchAll(ID_PATTERN)].map((match) => match[1]);
+  return [...text.matchAll(ID_PATTERN)].map((match) => {
+    return match[1];
+  });
 };
 
 const hasRepositoryRoots =
@@ -30,8 +33,9 @@ const hasRepositoryRoots =
   existsSync(join(REPOSITORY_ROOT, 'docs/wiki/content')) &&
   existsSync(join(REPOSITORY_ROOT, '.agents/knowledge'));
 
-const parseReply = (line: string | null): { error?: { message: string } } =>
-  JSON.parse(line ?? 'null');
+const parseReply = (line: string | null): { error?: { message: string } } => {
+  return JSON.parse(line ?? 'null');
+};
 
 describe.skipIf(!hasRepositoryRoots)(
   'every id quoted on the atlas extension page resolves in the real index (I7)',
@@ -44,7 +48,11 @@ describe.skipIf(!hasRepositoryRoots)(
     const chunker = Chunker.getInstance();
     const store = new ChunkStore();
 
-    store.add({ chunks: documents.flatMap((document) => chunker.chunk({ document })) });
+    store.add({
+      chunks: documents.flatMap((document) => {
+        return chunker.chunk({ document });
+      }),
+    });
     const transport = new Transport({
       tools: [GetTool.build({ store })],
       serverName: 'atlas-test',
@@ -55,7 +63,9 @@ describe.skipIf(!hasRepositoryRoots)(
       expect(ids.length).toBeGreaterThan(0);
     });
 
-    const rows: Array<[string]> = ids.map((id) => [id]);
+    const rows: Array<[string]> = ids.map((id) => {
+      return [id];
+    });
 
     test.each(rows)('%s resolves through the get tool', async (id) => {
       const reply = await transport.handleLine({

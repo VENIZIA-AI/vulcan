@@ -222,8 +222,11 @@ describe('the token blocks', () => {
     expect(system).toContain('@media (prefers-color-scheme:light){:root:not([data-theme=dark])');
     expect(explicit).toStartWith(':root[data-theme=light]{');
 
-    const names = (block: string): string[] =>
-      [...block.matchAll(/--[a-z0-9-]+(?=:)/g)].map((match) => match[0]);
+    const names = (block: string): string[] => {
+      return [...block.matchAll(/--[a-z0-9-]+(?=:)/g)].map((match) => {
+        return match[0];
+      });
+    };
 
     expect(names(system).sort()).toEqual(names(dark).sort());
     expect(names(explicit).sort()).toEqual(names(dark).sort());

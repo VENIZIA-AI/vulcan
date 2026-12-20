@@ -1,13 +1,14 @@
-import { afterAll, describe, expect, test } from 'bun:test';
 import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
-import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
+import { afterAll, describe, expect, test } from 'bun:test';
 import { ConfigLoader } from '../../config/index.ts';
 import { SessionDigest } from '../../hooks/index.ts';
+import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
+import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
 import { isolateOwnerReplySwitch } from '../helpers/owner-reply-env.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
-import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
 
 afterAll(removeProjects);
+
 isolateOwnerReplySwitch();
 
 /** A config this VULCAN reads: `outside` denies. */
@@ -39,8 +40,9 @@ const runHook = async (opts: { hook: string; stdin: string; root: string }) => {
 };
 
 /** The hook input as Claude Code sends it: the wire names stay in a string, not in an object literal. */
-const writeOutside = (opts: { root: string }): string =>
-  `{"tool_name":"Write","tool_input":{"file_path":"/srv/vulcan-fixture/outside-the-project.txt","content":"x"},"cwd":${JSON.stringify(opts.root)}}`;
+const writeOutside = (opts: { root: string }): string => {
+  return `{"tool_name":"Write","tool_input":{"file_path":"/srv/vulcan-fixture/outside-the-project.txt","content":"x"},"cwd":${JSON.stringify(opts.root)}}`;
+};
 
 const decisionOf = (opts: { stdout: string }): { decision: string; reason: string } => {
   const output: {
@@ -179,8 +181,9 @@ describe('the guard-outside hook with a config that does not parse', () => {
 });
 
 describe('the guard-writes hook with a config that does not parse', () => {
-  const command = (opts: { root: string }): string =>
-    `{"tool_name":"Bash","tool_input":{"command":"bun scripts/tidy.ts"},"cwd":${JSON.stringify(opts.root)}}`;
+  const command = (opts: { root: string }): string => {
+    return `{"tool_name":"Bash","tool_input":{"command":"bun scripts/tidy.ts"},"cwd":${JSON.stringify(opts.root)}}`;
+  };
 
   test('loads no config: it says nothing about one', async () => {
     const root = createProject({ files: { '.configs/vulcan.config.mts': UNREADABLE } });

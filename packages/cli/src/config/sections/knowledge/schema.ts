@@ -1,5 +1,5 @@
+import { SiteURL } from '@venizia/vulcan-atlas';
 import { z } from 'zod';
-import { SiteUrl } from '@venizia/vulcan-atlas';
 import { ConfigConstants } from '../../common/index.ts';
 
 export const KNOWLEDGE_SECTION = {
@@ -43,7 +43,7 @@ export const KNOWLEDGE_SECTION = {
       siteUrl: z
         .string()
         .transform((value, context) => {
-          const parsed = SiteUrl.parse({ value });
+          const parsed = SiteURL.parse({ value });
 
           if ('problem' in parsed) {
             context.addIssue({ code: 'custom', message: parsed.problem });

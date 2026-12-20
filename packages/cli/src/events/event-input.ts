@@ -1,9 +1,10 @@
 import { basename, dirname } from 'node:path';
 import { Fallback } from '../common/fallback.ts';
 import { RecordValue } from '../common/record.ts';
-import { AntigravityTools } from '../hooks/guard-tools.ts';
 import { GuardAgents } from '../hooks/guard-pipeline/common/constants.ts';
-import { ClaudeHookEvents } from './common/index.ts';
+import { AntigravityTools } from '../hooks/guard-tools.ts';
+import { ClaudeHookEvents, EventSources } from './common/index.ts';
+import type { TEventSource } from './common/index.ts';
 
 /** What an agent's event is to the events hooks: the Claude-shaped record (or none when there is nothing to log), who wrote it and where its project is. */
 export interface IEventInput {
@@ -13,10 +14,15 @@ export interface IEventInput {
   actor?: string;
   /** The project, when the agent names it (every agent but Claude Code, which sets `CLAUDE_PROJECT_DIR`). */
   root?: string;
+  /** The hook that wrote the line; none for Claude Code, whose lines are `claude-hook`. */
+  source?: TEventSource;
 }
 
-const snake = (name: string): string =>
-  name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+const snake = (name: string): string => {
+  return name.replace(/[A-Z]/g, (letter) => {
+    return `_${letter.toLowerCase()}`;
+  });
+};
 
 /** The record Claude Code sends a hook is snake_case at every depth; the adapter writes camelCase and turns it into that form here. */
 export class WireRecord {
@@ -28,12 +34,16 @@ export class WireRecord {
 
   private static wire(value: unknown): unknown {
     if (Array.isArray(value)) {
-      return value.map((item) => WireRecord.wire(item));
+      return value.map((item) => {
+        return WireRecord.wire(item);
+      });
     }
 
     if (typeof value === 'object' && value !== null) {
       return Object.fromEntries(
-        Object.entries(value).map(([key, item]) => [snake(key), WireRecord.wire(item)]),
+        Object.entries(value).map(([key, item]) => {
+          return [snake(key), WireRecord.wire(item)];
+        }),
       );
     }
 
@@ -42,10 +52,12 @@ export class WireRecord {
 }
 
 const ACTOR_SHORT = 8;
+
 const SUBAGENT_ID = /"conversationId":\s*"([0-9a-f-]{36})"/;
 
-const text = (opts: { value: unknown }): string =>
-  typeof opts.value === 'string' ? opts.value : '';
+const text = (opts: { value: unknown }): string => {
+  return typeof opts.value === 'string' ? opts.value : '';
+};
 
 /** The Claude field each of an agy tool's arguments becomes, per Claude tool. */
 const FIELDS = new Map<string, Record<string, string>>([
@@ -81,9 +93,10 @@ export class AntigravityEvent {
         : workspace === ''
           ? opts.hookCwd
           : workspace;
-    const base = {
+    const base: Omit<IEventInput, 'input'> = {
       ...(conversation === '' ? {} : { actor: AntigravityEvent.actorOf({ id: conversation }) }),
       root,
+      source: EventSources.ANTIGRAVITY_HOOK,
     };
     const toolCall = payload.toolCall;
     const call = RecordValue.isRecord(toolCall) ? toolCall : {};
@@ -150,8 +163,8 @@ export class AntigravityEvent {
         ...cwdField,
         toolName: tool,
         toolInput: Object.fromEntries(
-          Object.entries(fields).flatMap(([from, to]) =>
-            text({ value: args[from] }) === ''
+          Object.entries(fields).flatMap(([from, to]) => {
+            return text({ value: args[from] }) === ''
               ? []
               : [
                   [
@@ -160,8 +173,8 @@ export class AntigravityEvent {
                       ? AntigravityEvent.actorOf({ id: text({ value: args[from] }) })
                       : args[from],
                   ],
-                ],
-          ),
+                ];
+          }),
         ),
       }),
     };
@@ -187,9 +200,10 @@ export class OmpEvent {
     const root = text({ value: payload.root }) || opts.hookCwd;
     const cwd = text({ value: payload.cwd });
     const cwdField = cwd === '' ? {} : { cwd };
-    const base = {
+    const base: Omit<IEventInput, 'input'> = {
       ...(session === '' ? {} : { actor: `omp:${session.slice(0, ACTOR_SHORT)}` }),
       root,
+      source: EventSources.OMP_HOOK,
     };
 
     if (payload.event === 'session_start') {
@@ -209,14 +223,17 @@ export class OmpEvent {
     const mapped = OMP_TOOLS.get(text({ value: payload.toolName }));
     const input = RecordValue.isRecord(payload.input) ? payload.input : {};
 
-    if (payload.event !== 'tool_result' || mapped === undefined) {
+    // A call before it runs is read for the edit tools only: the rules hook asks about a file, never about a command.
+    const isCall = payload.event === 'tool_call' && mapped?.tool !== ClaudeHookEvents.BASH_TOOL;
+
+    if ((payload.event !== 'tool_result' && !isCall) || mapped === undefined) {
       return { ...base, input: undefined };
     }
 
     return {
       ...base,
       input: WireRecord.of({
-        hookEventName: ClaudeHookEvents.POST_TOOL_USE,
+        hookEventName: isCall ? ClaudeHookEvents.PRE_TOOL_USE : ClaudeHookEvents.POST_TOOL_USE,
         sessionId: session,
         ...cwdField,
         toolName: mapped.tool,
@@ -243,7 +260,12 @@ export class EventInput {
    */
   static parse(opts: { agent: string; text: string; hookCwd: string }): IEventInput | undefined {
     // Text that is not JSON is unreadable input: the hook says so and passes.
-    const payload: unknown = Fallback.of({ read: () => JSON.parse(opts.text), orElse: undefined });
+    const payload: unknown = Fallback.of({
+      read: () => {
+        return JSON.parse(opts.text);
+      },
+      orElse: undefined,
+    });
 
     if (!RecordValue.isRecord(payload)) {
       return undefined;

@@ -7,21 +7,25 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const PROJECT = {
-  '.configs/vulcan.config.mts': "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+  '.configs/vulcan.config.mts':
+    "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
+
 const CANONICAL = {
   command: 'bun',
   args: ['node_modules/.bin/vulcan', 'atlas', 'mcp', '--root', '.'],
 };
+
 /** What an earlier sync wrote: it runs a copy bunx cached when the bin is not linked where the editor starts it. Sync no longer recognises it. */
 const LEGACY = {
   command: 'bun',
   args: ['x', '--no-install', 'vulcan', 'x', 'atlas', 'mcp', '--root', '.'], // retired-form: the entry an earlier release wrote, which a sync still recognises
 };
 
-const git = (opts: { root: string; args: string[] }) =>
-  Bun.spawnSync(['git', ...opts.args], { cwd: opts.root, stdout: 'pipe', stderr: 'pipe' });
+const git = (opts: { root: string; args: string[] }) => {
+  return Bun.spawnSync(['git', ...opts.args], { cwd: opts.root, stdout: 'pipe', stderr: 'pipe' });
+};
 
 const repo = (opts: { files?: Record<string, string> } = {}): string => {
   const root = createProject({ files: { ...PROJECT, ...opts.files } });
@@ -31,17 +35,21 @@ const repo = (opts: { files?: Record<string, string> } = {}): string => {
   return root;
 };
 
-const sync = (opts: { root: string; agents: string }) =>
-  runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: opts.root });
+const sync = (opts: { root: string; agents: string }) => {
+  return runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: opts.root });
+};
 
-const agents = (opts: { root: string; args: string[] }) =>
-  runCli({ args: ['agent', ...opts.args], cwd: opts.root });
+const agents = (opts: { root: string; args: string[] }) => {
+  return runCli({ args: ['agent', ...opts.args], cwd: opts.root });
+};
 
-const mcp = (opts: { root: string }) =>
-  JSON.parse(readFileSync(join(opts.root, '.mcp.json'), 'utf8'));
+const mcp = (opts: { root: string }) => {
+  return JSON.parse(readFileSync(join(opts.root, '.mcp.json'), 'utf8'));
+};
 
-const exclude = (opts: { root: string }): string =>
-  readFileSync(join(opts.root, '.git/info/exclude'), 'utf8');
+const exclude = (opts: { root: string }): string => {
+  return readFileSync(join(opts.root, '.git/info/exclude'), 'utf8');
+};
 
 describe('an .mcp.json an earlier sync wrote', () => {
   test("the old line (bun x --no-install vulcan) is no longer sync's own: it stays as it is, and the user keys stay", () => {

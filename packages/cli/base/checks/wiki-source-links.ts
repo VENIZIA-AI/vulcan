@@ -8,7 +8,9 @@ import { ConfigLoader } from '../../src/config/index.ts';
 import { runSourceLinksCommand } from '../../src/wiki/index.ts';
 
 const root = process.cwd();
+
 const loaded = await ConfigLoader.load({ root });
+
 const note = ConfigLoader.unreadableNote({ loaded });
 
 if (note !== undefined) {

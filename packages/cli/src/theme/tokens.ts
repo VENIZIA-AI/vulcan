@@ -1,7 +1,7 @@
 import { VulcanError } from '@venizia/vulcan-okf';
+import type { TConstValue } from '../common/index.ts';
 import { ProjectTheme, Theme } from '../visualize/theme.ts';
 import type { IThemeInput } from '../visualize/theme.ts';
-import type { TConstValue } from '../common/index.ts';
 
 /** One mode of the token set: token name to colour (`#rrggbb`, or `#rrggbbaa` for a line or a muted text). */
 export type TTokenMode = Record<string, string>;
@@ -62,6 +62,7 @@ const NEUTRAL_LIGHT: TTokenMode = {
   info: '#175cd3',
   'info-soft': '#eff8ff',
 };
+
 const NEUTRAL_DARK: TTokenMode = {
   ground: '#1b1b1f',
   bg: '#202127',
@@ -100,6 +101,7 @@ const TEXT_PAIRS: [string, string][] = [
   ['fail', 'fail-soft'],
   ['info', 'info-soft'],
 ];
+
 const MARK_PAIRS: [string, string][] = [
   ['accent', 'bg'],
   ['accent', 'ground'],
@@ -108,12 +110,17 @@ const MARK_PAIRS: [string, string][] = [
   ['fail', 'bg'],
   ['info', 'bg'],
 ];
+
 /** The text tokens a surface of the board carries; each is checked on each surface of the mode. */
 const SURFACE_TEXT = ['ink', 'body', 'muted', 'accent-text'];
+
 const SURFACE_NAMES = ['head', 'soft', 'sunk'];
-const SURFACE_PAIRS: [string, string][] = SURFACE_TEXT.flatMap((text) =>
-  SURFACE_NAMES.map((surface): [string, string] => [text, surface]),
-);
+
+const SURFACE_PAIRS: [string, string][] = SURFACE_TEXT.flatMap((text) => {
+  return SURFACE_NAMES.map((surface): [string, string] => {
+    return [text, surface];
+  });
+});
 
 /** The design tokens: fixed semantic names, values from a preset and the project, checked against WCAG AA. */
 export class ThemeTokens {
@@ -165,7 +172,9 @@ export class ThemeTokens {
   /** The `--property:value` pairs of one mode; `names` maps a token to the custom property a consumer calls it. */
   static declarations(opts: { mode: TTokenMode; names: Record<string, string> }): string {
     return Object.entries(opts.names)
-      .map(([token, property]) => `--${property}:${opts.mode[token]}`)
+      .map(([token, property]) => {
+        return `--${property}:${opts.mode[token]}`;
+      })
       .join(';');
   }
 
@@ -222,7 +231,9 @@ export class ThemeTokens {
     });
     const [light, dark] = modes;
     const [font, mono, radius, preset]: unknown[] = ['font', 'mono', 'radius', 'preset'].map(
-      (key) => Reflect.get(opts.block, key),
+      (key) => {
+        return Reflect.get(opts.block, key);
+      },
     );
 
     return light !== undefined &&
@@ -248,13 +259,19 @@ export class ThemeTokens {
     }
 
     const alpha = Number.parseInt(opts.color.slice(7), 16) / 255;
-    const channel = (from: number): number =>
-      Math.round(
+
+    const channel = (from: number): number => {
+      return Math.round(
         Number.parseInt(opts.color.slice(from, from + 2), 16) * alpha +
           Number.parseInt(opts.ground.slice(from, from + 2), 16) * (1 - alpha),
       );
+    };
 
-    return `#${[1, 3, 5].map((from) => channel(from).toString(16).padStart(2, '0')).join('')}`;
+    return `#${[1, 3, 5]
+      .map((from) => {
+        return channel(from).toString(16).padStart(2, '0');
+      })
+      .join('')}`;
   }
 
   private static ratio(opts: { mode: TTokenMode; text: string; on: string }): number {
@@ -367,7 +384,9 @@ export class ThemeTokens {
 
     const problems: string[] = [];
 
-    for (const [name, value] of Object.entries(theme.tokens ?? {})) {
+    const tokenEntries = Object.entries(theme.tokens ?? {});
+
+    for (const [name, value] of tokenEntries) {
       if (!Object.hasOwn(light, name)) {
         problems.push(
           `theme token '${name}' is unknown; use one of ${ThemeTokens.names().join(', ')}`,

@@ -1,19 +1,24 @@
-import { readFileSync, rmSync } from 'node:fs';
-import { ProjectConfig } from '@/common/project-config';
-import { SourcePins } from '@/common/constants';
-import { TextValue } from '@/common/text';
+import { SourcePins } from '#src/common/constants';
+import { ProjectConfig } from '#src/common/project-config';
+import { TextValue } from '#src/common/text';
 import { VulcanError } from '@venizia/vulcan-okf';
-import { SourceCache } from './cache';
-import { CacheSets } from './cache-sets';
-import type { IAtlasSource, IRemoteRef, IResolvedSource, IUnavailableSource } from './common';
-import { SourceModes } from './common';
-import { GithubCredentials } from './credentials';
-import { GitRepository } from './git';
-import { PullLock } from './lock';
-import { InstalledPackages } from './installed';
-import { PinPolicy } from './pin';
-import { SourcePull } from './pull';
-import { GithubTarball } from './tarball';
+import { readFileSync, rmSync } from 'node:fs';
+import { CacheSets } from './cache-sets.ts';
+import { SourceCache } from './cache.ts';
+import type {
+  IAtlasSource,
+  IRemoteRef,
+  IResolvedSource,
+  IUnavailableSource,
+} from './common/index.ts';
+import { SourceModes } from './common/index.ts';
+import { GithubCredentials } from './credentials.ts';
+import { GitRepository } from './git.ts';
+import { InstalledPackages } from './installed.ts';
+import { PullLock } from './lock.ts';
+import { PinPolicy } from './pin.ts';
+import { SourcePull } from './pull.ts';
+import { GithubTarball } from './tarball.ts';
 
 /**
  * The commit the source's ref names now. A commit hash is one already - a short one is expanded
@@ -37,7 +42,7 @@ const lookUpRef = async (opts: {
   if (!GitRepository.isCommitSha({ ref })) {
     return opts.byGit || opts.github === undefined
       ? GitRepository.lsRemote({ url: SourceCache.urlOf(opts.source), ref })
-      : GithubTarball.lsRemoteByHttp({ ...opts.github, ref, token: opts.token });
+      : GithubTarball.lsRemoteByHTTP({ ...opts.github, ref, token: opts.token });
   }
 
   if (!opts.byGit) {
@@ -230,10 +235,13 @@ const resolveAtInstalled = async (opts: {
     force: opts.force,
     prebuilt: opts.prebuilt,
   });
-  const atRef = (reason: string): IResolvedSource => ({
-    ...base,
-    pin: { ref: opts.source.ref, pinned: false, reason },
-  });
+
+  const atRef = (reason: string): IResolvedSource => {
+    return {
+      ...base,
+      pin: { ref: opts.source.ref, pinned: false, reason },
+    };
+  };
 
   if (opts.source.pin === SourcePins.REF) {
     return atRef('pin is ref');
@@ -281,8 +289,8 @@ const resolveAtInstalled = async (opts: {
  * Every source atlas serves: the working directory when it has a manifest (repo mode, no git), then
  * each declared source, from the cache or a pull (Project Contract v1, spec section 3).
  */
-const resolveSelf = (opts: { cwd: string }): IResolvedSource[] =>
-  ProjectConfig.hasAtlasProject({ root: opts.cwd })
+const resolveSelf = (opts: { cwd: string }): IResolvedSource[] => {
+  return ProjectConfig.hasAtlasProject({ root: opts.cwd })
     ? [
         (() => {
           const project = ProjectConfig.readAtlasProject({ root: opts.cwd });
@@ -291,6 +299,7 @@ const resolveSelf = (opts: { cwd: string }): IResolvedSource[] =>
         })(),
       ]
     : [];
+};
 
 export class SourceResolver {
   /** Whether the cache holds a complete set of this atlas's format for `sha` of the source: what a start serves without asking the remote. */

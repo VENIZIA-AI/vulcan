@@ -1,11 +1,11 @@
 import { ExitCodes, ProjectLayout } from '../common/index.ts';
 import { EventConstants, EventFlags, FlowStates } from './common/index.ts';
 import type { TFlowState } from './common/index.ts';
-import { EventFlow } from './flow.ts';
 import { FlowAliases } from './flow-aliases.ts';
 import { FlowId } from './flow-id.ts';
 import { FlowState } from './flow-state.ts';
 import { FlowSteps } from './flow-steps.ts';
+import { EventFlow } from './flow.ts';
 import { FlowFold } from './fold/index.ts';
 import type { IFoldedFlow } from './fold/index.ts';
 import { EventSettings } from './settings.ts';
@@ -13,7 +13,9 @@ import { EventStoreError } from './store-error.ts';
 import { EventStore } from './store.ts';
 
 const DEFAULT_EVENTS = 10;
+
 const NEAREST = 5;
+
 /** A flow id of any project, numbered or temporary: its key. */
 const FOREIGN_ID = /^VULZ-([A-Z0-9]{2,8})-/;
 
@@ -41,6 +43,7 @@ export interface IFlowView {
   context?: string;
   next?: string;
   steps: IFlowStep[];
+  checks: IFlowStep[];
   position?: number;
   links: string[];
   events: IFlowEventLine[];
@@ -92,7 +95,7 @@ export class FlowShow {
         return result.isUnknownId ? ExitCodes.USAGE : ExitCodes.FAILURE;
       }
 
-      process.stdout.write(FlowShow.render({ view: result.view, isJson: parsed.isJson }));
+      process.stdout.write(FlowShow.render({ view: result.view, isJSON: parsed.isJSON }));
 
       return ExitCodes.OK;
     } catch (error) {
@@ -119,7 +122,11 @@ export class FlowShow {
   }): TFlowShowResult {
     const { events: known } = EventStore.readAll({ root: opts.root });
     const key = EventSettings.keyOf({ root: opts.root });
-    const isOver = (flowId: string): boolean => FlowState.isClosed({ events: known, flowId, key });
+
+    const isOver = (flowId: string): boolean => {
+      return FlowState.isClosed({ events: known, flowId, key });
+    };
+
     const doing = FlowState.doingOf({ events: known, key });
     const recent = FlowId.recent({ events: known, key, count: NEAREST });
     const id =
@@ -158,23 +165,27 @@ export class FlowShow {
 
     const read = FlowFold.fromLog({ events: known });
     const flow = FlowFold.fold({
-      events: read.events.map((event) => ({
-        ...event,
-        flowId: FlowId.canon({ id: event.flowId, key }),
-      })),
+      events: read.events.map((event) => {
+        return {
+          ...event,
+          flowId: FlowId.canon({ id: event.flowId, key }),
+        };
+      }),
       owner: '',
       ...(read.queue === undefined ? {} : { queue: read.queue }),
-    }).flows.find((one) => one.id === wanted);
+    }).flows.find((one) => {
+      return one.id === wanted;
+    });
 
     return flow === undefined
       ? { isFound: false, isUnknownId: true, why: `no flow ${wanted} in the log`, nearest: recent }
       : { isFound: true, view: FlowShow.viewOf({ flow, count: opts.events }) };
   }
 
-  static render(opts: { view: IFlowView; isJson: boolean }): string {
+  static render(opts: { view: IFlowView; isJSON: boolean }): string {
     const { view } = opts;
 
-    if (opts.isJson) {
+    if (opts.isJSON) {
       return `${JSON.stringify(view)}\n`;
     }
 
@@ -186,17 +197,21 @@ export class FlowShow {
       ...(view.context === undefined ? [] : [`context: ${view.context}`]),
       ...(view.next === undefined ? [] : [`next: ${view.next}`]),
     ];
-    const steps = view.steps.map(
-      (step) => `  [${step.isDone ? 'x' : ' '}] ${step.n ?? '-'} ${step.text}`,
-    );
-    const lines = view.events.map(
-      (event) => `  ${event.at} ${event.type.padEnd(8)} ${event.actor} ${event.summary}`,
-    );
+    const steps = view.steps.map((step) => {
+      return `  [${step.isDone ? 'x' : ' '}] ${step.n ?? '-'} ${step.text}`;
+    });
+    const checks = view.checks.map((check) => {
+      return `  [${check.isDone ? 'x' : ' '}] ${check.n ?? '-'} ${check.text}`;
+    });
+    const lines = view.events.map((event) => {
+      return `  ${event.at} ${event.type.padEnd(8)} ${event.actor} ${event.summary}`;
+    });
 
     return `${[
       `${view.id}  ${view.title}`,
       ...fields,
       ...(steps.length === 0 ? [] : ['steps:', ...steps]),
+      ...(checks.length === 0 ? [] : ['checks:', ...checks]),
       ...(view.links.length === 0 ? [] : [`links: ${view.links.join(', ')}`]),
       ...(lines.length === 0 ? [] : [`last ${lines.length} events:`, ...lines]),
     ].join('\n')}\n`;
@@ -223,35 +238,46 @@ export class FlowShow {
       ...(flow.why === undefined ? {} : { why: flow.why }),
       ...(flow.context === undefined ? {} : { context: flow.context }),
       ...(flow.next === undefined ? {} : { next: flow.next }),
-      steps: (flow.steps ?? []).map((step) => ({
-        text: step.text,
-        isDone: step.done,
-        ...(step.n === undefined ? {} : { n: step.n }),
-      })),
+      steps: (flow.steps ?? []).map((step) => {
+        return {
+          text: step.text,
+          isDone: step.done,
+          ...(step.n === undefined ? {} : { n: step.n }),
+        };
+      }),
+      checks: (flow.checks ?? []).map((check) => {
+        return {
+          text: check.text,
+          isDone: check.done,
+          ...(check.n === undefined ? {} : { n: check.n }),
+        };
+      }),
       ...(flow.place === undefined ? {} : { position: flow.place + 1 }),
       links: [...links],
-      events: flow.events.slice(Math.max(0, flow.events.length - opts.count)).map((event) => ({
-        at: event.ts,
-        type: event.action,
-        actor: event.actor,
-        summary: event.summary,
-      })),
+      events: flow.events.slice(Math.max(0, flow.events.length - opts.count)).map((event) => {
+        return {
+          at: event.ts,
+          type: event.action,
+          actor: event.actor,
+          summary: event.summary,
+        };
+      }),
     };
   }
 
   /** The words of the command: at most one flow id, `--json`, `--events <n>`; `undefined` for anything else. */
   private static parse(opts: {
     args: string[];
-  }): { id?: string; isJson: boolean; events: number } | undefined {
+  }): { id?: string; isJSON: boolean; events: number } | undefined {
     let id: string | undefined;
-    let isJson = false;
+    let isJSON = false;
     let events = DEFAULT_EVENTS;
 
     for (let index = 0; index < opts.args.length; index++) {
       const arg = opts.args[index];
 
       if (arg === EventFlags.JSON) {
-        isJson = true;
+        isJSON = true;
       } else if (arg === EventFlags.EVENTS) {
         const value = opts.args[++index] ?? '';
 
@@ -267,6 +293,6 @@ export class FlowShow {
       }
     }
 
-    return { ...(id === undefined ? {} : { id }), isJson, events };
+    return { ...(id === undefined ? {} : { id }), isJSON, events };
   }
 }

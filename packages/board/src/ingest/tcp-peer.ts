@@ -1,7 +1,6 @@
-import type { Database } from 'bun:sqlite';
-import { EventStoreConstants, RecordValue } from '@venizia/vulcan/board';
-import { Fallback } from '@venizia/vulcan/board/shared';
+import { EventStoreConstants, JSONValue, RecordValue } from '@venizia/vulcan/board';
 import { FrameDecoder, Frames, TransportLimits } from '@venizia/vulcan/ingest';
+import type { Database } from 'bun:sqlite';
 import { IngestBatchWire } from './batch-wire.ts';
 import type { IngestBatches } from './batches.ts';
 import { IngestConstants, IngestStatuses } from './constants.ts';
@@ -51,10 +50,9 @@ export class IngestTcpPeer {
       if (read === undefined) {
         // Up to 1 MiB is held for it, so it does not get the whole life of the connection.
         if (this.decoder.isMidFrame) {
-          this.arriving ??= setTimeout(
-            () => this.refuse({ status: IngestStatuses.BUSY }),
-            this.opts.frameMs,
-          );
+          this.arriving ??= setTimeout(() => {
+            return this.refuse({ status: IngestStatuses.BUSY });
+          }, this.opts.frameMs);
         }
 
         return;
@@ -119,7 +117,7 @@ export class IngestTcpPeer {
   }
 
   private judge(opts: { text: string }): void {
-    const body: unknown = Fallback.of({ read: () => JSON.parse(opts.text), orElse: undefined });
+    const body = JSONValue.parse({ text: opts.text });
 
     if (!RecordValue.isRecord(body)) {
       this.refuse({ status: IngestStatuses.BAD_REQUEST });
@@ -194,7 +192,7 @@ export class IngestTcpPeer {
     if (answer.status !== IngestStatuses.OK) {
       this.refuse({
         status: answer.status,
-        body: answer.retryMs === undefined ? {} : { retryMs: answer.retryMs },
+        body: answer.retry === undefined ? {} : { retry: answer.retry },
       });
 
       return;
@@ -204,7 +202,6 @@ export class IngestTcpPeer {
       status: IngestStatuses.OK,
       body: {
         ...IngestBatchWire.ack({ batch: sent.batch, rejected: answer.rejected ?? [] }),
-        retryMs: 0,
       },
     });
   }

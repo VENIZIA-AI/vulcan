@@ -1,18 +1,23 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkManifests } from '../helpers/format.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
 
 const FIXTURES = join(import.meta.dir, '..', 'fixtures');
+
 const WITH_LIB = `file:${join(FIXTURES, 'preset-with-lib')}`;
+
 const APP_ONLY = `file:${join(FIXTURES, 'preset-backend')}`;
+
 const ENV = { VULCAN_NO_INSTALL: '1' };
+
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+
 const hasScript = Bun.which('script') !== null;
 
 /** A monorepo made by init from the preset that also makes libraries, with a shared folder `libs`. */
@@ -47,15 +52,17 @@ const monorepo = (opts: { project?: string; shared?: string } = {}): string => {
   return join(parent, project);
 };
 
-const addLib = (opts: { root: string; args: string[]; preset?: string }) =>
-  runCli({
+const addLib = (opts: { root: string; args: string[]; preset?: string }) => {
+  return runCli({
     args: ['package', 'add', '--preset', opts.preset ?? WITH_LIB, ...opts.args],
     cwd: opts.root,
     env: ENV,
   });
+};
 
-const readJson = (opts: { root: string; path: string }) =>
-  JSON.parse(readFileSync(join(opts.root, opts.path), 'utf8'));
+const readJSON = (opts: { root: string; path: string }) => {
+  return JSON.parse(readFileSync(join(opts.root, opts.path), 'utf8'));
+};
 
 describe('vulcan package add --lib', () => {
   test('every package.json is sorted for bun fmt right after init and after add', () => {
@@ -85,7 +92,7 @@ describe('vulcan package add --lib', () => {
 
     addLib({ root, args: ['--lib', 'billing'] });
 
-    expect(readJson({ root, path: 'libs/billing/package.json' })).toEqual({
+    expect(readJSON({ root, path: 'libs/billing/package.json' })).toEqual({
       name: 'billing',
       version: '0.0.0',
       private: true,
@@ -102,14 +109,14 @@ describe('vulcan package add --lib', () => {
 
   test('the ranges join the root catalog, and a version the monorepo already pins wins', () => {
     const root = monorepo();
-    const manifest = readJson({ root, path: 'package.json' });
+    const manifest = readJSON({ root, path: 'package.json' });
     const catalog = manifest.workspaces.catalog;
 
     expect(catalog.typescript).toBe('^6.0.3');
 
     addLib({ root, args: ['--lib', 'billing'] });
 
-    const after = readJson({ root, path: 'package.json' }).workspaces.catalog;
+    const after = readJSON({ root, path: 'package.json' }).workspaces.catalog;
 
     expect(after.zod).toBe('^4.0.0');
     expect(after.typescript).toBe('^6.0.3');
@@ -122,15 +129,17 @@ describe('vulcan package add --lib', () => {
     addLib({ root, args: ['--lib', 'billing'] });
     runCli({ args: ['project', 'sync', '--agents', 'none'], cwd: root });
 
-    const manifest = readJson({ root, path: '.agents/local/vulcan.manifest.json' });
+    const manifest = readJSON({ root, path: '.agents/local/vulcan.manifest.json' });
 
-    expect(manifest.packages.find((item: { dir: string }) => item.dir === 'billing')).toMatchObject(
-      {
-        name: 'billing',
-        path: 'libs/billing',
-        type: 'lib',
-      },
-    );
+    expect(
+      manifest.packages.find((item: { dir: string }) => {
+        return item.dir === 'billing';
+      }),
+    ).toMatchObject({
+      name: 'billing',
+      path: 'libs/billing',
+      type: 'lib',
+    });
     expect(manifest.presets[0].lib).toBe('A fixture library.');
   });
 
@@ -176,7 +185,7 @@ describe('where it goes', () => {
 
     expect(result.code).toBe(0);
     expect(existsSync(join(root, 'frontends/features/merchant/package.json'))).toBe(true);
-    expect(readJson({ root, path: 'package.json' }).workspaces.packages).toContain(
+    expect(readJSON({ root, path: 'package.json' }).workspaces.packages).toContain(
       'frontends/features/*',
     );
   });
@@ -251,7 +260,7 @@ describe('the package name', () => {
 
     addLib({ root, args: ['--lib', 'billing'] });
 
-    expect(readJson({ root, path: 'libs/billing/package.json' }).name).toBe('billing');
+    expect(readJSON({ root, path: 'libs/billing/package.json' }).name).toBe('billing');
   });
 
   test('the scope the sibling packages agree on', () => {
@@ -259,7 +268,7 @@ describe('the package name', () => {
 
     addLib({ root, args: ['--lib', 'merchant'] });
 
-    expect(readJson({ root, path: 'libs/merchant/package.json' }).name).toBe(
+    expect(readJSON({ root, path: 'libs/merchant/package.json' }).name).toBe(
       '@nx-feature/merchant',
     );
   });
@@ -280,7 +289,7 @@ describe('the package name', () => {
 
     addLib({ root, args: ['--lib', 'merchant', '--scope', '@c'] });
 
-    expect(readJson({ root, path: 'libs/merchant/package.json' }).name).toBe('@c/merchant');
+    expect(readJSON({ root, path: 'libs/merchant/package.json' }).name).toBe('@c/merchant');
   });
 
   test("the project's own scope when the folder has no siblings", () => {
@@ -289,11 +298,11 @@ describe('the package name', () => {
 
     writeFileSync(
       file,
-      JSON.stringify({ ...readJson({ root, path: 'package.json' }), name: '@acme/p-workspace' }),
+      JSON.stringify({ ...readJSON({ root, path: 'package.json' }), name: '@acme/p-workspace' }),
     );
     addLib({ root, args: ['--lib', 'billing'] });
 
-    expect(readJson({ root, path: 'libs/billing/package.json' }).name).toBe('@acme/billing');
+    expect(readJSON({ root, path: 'libs/billing/package.json' }).name).toBe('@acme/billing');
   });
 
   test('a scope that is not @name is refused', () => {
@@ -358,7 +367,11 @@ describe('the contract of lib.json', () => {
   };
 
   test('packageFields may only be type, sideEffects, browser, engines', () => {
-    const preset = withLib({ change: (lib) => ({ ...lib, packageFields: { license: 'MIT' } }) });
+    const preset = withLib({
+      change: (lib) => {
+        return { ...lib, packageFields: { license: 'MIT' } };
+      },
+    });
     const result = addLib({ root: monorepo(), preset, args: ['--lib', 'billing'] });
 
     expect(result.code).toBe(1);
@@ -368,7 +381,11 @@ describe('the contract of lib.json', () => {
   });
 
   test('a field vulcan generates is named as such', () => {
-    const preset = withLib({ change: (lib) => ({ ...lib, packageFields: { exports: {} } }) });
+    const preset = withLib({
+      change: (lib) => {
+        return { ...lib, packageFields: { exports: {} } };
+      },
+    });
 
     expect(addLib({ root: monorepo(), preset, args: ['--lib', 'billing'] }).stderr).toContain(
       'packageFields.exports is generated by vulcan - declare it in exports instead',
@@ -376,8 +393,16 @@ describe('the contract of lib.json', () => {
   });
 
   test('imports keys start with #, checks are keys of scripts', () => {
-    const imports = withLib({ change: (lib) => ({ ...lib, imports: { 'src/*': './src/*.js' } }) });
-    const checks = withLib({ change: (lib) => ({ ...lib, checks: ['nope'] }) });
+    const imports = withLib({
+      change: (lib) => {
+        return { ...lib, imports: { 'src/*': './src/*.js' } };
+      },
+    });
+    const checks = withLib({
+      change: (lib) => {
+        return { ...lib, checks: ['nope'] };
+      },
+    });
 
     expect(addLib({ root: monorepo(), preset: imports, args: ['--lib', 'b'] }).stderr).toContain(
       'imports',
@@ -388,7 +413,11 @@ describe('the contract of lib.json', () => {
   });
 
   test('a lib preset with side, devPort or urls is refused: they belong to apps', () => {
-    const preset = withLib({ change: (lib) => ({ ...lib, devPort: 3000 }) });
+    const preset = withLib({
+      change: (lib) => {
+        return { ...lib, devPort: 3000 };
+      },
+    });
 
     expect(addLib({ root: monorepo(), preset, args: ['--lib', 'billing'] }).stderr).toContain(
       'devPort',
@@ -430,9 +459,11 @@ describe('add asks which kind when neither flag is given', () => {
   describe.skipIf(!hasScript)('in a terminal', () => {
     const inTerminal = (opts: { root: string; args: string[]; answers: string[] }) => {
       const command = [process.execPath, CLI, 'package', 'add', ...opts.args]
-        .map((part) => `'${part.replaceAll("'", "'\\''")}'`)
+        .map((part) => {
+          return `'${part.replaceAll("'", "'\\''")}'`;
+        })
         .join(' ');
-      const child = SpawnUtility.spawnSyncBounded({
+      const child = Spawn.syncBounded({
         cmd: ['script', '-qec', command, '/dev/null'],
         cwd: opts.root,
         env: { ...process.env, TERM: 'dumb', ...ENV },

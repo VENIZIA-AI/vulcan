@@ -6,7 +6,9 @@ import { BoardAgentInfo } from './agent-info.ts';
 import { BoardTime } from './time.ts';
 
 const SENTENCE_END = /[.!?](\s|$)/;
+
 const NOW_MAX = 140;
+
 const RECENT_DEPLOYS = 3;
 
 /** What a work item card says beyond the flow itself. */
@@ -49,13 +51,23 @@ export class BoardCards {
   static itemOf(opts: { view: IFlowView }): IItemCard {
     const { view } = opts;
     const { flow } = view;
-    const count = (items: { done: boolean }[] | undefined): { done: number; total: number } => ({
-      done: (items ?? []).filter((item) => item.done).length,
-      total: (items ?? []).length,
-    });
+
+    const count = (items: { done: boolean }[] | undefined): { done: number; total: number } => {
+      return {
+        done: (items ?? []).filter((item) => {
+          return item.done;
+        }).length,
+        total: (items ?? []).length,
+      };
+    };
+
     const who = view.evs
-      .filter((event) => !event.plumbing && !BoardUiConstants.NOT_AGENTS.has(event.actor))
-      .map((event) => event.actor);
+      .filter((event) => {
+        return !event.plumbing && !BoardUiConstants.NOT_AGENTS.has(event.actor);
+      })
+      .map((event) => {
+        return event.actor;
+      });
 
     return {
       now: BoardCards.sentenceOf({ text: flow.next ?? flow.why }),
@@ -66,10 +78,18 @@ export class BoardCards {
       steps: count(flow.steps),
       checks: count(flow.checks),
       people: [...new Set([view.holder, ...who])],
-      updates: view.evs.filter((event) => event.action === 'flow').length,
+      updates: view.evs.filter((event) => {
+        return event.action === 'flow';
+      }).length,
       deploys: [
         ...new Set(
-          view.evs.filter((event) => event.action === 'release').map((event) => event.summary),
+          view.evs
+            .filter((event) => {
+              return event.action === 'release';
+            })
+            .map((event) => {
+              return event.summary;
+            }),
         ),
       ].slice(-RECENT_DEPLOYS),
     };
@@ -93,19 +113,25 @@ export class BoardCards {
     now: number;
   }): IAgentCard {
     const { data, events, row, now } = opts;
-    const mine = events.filter((event) => event.actor === row.n && !event.plumbing);
+    const mine = events.filter((event) => {
+      return event.actor === row.n && !event.plumbing;
+    });
     const info = BoardAgentInfo.of({ data, events, name: row.n });
 
     return {
       prs: info.open.length,
       pending: info.pending.length,
-      unanswered: info.pending.map((waiting) => ({
-        id: waiting.id,
-        from: BoardAgentInfo.endsOf({ message: waiting }).sender ?? '',
-        ts: waiting.ts,
-        summary: waiting.summary,
-      })),
-      today: mine.filter((event) => BoardTime.isSameDay({ iso: event.ts, now })).length,
+      unanswered: info.pending.map((waiting) => {
+        return {
+          id: waiting.id,
+          from: BoardAgentInfo.endsOf({ message: waiting }).sender ?? '',
+          ts: waiting.ts,
+          summary: waiting.summary,
+        };
+      }),
+      today: mine.filter((event) => {
+        return BoardTime.isSameDay({ iso: event.ts, now });
+      }).length,
       role: data.roles?.[row.n],
       lane: data.lanes?.[row.n],
     };

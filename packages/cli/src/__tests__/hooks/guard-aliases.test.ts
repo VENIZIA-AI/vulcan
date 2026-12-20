@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { WriteGuard } from '../../hooks/index.ts';
 
-const hits = (command: string) =>
-  WriteGuard.inspectCommand({ command }).filter((hit) => hit.message.includes('alias'));
+const hits = (command: string) => {
+  return WriteGuard.inspectCommand({ command }).filter((hit) => {
+    return hit.message.includes('alias');
+  });
+};
 
 describe('an alias that can hide a command from the guards asks (#1419)', () => {
   test.each([

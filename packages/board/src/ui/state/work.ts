@@ -9,7 +9,9 @@ type TTokenCounts = Omit<IFlowTokenRow, 'name'>;
 
 /** States where a quiet flow is expected: it waits on the owner, or is not started. */
 const NEVER_STALE: string[] = [BoardStates.ASK, BoardStates.TODO];
+
 const STALE_MS = BoardUiConstants.STALE_HOURS * FlowFoldConstants.HOUR_MS;
+
 const SET_STATES = [BoardStates.DOING, BoardStates.DONE, BoardStates.WAITING, BoardStates.DROPPED];
 
 /** The facts of a work item the table and the detail draw. */
@@ -20,10 +22,12 @@ export class BoardWork {
   /** The `vulcan flow set` commands of a flow, one per state it can be set to; none when its id is not a flow id. */
   static setCommandsOf(opts: { id: string }): { state: string; command: string }[] {
     return BoardConstants.FLOW_ID.test(opts.id)
-      ? SET_STATES.map((state) => ({
-          state,
-          command: `bun node_modules/.bin/vulcan flow set ${opts.id} ${state}`,
-        }))
+      ? SET_STATES.map((state) => {
+          return {
+            state,
+            command: `bun node_modules/.bin/vulcan flow set ${opts.id} ${state}`,
+          };
+        })
       : [];
   }
 
@@ -36,10 +40,9 @@ export class BoardWork {
 
   /** The newest line of the flow that is not plumbing, its own `flow` lines (a step ticked) included. */
   static lastAt(opts: { flow: IFoldedFlow }): string {
-    return opts.flow.events.reduce(
-      (newest, event) => (!event.plumbing && event.ts > newest ? event.ts : newest),
-      '',
-    );
+    return opts.flow.events.reduce((newest, event) => {
+      return !event.plumbing && event.ts > newest ? event.ts : newest;
+    }, '');
   }
 
   /** When the flow last moved, for the page: its newest line that is not plumbing, else its last line. */
@@ -50,7 +53,9 @@ export class BoardWork {
   /** The first step still open, as `3: test (2/7)`, its number first; the last one with all done; `undefined` with no steps. */
   static stepOf(opts: { flow: IFoldedFlow }): { at: number; text: string } | undefined {
     const steps = opts.flow.steps ?? [];
-    const open = steps.findIndex((step) => !step.done);
+    const open = steps.findIndex((step) => {
+      return !step.done;
+    });
     const at = open === -1 ? steps.length : open + 1;
     const step = steps[at - 1];
 
@@ -92,7 +97,9 @@ export class BoardWork {
       !flow.closed &&
       !NEVER_STALE.includes(flow.state) &&
       !(flow.state === BoardStates.WAITING && flow.said !== undefined) &&
-      (flow.steps ?? []).some((step) => !step.done) &&
+      (flow.steps ?? []).some((step) => {
+        return !step.done;
+      }) &&
       last !== '' &&
       opts.now - Date.parse(last) >= STALE_MS
     );

@@ -1,29 +1,38 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { EventLog, EventStore, FlowState, VulzLogger } from '../../events/index.ts';
 import { FlowGuard } from '../../hooks/flow-guard.ts';
 import { wire } from '../events/wire.helper.ts';
-import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
 const FLOW = 'VULZ-ACME-1';
+
 const ACTOR = 'pnt-vulcan-1';
+
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
 
-const project = (opts: { log?: boolean; manifest?: string } = {}): string =>
-  createProject({
+const project = (opts: { log?: boolean; manifest?: string } = {}): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json':
         opts.manifest ??
         JSON.stringify({ project: { key: 'ACME' }, events: { log: opts.log ?? true } }),
     },
   });
-const addLine = (opts: { root: string; kind: 'flow' | 'deploy'; session?: string; at?: number }) =>
-  VulzLogger.commit({
+};
+
+const addLine = (opts: {
+  root: string;
+  kind: 'flow' | 'deploy';
+  session?: string;
+  at?: number;
+}) => {
+  return VulzLogger.commit({
     source: 'cli',
     root: opts.root,
     events: [
@@ -38,8 +47,10 @@ const addLine = (opts: { root: string; kind: 'flow' | 'deploy'; session?: string
       }),
     ],
   });
-const inspect = (opts: { root: string; command: string }) =>
-  FlowGuard.inspect({
+};
+
+const inspect = (opts: { root: string; command: string }) => {
+  return FlowGuard.inspect({
     root: opts.root,
     command: opts.command,
     cwd: opts.root,
@@ -47,6 +58,7 @@ const inspect = (opts: { root: string; command: string }) =>
     env: { VULCAN_ACTOR: ACTOR },
     isOver: FlowState.isOver,
   });
+};
 
 describe('FlowGuard: a commit or a pull request needs a flow, in a project that logs events', () => {
   test.each([
@@ -60,7 +72,7 @@ describe('FlowGuard: a commit or a pull request needs a flow, in a project that 
     const [hit] = inspect({ root, command });
 
     expect(hit?.decision).toBe('deny');
-    expect(hit?.rule).toBe('V-P-13');
+    expect(hit?.rule).toBe('V-P02-002');
     expect(hit?.fix).toContain('bun node_modules/.bin/vulcan flow add --title');
     expect(hit?.fix).toContain('name the branch with its id');
     expect(hit?.fix).not.toContain('Flow:');
@@ -135,6 +147,88 @@ describe('FlowGuard: a commit or a pull request needs a flow, in a project that 
   });
 });
 
+describe('FlowGuard: the folder a commit works in decides, not the words of the line', () => {
+  const place = (): string => {
+    const root = project();
+
+    mkdirSync(join(root, '.git'));
+    mkdirSync(join(root, 'src'));
+    mkdirSync(join(root, 'nested/.git'), { recursive: true });
+    mkdirSync(join(root, 'linked'));
+    writeFileSync(join(root, 'linked/.git'), 'gitdir: ../elsewhere\n');
+
+    return root;
+  };
+
+  test.each([
+    'git -C . commit -m x',
+    'git -C src commit -m x',
+    'git -C src -C .. commit -m x',
+    'git -C. commit -m x',
+    'git -Csrc commit -m x',
+    'git -C nested --git-dir=../.git commit -m x',
+    '(cd nested); git commit -m x',
+    'cd nested && cd .. && git commit -m x',
+    'git --work-tree=. commit -m x',
+    'git --work-tree . commit -m x',
+    'git --work-tree=nested commit -m x',
+    'git --work-tree=../other commit -m x',
+    'git --work-tree=$TREE commit -m x',
+    'git --work-tree=~/x commit -m x',
+    'git --git-dir=.git --work-tree=../other commit -m x',
+    'git --git-dir=.git --work-tree=$TREE commit -m x',
+    'git --git-dir=.git commit -m x',
+    'git --git-dir .git commit -m x',
+    'cd . && git commit -m x',
+    'cd src && git commit -m x',
+  ])('%s works in this project and is judged', (command) => {
+    const [hit] = inspect({ root: place(), command });
+
+    expect(hit?.rule).toBe('V-P02-002');
+  });
+
+  test.each([
+    'git -C nested commit -m x',
+    'git --git-dir=nested/.git commit -m x',
+    'git --git-dir=../other/.git --work-tree=. commit -m x',
+    'cd nested && git commit -m x',
+    'git -C ../elsewhere commit -m x',
+    'git -C linked commit -m x',
+    'git -C nested -C . commit -m x',
+    'git -C . --git-dir=nested/.git commit -m x',
+    'git -C../elsewhere commit -m x',
+    '(cd nested && git commit -m x)',
+    'cd nested && echo hi | git commit -m x',
+  ])('%s works in another repository and is not judged', (command) => {
+    expect(inspect({ root: place(), command })).toEqual([]);
+  });
+
+  test.each([
+    'git -C $DIR commit -m x',
+    'git -C ~/work commit -m x',
+    'cd - && git commit -m x',
+    'git --git-dir=$DIR/.git commit -m x',
+    'git --git-dir=elsewhere commit -m x',
+    'git -C "$DIR" commit -m x',
+  ])('%s cannot be told from the line and is not judged', (command) => {
+    expect(inspect({ root: place(), command })).toEqual([]);
+  });
+
+  test.each([
+    'git commit -m "--work-tree=/x"',
+    'git commit -m "-C ../ignis"',
+    'git commit -m "git --git-dir=/x/.git"',
+    'git commit -m x -C HEAD',
+    'git commit -m "GIT_DIR=x"',
+    'echo GIT_DIR=x && git commit -m x',
+    'GIT_DIR=elsewhere git commit -m x',
+  ])('%s has the words only after the subcommand and is judged', (command) => {
+    const [hit] = inspect({ root: place(), command });
+
+    expect(hit?.rule).toBe('V-P02-002');
+  });
+});
+
 describe('FlowGuard: what is not asked about, and what fails open', () => {
   test('an id-like word that is not "Flow: <id>" does not resolve it, and the fix says to name an existing flow first', () => {
     const [hit] = inspect({ root: project(), command: 'git commit -m "fix F-35 gear"' });
@@ -149,6 +243,7 @@ describe('FlowGuard: what is not asked about, and what fails open', () => {
   test.each([
     'git -C ../ignis commit -m x',
     'git --git-dir=../ignis/.git commit -m x',
+    'git --git-dir=../ignis/.git --work-tree=. commit -m x',
     'cd ../ignis && git commit -m x',
     'gh -R a/b pr create --base develop',
     'gh pr create --repo a/b --base develop',
@@ -169,8 +264,9 @@ describe('FlowGuard: what is not asked about, and what fails open', () => {
 
   test('a session id with no VULCAN_ACTOR names the session, and its own flow resolves it', () => {
     const root = project();
-    const ask = () =>
-      FlowGuard.inspect({
+
+    const ask = () => {
+      return FlowGuard.inspect({
         root,
         command: 'git commit -m x',
         cwd: root,
@@ -178,6 +274,7 @@ describe('FlowGuard: what is not asked about, and what fails open', () => {
         env: {},
         isOver: FlowState.isOver,
       });
+    };
 
     expect(ask()).toHaveLength(1);
     addLine({ root, kind: 'flow' });
@@ -208,8 +305,9 @@ describe('FlowGuard: what is not asked about, and what fails open', () => {
 describe('FlowGuard: the refusal says where it looked', () => {
   test('a session id looks for this session, a hook without one for the actor name', () => {
     const root = project();
-    const messageOf = (sessionId?: string) =>
-      FlowGuard.inspect({
+
+    const messageOf = (sessionId?: string) => {
+      return FlowGuard.inspect({
         root,
         command: 'git commit -m x',
         cwd: root,
@@ -217,6 +315,7 @@ describe('FlowGuard: the refusal says where it looked', () => {
         env: { VULCAN_ACTOR: ACTOR },
         isOver: FlowState.isOver,
       })[0]?.message;
+    };
 
     expect(messageOf(SESSION)).toContain('this session has no open flow');
     expect(messageOf()).toContain(`the actor name '${ACTOR}' has no open flow`);
@@ -224,8 +323,8 @@ describe('FlowGuard: the refusal says where it looked', () => {
 });
 
 describe('the git guard script holds the rule', () => {
-  const run = (opts: { root: string; command: string; env?: Record<string, string> }) =>
-    SpawnUtility.spawnSyncBounded({
+  const run = (opts: { root: string; command: string; env?: Record<string, string> }) => {
+    return Spawn.syncBounded({
       cmd: CLAUDE_GUARD_COMMAND,
       cwd: opts.root,
       env: {
@@ -248,6 +347,7 @@ describe('the git guard script holds the rule', () => {
       stdout: 'pipe',
       stderr: 'pipe',
     });
+  };
 
   test('a commit with no flow is denied with the rule, the reason and the command', () => {
     const root = project();
@@ -256,7 +356,7 @@ describe('the git guard script holds the rule', () => {
 
     expect(child.exitCode).toBe(0);
     expect(out.hookSpecificOutput.permissionDecision).toBe('deny');
-    expect(out.hookSpecificOutput.permissionDecisionReason).toContain('V-P-13');
+    expect(out.hookSpecificOutput.permissionDecisionReason).toContain('V-P02-002');
     expect(out.hookSpecificOutput.permissionDecisionReason).toContain('flow add');
   });
 
@@ -342,6 +442,6 @@ describe('FlowGuard and the temporary flow id', () => {
   ])('%s names no flow', (branch) => {
     const [hit] = inspect({ root: branched(branch), command: 'git commit -m x' });
 
-    expect(hit?.rule).toBe('V-P-13');
+    expect(hit?.rule).toBe('V-P02-002');
   });
 });

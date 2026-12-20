@@ -237,7 +237,7 @@ export class ReleaseSyncPr {
       { cwd, stdout: 'inherit', stderr: 'inherit' },
     );
 
-    return created.exitCode;
+    return created.exitCode ?? 1;
   }
 }
 

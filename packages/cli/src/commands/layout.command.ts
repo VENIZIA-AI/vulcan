@@ -6,7 +6,9 @@ import { LayoutCheck } from '../layout/check.ts';
 import { LayoutConstants, LayoutRules } from '../layout/common/index.ts';
 
 const USAGE = 'usage: vulcan check layout [--write-baseline | --prune-baseline]';
+
 const WRITE_BASELINE_FLAG = '--write-baseline';
+
 const PRUNE_BASELINE_FLAG = '--prune-baseline';
 
 /**
@@ -113,7 +115,9 @@ export const runLayoutCommand = async (opts: ICommandContext): Promise<number> =
   );
 
   // A long file is printed and never fails the command.
-  const isFailing = split.open.some((finding) => finding.rule !== LayoutRules.LONG_FILE);
+  const isFailing = split.open.some((finding) => {
+    return finding.rule !== LayoutRules.LONG_FILE;
+  });
 
   return isFailing ? ExitCodes.FAILURE : ExitCodes.OK;
 };

@@ -19,7 +19,11 @@ export class RecordedMatch {
     const known =
       opts.recorded.length === 0
         ? 'the config records no preset'
-        : `recorded: ${opts.recorded.map((preset) => preset.spec).join(', ')}`;
+        : `recorded: ${opts.recorded
+            .map((preset) => {
+              return preset.spec;
+            })
+            .join(', ')}`;
 
     return {
       ok: false,

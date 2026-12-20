@@ -2,12 +2,13 @@ import { OwnerConstants, OwnerEnforcement, OwnerLabelModes, OwnerSections } from
 import type { IOwnerView } from './view.ts';
 
 /** Free text as one quotable line: whitespace collapsed, quotes softened, cut to the card's limit. */
-const plain = (opts: { text: string }): string =>
-  opts.text
+const plain = (opts: { text: string }): string => {
+  return opts.text
     .replace(/\s+/g, ' ')
     .replace(/"/g, "'")
     .trim()
     .slice(0, OwnerConstants.CARD_ABOUT_MAX_CHARACTERS);
+};
 
 /** A section described without a word of its own: the reader's language has no label set, the agent writes the labels. */
 const FREE_SECTION_TEXT = (opts: { section: string; view: IOwnerView }): string => {
@@ -78,7 +79,11 @@ export class OwnerCard {
     return [
       '## How to answer the owner',
       '',
-      `Every reply, in this order: ${view.shape.map((section) => SECTION_TEXT({ section, view })).join('; ')}.`,
+      `Every reply, in this order: ${view.shape
+        .map((section) => {
+          return SECTION_TEXT({ section, view });
+        })
+        .join('; ')}.`,
       ...(view.absolutePaths
         ? ['Name a file the owner should open by its full absolute path.']
         : []),
@@ -118,7 +123,9 @@ export class OwnerCard {
           ? ''
           : `Their code taste, in their words: "${plain({ text: view.codeTaste })}".`,
       ]
-        .filter((part) => part !== '')
+        .filter((part) => {
+          return part !== '';
+        })
         .join(' ') + about,
     ];
   }

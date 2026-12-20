@@ -1,29 +1,44 @@
 import { useEffect, useState } from 'react';
-import { Parser, RetryJitterModes, RetryUtility } from '@venizia/ignis-helpers/core';
+
+import { DurationUnits } from '@venizia/ignis-helpers/common';
+import { Parser, Retry, RetryJitterModes } from '@venizia/ignis-helpers/core';
 import { Fallback } from '@venizia/vulcan/board/shared';
 import type { IBoardData } from '@venizia/vulcan/board/shared';
 import type { TLiveState } from '../common/types.ts';
 import { BoardSnapshot } from './snapshot.ts';
 
 /** The JSON of a text, or `undefined` when it is not JSON. */
-const toJson = (opts: { text: string }): unknown =>
-  Fallback.of<unknown, undefined>({ read: () => JSON.parse(opts.text), orElse: undefined });
+const toJSON = (opts: { text: string }): unknown => {
+  return Fallback.of<unknown, undefined>({
+    read: () => {
+      return JSON.parse(opts.text);
+    },
+    orElse: undefined,
+  });
+};
 
 /** A snapshot the stream pushed: a record with the lists the page reads. */
-const isBoardData = (value: unknown): value is IBoardData =>
-  Parser.isPlainRecord(value) &&
-  Array.isArray(value['flows']) &&
-  Parser.isPlainRecord(value['agents']) &&
-  Parser.isPlainRecord(value['decisions']);
+const isBoardData = (value: unknown): value is IBoardData => {
+  return (
+    Parser.isPlainRecord(value) &&
+    Array.isArray(value['flows']) &&
+    Parser.isPlainRecord(value['agents']) &&
+    Parser.isPlainRecord(value['decisions'])
+  );
+};
 
 /** The time, again every minute: what the page says as "5 min ago" moves without an event. */
 export const useNow = (): number => {
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    const timer = setInterval(() => {
+      return setNow(Date.now());
+    }, 60_000);
 
-    return () => clearInterval(timer);
+    return () => {
+      return clearInterval(timer);
+    };
   }, []);
 
   return now;
@@ -49,7 +64,7 @@ export const useLive = (opts: { stream: string | undefined }): TLiveState => {
 
       source.onmessage = (message: MessageEvent<string>) => {
         failures = 0;
-        const next = toJson({ text: message.data });
+        const next = toJSON({ text: message.data });
 
         if (Parser.isPlainRecord(next) && next['tooLarge'] === true) {
           setState('big');
@@ -67,9 +82,12 @@ export const useLive = (opts: { stream: string | undefined }): TLiveState => {
           failures += 1;
           timer = setTimeout(
             connect,
-            RetryUtility.computeBackoffDelayMs({
+            Retry.delayOf({
               attempt: failures,
-              backoff: { initialDelayMs: 1000, jitter: RetryJitterModes.NONE },
+              backoff: {
+                initialDelay: { value: 1000, unit: DurationUnits.MILLISECOND },
+                jitter: RetryJitterModes.NONE,
+              },
             }),
           );
         }

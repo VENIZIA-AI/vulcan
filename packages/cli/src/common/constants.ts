@@ -1,3 +1,4 @@
+import { BunFormatter } from '@venizia/vulcan-okf';
 import { EnvVariables } from './env-variables.ts';
 import { ConstClass } from './types.ts';
 
@@ -12,6 +13,7 @@ export class VulcanCommands {
   static readonly CLEAN = 'clean';
   static readonly PROFILE = 'profile';
   static readonly PRESET = 'preset';
+  static readonly CODEMOD = 'codemod';
   static readonly VISUALIZE = 'visualize';
   static readonly COMMIT_CHECK = 'commit-check';
   static readonly BOARD = 'board';
@@ -19,6 +21,7 @@ export class VulcanCommands {
   static readonly CHANGELOG = 'changelog';
   static readonly CONFIG = 'config';
   static readonly RUNNERS = 'runners';
+  static readonly RULES = 'rules';
   static readonly LAYOUT = 'layout';
   static readonly MIGRATE = 'migrate';
   static readonly X = 'x';
@@ -50,7 +53,7 @@ export class VulcanTools extends ConstClass {
 
 /** What a VULCAN project carries; shared by `init`, which writes it, and `doctor`, which checks it. */
 export class ProjectLayout {
-  /** How everything unattended runs vulcan: the linked bin of this project, never a package fetched by the name `vulcan` (V-S-08). */
+  /** How everything unattended runs vulcan: the linked bin of this project, never a package fetched by the name `vulcan` (V-S01-002). */
   static readonly VULCAN_COMMAND = 'bun node_modules/.bin/vulcan';
 
   /** `vulcan atlas` or `vulcan okf` hands the resolved project config to the tool in these variables; the tools read nothing else. */
@@ -59,6 +62,17 @@ export class ProjectLayout {
   /** `-include`: a fresh clone runs `make install` before node_modules exists. */
   static readonly MAKE_INCLUDE_LINE = '-include node_modules/@venizia/vulcan/base/make/vulcan.mk';
   static readonly STYLE_PACKAGE = '@venizia/dev-configs';
+
+  /**
+   * What `bun add` is given for the style package: a prerelease CLI (a `-` in its version) asks for `@next`, because the bare name is the
+   * stable line, which lacks the files a prerelease scaffold names (`linters/base/oxlint.config.ts` in `lint.toml`).
+   */
+  static styleSpecOf(opts: { version: string }): string {
+    return opts.version.includes('-')
+      ? `${ProjectLayout.STYLE_PACKAGE}@next`
+      : ProjectLayout.STYLE_PACKAGE;
+  }
+
   /** The one list of secret files, for `.gitignore` and for `.dockerignore`: the `.env` files stay out of git and out of every image, the example stays in. */
   static readonly SECRET_PATTERNS = ['**/.env', '**/.env.*', '!**/.env.example'];
   /**
@@ -111,8 +125,10 @@ export class ProjectLayout {
     { name: 'secrets', lifetime: 'kept', removedWhen: 'the user deletes it', onDemand: true },
   ] as const;
 
-  /** What the scaffolded lint configs run; optional peers of dev-configs, so bun never installs them alone. */
-  static readonly LINT_TOOLS = ['oxlint', 'oxlint-tsgolint', 'eslint'];
+  /** The format config of a project: `bun fmt` reads it through `--config`. */
+  static readonly FORMAT_CONFIG = BunFormatter.FORMAT_CONFIG;
+  /** The lint config of a project: `bun lint` reads it through `--config`. */
+  static readonly LINT_CONFIG = '.configs/linters/lint.toml';
   /** Written into a scaffolded file the project must fill in; doctor fails the file while it holds this. */
   static readonly SCAFFOLD_MARKER = 'vulcan:scaffold';
 }

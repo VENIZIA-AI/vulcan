@@ -10,9 +10,13 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const FIXTURES = join(import.meta.dir, '..', 'fixtures');
+
 const WITH_SHARED = `file:${join(FIXTURES, 'preset-with-shared')}`;
+
 const WITH_LIB = `file:${join(FIXTURES, 'preset-with-lib')}`;
+
 const FRONTEND = `file:${join(FIXTURES, 'preset-frontend')}`;
+
 const ENV = { VULCAN_NO_INSTALL: '1' };
 
 const initFrom = (opts: { preset: string; args: string[] }): string => {
@@ -39,18 +43,20 @@ const initFrom = (opts: { preset: string; args: string[] }): string => {
 };
 
 /** A monorepo made from the preset that has app, lib and shared kinds, with a shared folder `libs`. */
-const monorepo = (): string =>
-  initFrom({
+const monorepo = (): string => {
+  return initFrom({
     preset: WITH_SHARED,
     args: ['--backend-dir', 'services', '--app', 'core-api', '--shared-dir', 'libs'],
   });
+};
 
-const add = (opts: { root: string; preset?: string; args: string[] }) =>
-  runCli({
+const add = (opts: { root: string; preset?: string; args: string[] }) => {
+  return runCli({
     args: ['package', 'add', '--preset', opts.preset ?? WITH_SHARED, ...opts.args],
     cwd: opts.root,
     env: ENV,
   });
+};
 
 const blockOf = (opts: { root: string }) => {
   const parsed = AppsBlock.parse({
@@ -64,8 +70,9 @@ const blockOf = (opts: { root: string }) => {
   return parsed.block;
 };
 
-const readJson = (opts: { root: string; path: string }) =>
-  JSON.parse(readFileSync(join(opts.root, opts.path), 'utf8'));
+const readJSON = (opts: { root: string; path: string }) => {
+  return JSON.parse(readFileSync(join(opts.root, opts.path), 'utf8'));
+};
 
 describe('vulcan package add --shared', () => {
   test('makes the package in the shared folder from the shared kind, with its own tokens', () => {
@@ -77,7 +84,7 @@ describe('vulcan package add --shared', () => {
       "export const name = 'common';\nexport const shared = 'common';\nexport const project = 'p';\n",
     );
     expect(readFileSync(join(root, 'libs/common/README.md'), 'utf8')).toBe('# common (shared)\n');
-    expect(readJson({ root, path: 'libs/common/package.json' })).toMatchObject({
+    expect(readJSON({ root, path: 'libs/common/package.json' })).toMatchObject({
       name: 'common',
       dependencies: { zod: 'catalog:' },
       devDependencies: { typescript: 'catalog:' },
@@ -94,7 +101,12 @@ describe('vulcan package add --shared', () => {
     add({ root, args: ['--lib', 'billing'] });
 
     const block = blockOf({ root });
-    const entry = (opts: { dir: string }) => block.packages.find((item) => item.dir === opts.dir);
+
+    const entry = (opts: { dir: string }) => {
+      return block.packages.find((item) => {
+        return item.dir === opts.dir;
+      });
+    };
 
     expect(entry({ dir: 'common' })).toMatchObject({ type: 'lib', presetType: 'shared' });
     expect(entry({ dir: 'billing' })).toMatchObject({ type: 'lib' });
@@ -118,11 +130,19 @@ describe('vulcan package add --shared', () => {
     const block = blockOf({ root });
 
     expect(block.presets?.[0]?.shared).toBe('A fixture side-neutral package.');
-    expect(block.packages.find((item) => item.dir === 'common')).toMatchObject({
+    expect(
+      block.packages.find((item) => {
+        return item.dir === 'common';
+      }),
+    ).toMatchObject({
       type: 'lib',
       presetType: 'shared',
     });
-    expect(block.packages.map((item) => item.dir)).toContain('second-api');
+    expect(
+      block.packages.map((item) => {
+        return item.dir;
+      }),
+    ).toContain('second-api');
   });
 
   test('the kinds cannot be combined, and a name is needed', () => {
@@ -209,11 +229,12 @@ describe('vulcan package add --shared names the official presets that have a sha
     }
   };
 
-  const libProject = (): string =>
-    initFrom({
+  const libProject = (): string => {
+    return initFrom({
       preset: WITH_LIB,
       args: ['--backend-dir', 'services', '--app', 'core-api', '--shared-dir', 'libs'],
     });
+  };
 
   test('an official preset with a shared kind is named with its command; one without is not', async () => {
     const result = await refuse({ root: libProject(), official: OFFICIAL });
@@ -269,7 +290,9 @@ describe('vulcan package add --shared in a project that has only a frontend app'
     expect(created).not.toContain('@fixture/withshared');
     expect(blockOf({ root }).layout.backend).toBeUndefined();
     expect(
-      blockOf({ root }).presets?.find((item) => item.spec.includes('preset-with-shared')),
+      blockOf({ root }).presets?.find((item) => {
+        return item.spec.includes('preset-with-shared');
+      }),
     ).toMatchObject({
       side: 'backend',
       shared: 'A fixture side-neutral package.',

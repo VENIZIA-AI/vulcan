@@ -1,9 +1,10 @@
+import { Glob } from 'bun';
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Glob } from 'bun';
 
 const SOURCE_ROOT = join(import.meta.dir, '../..');
+
 /** The files that define the keys of the config: every schema file under config/, and the shapes the config shares with a feature. */
 const SCHEMA_FILES = [
   ...new Glob('config/**/schema.ts').scanSync({ cwd: SOURCE_ROOT }),
@@ -11,8 +12,10 @@ const SCHEMA_FILES = [
   'board/schema.ts',
   'config/sections/events/transports.ts',
 ].toSorted();
+
 /** Every documented key today: a file the scan stops reading drops keys, and the count shows it. */
-const DOCUMENTED_KEYS = 207;
+const DOCUMENTED_KEYS = 210;
+
 /** A key of a zod object: its value is a `z` call (the chain may continue on the next lines) or a named schema constant. */
 const KEY =
   /^ {2,}(?:'[^']+'|[A-Za-z]\w*): (?:z$|z\.(?!infer\b|RefinementCtx\b)|(?:[A-Z][A-Z0-9_]+|[A-Z]\w*Schema)\b)/;

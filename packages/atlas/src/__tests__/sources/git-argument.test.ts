@@ -1,8 +1,8 @@
-import { describe, expect, test, afterEach, beforeEach } from 'bun:test';
-import { GitArgument } from '@/common/git-argument';
-import { ProjectConfig } from '@/common/project-config';
-import { GitRepository } from '@/sources/git';
-import { CapturedStderr } from '../helpers/stderr.helper';
+import { GitArgument } from '#src/common/git-argument';
+import { ProjectConfig } from '#src/common/project-config';
+import { GitRepository } from '#src/sources/git';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -43,9 +43,9 @@ describe('a repository that git would read as an option', () => {
     ).toEqual({
       reachable: false,
     });
-    expect(() =>
-      GitRepository.updateClone({ url: '--version', gitDir: '.agents/tmp/none' }),
-    ).toThrow("the repository must not start with '-'");
+    expect(() => {
+      return GitRepository.updateClone({ url: '--version', gitDir: '.agents/tmp/none' });
+    }).toThrow("the repository must not start with '-'");
 
     stderr.claim({
       parts: [
@@ -78,7 +78,11 @@ describe('sources of the manifest', () => {
       },
     });
 
-    expect(project.sources.map((source) => source.name)).toEqual(['good']);
+    expect(
+      project.sources.map((source) => {
+        return source.name;
+      }),
+    ).toEqual(['good']);
   });
 });
 

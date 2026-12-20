@@ -2,8 +2,8 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import vulcanGuards from '../../../base/extensions/vulcan-guards.ts';
-import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { NOT_REPAIRS, REPAIRS } from '../helpers/repair-lines.helper.ts';
 
 afterAll(removeProjects);
@@ -16,11 +16,13 @@ interface IBlock {
 }
 
 type TEvent = { toolName: string; input: Record<string, unknown> };
+
 type TContext = {
   cwd: string;
   hasUI: boolean;
   ui: { confirm: (title: string, message: string) => Promise<boolean> };
 };
+
 type THandler = (event: TEvent, context: TContext) => Promise<IBlock | undefined>;
 
 /** The `tool_call` handler the extension registers on a host, as omp and pi would call it. */
@@ -40,16 +42,25 @@ const handlerOf = (): THandler => {
   return captured;
 };
 
-const contextOf = (opts: { cwd: string; hasUI?: boolean; answer?: boolean }): TContext => ({
-  cwd: opts.cwd,
-  hasUI: opts.hasUI ?? false,
-  ui: { confirm: async () => opts.answer ?? false },
-});
+const contextOf = (opts: { cwd: string; hasUI?: boolean; answer?: boolean }): TContext => {
+  return {
+    cwd: opts.cwd,
+    hasUI: opts.hasUI ?? false,
+    ui: {
+      confirm: async () => {
+        return opts.answer ?? false;
+      },
+    },
+  };
+};
 
-const bash = (command: string): TEvent => ({ toolName: 'bash', input: { command } });
+const bash = (command: string): TEvent => {
+  return { toolName: 'bash', input: { command } };
+};
 
 const DENY_OUTSIDE_CONFIG =
-  "export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, guard: { outside: 'deny' } };\n";
+  "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } }, guard: { outside: 'deny' } };\n";
+
 /** What `vulcan project sync` renders from it: the hooks read this, not the config. */
 const DENY_OUTSIDE_MANIFEST = guardManifest({ guard: { outside: 'deny' } });
 
@@ -81,7 +92,9 @@ const projectWithBrokenGuard = (opts: {
   mkdirSync(hooks, { recursive: true });
   symlinkSync(join(PACKAGE_ROOT, 'src'), join(installed, 'src'));
 
-  for (const file of readdirSync(join(PACKAGE_ROOT, 'base', 'hooks'))) {
+  const hookFiles = readdirSync(join(PACKAGE_ROOT, 'base', 'hooks'));
+
+  for (const file of hookFiles) {
     if (file === `${opts.broken}.ts`) {
       writeFileSync(join(hooks, file), opts.body ?? 'process.exit(3);\n');
     } else {
@@ -121,11 +134,11 @@ describe('the omp and pi extension runs the real guards', () => {
     );
 
     expect(deploy?.block).toBe(true);
-    expect(deploy?.reason).toContain('V-W-03');
+    expect(deploy?.reason).toContain('V-W01-002');
     expect(outside?.block).toBe(true);
-    expect(outside?.reason).toContain('V-B-08');
+    expect(outside?.reason).toContain('V-B01-001');
     expect(edit?.block).toBe(true);
-    expect(edit?.reason).toContain('V-B-08');
+    expect(edit?.reason).toContain('V-B01-001');
   });
 
   test('with guard.outside set to deny, a write outside the project is blocked even when the owner would confirm', async () => {
@@ -218,7 +231,7 @@ describe('the omp and pi extension runs the real guards', () => {
     const no = await handle(outside, contextOf({ cwd: root, hasUI: true, answer: false }));
 
     expect(noUi?.block).toBe(true);
-    expect(noUi?.reason).toContain('V-B-08');
+    expect(noUi?.reason).toContain('V-B01-001');
     expect(noUi?.reason).toContain('no UI to confirm');
     expect(yes).toBeUndefined();
     expect(no).toEqual({ block: true, reason: 'declined by the owner' });
@@ -254,7 +267,7 @@ describe('the omp and pi extension runs the real guards', () => {
 
       expect(result).toBeUndefined();
       expect(deploy?.block).toBe(true);
-      expect(deploy?.reason).toContain('V-W-03');
+      expect(deploy?.reason).toContain('V-W01-002');
     } finally {
       if (before === undefined) {
         delete process.env.VULCAN_GUARDS;

@@ -2,12 +2,13 @@ import 'reflect-metadata';
 import { BaseApplication } from '@venizia/ignis';
 import type { IApplicationInfo } from '@venizia/ignis';
 import { LoggerFactory } from '@venizia/ignis-helpers';
+import { DurationUnits, SizeUnits } from '@venizia/ignis-helpers/common';
 import { BoardServe, VULCAN_VERSION } from '@venizia/vulcan/board';
 import type { EventStore } from '@venizia/vulcan/ingest';
 import { IngestBindings } from './bindings.ts';
 import { IngestConstants, IngestStatuses } from './constants.ts';
 import { IngestController } from './controller.ts';
-import { IngestHttp } from './http.ts';
+import { IngestHTTP } from './http.ts';
 import type { IngestSweeper } from './sweeper.ts';
 import type { IngestTcp } from './tcp.ts';
 import type { IngestUdp } from './udp.ts';
@@ -20,7 +21,7 @@ const logger = LoggerFactory.getLogger(['ingest']);
  * the retention run in flight has ended.
  */
 export class IngestApplication extends BaseApplication {
-  private readonly http: IngestHttp;
+  private readonly http: IngestHTTP;
   private readonly store: EventStore;
   private readonly sweeper: IngestSweeper | undefined;
   private readonly tcp: IngestTcp | undefined;
@@ -34,7 +35,7 @@ export class IngestApplication extends BaseApplication {
   constructor(opts: {
     port: number;
     base: string;
-    http: IngestHttp;
+    http: IngestHTTP;
     store: EventStore;
     /** `undefined` when retention is off. */
     sweeper?: IngestSweeper;
@@ -50,9 +51,9 @@ export class IngestApplication extends BaseApplication {
         port: opts.port,
         path: { base: opts.base, isStrict: false },
         server: {
-          idleTimeout: IngestConstants.IDLE_S,
-          maxRequestBodySize: IngestConstants.MAX_BODY_BYTES,
-          shutdownTimeout: IngestConstants.STOP_MS,
+          idleTimeout: { value: IngestConstants.IDLE_S, unit: DurationUnits.SECOND },
+          maxRequestBodySize: { value: IngestConstants.MAX_BODY_BYTES, unit: SizeUnits.BYTE },
+          shutdownTimeout: { value: IngestConstants.STOP_MS, unit: DurationUnits.MILLISECOND },
         },
       },
     });
@@ -124,11 +125,13 @@ export class IngestApplication extends BaseApplication {
   setupMiddlewares(): void {
     const server = this.getServer();
 
-    server.notFound(() => IngestHttp.said({ status: IngestStatuses.NOT_FOUND }));
+    server.notFound(() => {
+      return IngestHTTP.said({ status: IngestStatuses.NOT_FOUND });
+    });
     server.onError((error) => {
       logger.error(`a request failed: ${error.message}`);
 
-      return IngestHttp.said({ status: IngestStatuses.FAILED });
+      return IngestHTTP.said({ status: IngestStatuses.FAILED });
     });
   }
 

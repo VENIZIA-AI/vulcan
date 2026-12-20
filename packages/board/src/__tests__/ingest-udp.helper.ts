@@ -1,7 +1,8 @@
+import { ApplicationError, Execution } from '@venizia/ignis-helpers';
+import { DurationUnits } from '@venizia/ignis-helpers/common';
 import { createSocket } from 'node:dgram';
 import type { Socket } from 'node:dgram';
 import { join } from 'node:path';
-import { ApplicationError, Execution } from '@venizia/ignis-helpers';
 import { createProject } from '../../../cli/src/__tests__/helpers/project.helper.ts';
 import { UdpHandshake } from '../../../cli/src/transports/udp-handshake.ts';
 import { UdpSender } from '../../../cli/src/transports/udp-sender.ts';
@@ -15,11 +16,14 @@ import { IngestUdp } from '../ingest/udp.ts';
 
 /** The longest an answer that must come is waited for: under a test's own time limit, far over a slow machine. */
 const REPLY_MS = 4000;
+
 /** How long no answer has to come for a datagram to count as unanswered. */
 const SILENCE_MS = 200;
 
 export const A = 'aaaaaaaaaaaaaaaa';
+
 export const B = 'bbbbbbbbbbbbbbbb';
+
 export const TIMERS = {
   helloMs: 50,
   handshakeMs: 1000,
@@ -34,7 +38,9 @@ export const TIMERS = {
 const closing: { close: () => void }[] = [];
 
 export const cleanUp = async (): Promise<void> => {
-  for (const one of closing.splice(0)) {
+  const pendingClosers = closing.splice(0);
+
+  for (const one of pendingClosers) {
     one.close();
   }
 
@@ -58,24 +64,29 @@ export const listen = async (opts: { quotaBytes?: number; host?: string } = {}) 
   closing.push(udp);
 
   const port = await udp.listen();
-  const stored = () => db.query<{ n: number }, []>('SELECT count(*) AS n FROM event').get()?.n;
+
+  const stored = () => {
+    return db.query<{ n: number }, []>('SELECT count(*) AS n FROM event').get()?.n;
+  };
 
   return { db, id, token, udp, port, serverKey, stored };
 };
 
-export const row = (seq: number, over: Record<string, unknown> = {}) => ({
-  seq,
-  line: JSON.stringify({
-    id: `event-${String(seq).padStart(6, '0')}`,
-    ts: new Date().toISOString(),
-    project: 'ACME',
-    actor: 'a',
-    type: 'commit',
-    summary: 's',
-    source: 'cli',
-    ...over,
-  }),
-});
+export const row = (seq: number, over: Record<string, unknown> = {}) => {
+  return {
+    seq,
+    line: JSON.stringify({
+      id: `event-${String(seq).padStart(6, '0')}`,
+      ts: new Date().toISOString(),
+      project: 'ACME',
+      actor: 'a',
+      type: 'commit',
+      summary: 's',
+      source: 'cli',
+      ...over,
+    }),
+  };
+};
 
 export const sender = (opts: {
   port: number;
@@ -102,7 +113,9 @@ export const bound = async (): Promise<Socket> => {
   const socket = createSocket('udp4');
   const ready = Promise.withResolvers<void>();
 
-  socket.bind(0, '127.0.0.1', () => ready.resolve());
+  socket.bind(0, '127.0.0.1', () => {
+    return ready.resolve();
+  });
   await ready.promise;
   closing.push(socket);
 
@@ -121,7 +134,9 @@ export const relay = async (opts: { port: number }) => {
     sent.push(datagram);
     back.send(datagram, opts.port, '127.0.0.1');
   });
-  back.on('message', (datagram) => front.send(datagram, client, '127.0.0.1'));
+  back.on('message', (datagram) => {
+    return front.send(datagram, client, '127.0.0.1');
+  });
 
   return { port: front.address().port, sent };
 };
@@ -144,8 +159,9 @@ export const heard = async (opts: { port: number; datagrams: Buffer[] }): Promis
   return answers;
 };
 
-export const long = (seq: number, over: Record<string, unknown> = {}) =>
-  row(seq, { summary: 'x'.repeat(4000), ...over });
+export const long = (seq: number, over: Record<string, unknown> = {}) => {
+  return row(seq, { summary: 'x'.repeat(4000), ...over });
+};
 
 /** A client driven by hand over the handshake of the real one. */
 export const byHand = async (
@@ -205,7 +221,12 @@ export const byHand = async (
     let body: Record<string, unknown> | undefined;
 
     try {
-      const result = await Execution.withTimeout({ call: () => answered.promise, timeoutMs: ms });
+      const result = await Execution.withTimeout({
+        call: () => {
+          return answered.promise;
+        },
+        timeout: { value: ms, unit: DurationUnits.MILLISECOND },
+      });
       body = result;
     } catch (error) {
       // The time ran out: no answer came, which is what `unheard` asserts. Anything else is a failure.
@@ -220,11 +241,14 @@ export const byHand = async (
   };
 
   /** What the ack of `datagram` sent from `from` says, as soon as it comes; `undefined` when none does. */
-  const say = (datagram: Buffer, from: Socket = socket) => wait({ datagram, from, ms: REPLY_MS });
+  const say = (datagram: Buffer, from: Socket = socket) => {
+    return wait({ datagram, from, ms: REPLY_MS });
+  };
 
   /** For a datagram that must get no ack: what came back all the same, in the time one is given to. */
-  const unheard = (datagram: Buffer, from: Socket = socket) =>
-    wait({ datagram, from, ms: SILENCE_MS });
+  const unheard = (datagram: Buffer, from: Socket = socket) => {
+    return wait({ datagram, from, ms: SILENCE_MS });
+  };
 
   /** The status of that ack. */
   const ask = async (datagram: Buffer, from?: Socket) => {
@@ -237,12 +261,13 @@ export const byHand = async (
     await ask(sealed(1, { v: 1, token: server.token, pad: '0'.repeat(80) }));
   }
 
-  const events = (batch: number, event: unknown = {}): Buffer =>
-    sealed(2, { v: 1, origin: A, batch, events: [{ seq: batch, event }] });
+  const events = (batch: number, event: unknown = {}): Buffer => {
+    return sealed(2, { v: 1, origin: A, batch, events: [{ seq: batch, event }] });
+  };
 
   /** One part of a long event, which the server holds until the rest comes. */
-  const part = (batch: number, origin: string = A): Buffer =>
-    sealed(2, {
+  const part = (batch: number, origin: string = A): Buffer => {
+    return sealed(2, {
       v: 1,
       origin,
       batch,
@@ -256,6 +281,7 @@ export const byHand = async (
         data: Buffer.alloc(704, 'x').toString('base64'),
       },
     });
+  };
 
   return { say, ask, unheard, events, part, sealed };
 };

@@ -1,18 +1,20 @@
-import { IGNIS_PACKAGE_MAP } from '../fixtures/ignis-packages';
-import { SymbolStore } from '@/symbols';
-import type { ISymbolRecord } from '@/symbols';
+import { SymbolStore } from '#src/symbols/index';
+import type { ISymbolRecord } from '#src/symbols/index';
 import { describe, expect, spyOn, test } from 'bun:test';
+import { IGNIS_PACKAGE_MAP } from '../fixtures/ignis-packages.ts';
 
-const record = (opts: Partial<ISymbolRecord> & { name: string }): ISymbolRecord => ({
-  package: '@venizia/ignis-helpers',
-  subpath: '.',
-  specifier: '@venizia/ignis-helpers',
-  category: 'function',
-  file: 'packages/helpers/src/modules/error/error.ts',
-  line: 42,
-  signature: `${opts.name}(): void`,
-  ...opts,
-});
+const record = (opts: Partial<ISymbolRecord> & { name: string }): ISymbolRecord => {
+  return {
+    package: '@venizia/ignis-helpers',
+    subpath: '.',
+    specifier: '@venizia/ignis-helpers',
+    category: 'function',
+    file: 'packages/helpers/src/modules/error/error.ts',
+    line: 42,
+    signature: `${opts.name}(): void`,
+    ...opts,
+  };
+};
 
 const SYMBOLS: ISymbolRecord[] = [
   record({ name: 'getError' }),
@@ -22,8 +24,9 @@ const SYMBOLS: ISymbolRecord[] = [
   record({ name: 'BaseHelper', category: 'class' }),
 ];
 
-const buildStore = (): SymbolStore =>
-  new SymbolStore({ symbols: SYMBOLS, packageMap: IGNIS_PACKAGE_MAP });
+const buildStore = (): SymbolStore => {
+  return new SymbolStore({ symbols: SYMBOLS, packageMap: IGNIS_PACKAGE_MAP });
+};
 
 describe('SymbolStore.lookup', () => {
   test('returns the one record an exact name names', () => {
@@ -36,10 +39,13 @@ describe('SymbolStore.lookup', () => {
   test('returns every record when one name exists in two packages', () => {
     const found = buildStore().lookup({ name: 'respond' });
 
-    expect(found.map((entry) => entry.package).sort()).toEqual([
-      '@venizia/ignis',
-      '@venizia/ignis-kernel',
-    ]);
+    expect(
+      found
+        .map((entry) => {
+          return entry.package;
+        })
+        .sort(),
+    ).toEqual(['@venizia/ignis', '@venizia/ignis-kernel']);
   });
 
   test('filters by the short package name', () => {
@@ -140,7 +146,9 @@ describe('SymbolStore, deferred (D2)', () => {
 
   test('an empty store says why, in the words its owner gave', () => {
     const store = new SymbolStore({
-      load: () => ({ symbols: [], packageMap: [] }),
+      load: () => {
+        return { symbols: [], packageMap: [] };
+      },
       emptyReason: 'no symbols - build the packages first',
     });
 
@@ -151,7 +159,9 @@ describe('SymbolStore, deferred (D2)', () => {
 
 describe('SymbolStore, while its loader fails', () => {
   test('logs each distinct error once and keeps loading on every question', () => {
-    const errorSpy = spyOn(console, 'error').mockImplementation(() => undefined);
+    const errorSpy = spyOn(console, 'error').mockImplementation(() => {
+      return undefined;
+    });
     let loads = 0;
     const store = new SymbolStore({
       load: () => {
@@ -166,7 +176,9 @@ describe('SymbolStore, while its loader fails', () => {
         store.lookup({ name });
       }
 
-      const logged = errorSpy.mock.calls.map((call) => String(call[1]));
+      const logged = errorSpy.mock.calls.map((call) => {
+        return String(call[1]);
+      });
 
       // Must run before `mockRestore()`: restoring a spy also clears its recorded calls.
       expect(loads).toBe(5);

@@ -1,9 +1,10 @@
+import { SourcesServer } from '#src/server/index';
+import { SourceResolver } from '#src/sources/index';
+import type { IAtlasSource } from '#src/sources/index';
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SourcesServer } from '@/server/index';
-import { SourceResolver } from '@/sources';
-import type { IAtlasSource } from '@/sources';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import {
   commitAll,
   git,
@@ -13,9 +14,8 @@ import {
   SOURCE_MANIFEST,
   TEMP_DIRECTORIES,
   writeSourceFile,
-} from './source-repo.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
-import { SymbolFetches } from './symbol-fetches.helper';
+} from './source-repo.helper.ts';
+import { SymbolFetches } from './symbol-fetches.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -82,7 +82,9 @@ const releasedSource = () => {
 const consumerWith = (opts: { installed?: Record<string, string>; linked?: string[] }): string => {
   const cwd = makeTempDirectory({ prefix: 'atlas-consumer-' });
 
-  for (const [name, version] of Object.entries(opts.installed ?? {})) {
+  const installedPackages = Object.entries(opts.installed ?? {});
+
+  for (const [name, version] of installedPackages) {
     const target = opts.linked?.includes(name)
       ? join(makeTempDirectory({ prefix: 'atlas-linked-' }), 'pkg')
       : join(cwd, 'node_modules', name);
@@ -120,7 +122,9 @@ const workspaceConsumerWith = (opts: { installed: Record<string, string> }): str
     text: '---\ntype: Concept\ntitle: Consumer\ndescription: The consumer.\n---\n\nThe consumer.\n',
   });
 
-  for (const [name, version] of Object.entries(opts.installed)) {
+  const installedPackages = Object.entries(opts.installed);
+
+  for (const [name, version] of installedPackages) {
     const target = join(cwd, 'apps/api/node_modules', name);
 
     mkdirSync(target, { recursive: true });
@@ -204,12 +208,14 @@ const eventually = async (opts: { read: () => Promise<unknown>; expected: unknow
   return last;
 };
 
-const SRC = (opts: { url: string; pin?: 'installed' | 'ref' }): IAtlasSource => ({
-  name: 'src',
-  repo: opts.url,
-  ref: 'develop',
-  ...(opts.pin === undefined ? {} : { pin: opts.pin }),
-});
+const SRC = (opts: { url: string; pin?: 'installed' | 'ref' }): IAtlasSource => {
+  return {
+    name: 'src',
+    repo: opts.url,
+    ref: 'develop',
+    ...(opts.pin === undefined ? {} : { pin: opts.pin }),
+  };
+};
 
 let fetches: SymbolFetches;
 
@@ -392,7 +398,12 @@ describe('a source is served at the version the project has installed', () => {
     );
     await Bun.sleep(40);
 
-    const result2 = await eventually({ read: () => forgeHits({ transport }), expected: 1 });
+    const result2 = await eventually({
+      read: () => {
+        return forgeHits({ transport });
+      },
+      expected: 1,
+    });
     expect(result2).toBe(1);
 
     await fetches.claimUnfetched({ stderr, release: '@x/kernel@1.1.0', some: true });

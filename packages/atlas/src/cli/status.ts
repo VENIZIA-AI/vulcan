@@ -1,9 +1,9 @@
+import { ProjectConfig } from '#src/common/project-config';
+import { SourceStatus } from '#src/server/status';
+import type { ISourceProblem, ISourceRecord } from '#src/server/status';
+import { InstalledPackages } from '#src/sources/installed';
+import { InstalledVersions } from '#src/tools/common/installed-versions';
 import { relative } from 'node:path';
-import { ProjectConfig } from '@/common/project-config';
-import { SourceStatus } from '@/server/status';
-import type { ISourceProblem, ISourceRecord } from '@/server/status';
-import { InstalledPackages } from '@/sources/installed';
-import { InstalledVersions } from '@/tools/common/installed-versions';
 
 /**
  * What `vulcan atlas status` prints: the sources the project reads, and for each `@venizia/*` package the app
@@ -26,7 +26,9 @@ export class AtlasStatus {
 
   private static declaredOf(opts: { root: string }): string[] {
     return ProjectConfig.hasAtlasProject({ root: opts.root })
-      ? ProjectConfig.readAtlasProject({ root: opts.root }).sources.map((source) => source.name)
+      ? ProjectConfig.readAtlasProject({ root: opts.root }).sources.map((source) => {
+          return source.name;
+        })
       : [];
   }
 
@@ -67,8 +69,12 @@ export class AtlasStatus {
     const problems = AtlasStatus.problemsOf(opts);
 
     return AtlasStatus.declaredOf(opts)
-      .filter((name) => records[name] !== undefined)
-      .sort((left, right) => left.localeCompare(right))
+      .filter((name) => {
+        return records[name] !== undefined;
+      })
+      .sort((left, right) => {
+        return left.localeCompare(right);
+      })
       .map((name) => {
         const entry = records[name];
         const ago = Math.max(0, Math.round((now - entry.since) / 1000));
@@ -76,7 +82,9 @@ export class AtlasStatus {
           entry.durationMs === undefined
             ? ''
             : `; a build usually takes about ${Math.round(entry.durationMs / 1000)} s`;
-        const problem = problems.find((item) => item.source === name);
+        const problem = problems.find((item) => {
+          return item.source === name;
+        });
         const note =
           problem === undefined
             ? ''
@@ -128,11 +136,15 @@ export class AtlasStatus {
     const roots = InstalledPackages.installRootsOf({ cwd: root });
     const installed = InstalledVersions.read({ cwd: root });
 
-    for (const name of Object.keys(installed).sort()) {
-      const [first, ...others] = InstalledPackages.copiesOf({ roots, name }).map((copy) => ({
-        path: relative(root, copy.directory) || copy.directory,
-        version: copy.version ?? '(no version)',
-      }));
+    const installedNames = Object.keys(installed).sort();
+
+    for (const name of installedNames) {
+      const [first, ...others] = InstalledPackages.copiesOf({ roots, name }).map((copy) => {
+        return {
+          path: relative(root, copy.directory) || copy.directory,
+          version: copy.version ?? '(no version)',
+        };
+      });
 
       if (first === undefined) {
         lines.push(`- ${name}: not installed`);
@@ -145,7 +157,11 @@ export class AtlasStatus {
         lines.push(`  also installed: ${other.path} ${other.version}`);
       }
 
-      if (others.some((other) => other.version !== first.version)) {
+      if (
+        others.some((other) => {
+          return other.version !== first.version;
+        })
+      ) {
         lines.push('  the versions differ: atlas reads the first copy; make the install agree');
       }
     }

@@ -4,10 +4,10 @@ export class GuardDecisions {
   static readonly DENY = 'deny';
 }
 
-/** The base rule a write the guards catch falls under: a database write (V-W-02) or a deploy (V-W-03). */
+/** The base rule a write the guards catch falls under: a database write (V-W01-001) or a deploy (V-W01-002). */
 export class WriteRules {
-  static readonly DATABASE = 'V-W-02';
-  static readonly DEPLOY = 'V-W-03';
+  static readonly DATABASE = 'V-W01-001';
+  static readonly DEPLOY = 'V-W01-002';
 }
 
 /** What a write to a path is judged against: the file itself, a folder removed with what it holds, or a folder written into with names not known. */
@@ -35,11 +35,6 @@ export class HookConstants {
   static readonly QUERY_TIMEOUT_MS = 5000;
   /** The `git` and `gh` queries one command line may make; past it the guard asks instead of querying on. */
   static readonly MAX_QUERIES = 4;
-  /**
-   * A blanket stage (`git add -A`, `git commit -a`) asks past this many changed paths. A formatter run once put 152
-   * unintended files into one commit; on this repository's develop the median commit touches 7 files and 2.2% touch more than 50.
-   */
-  static readonly BLANKET_STAGE_PATHS = 50;
   /** The environment variable that makes every guard refuse what it would ask about; the launch environment sets it, the project cannot loosen it. */
   static readonly ENV_ASKS = 'VULCAN_GUARD_ASKS';
   /** The environment variable that makes guard-outside refuse a write outside the project; as `ENV_ASKS`. */
@@ -104,7 +99,7 @@ export class HookConstants {
     'node_modules/.bin/vulcan',
   ];
 
-  /** Branches no agent deletes or force-pushes (V-W-06). */
+  /** Branches no agent deletes or force-pushes (V-W00-001). */
   static readonly PROTECTED_BRANCHES = new Set(['develop', 'main']);
   /**
    * Where a session's temporary files go by default, from the project root: `ProjectLayout.TMP_DIRECTORY`.
@@ -184,7 +179,7 @@ export class WritePatterns {
 }
 
 /** Why the SQL a database client runs cannot be seen. */
-export class SqlUnseen {
+export class SQLUnseen {
   static readonly INPUT =
     'writing to a database through SQL that comes from a pipe or a file, which this check cannot see';
 

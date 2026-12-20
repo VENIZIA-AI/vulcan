@@ -10,16 +10,20 @@ import { BoardWork } from '../../ui/state/work.ts';
 import { sampleData } from '../sample-data.helper.ts';
 
 const NOW = new Date(2026, 10, 3, 12).getTime();
+
 const data = sampleData({ base: NOW - 100 * 60_000 });
+
 const views = BoardView.flowsOf({ data });
+
 const provider = new BoardDataProvider(
   { url: '' },
   { name: 'board', version: '0', description: '' },
 );
+
 const had = Object.getOwnPropertyDescriptor(globalThis, 'document');
 
-const list = (opts: { resource: string; params?: Partial<GetListParams> }) =>
-  provider.getList({
+const list = (opts: { resource: string; params?: Partial<GetListParams> }) => {
+  return provider.getList({
     resource: opts.resource,
     params: {
       sort: { field: '', order: 'ASC' },
@@ -28,12 +32,17 @@ const list = (opts: { resource: string; params?: Partial<GetListParams> }) =>
       ...opts.params,
     },
   });
+};
 
 // The snapshot reads the page's data block once; here the block is the sample.
 beforeAll(() => {
   Object.defineProperty(globalThis, 'document', {
     configurable: true,
-    value: { getElementById: () => ({ textContent: JSON.stringify(data) }) },
+    value: {
+      getElementById: () => {
+        return { textContent: JSON.stringify(data) };
+      },
+    },
   });
   BoardSnapshot.get();
 });
@@ -90,12 +99,16 @@ describe('BoardDataProvider', () => {
           resource: BoardResources.WORK,
           params: { id: 'F-1', data: {}, previousData: { id: 'F-1' } },
         }),
-      ].map((call) =>
-        call.then(
-          () => 'answered',
-          (error: unknown) => String(error),
-        ),
-      ),
+      ].map((call) => {
+        return call.then(
+          () => {
+            return 'answered';
+          },
+          (error: unknown) => {
+            return String(error);
+          },
+        );
+      }),
     );
 
     for (const refusal of refusals) {
@@ -106,7 +119,11 @@ describe('BoardDataProvider', () => {
 
 describe('the commands the page copies', () => {
   test('`vulcan flow set` is offered for a flow id, and for nothing else', () => {
-    expect(BoardWork.setCommandsOf({ id: 'VULZ-ACME-12' }).map((one) => one.command)).toEqual([
+    expect(
+      BoardWork.setCommandsOf({ id: 'VULZ-ACME-12' }).map((one) => {
+        return one.command;
+      }),
+    ).toEqual([
       'bun node_modules/.bin/vulcan flow set VULZ-ACME-12 doing',
       'bun node_modules/.bin/vulcan flow set VULZ-ACME-12 done',
       'bun node_modules/.bin/vulcan flow set VULZ-ACME-12 waiting',

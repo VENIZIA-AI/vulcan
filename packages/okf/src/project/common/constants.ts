@@ -5,5 +5,5 @@ export class OkfProjectConstants {
   static readonly DEFAULT_BUNDLE = '.agents/knowledge';
   static readonly DEFAULT_TAG_PATTERN = '<dir>-v<version>';
   /** Agent-read files outside the bundle that get a contents list when they grow long. */
-  static readonly DEFAULT_CONTENTS_FILES = ['AGENTS.md', '.agents/rules.md'];
+  static readonly DEFAULT_CONTENTS_FILES = ['AGENTS.md'];
 }

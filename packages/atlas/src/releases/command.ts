@@ -1,4 +1,4 @@
-import { AtlasReleases } from './generator';
+import { AtlasReleases } from './generator.ts';
 
 /** `vulcan atlas releases`: prints the release table, a debug view. */
 export class ReleasesCommand {

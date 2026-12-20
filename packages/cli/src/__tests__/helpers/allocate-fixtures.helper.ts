@@ -19,6 +19,7 @@ export interface IServerState {
 }
 
 export const KEY = 'ACME';
+
 export const TEMP = /^VULZ-ACME-T[A-Z2-7]{8}$/;
 
 export interface ICall {
@@ -55,11 +56,17 @@ export const server = () => {
       const sent =
         RecordValue.isRecord(body) && Array.isArray(body['numbers']) ? body['numbers'] : [];
       // A pair for a number that was not sent is a bad answer, so only the sent ones are said.
-      const aliased = state.aliased.filter(({ from }) =>
-        sent.includes(FlowId.numberOf({ id: from })),
+      const aliased = state.aliased.filter(({ from }) => {
+        return sent.includes(FlowId.numberOf({ id: from }));
+      });
+      const moved = new Set(
+        aliased.map(({ from }) => {
+          return FlowId.numberOf({ id: from });
+        }),
       );
-      const moved = new Set(aliased.map(({ from }) => FlowId.numberOf({ id: from })));
-      const taken = sent.filter((number) => !moved.has(Number(number)));
+      const taken = sent.filter((number) => {
+        return !moved.has(Number(number));
+      });
 
       return Response.json({ v: 1, status: 200, taken, aliased });
     }
@@ -160,11 +167,13 @@ export const project = (
   return root;
 };
 
-export const next = (opts: { root: string; fake: ReturnType<typeof server> }) =>
-  FlowAllocator.next({ root: opts.root, key: KEY, fetcher: opts.fake.fetcher });
+export const next = (opts: { root: string; fake: ReturnType<typeof server> }) => {
+  return FlowAllocator.next({ root: opts.root, key: KEY, fetcher: opts.fake.fetcher });
+};
 
-export const resolve = (opts: { root: string; fake: ReturnType<typeof server> }) =>
-  FlowAllocator.resolve({ root: opts.root, key: KEY, fetcher: opts.fake.fetcher });
+export const resolve = (opts: { root: string; fake: ReturnType<typeof server> }) => {
+  return FlowAllocator.resolve({ root: opts.root, key: KEY, fetcher: opts.fake.fetcher });
+};
 
 export const read = <T>(opts: { root: string; sql: string }): T[] => {
   const db = new Database(join(opts.root, '.agents/local/vulz.db'), { readonly: true });
@@ -176,10 +185,15 @@ export const read = <T>(opts: { root: string; sql: string }): T[] => {
   }
 };
 
-export const notes = (root: string): string[] =>
-  EventStore.readAll({ root })
-    .events.filter((event) => event.type === 'needs-owner')
-    .map((event) => event.summary);
+export const notes = (root: string): string[] => {
+  return EventStore.readAll({ root })
+    .events.filter((event) => {
+      return event.type === 'needs-owner';
+    })
+    .map((event) => {
+      return event.summary;
+    });
+};
 
 /**
  * A server as the contract has it: a sent number it holds already is another copy's, so the sender's moves to a new one above

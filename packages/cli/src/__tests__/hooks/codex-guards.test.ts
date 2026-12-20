@@ -1,19 +1,21 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { CodexHooks } from '../../agents/index.ts';
-import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { NOT_REPAIRS, REPAIRS } from '../helpers/repair-lines.helper.ts';
 
 afterAll(removeProjects);
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
+
 const SCRIPT = join(PACKAGE_ROOT, 'base', 'hooks', 'codex-guards.ts');
 
 const DENY_OUTSIDE_CONFIG =
-  "export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, guard: { outside: 'deny' } };\n";
+  "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } }, guard: { outside: 'deny' } };\n";
+
 /** What `vulcan project sync` renders from it: the hooks read this, not the config. */
 const DENY_OUTSIDE_MANIFEST = guardManifest({ guard: { outside: 'deny' } });
 
@@ -32,8 +34,8 @@ const installedProject = (opts: { files?: Record<string, string> } = {}): string
 };
 
 /** Codex's PreToolUse event: snake_case, the shell is `Bash`, a patch is `apply_patch` with its text in `command`. */
-const eventOf = (opts: { root: string; tool: string; command: string }): string =>
-  JSON.stringify(
+const eventOf = (opts: { root: string; tool: string; command: string }): string => {
+  return JSON.stringify(
     Object.fromEntries([
       ['session_id', 's'],
       ['cwd', opts.root],
@@ -42,9 +44,10 @@ const eventOf = (opts: { root: string; tool: string; command: string }): string 
       ['tool_input', { command: opts.command }],
     ]),
   );
+};
 
 const run = (opts: { root: string; stdin: string; env?: Record<string, string> }) => {
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: [process.execPath, SCRIPT],
     cwd: opts.root,
     env: { ...process.env, ...opts.env },
@@ -92,7 +95,7 @@ describe('the Codex hook command runs the real guards', () => {
     );
   });
 
-  test('a package run by name is denied with V-S-08 (the git guard script runs the runner check too); bun run is not', () => {
+  test('a package run by name is denied with V-S01-002 (the git guard script runs the runner check too); bun run is not', () => {
     const root = installedProject();
     const bunx = run({
       root,
@@ -100,7 +103,7 @@ describe('the Codex hook command runs the real guards', () => {
     });
 
     expect(decisionOf(bunx.output)).toBe('deny');
-    expect(bunx.text).toContain('V-S-08');
+    expect(bunx.text).toContain('V-S01-002');
     expect(bunx.text).toContain('bun node_modules/.bin/ardor');
     expect(
       run({ root, stdin: eventOf({ root, tool: 'Bash', command: 'bun run ardor' }) }).text,
@@ -115,7 +118,7 @@ describe('the Codex hook command runs the real guards', () => {
     });
 
     expect(decisionOf(deploy.output)).toBe('deny');
-    expect(deploy.text).toContain('V-W-03');
+    expect(deploy.text).toContain('V-W01-002');
     expect(deploy.text).toContain('Codex cannot ask about a tool call');
   });
 
@@ -142,8 +145,11 @@ describe('the Codex hook command runs the real guards', () => {
 
   test('an apply_patch is read file by file: a path outside the project is refused', () => {
     const root = installedProject();
-    const patch = (lines: string[]): string =>
-      ['*** Begin Patch', ...lines, '*** End Patch'].join('\n');
+
+    const patch = (lines: string[]): string => {
+      return ['*** Begin Patch', ...lines, '*** End Patch'].join('\n');
+    };
+
     const outside = run({
       root,
       stdin: eventOf({
@@ -162,7 +168,7 @@ describe('the Codex hook command runs the real guards', () => {
     });
 
     expect(decisionOf(outside.output)).toBe('deny');
-    expect(outside.text).toContain('V-B-08');
+    expect(outside.text).toContain('V-B01-001');
     expect(inside.text).toBe('');
   });
 
@@ -208,7 +214,7 @@ describe('the hook command wrapper in .codex/hooks.json', () => {
     env?: Record<string, string>;
     hooksFolder?: string;
   }) => {
-    const result = SpawnUtility.spawnSyncBounded({
+    const result = Spawn.syncBounded({
       cmd: ['/bin/sh', '-c', commandOf({ hooksFolder: opts.hooksFolder })],
       cwd: opts.root,
       // No git repository above the project, so the project is the working directory.
@@ -284,8 +290,9 @@ describe('the hook command wrapper in .codex/hooks.json', () => {
     return root;
   };
 
-  const lineOf = (opts: { root: string; line: string; tool?: string }): string =>
-    eventOf({ root: opts.root, tool: opts.tool ?? 'Bash', command: opts.line });
+  const lineOf = (opts: { root: string; line: string; tool?: string }): string => {
+    return eventOf({ root: opts.root, tool: opts.tool ?? 'Bash', command: opts.line });
+  };
 
   test('with no package it denies, naming what to do, and exits 0', () => {
     const root = createProject({ files: { 'package.json': '{}' } });

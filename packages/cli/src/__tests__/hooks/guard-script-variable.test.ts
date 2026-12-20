@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { OutsideGuard, WriteGuard } from '../../hooks/index.ts';
 
-const hits = (command: string) =>
-  WriteGuard.inspectCommand({ command }).filter((hit) => hit.message.startsWith('bun or node get'));
+const hits = (command: string) => {
+  return WriteGuard.inspectCommand({ command }).filter((hit) => {
+    return hit.message.startsWith('bun or node get');
+  });
+};
 
 describe('a word bun or node get from an expansion outside quotes asks (#1422)', () => {
   test.each([

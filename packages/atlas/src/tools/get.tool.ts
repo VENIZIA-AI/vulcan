@@ -1,12 +1,12 @@
-import { AtlasConstants, Corpora } from '@/common';
-import type { TCorpus } from '@/common';
-import { VersionFolders } from '@/changelogs/version-folder';
-import type { IChunk } from '@/corpus';
-import { RpcError, RpcErrorCodes } from '@/protocol/common';
-import type { IToolHandler } from '@/protocol/common';
-import type { IChunkIndex } from '@/search/common';
+import { VersionFolders } from '#src/changelogs/version-folder';
+import { AtlasConstants, Corpora } from '#src/common/index';
+import type { TCorpus } from '#src/common/index';
+import type { IChunk } from '#src/corpus/index';
+import { RpcError, RpcErrorCodes } from '#src/protocol/common/index';
+import type { IToolHandler } from '#src/protocol/common/index';
+import type { IChunkIndex } from '#src/search/common/index';
 import { z } from 'zod';
-import { GetInputSchema, ToolInput, ToolTriggers } from './common';
+import { GetInputSchema, ToolInput, ToolTriggers } from './common/index.ts';
 
 const DESCRIPTION =
   "Read one chunk's body by the id a search hit returned, or a whole document by the same id " +
@@ -78,14 +78,15 @@ const documentPathOf = (opts: { id: string }): string | undefined => {
  * chunk (no heading of its own) and a `-partN` continuation (already under its part's heading) are
  * used as they are, so a heading is never repeated.
  */
-const wholeDocumentBodyOf = (opts: { chunks: IChunk[] }): string =>
-  opts.chunks
-    .map((chunk) =>
-      chunk.anchor === '' || CONTINUATION_PART_PATTERN.test(chunk.anchor)
+const wholeDocumentBodyOf = (opts: { chunks: IChunk[] }): string => {
+  return opts.chunks
+    .map((chunk) => {
+      return chunk.anchor === '' || CONTINUATION_PART_PATTERN.test(chunk.anchor)
         ? chunk.body
-        : `${chunk.title}\n\n${chunk.body}`,
-    )
+        : `${chunk.title}\n\n${chunk.body}`;
+    })
     .join('\n\n');
+};
 
 /** `undefined` when `id` does not name a known corpus prefix, or no chunk belongs to that document. */
 const wholeDocumentOf = (opts: {
@@ -111,16 +112,21 @@ const wholeDocumentOf = (opts: {
 };
 
 /** Unicode code points, not UTF-16 units - keeps a surrogate pair (most emoji) from being split. */
-const codePointsOf = (body: string): string[] => Array.from(body);
+const codePointsOf = (body: string): string[] => {
+  return Array.from(body);
+};
 
-const encodeCursor = (opts: { offset: number }): string =>
-  Buffer.from(String(opts.offset), 'utf8').toString('base64');
+const encodeCursor = (opts: { offset: number }): string => {
+  return Buffer.from(String(opts.offset), 'utf8').toString('base64');
+};
 
-const isWellFormedBase64 = (value: string): boolean =>
-  value.length > 0 && value.length % 4 === 0 && BASE64_PATTERN.test(value);
+const isWellFormedBase64 = (value: string): boolean => {
+  return value.length > 0 && value.length % 4 === 0 && BASE64_PATTERN.test(value);
+};
 
-const invalidCursor = (): RpcError =>
-  new RpcError({ code: RpcErrorCodes.INVALID_PARAMS, message: 'invalid cursor' });
+const invalidCursor = (): RpcError => {
+  return new RpcError({ code: RpcErrorCodes.INVALID_PARAMS, message: 'invalid cursor' });
+};
 
 /**
  * `undefined` reads as the start of the body. Any other value must be well-formed base64 decoding

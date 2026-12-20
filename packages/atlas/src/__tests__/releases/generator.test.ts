@@ -1,13 +1,18 @@
+import { ProjectConfig } from '#src/common/project-config';
+import { ReleasesCommand } from '#src/releases/command';
+import { ReleaseCompute } from '#src/releases/compute';
+import { AtlasReleases } from '#src/releases/generator';
 import { describe, expect, spyOn, test } from 'bun:test';
-import { ReleaseCompute } from '@/releases/compute';
-import { ReleasesCommand } from '@/releases/command';
-import { AtlasReleases } from '@/releases/generator';
-import { ProjectConfig } from '@/common/project-config';
-import { IGNIS_PACKAGES } from '../fixtures/ignis-packages';
-import { ignisCommittedFileOf, IGNIS_HAS_HISTORY, IGNIS_ROOT } from '../helpers/ignis-root.helper';
+import { IGNIS_PACKAGES } from '../fixtures/ignis-packages.ts';
+import {
+  IGNIS_HAS_HISTORY,
+  IGNIS_ROOT,
+  ignisCommittedFileOf,
+} from '../helpers/ignis-root.helper.ts';
 
-const withFrontmatter = (opts: { frontmatter: string; body: string }): string =>
-  `---\n${opts.frontmatter}\n---\n\n${opts.body}\n`;
+const withFrontmatter = (opts: { frontmatter: string; body: string }): string => {
+  return `---\n${opts.frontmatter}\n---\n\n${opts.body}\n`;
+};
 
 describe('ReleaseCompute.badgeOfChangelog', () => {
   test('reads the first badge text', () => {
@@ -39,7 +44,9 @@ describe('ReleaseCompute.titleOfChangelog', () => {
 
 // The table IGNIS committed until it adopted 0.2.0 - read from history once it is gone.
 const IGNIS_RELEASES = ignisCommittedFileOf({ path: '.agents/knowledge/reference/releases.json' });
+
 const hasGeneratedTable = IGNIS_RELEASES !== undefined;
+
 const IGNIS_PROJECT = ProjectConfig.toAtlasProject({
   root: IGNIS_ROOT,
   manifest: {
@@ -66,13 +73,23 @@ describe.skipIf(!hasGeneratedTable || !IGNIS_HAS_HISTORY)(
     const computed = JSON.parse(AtlasReleases.render({ project: IGNIS_PROJECT }));
 
     test('every committed release comes back from its tag, with its date and commit', () => {
-      const spelled = (records: { version: string; date: string; sha: string }[] = []) =>
-        records.map((record) => `${record.version} ${record.date} ${record.sha}`).sort();
+      const spelled = (records: { version: string; date: string; sha: string }[] = []) => {
+        return records
+          .map((record) => {
+            return `${record.version} ${record.date} ${record.sha}`;
+          })
+          .sort();
+      };
+
       // packages/core became packages/core-server (one npm name, @venizia/ignis): the old table kept
       // its releases under 'core', they are core-server's history now. The old table's duplicate of
       // core 0.1.1 (the merge commit) is not a release.
-      const tagged = (records: { version: string; sha: string; date: string }[] = []) =>
-        records.filter((record) => !DUPLICATE_RELEASE_COMMITS.has(record.sha));
+      const tagged = (records: { version: string; sha: string; date: string }[] = []) => {
+        return records.filter((record) => {
+          return !DUPLICATE_RELEASE_COMMITS.has(record.sha);
+        });
+      };
+
       const expected: Record<string, { version: string; date: string; sha: string }[]> = {
         ...committed.releases,
         'core-server': tagged([
@@ -88,7 +105,9 @@ describe.skipIf(!hasGeneratedTable || !IGNIS_HAS_HISTORY)(
       // newer than the table is no fault. What the table holds must come back unchanged.
       expect(Object.keys(computed.releases)).toEqual(expect.arrayContaining(Object.keys(expected)));
 
-      for (const [dir, records] of Object.entries(expected)) {
+      const expectedReleases = Object.entries(expected);
+
+      for (const [dir, records] of expectedReleases) {
         expect(spelled(computed.releases[dir]), dir).toEqual(
           expect.arrayContaining(spelled(records)),
         );
@@ -101,26 +120,42 @@ describe.skipIf(!hasGeneratedTable || !IGNIS_HAS_HISTORY)(
       const stuck = Math.max(
         ...Object.values(committed.releases)
           .flat()
-          .map((record) => record.order),
+          .map((record) => {
+            return record.order;
+          }),
       );
       const committedOrder = new Map(
         Object.values(committed.releases)
           .flat()
-          .filter((record) => record.order !== stuck && !DUPLICATE_RELEASE_COMMITS.has(record.sha))
-          .map((record) => [record.sha, record.order]),
+          .filter((record) => {
+            return record.order !== stuck && !DUPLICATE_RELEASE_COMMITS.has(record.sha);
+          })
+          .map((record) => {
+            return [record.sha, record.order];
+          }),
       );
       const computedOrder = new Map<string, number>(
         Object.values(computed.releases as Record<string, { sha: string; order: number }[]>)
           .flat()
-          .map((record) => [record.sha, record.order]),
+          .map((record) => {
+            return [record.sha, record.order];
+          }),
       );
-      const entryOrder = new Map(committed.changelogs.map((entry) => [entry.id, entry.order]));
+      const entryOrder = new Map(
+        committed.changelogs.map((entry) => {
+          return [entry.id, entry.order];
+        }),
+      );
       const misplaced: string[] = [];
 
       // An entry written after the table was retired has no old position to compare with.
-      for (const entry of (computed.changelogs as { id: string; order: number }[]).filter((item) =>
-        entryOrder.has(item.id),
-      )) {
+      const orderedEntries = (computed.changelogs as { id: string; order: number }[]).filter(
+        (item) => {
+          return entryOrder.has(item.id);
+        },
+      );
+
+      for (const entry of orderedEntries) {
         for (const [sha, order] of committedOrder) {
           const before = (entryOrder.get(entry.id) ?? 0) > order;
           const now = entry.order > (computedOrder.get(sha) ?? 0);

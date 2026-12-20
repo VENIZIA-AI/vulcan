@@ -1,27 +1,27 @@
 #!/usr/bin/env bun
 import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
-import { AtlasCommands, AtlasConstants } from '../common';
-import { ModeArguments, ModeUsageError, SourceArguments } from './index';
-import { AtlasStatus } from './status';
-import { ReleasesCommand } from '../releases/command';
+import { APICommand } from '../api/index.ts';
+import { AtlasCommands, AtlasConstants } from '../common/index.ts';
+import { AtlasLimits } from '../common/limits.ts';
+import { ProjectConfig } from '../common/project-config.ts';
+import { TextValue } from '../common/text.ts';
+import { MigrateCommand, runChangelogsCommand } from '../migrations/index.ts';
+import { runIndexCommand } from '../prebuilt/index.ts';
+import type { Transport } from '../protocol/index.ts';
+import { ReleasesCommand } from '../releases/command.ts';
 import {
   FileSourceMemory,
   Refresher,
   SourceBoot,
   SourcesServer,
   SourceStatus,
-} from '../server/index';
-import type { Transport } from '../protocol/index';
-import { AtlasLimits } from '../common/limits';
-import { ProjectConfig } from '../common/project-config';
-import { TextValue } from '../common/text';
-import { runIndexCommand } from '../prebuilt/index';
-import { SourceCache, SourceResolver } from '../sources/index';
-import type { IAtlasSource } from '../sources/index';
-import { ApiCommand } from '../api/index';
-import { SurfaceCommand } from '../surface/index';
-import { SymbolsCommand } from '../symbols/command';
-import { MigrateCommand, runChangelogsCommand } from '../migrations/index';
+} from '../server/index.ts';
+import { SourceCache, SourceResolver } from '../sources/index.ts';
+import type { IAtlasSource } from '../sources/index.ts';
+import { SurfaceCommand } from '../surface/index.ts';
+import { SymbolsCommand } from '../symbols/command.ts';
+import { ModeArguments, ModeUsageError, SourceArguments } from './index.ts';
+import { AtlasStatus } from './status.ts';
 
 const USAGE = `usage: ${AtlasConstants.SERVER_NAME} [mcp] [--root <dir>] [--source <owner/repo>@<ref>]... [--cache-dir <dir>] | pull [--source <name>] [--cache-dir <dir>] [--no-prebuilt] [--warm] | index --out <dir> [--key-env <name>] [--repo <owner/name>] [--root <dir>] | index keygen | index publish [--key-env <name>] | tools [--root <dir>] | status [--root <dir>] | <surface|api|symbols|releases|changelogs check|changelogs notes> | migrate plan [--package <name>] [--from <version>] --to <version|latest|next> [--app <dir>] [--format md|json] [--verbose] [--root <dir>] [--source <owner/repo>@<ref>]... [--cache-dir <dir>] [--no-prebuilt] | migrate apply [--package <name>] [--from <version>] --to <version|latest|next> [--app <dir>] [--force] | help`;
 
@@ -65,23 +65,28 @@ const GENERATOR_BY_COMMAND: Record<
   (opts: { command?: string; args?: string[] }) => number
 > = {
   [AtlasCommands.SURFACE]: SurfaceCommand.run,
-  [AtlasCommands.API]: ApiCommand.run,
+  [AtlasCommands.API]: APICommand.run,
   [AtlasCommands.SYMBOLS]: SymbolsCommand.run,
   [AtlasCommands.RELEASES]: ReleasesCommand.run,
   [AtlasCommands.CHANGELOGS]: runChangelogsCommand,
 };
 
 const argv = process.argv.slice(2);
+
 /**
  * Whether this start may download a prebuilt index: not with `--no-prebuilt`, and not when the project's
  * manifest (`atlas.prebuilt: false`) turns it off. Every source is then built here.
  */
-const prebuiltAllowed = (opts: { root: string }): boolean =>
-  !argv.includes('--no-prebuilt') &&
-  !(
-    ProjectConfig.hasAtlasProject({ root: opts.root }) &&
-    ProjectConfig.readAtlasProject({ root: opts.root }).prebuilt === false
+const prebuiltAllowed = (opts: { root: string }): boolean => {
+  return (
+    !argv.includes('--no-prebuilt') &&
+    !(
+      ProjectConfig.hasAtlasProject({ root: opts.root }) &&
+      ProjectConfig.readAtlasProject({ root: opts.root }).prebuilt === false
+    )
   );
+};
+
 const subcommand = readSubcommand({ argv });
 
 if (!AtlasCommands.isValid(subcommand)) {
@@ -150,9 +155,13 @@ const buildServer = async (opts: {
     ...(cacheDir === undefined ? [] : [`--cache-dir=${cacheDir}`]),
     ...(prebuilt ? [] : ['--no-prebuilt']),
     // The `--source` arguments the parent read, in both spellings, so the child sees the same sources.
-    ...argv.flatMap((arg, index) =>
-      arg === '--source' ? [arg, argv[index + 1] ?? ''] : arg.startsWith('--source=') ? [arg] : [],
-    ),
+    ...argv.flatMap((arg, index) => {
+      return arg === '--source'
+        ? [arg, argv[index + 1] ?? '']
+        : arg.startsWith('--source=')
+          ? [arg]
+          : [];
+    }),
   ];
   const cacheBase = SourceCache.cacheBaseOf({ cwd: opts.root, cacheDir });
 
@@ -165,12 +174,13 @@ const buildServer = async (opts: {
       cacheBase,
       isStaleAllowed: opts.isFresh !== true,
     }),
-    indexer: ({ source }) =>
-      SourceBoot.indexInChild({
+    indexer: ({ source }) => {
+      return SourceBoot.indexInChild({
         source,
         args: forwarded,
         timeoutMs: SourceBoot.buildTimeoutMs(),
-      }),
+      });
+    },
   });
   const intervalMs = Refresher.configuredIntervalMs();
 
@@ -211,13 +221,23 @@ const pull = async (): Promise<number> => {
         ? argv
         : wanted === undefined
           ? argv
-          : argv.filter((_, index) => index !== flag && index !== flag + 1),
+          : argv.filter((_, index) => {
+              return index !== flag && index !== flag + 1;
+            }),
   });
-  const named = sources.filter((source) => wanted === undefined || source.name === wanted);
+  const named = sources.filter((source) => {
+    return wanted === undefined || source.name === wanted;
+  });
 
   if (wanted !== undefined && named.length === 0) {
     usageError(
-      `pull: no source named '${wanted}' - known sources: ${sources.map((source) => source.name).join(', ') || 'none'}`,
+      `pull: no source named '${wanted}' - known sources: ${
+        sources
+          .map((source) => {
+            return source.name;
+          })
+          .join(', ') || 'none'
+      }`,
     );
   }
 
@@ -230,14 +250,18 @@ const pull = async (): Promise<number> => {
   });
 
   if (argv.includes('--json')) {
-    const [remote] = pulled.filter((entry) => entry.mode !== 'repository');
+    const [remote] = pulled.filter((entry) => {
+      return entry.mode !== 'repository';
+    });
     // The promise of a symbol fetch still running is not data; the child keeps running to finish it.
     const { symbolsPending: _pending, ...plain } = remote ?? {};
 
     await new Promise<void>((done) => {
       process.stdout.write(
         `${JSON.stringify({ source: remote === undefined ? null : plain })}\n`,
-        () => done(),
+        () => {
+          return done();
+        },
       );
     });
     await remote?.symbolsPending;
@@ -245,15 +269,31 @@ const pull = async (): Promise<number> => {
     return 0;
   }
 
-  for (const source of pulled.filter((entry) => entry.mode !== 'repository')) {
+  const externalSources = pulled.filter((entry) => {
+    return entry.mode !== 'repository';
+  });
+
+  for (const source of externalSources) {
     console.log(`pull: ${source.name} ${(source.sha ?? '').slice(0, 8)} (${source.mode})`);
   }
 
   return 0;
 };
 
-const NOTHING_TO_SERVE = (opts: { root: string }): string =>
-  `nothing to serve at ${opts.root} - run in a project (\`vulcan project sync\` writes .agents/atlas.manifest.json), or pass --source <owner/repo>@<ref>`;
+const NOTHING_TO_SERVE = (opts: { root: string }): string => {
+  return `nothing to serve at ${opts.root} - run in a project (\`vulcan project sync\` writes .agents/atlas.manifest.json), or pass --source <owner/repo>@<ref>`;
+};
+
+/** One line on stderr for each source that could not be served, with its reason. */
+const reportUnavailable = (opts: { boot: SourceBoot }): void => {
+  const unavailableSources = opts.boot.unavailable();
+
+  for (const { source, reason } of unavailableSources) {
+    console.error(
+      `${AtlasConstants.SERVER_NAME}: source '${source.name}' is not served - ${reason}`,
+    );
+  }
+};
 
 /** The server the arguments ask for; a usage error names what is missing. */
 const readServer = async (
@@ -292,16 +332,14 @@ const listTools = async (): Promise<void> => {
     boot.unavailable().length === boot.declared.length &&
     !ProjectConfig.hasAtlasProject({ root: ModeArguments.readRoot({ argv }).value })
   ) {
-    for (const { source, reason } of boot.unavailable()) {
-      console.error(
-        `${AtlasConstants.SERVER_NAME}: source '${source.name}' is not served - ${reason}`,
-      );
-    }
+    reportUnavailable({ boot });
 
     usageError('nothing to serve - every source is unavailable (above)');
   }
 
-  for (const tool of server.listTools()) {
+  const tools = server.listTools();
+
+  for (const tool of tools) {
     console.log(`${tool.name.padEnd(8)} ${tool.description.split('. ')[0]}`);
   }
 
@@ -338,7 +376,9 @@ const main = async (): Promise<void> => {
 
     process.stdout.write(AtlasStatus.report({ root: statusRoot, cacheDir: statusCache }));
     process.exitCode = AtlasStatus.problemsOf({ root: statusRoot, cacheDir: statusCache }).some(
-      (problem) => problem.type === 'failed' || problem.type === 'hung',
+      (problem) => {
+        return problem.type === 'failed' || problem.type === 'hung';
+      },
     )
       ? 1
       : 0;
@@ -354,9 +394,15 @@ const main = async (): Promise<void> => {
 
     const code = await MigrateCommand.run({
       args: argv.slice(1),
-      send: (line) => server.handleLine({ line }),
-      out: (text) => process.stdout.write(text),
-      err: (text) => process.stderr.write(text),
+      send: (line) => {
+        return server.handleLine({ line });
+      },
+      out: (text) => {
+        return process.stdout.write(text);
+      },
+      err: (text) => {
+        return process.stderr.write(text);
+      },
     });
 
     process.exit(code);
@@ -372,11 +418,7 @@ const main = async (): Promise<void> => {
     boot.settled
       .then(() => {
         if (boot.unavailable().length === boot.declared.length) {
-          for (const { source, reason } of boot.unavailable()) {
-            console.error(
-              `${AtlasConstants.SERVER_NAME}: source '${source.name}' is not served - ${reason}`,
-            );
-          }
+          reportUnavailable({ boot });
 
           console.error(
             `${AtlasConstants.SERVER_NAME}: nothing to serve - every source is unavailable (above)`,
@@ -395,7 +437,9 @@ const main = async (): Promise<void> => {
   await server.run();
   // The client closed the input: let the last reply reach the pipe, then leave and take the indexing children along.
   await new Promise<void>((done) => {
-    process.stdout.write('', () => done());
+    process.stdout.write('', () => {
+      return done();
+    });
   });
   process.exit(0);
 };

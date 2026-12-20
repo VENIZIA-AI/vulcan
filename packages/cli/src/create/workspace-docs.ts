@@ -2,14 +2,16 @@ import { StderrLogger } from '@venizia/vulcan-okf';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { RecordValue } from '../common/record.ts';
+import { TextValue } from '../common/text.ts';
 import { LibraryTypes, PackageTypes } from '../config/index.ts';
 import type { TLibraryType } from '../config/index.ts';
 import { AppsBlockProblems, CreateConstants } from './common/index.ts';
-import type { IApp, IAppsBlock, IPresetSpec, TAppSide, TAppsBlockProblem } from './common/index.ts';
-import { TextValue } from '../common/text.ts';
+import type { IApp, IAppsBlock, IPresetSpec, TAppsBlockProblem, TAppSide } from './common/index.ts';
 
 /** A newline inside a list item or a paragraph would split it. */
-const oneLine = (opts: { text: string }): string => opts.text.replace(/\s+/g, ' ').trim();
+const oneLine = (opts: { text: string }): string => {
+  return opts.text.replace(/\s+/g, ' ').trim();
+};
 
 /** The atlas lookups a package of one kind depends on: what a summary page cannot hold. */
 const ATLAS_LOOKUPS: Record<TAppSide | typeof PackageTypes.LIB, [string, string][]> = {
@@ -28,56 +30,81 @@ const ATLAS_LOOKUPS: Record<TAppSide | typeof PackageTypes.LIB, [string, string]
 };
 
 /** The note and the table that turn a package page into a pointer at atlas, for its kind. */
-const renderAtlasLookups = (opts: { kind: TAppSide | typeof PackageTypes.LIB }): string[] => [
-  '> This page is a summary, not a spec: it says what the package is. How code is written here lives',
-  '> in atlas; look it up before you explain or write code.',
-  '',
-  '## How things are done here',
-  '',
-  '| You need | Ask atlas |',
-  '|---|---|',
-  ...ATLAS_LOOKUPS[opts.kind].map(([need, call]) => `| ${need} | ${call} |`),
-  '| The signature and import path of an export, before you import it | `symbol` with its name |',
-  '| A new app or package | `presets`, then the `vulcan package add` command it returns |',
-  '',
-];
+const renderAtlasLookups = (opts: { kind: TAppSide | typeof PackageTypes.LIB }): string[] => {
+  return [
+    '> This page is a summary, not a spec: it says what the package is. How code is written here lives',
+    '> in atlas; look it up before you explain or write code.',
+    '',
+    '## How things are done here',
+    '',
+    '| You need | Ask atlas |',
+    '|---|---|',
+    ...ATLAS_LOOKUPS[opts.kind].map(([need, call]) => {
+      return `| ${need} | ${call} |`;
+    }),
+    '| The signature and import path of an export, before you import it | `symbol` with its name |',
+    '| A new app or package | `presets`, then the `vulcan package add` command it returns |',
+    '',
+  ];
+};
 
-const renderAppBullet = (opts: { app: { name: string; summary: string } }): string =>
-  `- [${opts.app.name}](packages/${opts.app.name}.md) - ${oneLine({ text: opts.app.summary })}`;
+const renderAppBullet = (opts: { app: { name: string; summary: string } }): string => {
+  return `- [${opts.app.name}](packages/${opts.app.name}.md) - ${oneLine({ text: opts.app.summary })}`;
+};
 
 const hasStrings = (opts: { value: unknown; keys: string[] }): boolean => {
   const { value } = opts;
 
-  return RecordValue.isRecord(value) && opts.keys.every((key) => typeof value[key] === 'string');
+  return (
+    RecordValue.isRecord(value) &&
+    opts.keys.every((key) => {
+      return typeof value[key] === 'string';
+    })
+  );
 };
 
-const isRecordedPreset = (value: unknown): boolean =>
-  hasStrings({ value, keys: ['spec', 'side', 'summary'] }) &&
-  RecordValue.isRecord(value) &&
-  (value.side === 'backend' || value.side === 'frontend') &&
-  (value.lib === undefined || typeof value.lib === 'string') &&
-  (value.shared === undefined || typeof value.shared === 'string');
+const isRecordedPreset = (value: unknown): boolean => {
+  return (
+    hasStrings({ value, keys: ['spec', 'side', 'summary'] }) &&
+    RecordValue.isRecord(value) &&
+    (value.side === 'backend' || value.side === 'frontend') &&
+    (value.lib === undefined || typeof value.lib === 'string') &&
+    (value.shared === undefined || typeof value.shared === 'string')
+  );
+};
 
-const isAppsBlock = (value: unknown): value is IAppsBlock =>
-  RecordValue.isRecord(value) &&
-  Array.isArray(value.presets) &&
-  value.presets.every((entry) => isRecordedPreset(entry)) &&
-  RecordValue.isRecord(value.layout) &&
-  Object.values(value.layout).every(
-    (folders) =>
-      typeof folders === 'string' ||
-      (Array.isArray(folders) && folders.every((folder) => typeof folder === 'string')),
-  ) &&
-  Array.isArray(value.packages) &&
-  value.packages.every(
-    (entry) =>
-      hasStrings({ value: entry, keys: ['dir', 'name', 'path'] }) &&
-      RecordValue.isRecord(entry) &&
-      (entry.presetType === undefined ||
-        (typeof entry.presetType === 'string' && LibraryTypes.isValid(entry.presetType))),
-  ) &&
-  Array.isArray(value.sources) &&
-  value.sources.every((entry) => hasStrings({ value: entry, keys: ['name', 'repo', 'ref'] }));
+const isAppsBlock = (value: unknown): value is IAppsBlock => {
+  return (
+    RecordValue.isRecord(value) &&
+    Array.isArray(value.presets) &&
+    value.presets.every((entry) => {
+      return isRecordedPreset(entry);
+    }) &&
+    RecordValue.isRecord(value.layout) &&
+    Object.values(value.layout).every((folders) => {
+      return (
+        typeof folders === 'string' ||
+        (Array.isArray(folders) &&
+          folders.every((folder) => {
+            return typeof folder === 'string';
+          }))
+      );
+    }) &&
+    Array.isArray(value.packages) &&
+    value.packages.every((entry) => {
+      return (
+        hasStrings({ value: entry, keys: ['dir', 'name', 'path'] }) &&
+        RecordValue.isRecord(entry) &&
+        (entry.presetType === undefined ||
+          (typeof entry.presetType === 'string' && LibraryTypes.isValid(entry.presetType)))
+      );
+    }) &&
+    Array.isArray(value.sources) &&
+    value.sources.every((entry) => {
+      return hasStrings({ value: entry, keys: ['name', 'repo', 'ref'] });
+    })
+  );
+};
 
 const APPS_DECLARATION = 'const apps = ';
 
@@ -204,7 +231,9 @@ export class AppsBlock {
     const eol = opts.source.includes('\r\n') ? '\r\n' : '\n';
     const bullet = renderAppBullet({ app: opts.app });
     const lines = opts.source.split(eol);
-    const heading = lines.findIndex((line) => APPS_HEADING.test(line));
+    const heading = lines.findIndex((line) => {
+      return APPS_HEADING.test(line);
+    });
 
     if (heading === -1) {
       const kept = opts.source.trimEnd();
@@ -212,9 +241,13 @@ export class AppsBlock {
       return `${kept === '' ? '' : `${kept}${eol}${eol}`}## Apps${eol}${eol}${bullet}${eol}`;
     }
 
-    const next = lines.findIndex((line, index) => index > heading && ANY_HEADING.test(line));
+    const next = lines.findIndex((line, index) => {
+      return index > heading && ANY_HEADING.test(line);
+    });
     const section = lines.slice(heading + 1, next === -1 ? lines.length : next);
-    const last = section.findLastIndex((line) => line.startsWith('- ['));
+    const last = section.findLastIndex((line) => {
+      return line.startsWith('- [');
+    });
 
     if (last === -1) {
       lines.splice(heading, 1, lines[heading] ?? '', '', bullet);
@@ -262,8 +295,10 @@ export class WorkspaceDocs {
     block: IAppsBlock;
   }): { path: string; content: string }[] {
     const head = "import type { VulcanConfig } from '@venizia/vulcan';\n\n";
-    const empty = (group: string, type: string): string =>
-      `${head}export const ${group} = {} satisfies ${type};\n`;
+
+    const empty = (group: string, type: string): string => {
+      return `${head}export const ${group} = {} satisfies ${type};\n`;
+    };
 
     return [
       {
@@ -295,7 +330,7 @@ export class WorkspaceDocs {
       },
       {
         path: '.configs/vulcan/agent.mts',
-        content: `${head}export const agent = {\n  rules: { 'V-W-01': 'on-user-word' },\n} satisfies VulcanConfig.AgentType;\n`,
+        content: `${head}export const agent = {\n  rules: { 'V-W02-001': 'on-user-word' },\n} satisfies VulcanConfig.AgentType;\n`,
       },
       {
         path: '.configs/vulcan/knowledge.mts',
@@ -329,11 +364,13 @@ export class WorkspaceDocs {
       '',
       `# ${opts.project} knowledge`,
       '',
-      `Facts about ${opts.project}, in the Open Knowledge Format. Rules live in \`../rules.md\`.`,
+      `Facts about ${opts.project}, in the Open Knowledge Format. Rules live in \`../rules/\`.`,
       '',
       '## Apps',
       '',
-      ...opts.apps.map((app) => renderAppBullet({ app })),
+      ...opts.apps.map((app) => {
+        return renderAppBullet({ app });
+      }),
       '',
     ].join('\n');
   }

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ConfigConstants } from '../config/common/index.ts';
 import { ProjectFile } from './files.ts';
-import { ManifestJson } from './manifest-json.ts';
+import { ManifestJSON } from './manifest-json.ts';
 import { AppsBlock, WorkspaceDocs } from './workspace-docs.ts';
 
 export class ClosingWrites {
@@ -21,7 +21,7 @@ export class ClosingWrites {
     ProjectFile.write({
       root,
       path: 'package.json',
-      content: ManifestJson.render({ value: opts.manifest }),
+      content: ManifestJSON.render({ value: opts.manifest, root }),
     });
     ProjectFile.write({ root, ...opts.config });
     ProjectFile.write({

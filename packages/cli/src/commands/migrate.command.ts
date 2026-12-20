@@ -34,7 +34,9 @@ const enclosingProjectOf = (opts: { cwd: string }): string | undefined => {
 /** `--app` made absolute against the folder the command was run in, and added (as that folder) when absent. */
 const withApp = (opts: { args: string[]; cwd: string }): string[] => {
   const args = [...opts.args];
-  const at = args.findIndex((arg) => arg === '--app' || arg.startsWith('--app='));
+  const at = args.findIndex((arg) => {
+    return arg === '--app' || arg.startsWith('--app=');
+  });
 
   if (at === -1) {
     return [...args, '--app', opts.cwd];

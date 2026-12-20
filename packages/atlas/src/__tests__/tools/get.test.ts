@@ -1,14 +1,14 @@
-import { Corpora } from '@/common';
-import { Chunker, CorpusLoader } from '@/corpus';
-import type { IChunk } from '@/corpus';
-import { Transport } from '@/protocol';
-import { Authorities } from '@/search/common';
-import { ChunkStore } from '@/search/store';
-import { GetTool } from '@/tools/get.tool';
+import { Corpora } from '#src/common/index';
+import { Chunker, CorpusLoader } from '#src/corpus/index';
+import type { IChunk } from '#src/corpus/index';
+import { Transport } from '#src/protocol/index';
+import { Authorities } from '#src/search/common/index';
+import { ChunkStore } from '#src/search/store';
+import { GetTool } from '#src/tools/get.tool';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { describe, expect, test, afterEach, beforeEach } from 'bun:test';
-import { BrokenPage } from '../helpers/broken-page.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
+import { BrokenPage } from '../helpers/broken-page.helper.ts';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -21,6 +21,7 @@ const FIXTURES_ROOT = join(__dirname, '../fixtures/corpus');
 // The longest fixture chunk (guide.md's "Registering artifacts" section, well over 500 chars) -
 // long enough to exercise a maxChars page boundary and a continuing cursor.
 const KNOWN_ID = 'changelog:2026-01-01-thing#a-sample-change';
+
 const LONG_ID = 'wiki:guide.md#registering-artifacts';
 
 /** The fixture corpus holds one broken page: every build skips it, and says why. */
@@ -39,7 +40,11 @@ const buildFixtureStore = (): ChunkStore => {
     const chunker = Chunker.getInstance();
     const store = new ChunkStore();
 
-    store.add({ chunks: documents.flatMap((document) => chunker.chunk({ document })) });
+    store.add({
+      chunks: documents.flatMap((document) => {
+        return chunker.chunk({ document });
+      }),
+    });
 
     BrokenPage.claim({ stderr: skipped });
 

@@ -44,11 +44,12 @@ export class UdpKeys {
   /** The shared secret, or `undefined` for a peer key of small order, which would make it the same for everyone. */
   static shared(opts: { privateKey: KeyObject; peer: Buffer }): Buffer | undefined {
     const shared = Fallback.of({
-      read: () =>
-        diffieHellman({
+      read: () => {
+        return diffieHellman({
           privateKey: opts.privateKey,
           publicKey: UdpKeys.publicOf({ crv: UdpCurves.X25519, raw: opts.peer }),
-        }),
+        });
+      },
       orElse: undefined,
     });
 
@@ -86,13 +87,14 @@ export class UdpKeys {
 
   static isSigned(opts: { serverKey: Buffer; transcript: Buffer; signature: Buffer }): boolean {
     return Fallback.of({
-      read: () =>
-        verify(
+      read: () => {
+        return verify(
           null,
           opts.transcript,
           UdpKeys.publicOf({ crv: UdpCurves.ED25519, raw: opts.serverKey }),
           opts.signature,
-        ),
+        );
+      },
       orElse: false,
     });
   }

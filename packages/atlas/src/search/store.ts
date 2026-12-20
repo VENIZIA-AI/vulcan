@@ -1,11 +1,11 @@
-import { AtlasConstants } from '@/common';
-import type { TCorpus } from '@/common';
-import type { IChunk } from '@/corpus';
-import { BaseHelper } from '@/common/helper';
+import { BaseHelper } from '#src/common/helper';
+import { AtlasConstants } from '#src/common/index';
+import type { TCorpus } from '#src/common/index';
+import type { IChunk } from '#src/corpus/index';
 import { Database } from 'bun:sqlite';
-import { QueryPlanner } from './planner';
-import { RankingWeights } from './common';
-import type { IHit } from './common';
+import { RankingWeights } from './common/index.ts';
+import type { IHit } from './common/index.ts';
+import { QueryPlanner } from './planner.ts';
 
 // SQLite treats a negative LIMIT as "no limit" - the AND and OR plans are fetched whole so paging
 // can apply to their concatenation instead of to each plan separately.
@@ -26,7 +26,7 @@ const INSERT_SQL = `
 
 // Column order matches CREATE_TABLE_SQL; the score itself is the bm25 result multiplied by the
 // document's authority. No `snippet()` here - ranking must see every matching row, but a snippet
-// is only ever fetched for the page `search()` actually returns (see `snippetSql`).
+// is only ever fetched for the page `search()` actually returns (see `snippetSQL`).
 const RANK_SQL = `
   SELECT id, corpus, document, anchor, heading_path AS headingPath, title,
     bm25(chunks, ${RankingWeights.UNINDEXED}, ${RankingWeights.UNINDEXED}, ${RankingWeights.UNINDEXED}, ${RankingWeights.UNINDEXED}, ${RankingWeights.HEADING_PATH}, ${RankingWeights.TITLE}, ${RankingWeights.BODY}, ${RankingWeights.SYMBOLS}, ${RankingWeights.METADATA}, ${RankingWeights.UNINDEXED}) * authority AS score
@@ -38,11 +38,15 @@ const RANK_SQL = `
 
 // `id` is UNINDEXED, so this filters after FTS5 has already matched - the same `MATCH` a row's
 // score came from must be repeated, since `snippet()` reads the matched-phrase state of this query.
-const snippetSql = (opts: { idCount: number }): string => `
+const snippetSQL = (opts: { idCount: number }): string => {
+  return `
   SELECT id, snippet(chunks, 6, '', '', ' ... ', 12) AS snippet
   FROM chunks
-  WHERE chunks MATCH ? AND id IN (${Array.from({ length: opts.idCount }, () => '?').join(', ')})
+  WHERE chunks MATCH ? AND id IN (${Array.from({ length: opts.idCount }, () => {
+    return '?';
+  }).join(', ')})
 `;
+};
 
 const SELECT_BY_ID_SQL = `
   SELECT id, corpus, document, anchor, heading_path AS headingPath, title, body, symbols, metadata, authority
@@ -67,9 +71,13 @@ type TInsertParams = [
   string,
   number,
 ];
+
 type TSearchParams = [string, string | null, string | null];
+
 type TSnippetParams = string[];
+
 type TIdParams = [string];
+
 type TDocumentParams = [string];
 
 /** One `bm25`-ranked row, before the page it lands on is known and its snippet is fetched. */
@@ -89,20 +97,23 @@ interface ISnippetRow {
 }
 
 /** Caps the raw FTS5 snippet to `SNIPPET_MAX_CHARS` - the hit's own `headingPath` field already carries that context, so the snippet does not repeat it. */
-const snippetOf = (opts: { snippet: string }): string =>
-  opts.snippet.length <= AtlasConstants.SNIPPET_MAX_CHARS
+const snippetOf = (opts: { snippet: string }): string => {
+  return opts.snippet.length <= AtlasConstants.SNIPPET_MAX_CHARS
     ? opts.snippet
     : opts.snippet.slice(0, AtlasConstants.SNIPPET_MAX_CHARS);
+};
 
-const hitOf = (opts: { row: IRankedRow; snippet: string }): IHit => ({
-  id: opts.row.id,
-  corpus: opts.row.corpus,
-  title: opts.row.title,
-  headingPath: opts.row.headingPath,
-  anchor: opts.row.anchor,
-  score: opts.row.score,
-  snippet: snippetOf({ snippet: opts.snippet }),
-});
+const hitOf = (opts: { row: IRankedRow; snippet: string }): IHit => {
+  return {
+    id: opts.row.id,
+    corpus: opts.row.corpus,
+    title: opts.row.title,
+    headingPath: opts.row.headingPath,
+    anchor: opts.row.anchor,
+    score: opts.row.score,
+    snippet: snippetOf({ snippet: opts.snippet }),
+  };
+};
 
 /** Keeps at most `maxPerDocument` rows per `document`, in order; a document's surplus rows are dropped. Applied before paging, so a later, different document can still fill the slot a dropped surplus row leaves behind. */
 const diversify = (opts: { rows: IRankedRow[]; maxPerDocument: number }): IRankedRow[] => {
@@ -202,11 +213,17 @@ export class ChunkStore extends BaseHelper {
 
     // A single-term query has an identical AND and OR plan - the OR pass would only re-fetch rows
     // already in andRows, all filtered back out, so skip it instead of querying twice for nothing.
-    const andIds = new Set(andRows.map((row) => row.id));
+    const andIds = new Set(
+      andRows.map((row) => {
+        return row.id;
+      }),
+    );
     const orRows =
       plan.and === plan.or
         ? []
-        : this.matchRows({ match: plan.or, corpus }).filter((row) => !andIds.has(row.id));
+        : this.matchRows({ match: plan.or, corpus }).filter((row) => {
+            return !andIds.has(row.id);
+          });
 
     const combined = [...andRows, ...orRows];
     const diversified = diversify({
@@ -214,8 +231,15 @@ export class ChunkStore extends BaseHelper {
       maxPerDocument: RankingWeights.MAX_HITS_PER_DOCUMENT,
     });
     const page = diversified.slice(offset, offset + limit);
-    const snippets = this.snippetsFor({ match: plan.or, ids: page.map((row) => row.id) });
-    const hits = page.map((row) => hitOf({ row, snippet: snippets.get(row.id) ?? '' }));
+    const snippets = this.snippetsFor({
+      match: plan.or,
+      ids: page.map((row) => {
+        return row.id;
+      }),
+    });
+    const hits = page.map((row) => {
+      return hitOf({ row, snippet: snippets.get(row.id) ?? '' });
+    });
 
     this.logger
       .for('search')
@@ -254,9 +278,13 @@ export class ChunkStore extends BaseHelper {
     }
 
     const rows = this.database
-      .query<ISnippetRow, TSnippetParams>(snippetSql({ idCount: ids.length }))
+      .query<ISnippetRow, TSnippetParams>(snippetSQL({ idCount: ids.length }))
       .all(match, ...ids);
 
-    return new Map(rows.map((row) => [row.id, row.snippet]));
+    return new Map(
+      rows.map((row) => {
+        return [row.id, row.snippet];
+      }),
+    );
   }
 }

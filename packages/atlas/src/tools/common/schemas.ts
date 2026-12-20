@@ -1,5 +1,5 @@
-import { Corpora } from '@/common';
-import { RpcError, RpcErrorCodes } from '@/protocol/common';
+import { Corpora } from '#src/common/index';
+import { RpcError, RpcErrorCodes } from '#src/protocol/common/index';
 import { z } from 'zod';
 
 export const SearchInputSchema = z.object({
@@ -62,7 +62,11 @@ const INVALID_TYPE_PREFIX_PATTERN = /^Invalid input: /;
 
 /** `path: reason`, the zod default message stripped of its generic "Invalid input: " prefix. */
 const messageOf = (opts: { issue: z.core.$ZodIssue }): string => {
-  const path = opts.issue.path.map((segment) => String(segment)).join('.');
+  const path = opts.issue.path
+    .map((segment) => {
+      return String(segment);
+    })
+    .join('.');
   const reason = opts.issue.message.replace(INVALID_TYPE_PREFIX_PATTERN, '');
 
   return path.length > 0 ? `${path}: ${reason}` : reason;

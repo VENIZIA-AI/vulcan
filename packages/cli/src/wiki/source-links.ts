@@ -1,6 +1,6 @@
+import { OkfFrontmatter, VulcanError } from '@venizia/vulcan-okf';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { OkfFrontmatter, VulcanError } from '@venizia/vulcan-okf';
 import { GitFiles } from '../common/git-files.ts';
 import { LayoutFolder, LayoutKeys } from '../common/layout-folder.ts';
 import type { ILayout } from '../common/layout-folder.ts';
@@ -16,7 +16,9 @@ import { WikiDefaults } from './constants.ts';
  * gitignored artifact is not on GitHub.
  */
 const SOURCE_EXTENSIONS = ['ts', 'tsx', 'md', 'json', 'mjs', 'js', 'yaml', 'yml'];
+
 const RESOURCE_LINE_PATTERN = /^resource:\s*(.+)$/;
+
 const LINE_SUFFIX_PATTERN = /(:\d+|#L\d+)$/;
 
 /**
@@ -32,20 +34,31 @@ export class SourceRoots {
 
   /** Each root ends with `/`. A layout folder the config would refuse is left out, and so is a repeat. */
   static of(opts: { layout?: ILayout }): string[] {
-    const folders = LayoutKeys.ALL.flatMap((key) =>
-      LayoutFolder.valid({ value: opts.layout?.[key] }),
-    );
+    const folders = LayoutKeys.ALL.flatMap((key) => {
+      return LayoutFolder.valid({ value: opts.layout?.[key] });
+    });
 
     if (folders.length === 0) {
       return SourceRoots.DEFAULT;
     }
 
-    return [...new Set([...folders.map((folder) => `${folder}/`), ...SourceRoots.FIXED])];
+    return [
+      ...new Set([
+        ...folders.map((folder) => {
+          return `${folder}/`;
+        }),
+        ...SourceRoots.FIXED,
+      ]),
+    ];
   }
 
   /** A backticked path under a root. `{}` and `*` mark a template or a glob and `<>` a placeholder, never one real file. */
   static backtickPatternOf(opts: { roots: string[] }): RegExp {
-    const roots = opts.roots.map((root) => TextValue.escapeLiteral({ text: root })).join('|');
+    const roots = opts.roots
+      .map((root) => {
+        return TextValue.escapeLiteral({ text: root });
+      })
+      .join('|');
 
     return new RegExp(
       `\`((?:${roots})[^\`{}*<>]+?\\.(?:${SOURCE_EXTENSIONS.join('|')})(?::\\d+|#L\\d+)?)\``,
@@ -112,17 +125,17 @@ const extractPaths = (opts: {
     `${TextValue.escapeLiteral({ text: opts.repo })}/(?:blob|tree)/main/([^\\s)\\]"'\`<>]+)`,
     'g',
   );
-  const found = [...opts.text.matchAll(github)].map((match) =>
-    (match[1] ?? '').replace(LINE_SUFFIX_PATTERN, ''),
-  );
+  const found = [...opts.text.matchAll(github)].map((match) => {
+    return (match[1] ?? '').replace(LINE_SUFFIX_PATTERN, '');
+  });
 
   if (opts.skipProse) {
     return found;
   }
 
-  const prose = [...opts.text.matchAll(opts.pattern)].map((match) =>
-    (match[1] ?? '').replace(LINE_SUFFIX_PATTERN, ''),
-  );
+  const prose = [...opts.text.matchAll(opts.pattern)].map((match) => {
+    return (match[1] ?? '').replace(LINE_SUFFIX_PATTERN, '');
+  });
 
   return [...found, ...prose];
 };
@@ -135,14 +148,22 @@ const extractResource = (opts: {
   const { roots } = opts;
   const block = OkfFrontmatter.split(opts).yaml?.split('\n') ?? [];
 
-  for (const [index, text] of block.entries()) {
+  const indexedBlockLines = block.entries();
+
+  for (const [index, text] of indexedBlockLines) {
     const match = RESOURCE_LINE_PATTERN.exec(text);
     const value = match?.[1]
       ?.trim()
       .replace(/^["']|["']$/g, '')
       .replace(/\/+$/, '');
 
-    if (value !== undefined && value !== '' && roots.some((root) => value.startsWith(root))) {
+    if (
+      value !== undefined &&
+      value !== '' &&
+      roots.some((root) => {
+        return value.startsWith(root);
+      })
+    ) {
       // the opening line of the block is line 1 of the file
       return { line: index + 2, path: value };
     }
@@ -175,22 +196,31 @@ export class SourceLinkCheck {
       opts.roots === undefined || opts.roots.length === 0 ? SourceRoots.DEFAULT : opts.roots;
     const pattern = SourceRoots.backtickPatternOf({ roots });
     const tracked = loadTracked({ root });
-    const exists = (path: string): boolean =>
-      tracked.files.has(path) || tracked.directories.has(path);
+
+    const exists = (path: string): boolean => {
+      return tracked.files.has(path) || tracked.directories.has(path);
+    };
+
     const missing: IMissingSourceLink[] = [];
     let checked = 0;
 
     for (const directory of opts.directories) {
-      for (const file of walkMarkdown({ directory: resolve(root, directory) })) {
+      const markdownFiles = walkMarkdown({ directory: resolve(root, directory) });
+
+      for (const file of markdownFiles) {
         const path = relative(root, file);
 
-        if (skipFiles.some((skip) => SourceLinkCheck.isUnder({ path, directory: skip }))) {
+        if (
+          skipFiles.some((skip) => {
+            return SourceLinkCheck.isUnder({ path, directory: skip });
+          })
+        ) {
           continue;
         }
 
-        const skipProse = skipProseUnder.some((skip) =>
-          SourceLinkCheck.isUnder({ path, directory: skip }),
-        );
+        const skipProse = skipProseUnder.some((skip) => {
+          return SourceLinkCheck.isUnder({ path, directory: skip });
+        });
         const content = readFileSync(file, 'utf8');
         const lines = content.split('\n');
         const resource = SourceLinkCheck.isUnder({
@@ -200,27 +230,31 @@ export class SourceLinkCheck {
           ? extractResource({ text: content, roots })
           : undefined;
 
-        if (resource !== undefined) {
-          checked += 1;
+        const references = [
+          ...(resource === undefined ? [] : [resource]),
+          ...lines.flatMap((text, index) => {
+            return extractPaths({ text, repo, skipProse, pattern }).map((found) => {
+              return { line: index + 1, path: found };
+            });
+          }),
+        ];
 
-          if (!exists(resource.path)) {
-            missing.push({ file: path, line: resource.line, path: resource.path });
-          }
-        }
-
-        for (const [index, text] of lines.entries()) {
-          for (const found of extractPaths({ text, repo, skipProse, pattern })) {
-            checked += 1;
-
-            if (!exists(found)) {
-              missing.push({ file: path, line: index + 1, path: found });
-            }
-          }
-        }
+        checked += references.length;
+        missing.push(
+          ...references
+            .filter((reference) => {
+              return !exists(reference.path);
+            })
+            .map((reference) => {
+              return { file: path, line: reference.line, path: reference.path };
+            }),
+        );
       }
     }
 
-    missing.sort((left, right) => left.file.localeCompare(right.file) || left.line - right.line);
+    missing.sort((left, right) => {
+      return left.file.localeCompare(right.file) || left.line - right.line;
+    });
 
     return { checked, missing };
   }

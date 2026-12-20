@@ -1,16 +1,16 @@
+import { SourcesServer } from '#src/server/index';
+import { SourceResolver } from '#src/sources/index';
 import { afterAll, afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { SourcesServer } from '@/server/index';
-import { SourceResolver } from '@/sources';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import {
   makeSourceRepository,
   makeTempDirectory,
   NO_REGISTRY,
   TEMP_DIRECTORIES,
-} from './source-repo.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
+} from './source-repo.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -52,7 +52,9 @@ const serveKernel = () => {
     'package/index.d.ts': 'export declare function boot(): void;\n',
   };
 
-  for (const [path, text] of Object.entries(files)) {
+  const packageFiles = Object.entries(files);
+
+  for (const [path, text] of packageFiles) {
     mkdirSync(dirname(join(packed, path)), { recursive: true });
     writeFileSync(join(packed, path), text);
   }
@@ -61,10 +63,11 @@ const serveKernel = () => {
 
   return Bun.serve({
     port: 0,
-    fetch: (request) =>
-      new URL(request.url).pathname === '/@x/kernel/-/kernel-1.0.0.tgz'
+    fetch: (request) => {
+      return new URL(request.url).pathname === '/@x/kernel/-/kernel-1.0.0.tgz'
         ? new Response(Bun.file(join(packed, 'kernel-1.0.0.tgz')))
-        : new Response('not found', { status: 404 }),
+        : new Response('not found', { status: 404 });
+    },
   });
 };
 
@@ -76,7 +79,11 @@ const symbolOf = async (opts: {
   const resolved = await SourceResolver.resolve({ cwd: opts.cwd, cacheDir, sources: opts.sources });
 
   // A start from cache asks npm again in the background; the answer waits for it here.
-  await Promise.all(resolved.map((source) => source.symbolsPending ?? Promise.resolve()));
+  await Promise.all(
+    resolved.map((source) => {
+      return source.symbolsPending ?? Promise.resolve();
+    }),
+  );
 
   const result = await SourcesServer.build({
     sources: resolved,
@@ -123,7 +130,12 @@ test("a source's package nobody installed answers from the npm tarball of its ne
 
 test('a package npm does not have (a private one) leaves the pull whole and says why', async () => {
   const source = makeSourceRepository();
-  const registry = Bun.serve({ port: 0, fetch: () => new Response('not found', { status: 404 }) });
+  const registry = Bun.serve({
+    port: 0,
+    fetch: () => {
+      return new Response('not found', { status: 404 });
+    },
+  });
 
   process.env.VULCAN_NPM_REGISTRY = `http://localhost:${registry.port}`;
 
@@ -158,7 +170,9 @@ test('npm down at the pull: the failure is logged, and the next start fetches th
   const source = makeSourceRepository();
   const cwd = makeTempDirectory({ prefix: 'atlas-consumer-' });
   const sources = [{ name: 'src', repo: source.url, ref: 'develop' }];
-  const errorSpy = spyOn(console, 'error').mockImplementation(() => undefined);
+  const errorSpy = spyOn(console, 'error').mockImplementation(() => {
+    return undefined;
+  });
 
   process.env.VULCAN_NPM_REGISTRY = NO_REGISTRY;
 
@@ -166,9 +180,13 @@ test('npm down at the pull: the failure is logged, and the next start fetches th
     await SourceResolver.resolve({ cwd, cacheDir, sources });
 
     // Must run before `mockRestore()`: restoring a spy also clears its recorded calls.
-    expect(errorSpy.mock.calls.map((call) => call.join(' ')).join('\n')).toContain(
-      'no symbols for @x/kernel@1.0.0',
-    );
+    expect(
+      errorSpy.mock.calls
+        .map((call) => {
+          return call.join(' ');
+        })
+        .join('\n'),
+    ).toContain('no symbols for @x/kernel@1.0.0');
   } finally {
     errorSpy.mockRestore();
   }
@@ -191,7 +209,9 @@ test('a registry that stalls never holds up a start from cache', async () => {
   const source = makeSourceRepository();
   const cwd = makeTempDirectory({ prefix: 'atlas-consumer-' });
   const sources = [{ name: 'src', repo: source.url, ref: 'develop' }];
-  const errorSpy = spyOn(console, 'error').mockImplementation(() => undefined);
+  const errorSpy = spyOn(console, 'error').mockImplementation(() => {
+    return undefined;
+  });
 
   process.env.VULCAN_NPM_REGISTRY = NO_REGISTRY;
 
@@ -199,7 +219,14 @@ test('a registry that stalls never holds up a start from cache', async () => {
     await SourceResolver.resolve({ cwd, cacheDir, sources });
 
     // Accepts and never answers.
-    const stalled = Bun.serve({ port: 0, fetch: () => new Promise<Response>(() => undefined) });
+    const stalled = Bun.serve({
+      port: 0,
+      fetch: () => {
+        return new Promise<Response>(() => {
+          return undefined;
+        });
+      },
+    });
 
     process.env.VULCAN_NPM_REGISTRY = `http://localhost:${stalled.port}`;
 
@@ -213,7 +240,9 @@ test('a registry that stalls never holds up a start from cache', async () => {
     // The dropped connection ends the background fetch, which says so; the network error depends on timing.
     await resolved.symbolsPending;
 
-    const lines = errorSpy.mock.calls.map((call) => call.join(' '));
+    const lines = errorSpy.mock.calls.map((call) => {
+      return call.join(' ');
+    });
 
     expect(lines).toHaveLength(2);
     expect(lines[1]).toContain('no symbols for @x/kernel@1.0.0');

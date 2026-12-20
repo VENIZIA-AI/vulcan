@@ -1,32 +1,32 @@
 import { ExitCodes, ProjectLayout, TextValue } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
+import { EventActor } from './actor.ts';
+import { EventCommandArgs } from './command-args.ts';
+import type { IListFlag, TFlagValues } from './command-args.ts';
 import {
   EventConstants,
   EventFlags,
-  EventTypes,
   EventSources,
   EventStatuses,
   EventSubcommands,
+  EventTypes,
   FlowFields,
   FlowStates,
 } from './common/index.ts';
 import type { IEvent } from './common/index.ts';
-import { EventActor } from './actor.ts';
-import { EventCommandArgs } from './command-args.ts';
-import type { IListFlag, TFlagValues } from './command-args.ts';
-import { EventFlow } from './flow.ts';
 import { FlowId } from './flow-id.ts';
 import { FlowItems } from './flow-items.ts';
 import { FlowOrder } from './flow-order.ts';
 import { FlowPlacement } from './flow-placement.ts';
-import { FlowSteps } from './flow-steps.ts';
 import { FlowSet } from './flow-set.ts';
 import { FlowShow } from './flow-show.ts';
+import { FlowSteps } from './flow-steps.ts';
+import { EventFlow } from './flow.ts';
 import { EventLog } from './log.ts';
-import { EventStore } from './store.ts';
-import { VulzLogger } from './vulz-logger.ts';
 import { PostCommitEvent } from './post-commit.ts';
 import { EventSettings } from './settings.ts';
+import { EventStore } from './store.ts';
+import { VulzLogger } from './vulz-logger.ts';
 
 /** Where the usage is: the command table holds it, and this module is kept free of what the table loads. */
 const USAGE = 'usage: bun node_modules/.bin/vulcan help flow (add, set), or help event (add, tail)';
@@ -36,9 +36,12 @@ const FLOW_ANSWERS = new Set<string>([EventTypes.NEEDS_OWNER, EventTypes.DECISIO
 
 /** The flags of `set` that move the flow; `--top` and `--end` stand alone. */
 const MOVE_FLAGS: string[] = [EventFlags.TOP, EventFlags.AFTER, EventFlags.END];
+
 /** The flags of `set` that change the flow line itself, beside the state and the lists. */
 const CHANGE_FLAGS = new Set<string>([
-  ...FlowFields.TEXTS.map((text) => text.flag),
+  ...FlowFields.TEXTS.map((text) => {
+    return text.flag;
+  }),
   EventFlags.DUE,
 ]);
 
@@ -76,7 +79,9 @@ export class EventCommand {
     }
 
     // `set` takes the flow id and the state as words, before any flag.
-    const flagAt = given.findIndex((arg) => arg.startsWith('--'));
+    const flagAt = given.findIndex((arg) => {
+      return arg.startsWith('--');
+    });
     const words =
       subcommand === EventSubcommands.SET
         ? given.slice(0, flagAt === -1 ? given.length : flagAt)
@@ -144,16 +149,24 @@ export class EventCommand {
   }): number {
     const { values } = opts;
     const allowed = new Set<string>([
-      ...FlowFields.TEXTS.map((text) => text.flag),
+      ...FlowFields.TEXTS.map((text) => {
+        return text.flag;
+      }),
       EventFlags.DUE,
       EventFlags.ACTOR,
       ...MOVE_FLAGS,
     ]);
     const stray = [
-      ...Object.keys(values).filter((flag) => !allowed.has(flag)),
+      ...Object.keys(values).filter((flag) => {
+        return !allowed.has(flag);
+      }),
       ...opts.lists
-        .map((list) => list.flag)
-        .filter((flag) => !EventCommandArgs.SET_LIST_FLAGS.has(flag)),
+        .map((list) => {
+          return list.flag;
+        })
+        .filter((flag) => {
+          return !EventCommandArgs.SET_LIST_FLAGS.has(flag);
+        }),
     ].at(0);
 
     if (stray !== undefined) {
@@ -162,7 +175,9 @@ export class EventCommand {
       return ExitCodes.USAGE;
     }
 
-    const [flag, second] = MOVE_FLAGS.filter((one) => values[one] !== undefined);
+    const [flag, second] = MOVE_FLAGS.filter((one) => {
+      return values[one] !== undefined;
+    });
 
     if (second !== undefined) {
       process.stderr.write(`flow set: give one of ${MOVE_FLAGS.join(', ')}\n${USAGE}\n`);
@@ -174,7 +189,11 @@ export class EventCommand {
     const key = EventSettings.keyOf({ root });
     const actor = EventCommand.actorOf({ values });
     const events = EventStore.readAll({ root }).events;
-    const current = (one: string): string => FlowId.current({ events, id: one, key });
+
+    const current = (one: string): string => {
+      return FlowId.current({ events, id: one, key });
+    };
+
     const id = current(opts.id);
     const behind = flag === EventFlags.AFTER ? current(values[flag] ?? '') : undefined;
     const move =
@@ -196,7 +215,9 @@ export class EventCommand {
       move === undefined ||
       opts.state !== undefined ||
       opts.lists.length > 0 ||
-      Object.keys(values).some((one) => CHANGE_FLAGS.has(one));
+      Object.keys(values).some((one) => {
+        return CHANGE_FLAGS.has(one);
+      });
     const changed = isChange
       ? FlowSet.change({
           events,
@@ -285,10 +306,20 @@ export class EventCommand {
 
     // Printed as the page numbers them: flows to do or being done.
     const numbered = FlowOrder.shownOf({ root, key })
-      .flatMap((flow) => (flow.order === undefined ? [] : [{ id: flow.id, order: flow.order }]))
-      .sort((left, right) => left.order - right.order);
+      .flatMap((flow) => {
+        return flow.order === undefined ? [] : [{ id: flow.id, order: flow.order }];
+      })
+      .sort((left, right) => {
+        return left.order - right.order;
+      });
 
-    process.stderr.write(`order: ${numbered.map((one) => `${one.order} ${one.id}`).join(', ')}\n`);
+    process.stderr.write(
+      `order: ${numbered
+        .map((one) => {
+          return `${one.order} ${one.id}`;
+        })
+        .join(', ')}\n`,
+    );
 
     return EventCommand.printed({ id });
   }
@@ -516,7 +547,11 @@ export class EventCommand {
     const { events, skipped } = EventStore.readAll({ root, since });
 
     // A read brings the alias lines from before its window along; they are not part of what was asked for.
-    for (const event of events.filter((one) => Date.parse(one.ts) >= since)) {
+    const recentEvents = events.filter((one) => {
+      return Date.parse(one.ts) >= since;
+    });
+
+    for (const event of recentEvents) {
       process.stdout.write(
         opts.json
           ? `${JSON.stringify(event)}\n`

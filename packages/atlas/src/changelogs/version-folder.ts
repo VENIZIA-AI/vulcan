@@ -1,15 +1,15 @@
+import { FenceTracker } from '#src/common/fence-tracker';
+import { DirectoryPath } from '#src/common/paths';
+import { RecordValue } from '#src/common/record';
+import { TextValue } from '#src/common/text';
+import type { TConstValue } from '#src/common/types';
+import { CorpusFrontmatter } from '#src/corpus/frontmatter';
+import { MIGRATION_NAME_PATTERN, MigrationItemSchema } from '#src/migrations/schema';
+import type { TMigrationItem } from '#src/migrations/schema';
+import { StderrLogger } from '@venizia/vulcan-okf';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { z } from 'zod';
-import type { TConstValue } from '@/common/types';
-import { FenceTracker } from '@/common/fence-tracker';
-import { DirectoryPath } from '@/common/paths';
-import { RecordValue } from '@/common/record';
-import { TextValue } from '@/common/text';
-import { MIGRATION_NAME_PATTERN, MigrationItemSchema } from '@/migrations/schema';
-import { StderrLogger } from '@venizia/vulcan-okf';
-import type { TMigrationItem } from '@/migrations/schema';
-import { CorpusFrontmatter } from '@/corpus/frontmatter';
 
 /** The names of the sections of a version's `log.md`. */
 export class VersionSectionNames {
@@ -51,7 +51,9 @@ export class VersionSections {
 
   /** The section named `name`, or `undefined` when it is not one. */
   static of(opts: { name: string }): TVersionSection | undefined {
-    return VersionSections.ORDER.find((section) => section === opts.name);
+    return VersionSections.ORDER.find((section) => {
+      return section === opts.name;
+    });
   }
 }
 
@@ -111,23 +113,45 @@ type TFail = (opts: { file: string; message: string }) => void;
 
 /** A stable version: the name of a version folder and the form of a version cutover. */
 export const STABLE_VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+
 /** The name of a dated changelog entry file; the group is its date. */
 export const DATED_ENTRY = /^(\d{4}-\d{2}-\d{2})-.*\.md$/;
+
 /** The part of a version after its stable: `-3` of `0.4.8-3`. */
 export const PRERELEASE_PART = /-.+$/;
+
 const ITEM_LINE = /^- \*\*(.+?)\*\* `([^`]+)`(?: \(([^)]*)\))?/;
+
 const BULLET_LINE = /^[-*] /;
+
+/** An inline code span of any backtick length. */
+const CODE_SPAN = /(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)/g;
+
+/** An item marker after other text on the same line, in a line whose code spans are each one `_`: a second item glued to the end of the first. */
+const GLUED_ITEM = /\S - \*\*[^*]+\*\* `_`/;
+
 const SECTION_LINE = /^## (.+?)\s*$/;
+
 const RELEASED_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
 const YAML_TOP_KEY = /^(?!\s|#|-)(?:"([^"]+)"|'([^']+)'|([^:\n]+?))\s*:/gm;
 
-const isStrings = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.every((item) => typeof item === 'string');
+const isStrings = (value: unknown): value is string[] => {
+  return (
+    Array.isArray(value) &&
+    value.every((item) => {
+      return typeof item === 'string';
+    })
+  );
+};
 
-const stringsOf = (opts: { value: unknown }): string[] =>
-  Array.isArray(opts.value)
-    ? opts.value.filter((item): item is string => typeof item === 'string')
+const stringsOf = (opts: { value: unknown }): string[] => {
+  return Array.isArray(opts.value)
+    ? opts.value.filter((item): item is string => {
+        return typeof item === 'string';
+      })
     : [];
+};
 
 /** Reads `changelogs/<X.Y.Z>/{log.md, migration.yaml}`: what the version folder says, and what is wrong with its shape. */
 export class VersionFolders {
@@ -145,15 +169,18 @@ export class VersionFolders {
     }
 
     return readdirSync(opts.directory)
-      .filter(
-        (name) =>
+      .filter((name) => {
+        return (
           STABLE_VERSION_PATTERN.test(name) &&
-          VersionFolders.isDirectory({ path: join(opts.directory, name), within: opts.within }),
-      )
-      .sort((left, right) => Bun.semver.order(left, right))
-      .map((name) =>
-        VersionFolders.readOne({ directory: opts.directory, name, within: opts.within }),
-      );
+          VersionFolders.isDirectory({ path: join(opts.directory, name), within: opts.within })
+        );
+      })
+      .sort((left, right) => {
+        return Bun.semver.order(left, right);
+      })
+      .map((name) => {
+        return VersionFolders.readOne({ directory: opts.directory, name, within: opts.within });
+      });
   }
 
   static readOne(opts: { directory: string; name: string; within?: string }): IVersionFolder {
@@ -290,7 +317,9 @@ export class VersionFolders {
 
     if (data.highlights !== undefined) {
       if (isStrings(data.highlights)) {
-        folder.highlights = data.highlights.map((line) => line.trim());
+        folder.highlights = data.highlights.map((line) => {
+          return line.trim();
+        });
       } else {
         folder.unreadable.push('highlights');
         fail({
@@ -375,6 +404,13 @@ export class VersionFolders {
 
       const item = ITEM_LINE.exec(text);
 
+      if (item !== null && GLUED_ITEM.test(text.replace(CODE_SPAN, '`_`'))) {
+        fail({
+          file: 'log.md',
+          message: `line ${line}: a second item starts on this line: put each item on a line of its own`,
+        });
+      }
+
       if (item === null) {
         fail({
           file: 'log.md',
@@ -415,8 +451,12 @@ export class VersionFolders {
         section,
         packages: (item[3] ?? '')
           .split(',')
-          .map((name) => name.replaceAll('`', '').trim())
-          .filter((name) => name.length > 0),
+          .map((name) => {
+            return name.replaceAll('`', '').trim();
+          })
+          .filter((name) => {
+            return name.length > 0;
+          }),
         line,
         body: '',
       };
@@ -489,7 +529,9 @@ export class VersionFolders {
     // The parser keeps the last of a repeated key: count the keys at the top level in the text.
     const counts = new Map<string, number>();
 
-    for (const key of opts.text.matchAll(YAML_TOP_KEY)) {
+    const topKeys = opts.text.matchAll(YAML_TOP_KEY);
+
+    for (const key of topKeys) {
       const name = (key[1] ?? key[2] ?? key[3]).trim();
 
       counts.set(name, (counts.get(name) ?? 0) + 1);
@@ -504,7 +546,9 @@ export class VersionFolders {
       }
     }
 
-    for (const [id, value] of Object.entries(RecordValue.orEmpty({ value: parsed }))) {
+    const migrationEntries = Object.entries(RecordValue.orEmpty({ value: parsed }));
+
+    for (const [id, value] of migrationEntries) {
       if (opts.rejected.has(id)) {
         continue;
       }

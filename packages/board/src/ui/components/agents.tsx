@@ -1,10 +1,12 @@
 import { useState } from 'react';
+
 import { FlowFoldConstants } from '@venizia/vulcan/board/shared';
-import type { IFoldedFlow } from '@venizia/vulcan/board/shared';
+import type { IFoldedFlow, IRulesShare } from '@venizia/vulcan/board/shared';
 import { BoardStateWords } from '../common/constants.ts';
 import type { IAgentRow } from '../common/types.ts';
 import { useUi } from '../i18n/context.ts';
 import type { IAgentCard } from '../state/cards.ts';
+import { BoardRules } from '../state/rules.ts';
 import { BoardTime } from '../state/time.ts';
 import { BoardWork } from '../state/work.ts';
 import { BoardFace, Mascot } from './face.tsx';
@@ -13,15 +15,20 @@ import { BoardFace, Mascot } from './face.tsx';
 const MARKS: Record<string, string> = { working: '●', you: '◐', idle: '○', blocked: '◌' };
 
 /** What an agent read and wrote in the flows of the board, its subagents included. */
-const toTokens = (opts: { flows: IFoldedFlow[]; name: string }): number =>
-  opts.flows.reduce(
-    (sum, flow) =>
+const toTokens = (opts: { flows: IFoldedFlow[]; name: string }): number => {
+  return opts.flows.reduce((sum, flow) => {
+    return (
       sum +
       (flow.tokens?.agents ?? [])
-        .filter((row) => row.name === opts.name || row.name.startsWith(`${opts.name} (`))
-        .reduce((part, row) => part + BoardWork.readOf({ counts: row }) + row.output, 0),
-    0,
-  );
+        .filter((row) => {
+          return row.name === opts.name || row.name.startsWith(`${opts.name} (`);
+        })
+        .reduce((part, row) => {
+          return part + BoardWork.readOf({ counts: row }) + row.output;
+        }, 0)
+    );
+  }, 0);
+};
 
 /** A count as a terminal prints it: 41.6M, 33k, 82. */
 export const toShortCount = (opts: { value: number }): string => {
@@ -111,19 +118,23 @@ const AgentRow = (props: {
             aria-expanded={listed}
             aria-controls={`pend-${row.n}`}
             aria-label={`${card.pending} ${t('ag.pendingShort')}: ${t(listed ? 'ag.hidePending' : 'ag.showPending')}`}
-            onClick={() => setListed(!listed)}
+            onClick={() => {
+              return setListed(!listed);
+            }}
           >
             {t(listed ? 'ag.hidePending' : 'ag.showPending')}
           </button>
           {listed ? (
             <ul id={`pend-${row.n}`} className="pendl">
-              {card.unanswered.map((one) => (
-                <li key={one.id}>
-                  <b translate="no">{one.from}</b>
-                  <span>{BoardTime.clock({ iso: one.ts })}</span>
-                  <span>{one.summary}</span>
-                </li>
-              ))}
+              {card.unanswered.map((one) => {
+                return (
+                  <li key={one.id}>
+                    <b translate="no">{one.from}</b>
+                    <span>{BoardTime.clock({ iso: one.ts })}</span>
+                    <span>{one.summary}</span>
+                  </li>
+                );
+              })}
             </ul>
           ) : null}
         </div>
@@ -140,6 +151,7 @@ export const AgentSide = (props: {
   rows: IAgentRow[];
   cards: Record<string, IAgentCard>;
   flows: IFoldedFlow[];
+  rules: IRulesShare[];
   shapes: Record<string, string>;
   picked: string | null;
   onPick: (name: string | null) => void;
@@ -157,7 +169,9 @@ export const AgentSide = (props: {
             className="all"
             id="dockAll"
             aria-pressed={props.picked === null}
-            onClick={() => props.onPick(null)}
+            onClick={() => {
+              return props.onPick(null);
+            }}
           >
             <span>{t('ag.title')}</span>
             <span className="num">{props.rows.length}</span>
@@ -177,19 +191,28 @@ export const AgentSide = (props: {
         </button>
       </div>
       <div className="agents">
-        {props.rows.map((row) => (
-          <AgentRow
-            key={row.n}
-            row={row}
-            card={props.cards[row.n]}
-            shape={BoardFace.shapeOf({ name: row.n, shapes: props.shapes })}
-            tokens={toTokens({ flows: props.flows, name: row.n })}
-            picked={props.picked === row.n}
-            rail={props.rail}
-            onPick={() => props.onPick(props.picked === row.n ? null : row.n)}
-          />
-        ))}
+        {props.rows.map((row) => {
+          return (
+            <AgentRow
+              key={row.n}
+              row={row}
+              card={props.cards[row.n]}
+              shape={BoardFace.shapeOf({ name: row.n, shapes: props.shapes })}
+              tokens={toTokens({ flows: props.flows, name: row.n })}
+              picked={props.picked === row.n}
+              rail={props.rail}
+              onPick={() => {
+                return props.onPick(props.picked === row.n ? null : row.n);
+              }}
+            />
+          );
+        })}
       </div>
+      {props.rail || props.rules.length === 0 ? null : (
+        <p className="rules" title={t('ag.rulesTitle')}>
+          {`${t('ag.rules')} ${BoardRules.line({ shares: props.rules })}`}
+        </p>
+      )}
     </aside>
   );
 };

@@ -58,14 +58,18 @@ export class WriteTargets {
       const afterAdd = opts.rest.slice(opts.rest.indexOf('add') + 1);
       const skipped = new Set<number>();
 
-      for (const [index, word] of afterAdd.entries()) {
+      const indexedAfterAdd = afterAdd.entries();
+
+      for (const [index, word] of indexedAfterAdd) {
         if (word === '-b' || word === '-B') {
           skipped.add(index);
           skipped.add(index + 1);
         }
       }
 
-      const path = afterAdd.find((word, index) => !word.startsWith('-') && !skipped.has(index));
+      const path = afterAdd.find((word, index) => {
+        return !word.startsWith('-') && !skipped.has(index);
+      });
 
       return path === undefined
         ? []
@@ -99,7 +103,9 @@ export class WriteTargets {
     if (sub === 'clean') {
       const afterClean = opts.rest.slice(opts.rest.indexOf('clean') + 1);
       const flags = afterClean
-        .filter((word) => /^-[A-Za-z]/.test(word) && !word.startsWith('--'))
+        .filter((word) => {
+          return /^-[A-Za-z]/.test(word) && !word.startsWith('--');
+        })
         .join('');
       const isIgnored = flags.includes('x') || flags.includes('X');
 
@@ -114,21 +120,21 @@ export class WriteTargets {
 
         if (word === '-e' || word === '--exclude') {
           index += 1;
-        } else if (!word.startsWith('-') || word === '--') {
-          if (word !== '--') {
-            pathspecs.push(word);
-          }
+        } else if (!word.startsWith('-')) {
+          pathspecs.push(word);
         }
       }
 
-      return (pathspecs.length === 0 ? ['.'] : pathspecs).map((word) => ({
-        word,
-        base,
-        message: `git clean removes the files git ignores under ${word}`,
-        isProtectedOnly: true,
-        isIntoFolder: true,
-        isLinkName: true,
-      }));
+      return (pathspecs.length === 0 ? ['.'] : pathspecs).map((word) => {
+        return {
+          word,
+          base,
+          message: `git clean removes the files git ignores under ${word}`,
+          isProtectedOnly: true,
+          isIntoFolder: true,
+          isLinkName: true,
+        };
+      });
     }
 
     if (sub === 'clone') {
@@ -160,6 +166,17 @@ export class WriteTargets {
     }
 
     return [];
+  }
+
+  /**
+   * An operand of `rsync` that names a machine, `[user@]host:path`, so it writes nowhere on this one. A path (`./host:path`, `/a:b`), a
+   * Windows drive (`C:\x`) and anything with an expansion in the host part stay local.
+   */
+  static isRemoteOperand(opts: { word: string }): boolean {
+    return (
+      !/^[A-Za-z]:[\\/]/.test(opts.word) &&
+      /^(?:[^\s/@:$`*?[{(~]+@)?[A-Za-z0-9_][A-Za-z0-9._-]*:/.test(opts.word)
+    );
   }
 
   /** A source word whose name this check cannot tell: a pattern, an expansion, `.`, `..`, or (for `rsync`) a trailing slash, which copies what is inside. */
@@ -194,13 +211,14 @@ export class WriteTargets {
     const folder = destination.replace(/\/+$/, '');
     const isAsFile =
       !isRsync &&
-      opts.args.some(
-        (word) =>
+      opts.args.some((word) => {
+        return (
           word === '--no-target-directory' ||
           word === '--no-dereference' ||
           (/^-[a-zA-Z]+$/.test(word) && /[T]/.test(word)) ||
-          (name === 'ln' && /^-[a-zA-Z]+$/.test(word) && word.includes('n')),
-      );
+          (name === 'ln' && /^-[a-zA-Z]+$/.test(word) && word.includes('n'))
+        );
+      });
     let isUnknown = isAsFile;
 
     for (const source of opts.sources) {
@@ -244,15 +262,28 @@ export class WriteTargets {
     const letters = [
       ...(isOldStyle ? [first] : []),
       ...args
-        .filter((word) => /^-[A-Za-z]/.test(word) && !word.startsWith('--'))
-        .map((word) => word.slice(1)),
+        .filter((word) => {
+          return /^-[A-Za-z]/.test(word) && !word.startsWith('--');
+        })
+        .map((word) => {
+          return word.slice(1);
+        }),
     ].join('');
     const longs = new Set(
-      args.filter((word) => word.startsWith('--')).map((word) => word.split('=')[0]),
+      args
+        .filter((word) => {
+          return word.startsWith('--');
+        })
+        .map((word) => {
+          return word.split('=')[0];
+        }),
     );
     const isExtract = letters.includes('x') || longs.has('--extract') || longs.has('--get');
     const isWriting =
-      /[cru]/.test(letters) || ['--create', '--append', '--update'].some((long) => longs.has(long));
+      /[cru]/.test(letters) ||
+      ['--create', '--append', '--update'].some((long) => {
+        return longs.has(long);
+      });
     const valued = 'fCbLNTXVKIFg';
     const file =
       isOldStyle && first.includes('f')
@@ -288,7 +319,11 @@ export class WriteTargets {
   static addUnzip(opts: { args: string[]; base: string; targets: IWriteTarget[] }): void {
     const { args, base, targets } = opts;
 
-    if (args.some((word) => /^-[a-zA-Z]*[ltpvcZ]/.test(word) && !word.startsWith('--'))) {
+    if (
+      args.some((word) => {
+        return /^-[a-zA-Z]*[ltpvcZ]/.test(word) && !word.startsWith('--');
+      })
+    ) {
       return;
     }
 

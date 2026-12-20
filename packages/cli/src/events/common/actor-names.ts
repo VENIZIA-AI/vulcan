@@ -15,7 +15,9 @@ export class EventActorNames {
   static isNamed(opts: { actor: string }): boolean {
     return (
       opts.actor !== this.UNKNOWN &&
-      !this.UNNAMED_PREFIXES.some((prefix) => opts.actor.startsWith(prefix))
+      !this.UNNAMED_PREFIXES.some((prefix) => {
+        return opts.actor.startsWith(prefix);
+      })
     );
   }
 }

@@ -1,3 +1,4 @@
+import { OkfFrontmatter } from '@venizia/vulcan-okf';
 import {
   accessSync,
   constants,
@@ -8,11 +9,10 @@ import {
   statSync,
 } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { OkfFrontmatter } from '@venizia/vulcan-okf';
-import { DoctorChecks } from './common/index.ts';
-import type { ICheckContext, IViolation } from './common/index.ts';
 import { SkillFrontmatter } from '../skills/index.ts';
 import { SyncLinks } from '../sync/index.ts';
+import { DoctorChecks } from './common/index.ts';
+import type { ICheckContext, IViolation } from './common/index.ts';
 
 /**
  * Anthropic's skill-authoring rules (platform.claude.com, Agent Skills best practices), as checks:
@@ -21,15 +21,25 @@ import { SyncLinks } from '../sync/index.ts';
  * requirements for a skill that runs scripts.
  */
 const NAME_PATTERN = /^[a-z0-9-]{1,64}$/;
+
 const RESERVED_NAME = /claude|anthropic/;
+
 const XML_TAG = /<\/?[a-zA-Z][^>]*>/;
+
 const MAX_DESCRIPTION = 1024;
+
 const MAX_BODY_LINES = 500;
+
 const CONTENTS_AFTER_LINES = 100;
+
 const CONTENTS_WITHIN_LINES = 30;
+
 const CONTENTS_MARK = /^(\*\*Contents\*\*|#{2,3} Contents|<!-- okf:generated:contents start -->)/;
+
 const MARKDOWN_LINK = /\]\(([^)#\s]+\.md)(?:#[^)]*)?\)/g;
+
 const SCRIPT = /\.(js|mjs|ts|py|sh)$/;
+
 const REQUIREMENTS = /^## (Requirements|Prerequisites)\b/m;
 
 /** What a skills-tree entry is, read without throwing: a broken one says what is wrong with it. */
@@ -47,10 +57,11 @@ const BROKEN_REASONS: Record<string, string> = {
 };
 
 /** The remedy that goes after the reason: a permission problem is fixed in place, the others by removing the entry. */
-const ownRemedyOf = (opts: { code: string }): string =>
-  opts.code === 'EACCES' || opts.code === 'EPERM'
+const ownRemedyOf = (opts: { code: string }): string => {
+  return opts.code === 'EACCES' || opts.code === 'EPERM'
     ? 'fix its permissions, or remove it'
     : 'remove it';
+};
 
 class SkillEntry {
   /**
@@ -88,7 +99,9 @@ const filesOf = (opts: {
   const files: string[] = [];
   const broken: Array<{ path: string; code: string; reason: string }> = [];
 
-  for (const name of readdirSync(opts.directory)) {
+  const skillNames = readdirSync(opts.directory);
+
+  for (const name of skillNames) {
     const path = join(opts.directory, name);
     const entry = SkillEntry.stateOf({ path });
 
@@ -107,8 +120,9 @@ const filesOf = (opts: {
   return { files, broken };
 };
 
-const lineCountOf = (opts: { text: string }): number =>
-  opts.text.replace(/\n$/, '').split('\n').length;
+const lineCountOf = (opts: { text: string }): number => {
+  return opts.text.replace(/\n$/, '').split('\n').length;
+};
 
 export class SkillLint {
   /** Every rule one skill directory breaks, each a message naming the file. */
@@ -164,18 +178,34 @@ export class SkillLint {
 
     const { files: found, broken } = filesOf({ directory: opts.directory });
     const files = found.sort();
-    const shown = (path: string): string => relative(opts.directory, path);
 
-    for (const entry of broken.sort((left, right) => left.path.localeCompare(right.path))) {
+    const shown = (path: string): string => {
+      return relative(opts.directory, path);
+    };
+
+    const brokenByPath = broken.sort((left, right) => {
+      return left.path.localeCompare(right.path);
+    });
+
+    for (const entry of brokenByPath) {
       problems.push(`${shown(entry.path)}: ${entry.reason}: ${ownRemedyOf({ code: entry.code })}`);
     }
 
-    for (const file of files.filter((path) => path.endsWith('.md'))) {
+    const markdownFiles = files.filter((path) => {
+      return path.endsWith('.md');
+    });
+
+    for (const file of markdownFiles) {
       const content = readFileSync(file, 'utf8');
       const count = lineCountOf({ text: content });
       const opening = content.split('\n').slice(0, CONTENTS_WITHIN_LINES);
 
-      if (count > CONTENTS_AFTER_LINES && !opening.some((line) => CONTENTS_MARK.test(line))) {
+      if (
+        count > CONTENTS_AFTER_LINES &&
+        !opening.some((line) => {
+          return CONTENTS_MARK.test(line);
+        })
+      ) {
         problems.push(
           `${shown(file)}: ${count} lines and no contents list in its first ${CONTENTS_WITHIN_LINES} lines - an agent may read only the first lines`,
         );
@@ -185,7 +215,9 @@ export class SkillLint {
         continue;
       }
 
-      for (const match of content.matchAll(MARKDOWN_LINK)) {
+      const contentMatches = content.matchAll(MARKDOWN_LINK);
+
+      for (const match of contentMatches) {
         const target = resolve(dirname(file), match[1]);
 
         if (target !== skillFile && target.startsWith(`${opts.directory}/`) && existsSync(target)) {
@@ -196,7 +228,12 @@ export class SkillLint {
       }
     }
 
-    if (files.some((path) => SCRIPT.test(path)) && !REQUIREMENTS.test(text)) {
+    if (
+      files.some((path) => {
+        return SCRIPT.test(path);
+      }) &&
+      !REQUIREMENTS.test(text)
+    ) {
       problems.push(
         'SKILL.md: the skill runs scripts and has no ## Requirements section - name what they need',
       );
@@ -272,9 +309,9 @@ export class SkillLint {
         }
 
         if (!SkillLint.hasSkillFile({ directory })) {
-          const inner = readdirSync(directory).find((child) =>
-            existsSync(join(directory, child, 'SKILL.md')),
-          );
+          const inner = readdirSync(directory).find((child) => {
+            return existsSync(join(directory, child, 'SKILL.md'));
+          });
 
           return inner === undefined
             ? []
@@ -287,11 +324,13 @@ export class SkillLint {
               ];
         }
 
-        return SkillLint.lint({ directory }).map((message) => ({
-          check: DoctorChecks.SKILLS,
-          file,
-          message,
-        }));
+        return SkillLint.lint({ directory }).map((message) => {
+          return {
+            check: DoctorChecks.SKILLS,
+            file,
+            message,
+          };
+        });
       });
   }
 }

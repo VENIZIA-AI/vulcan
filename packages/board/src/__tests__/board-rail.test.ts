@@ -1,12 +1,14 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
+import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { BoardTestPage } from './board-page.helper.ts';
 import { BoardSizesSample } from './board-sizes.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
 
-afterAll(() => BrowserPage.close());
+afterAll(() => {
+  return BrowserPage.close();
+});
 
 const data: IBoardData = BoardSizesSample.of({ base: Date.now() - 100 * 60_000 });
 
@@ -98,9 +100,15 @@ describe.skipIf(!hasBrowser)('the agents pane folds to a rail', () => {
       expect(result.folded.width).toBe(56);
       expect(result.folded.names.length).toBe(5);
       expect(
-        result.folded.names.every((name) => typeof name === 'string' && name.includes(',')),
+        result.folded.names.every((name) => {
+          return typeof name === 'string' && name.includes(',');
+        }),
       ).toBe(true);
-      expect(result.folded.sizes.every((size) => size >= 24)).toBe(true);
+      expect(
+        result.folded.sizes.every((size) => {
+          return size >= 24;
+        }),
+      ).toBe(true);
       expect(result.folded.sideways).toBeLessThanOrEqual(0);
       expect(result.folded.label).toBe(
         vietnamese ? 'Mở rộng danh sách agent' : 'Unfold the agents',

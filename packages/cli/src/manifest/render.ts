@@ -1,18 +1,20 @@
+import { BunFormatter } from '@venizia/vulcan-okf';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { ProviderTypes } from '../board/common/constants.ts';
-import { BunFormatter, EnvVariables } from '../common/index.ts';
 import { AgentSignaturePolicies } from '../commit/common/index.ts';
-import { ProjectPackages } from '../config/index.ts';
+import { EnvVariables } from '../common/index.ts';
 import { ConfigImports } from '../config/imports.ts';
-import { GuardDecisions } from '../hooks/common/index.ts';
-import { AgentFiles } from '../sync/agent-files.ts';
-import { TransportCursor } from '../config/sections/events/transports.ts';
-import { TransportHosts } from '../transports/hosts.ts';
+import { ProjectPackages } from '../config/index.ts';
 import type { TVulcanConfigOutput } from '../config/index.ts';
-import { BaseRules } from '../rules/index.ts';
+import { EventLimitsConfig } from '../config/sections/events/limits.ts';
+import { TransportCursor } from '../config/sections/events/transports.ts';
+import { GuardDecisions } from '../hooks/common/index.ts';
+import { ProjectRules, RuleStore } from '../rules/index.ts';
+import { AgentFiles } from '../sync/agent-files.ts';
 import { ThemeTokens } from '../theme/index.ts';
+import { TransportHosts } from '../transports/hosts.ts';
 
 export class ManifestConstants {
   /** Local, not committed: the whole manifest, which every hook, the board and the doctor read. Each clone writes its own with `vulcan project sync`. */
@@ -41,7 +43,6 @@ export class ManifestConstants {
   ];
 
   static readonly SCHEMA_VERSION = 1;
-  static readonly PROJECT_RULES = '.agents/rules.md';
   static readonly ENV = EnvVariables.VULCAN_MANIFEST;
   /** The first key: a reader sees at once that the file is generated. Readers ignore it. */
   static readonly GENERATED_KEY = '$generated';
@@ -50,6 +51,15 @@ export class ManifestConstants {
 }
 
 const HASH_LENGTH = 8;
+
+/**
+ * The IDs a manifest names the two write rules by until 0.6.0: a project whose hooks are pinned to an earlier release reads only
+ * these and ignores a command with an ID it does not know. The current hooks read both forms.
+ */
+const MANIFEST_RULE_IDS: Record<string, string> = {
+  'V-W01-001': 'V-W-02',
+  'V-W01-002': 'V-W-03',
+};
 
 /**
  * The manifest's `guard` block: what the project sets for the guards, as data a hook reads without the config, so a
@@ -70,12 +80,14 @@ const guardBlockOf = (opts: {
     ...(commands.length === 0
       ? {}
       : {
-          commands: commands.map((command) => ({
-            rule: command.rule,
-            what: command.what,
-            pattern: command.pattern,
-            ...(command.ignoreCase === true ? { ignoreCase: true } : {}),
-          })),
+          commands: commands.map((command) => {
+            return {
+              rule: MANIFEST_RULE_IDS[command.rule] ?? command.rule,
+              what: command.what,
+              pattern: command.pattern,
+              ...(command.ignoreCase === true ? { ignoreCase: true } : {}),
+            };
+          }),
         }),
   };
   const block = {
@@ -120,27 +132,28 @@ const commitBlockOf = (opts: {
 const eventsBlockOf = (opts: {
   config: TVulcanConfigOutput;
 }): { events?: Record<string, unknown> } => {
-  const { hooks, maxSize, maxAgeDays, transports } = opts.config.events;
-  const log = hooks.use;
+  const { transports } = opts.config.events;
+  const { log, ...limits } = EventLimitsConfig.settingsOf({ events: opts.config.events });
   // What a hook needs to bind a cursor and to check a profile entry's `sendTo`: name, type, use, the cursor's destination, the host and a digest of the entry; no secret.
-  const listed = transports.map((entry) => ({
-    name: entry.name,
-    type: entry.type,
-    use: entry.use,
-    destination: TransportCursor.of({ entry }),
-    host: TransportHosts.of({ entry }),
-    // Stands for the rest of the entry (limits, TLS), so that a halt ends when any of it changes.
-    digest: createHash('sha256').update(JSON.stringify(entry)).digest('hex'),
-    // The CA file, so that replacing it ends a halt too.
-    ...('tls' in entry && entry.tls.ca !== undefined ? { ca: entry.tls.ca.file } : {}),
-  }));
-  const limits = {
-    ...(maxSize === undefined ? {} : { maxSize }),
-    ...(maxAgeDays === undefined ? {} : { maxAgeDays }),
+  const listed = transports.map((entry) => {
+    return {
+      name: entry.name,
+      type: entry.type,
+      use: entry.use,
+      destination: TransportCursor.of({ entry }),
+      host: TransportHosts.of({ entry }),
+      // Stands for the rest of the entry (limits, TLS), so that a halt ends when any of it changes.
+      digest: createHash('sha256').update(JSON.stringify(entry)).digest('hex'),
+      // The CA file, so that replacing it ends a halt too.
+      ...('tls' in entry && entry.tls.ca !== undefined ? { ca: entry.tls.ca.file } : {}),
+    };
+  });
+  const block = {
+    ...limits,
     ...(listed.length === 0 ? {} : { transports: listed }),
   };
 
-  return log || Object.keys(limits).length > 0 ? { events: { log, ...limits } } : {};
+  return log || Object.keys(block).length > 0 ? { events: { log, ...block } } : {};
 };
 
 /** The manifest's `local` block, which the hooks and `vulcan project clean` read: when the automatic clean is off or the project names its tmp folder. */
@@ -257,13 +270,11 @@ export class ProjectManifest {
       .toLowerCase();
   }
 
-  /** Each base rule's ID with a hash of its row: a sync after an upgrade can say which rules changed. */
+  /** Each base rule's ID with a hash of its text (`RuleStore.hashOf`): a sync after an upgrade can say which rules changed. */
   static buildBaseRuleHashes(opts: { packs?: string[] } = {}): Record<string, string> {
     return Object.fromEntries(
-      Object.entries(BaseRules.read(opts)).map(([id, row]) => {
-        const hash = new Bun.CryptoHasher('sha256').update(row.trim()).digest('hex');
-
-        return [id, hash.slice(0, HASH_LENGTH)];
+      Object.entries(RuleStore.read(opts)).map(([id, row]) => {
+        return [id, RuleStore.hashOf({ row }).slice(0, HASH_LENGTH)];
       }),
     );
   }
@@ -281,6 +292,7 @@ export class ProjectManifest {
     return BunFormatter.format({
       text: `${JSON.stringify(ProjectManifest.build(opts), null, 2)}\n`,
       file: ManifestConstants.FILE,
+      root: opts.root,
     });
   }
 
@@ -303,12 +315,15 @@ export class ProjectManifest {
     // The descriptor holds no guard block, so the modules of the config are not read.
     const whole = ProjectManifest.build({ ...opts, configModules: [] });
     const descriptor = Object.fromEntries(
-      Object.entries(whole).filter(([key]) => ManifestConstants.DESCRIPTOR_KEYS.includes(key)),
+      Object.entries(whole).filter(([key]) => {
+        return ManifestConstants.DESCRIPTOR_KEYS.includes(key);
+      }),
     );
 
     return BunFormatter.format({
       text: `${JSON.stringify(descriptor, null, 2)}\n`,
       file: ManifestConstants.DESCRIPTOR_FILE,
+      root: opts.root,
     });
   }
 
@@ -326,15 +341,17 @@ export class ProjectManifest {
       [ManifestConstants.GENERATED_KEY]: ManifestConstants.GENERATED_NOTE,
       schemaVersion: ManifestConstants.SCHEMA_VERSION,
       name: ProjectManifest.projectNameOf(opts),
-      packages: ProjectPackages.resolve({ config }).map((entry) => ({
-        name: entry.name,
-        dir: entry.dir,
-        path: entry.path,
-        aliases: entry.aliases,
-        retired: entry.retired,
-        ...(entry.type === undefined ? {} : { type: entry.type }),
-        ...(entry.presetType === undefined ? {} : { presetType: entry.presetType }),
-      })),
+      packages: ProjectPackages.resolve({ config }).map((entry) => {
+        return {
+          name: entry.name,
+          dir: entry.dir,
+          path: entry.path,
+          aliases: entry.aliases,
+          retired: entry.retired,
+          ...(entry.type === undefined ? {} : { type: entry.type }),
+          ...(entry.presetType === undefined ? {} : { presetType: entry.presetType }),
+        };
+      }),
       // Where each kind of app goes and the presets that make one: what an agent asked for a new app needs.
       ...(config.layout === undefined ? {} : { layout: config.layout }),
       ...(config.presets === undefined ? {} : { presets: config.presets }),
@@ -356,7 +373,7 @@ export class ProjectManifest {
         ignoreTags: config.atlas.ignoreTags ?? [],
       },
       rules: {
-        project: ManifestConstants.PROJECT_RULES,
+        project: ProjectRules.pathOf({ root: opts.root }),
         base: ProjectManifest.buildBaseRuleHashes({ packs: config.packs }),
       },
       // The sources this project reads knowledge from (atlas, git mode); a project without any carries none.

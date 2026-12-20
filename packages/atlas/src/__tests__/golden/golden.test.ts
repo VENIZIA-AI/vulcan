@@ -1,20 +1,22 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { IGNIS_IS_BUILT } from '../helpers/ignis-root.helper';
-import { GOLDEN_QUESTIONS } from './golden-questions';
-import { GoldenProjects, GoldenRunner, GoldenVerdicts } from './golden.helper';
-import type { IGoldenQuestion, TGoldenVerdict } from './golden.helper';
+import { IGNIS_IS_BUILT } from '../helpers/ignis-root.helper.ts';
+import { GOLDEN_QUESTIONS } from './golden-questions.ts';
+import { GoldenProjects, GoldenRunner, GoldenVerdicts } from './golden.helper.ts';
+import type { IGoldenQuestion, TGoldenVerdict } from './golden.helper.ts';
 
 const FLYWHEEL_SEARCH = { tool: 'search', args: { query: 'flywheel', limit: 10 } };
 
 const acmeQuestion = (
   opts: Pick<IGoldenQuestion, 'holds' | 'closedBy' | 'firstPage'>,
-): IGoldenQuestion => ({
-  id: 'A1',
-  question: 'What does the core package boot?',
-  project: GoldenProjects.ACME,
-  ask: FLYWHEEL_SEARCH,
-  ...opts,
-});
+): IGoldenQuestion => {
+  return {
+    id: 'A1',
+    question: 'What does the core package boot?',
+    project: GoldenProjects.ACME,
+    ask: FLYWHEEL_SEARCH,
+    ...opts,
+  };
+};
 
 describe('golden questions: the mechanism, on the acme fixture', () => {
   test('a question one served text answers is answered', async () => {
@@ -56,8 +58,16 @@ describe('golden questions: the mechanism, on the acme fixture', () => {
     const served = await GoldenRunner.servedOf({ question });
 
     expect(served.length).toBeGreaterThan(1);
-    expect(served.some((text) => text.includes('boots the flywheel engine'))).toBe(true);
-    expect(served.some((text) => text.includes('spins faster'))).toBe(true);
+    expect(
+      served.some((text) => {
+        return text.includes('boots the flywheel engine');
+      }),
+    ).toBe(true);
+    expect(
+      served.some((text) => {
+        return text.includes('spins faster');
+      }),
+    ).toBe(true);
     const result = await GoldenRunner.verdictOf({ question });
     expect(result).toBe(GoldenVerdicts.REGRESSED);
   });
@@ -160,8 +170,11 @@ describe('golden questions: the scoreboard', () => {
   }
 
   afterAll(() => {
-    const count = (wanted: string): number =>
-      [...verdicts.values()].filter((verdict) => verdict === wanted).length;
+    const count = (wanted: string): number => {
+      return [...verdicts.values()].filter((verdict) => {
+        return verdict === wanted;
+      }).length;
+    };
 
     console.log(
       `golden questions: ${count(GoldenVerdicts.ANSWERED)} answered, ${count(GoldenVerdicts.OPEN)} open, ` +

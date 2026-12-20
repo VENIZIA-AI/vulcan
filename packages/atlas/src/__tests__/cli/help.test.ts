@@ -1,9 +1,9 @@
+import { MANIFEST_FILE } from '#src/common/project-config';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MANIFEST_FILE } from '@/common/project-config';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 
 const CLI = join(__dirname, '..', '..', 'cli', 'main.ts');
 
@@ -36,7 +36,7 @@ const makeProject = (): string => {
 };
 
 const run = (opts: { args: string[]; cwd: string }) => {
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: [process.execPath, CLI, ...opts.args],
     cwd: opts.cwd,
     stdin: 'ignore',
@@ -85,8 +85,12 @@ describe('tools', () => {
     const result = run({ args: ['tools', '--root', makeProject()], cwd: makeTempDirectory() });
     const names = result.stdout
       .split('\n')
-      .filter((line) => line.trim().length > 0)
-      .map((line) => line.split(/\s+/)[0]);
+      .filter((line) => {
+        return line.trim().length > 0;
+      })
+      .map((line) => {
+        return line.split(/\s+/)[0];
+      });
 
     expect(result.code).toBe(0);
     expect(names).toEqual(['search', 'get', 'symbol', 'version', 'changes', 'migrate', 'presets']);

@@ -79,7 +79,9 @@ describe('GitQueries and the filters a repository names', () => {
         expect(env[name], name).toBeUndefined();
       }
     } finally {
-      for (const name of Object.keys(process.env)) {
+      const envNames = Object.keys(process.env);
+
+      for (const name of envNames) {
         if (!(name in before)) {
           delete process.env[name];
         }

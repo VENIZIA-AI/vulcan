@@ -10,11 +10,15 @@ export const CONTENTS_MIN_LINES = 100;
 
 /** The managed region okf writes the contents list into; no `okf.regions` entry may take it. */
 export const CONTENTS_ID = 'contents';
+
 /** A fence line: up to three spaces, a run of three or more backticks or tildes, then the rest. */
 const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+
 const HEADING = /^(#{1,6})[ \t]+(.+?)[ \t]*$/;
+
 /** A link, inline or by reference: its text is what the heading shows. */
 const LINK = /\[([^\]]*)\](?:\([^)]*\)|\[[^\]]*\])/g;
+
 /** What GitHub strips from a heading for its anchor: punctuation but `-` and `_`, symbols, separators but the space. */
 const ANCHOR_STRIPPED =
   /(?![ -])(?!\p{Alphabetic})[\p{No}\p{Pd}\p{Ps}\p{Pe}\p{Pi}\p{Pf}\p{Po}\p{S}\p{C}\p{Z}]/gu;
@@ -27,7 +31,9 @@ const unfencedLines = (opts: { lines: string[] }): { index: number; line: string
   const unfenced: { index: number; line: string }[] = [];
   let open: string | undefined;
 
-  for (const [index, line] of opts.lines.entries()) {
+  const indexedLines = opts.lines.entries();
+
+  for (const [index, line] of indexedLines) {
     const fence = FENCE.exec(line);
 
     if (open !== undefined) {
@@ -75,8 +81,8 @@ const NAMED_ENTITIES: Record<string, string> = {
 };
 
 /** A heading's text as GitHub renders it, which is what its anchor is made from: entities decoded, emphasis gone. */
-const renderedOf = (opts: { text: string }): string =>
-  opts.text
+const renderedOf = (opts: { text: string }): string => {
+  return opts.text
     .replace(EMPHASIS, '$2')
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, body: string) => {
       if (body.startsWith('#')) {
@@ -88,6 +94,7 @@ const renderedOf = (opts: { text: string }): string =>
 
       return NAMED_ENTITIES[body.toLowerCase()] ?? entity;
     });
+};
 
 /**
  * A heading's anchor as GitHub writes it (github-slugger): lower case; punctuation and symbols gone,
@@ -117,7 +124,9 @@ const headingsOf = (opts: { text: string }): { text: string; anchor: string }[] 
   const taken = new Map<string, number>();
   const headings: { text: string; anchor: string }[] = [];
 
-  for (const { line } of unfencedLines({ lines: body.split('\n') })) {
+  const bodyLines = unfencedLines({ lines: body.split('\n') });
+
+  for (const { line } of bodyLines) {
     const heading = HEADING.exec(line);
 
     if (heading === null) {
@@ -146,7 +155,9 @@ const withoutContents = (opts: { text: string }): string => {
   let startLine = -1;
   let endLine = -1;
 
-  for (const { index, line } of unfencedLines({ lines })) {
+  const textLines = unfencedLines({ lines });
+
+  for (const { index, line } of textLines) {
     if (startLine === -1 && line === start) {
       startLine = index;
     } else if (startLine !== -1 && line === end) {
@@ -200,12 +211,19 @@ export class ContentsList {
     }
 
     const { start, end } = ManagedRegion.markers({ id: CONTENTS_ID });
-    const list = headings.map((heading) => `- [${heading.text}](#${heading.anchor})`).join('\n');
+    const list = headings
+      .map((heading) => {
+        return `- [${heading.text}](#${heading.anchor})`;
+      })
+      .join('\n');
     const block = `${start}\n\n**Contents**\n\n${list}\n\n${end}\n\n`;
     const at = insertionPointOf({ text: bare });
     const written = bare.slice(0, at) + block + bare.slice(at);
+
     // Blank lines are a formatter's choice: a file that differs by them alone is not stale.
-    const squeezed = (text: string): string => text.replace(/\n{2,}/g, '\n');
+    const squeezed = (text: string): string => {
+      return text.replace(/\n{2,}/g, '\n');
+    };
 
     return squeezed(written) === squeezed(opts.text) ? opts.text : written;
   }

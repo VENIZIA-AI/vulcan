@@ -1,17 +1,24 @@
-import { Corpora } from '@/common';
-import type { TCorpus } from '@/common';
-import { Stopwords } from './common';
-import type { IQueryPlan } from './common';
+import { Corpora } from '#src/common/index';
+import type { TCorpus } from '#src/common/index';
+import { Stopwords } from './common/index.ts';
+import type { IQueryPlan } from './common/index.ts';
 
 const TOKEN_PATTERN = /"([^"]*)"|(\S+)/g;
+
 const CORPUS_PREFIX_PATTERN = /^corpus:(.+)$/;
 
-const isCorpus = (value: string): value is TCorpus => Corpora.isValid(value);
+const isCorpus = (value: string): value is TCorpus => {
+  return Corpora.isValid(value);
+};
 
-const escapeQuotes = (value: string): string => value.replace(/"/g, '""');
+const escapeQuotes = (value: string): string => {
+  return value.replace(/"/g, '""');
+};
 
 /** Wraps one term for FTS5 `MATCH`: quoting neutralises every special character in it. */
-const quoteTerm = (value: string): string => `"${escapeQuotes(value)}"`;
+const quoteTerm = (value: string): string => {
+  return `"${escapeQuotes(value)}"`;
+};
 
 /** A bare (non-phrase) query word, its trailing `*` already split off. */
 interface IBareWord {
@@ -19,8 +26,9 @@ interface IBareWord {
   isPrefix: boolean;
 }
 
-const quoteWord = (word: IBareWord): string =>
-  word.isPrefix ? `${quoteTerm(word.raw)}*` : quoteTerm(word.raw);
+const quoteWord = (word: IBareWord): string => {
+  return word.isPrefix ? `${quoteTerm(word.raw)}*` : quoteTerm(word.raw);
+};
 
 /**
  * Splits a free-text query into already-quoted FTS5 terms, plus an optional `corpus:` filter. A
@@ -57,7 +65,9 @@ const termsOf = (opts: { query: string }): { terms: string[]; corpus?: TCorpus }
     bareWords.push({ raw: isPrefix ? word.slice(0, -1) : word, isPrefix });
   }
 
-  const contentWords = bareWords.filter((word) => !Stopwords.isStopword({ word: word.raw }));
+  const contentWords = bareWords.filter((word) => {
+    return !Stopwords.isStopword({ word: word.raw });
+  });
   const selectedWords = contentWords.length > 0 ? contentWords : bareWords;
 
   return { terms: [...phraseTerms, ...selectedWords.map(quoteWord)], corpus };

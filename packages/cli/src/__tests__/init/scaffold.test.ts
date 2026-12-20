@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ProjectLayout, VULCAN_VERSION } from '../../common/index.ts';
 import { createFakeCommand } from '../helpers/fake-command.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -13,12 +14,15 @@ const STYLED_PACKAGE =
 /** Tests never run a real install. */
 const NO_INSTALL = { VULCAN_NO_INSTALL: '1' };
 
+/** What init asks `bun add` for here: the tag follows the version of this CLI. */
+const STYLE_SPEC = ProjectLayout.styleSpecOf({ version: VULCAN_VERSION });
+
 const SCAFFOLD = [
   'AGENTS.md',
   '.configs/vulcan.config.mts',
-  '.configs/lints/oxlint.config.mts',
-  '.configs/lints/eslint.config.mjs',
-  '.agents/rules.md',
+  '.configs/linters/lint.toml',
+  '.configs/formatters/fmt.toml',
+  '.agents/rules/README.md',
   '.agents/knowledge/index.md',
   'Makefile',
 ];
@@ -37,18 +41,82 @@ describe('vulcan project init', () => {
     expect(readFileSync(join(root, 'Makefile'), 'utf8')).toContain(
       'include node_modules/@venizia/vulcan/base/make/vulcan.mk',
     );
-    expect(readFileSync(join(root, '.configs/lints/oxlint.config.mts'), 'utf8')).toContain(
+    expect(readFileSync(join(root, '.configs/linters/lint.toml'), 'utf8')).toContain(
       '@venizia/dev-configs',
     );
   });
 
-  test('no formatter config is written: the [fmt] section of bunfig.toml is the formatter config', () => {
+  test('the format settings are .configs/formatters/fmt.toml, and no bunfig.toml is written', () => {
     const root = createProject({ files: { 'package.json': STYLED_PACKAGE } });
 
     runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
 
-    expect(existsSync(join(root, '.configs/formatters'))).toBe(false);
-    expect(readFileSync(join(root, 'bunfig.toml'), 'utf8')).toContain('flavor = "oxfmt"');
+    const fmt = readFileSync(join(root, '.configs/formatters/fmt.toml'), 'utf8').split('\n');
+
+    expect(fmt).toContain('[fmt]');
+    expect(fmt).toContain('flavor = "oxfmt"');
+    expect(fmt.join('\n')).toContain(
+      '[fmt.sortImports]\nnewlinesBetween = false\ngroups = [\n  "react",\n  { newlinesBetween = true },\n  [\n    "subpath",\n    "internal",\n  ],\n  [\n    "builtin",\n    "external",\n  ],\n  [\n    "parent",\n    "sibling",\n    "index",\n  ],\n  "unknown",\n]\n\n[[fmt.sortImports.customGroups]]\ngroupName = "react"\nelementNamePattern = ["react"]\n',
+    );
+    expect(existsSync(join(root, 'bunfig.toml'))).toBe(false);
+  });
+
+  test('the lint.toml names the preset of the shared style, and no ESLint or oxlint config is written', () => {
+    const root = createProject({ files: { 'package.json': STYLED_PACKAGE } });
+
+    runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
+
+    const lint = readFileSync(join(root, '.configs/linters/lint.toml'), 'utf8').split('\n');
+
+    expect(lint).toContain('[lint]');
+    expect(lint).toContain('ignorePatterns = ["**/*.d.ts"]');
+    expect(
+      lint.some((line) => {
+        return line.startsWith('config = ') && line.includes('@venizia/dev-configs');
+      }),
+    ).toBe(true);
+    expect(existsSync(join(root, '.configs/lints'))).toBe(false);
+  });
+
+  test('a workspaces root is told the fmt script only: it has no lint.toml', () => {
+    const root = createProject({
+      files: { 'package.json': '{ "name": "demo", "workspaces": ["apps/*"] }' },
+    });
+    const { stderr } = runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
+
+    expect(stderr).toContain('"fmt": "bun --config=.configs/formatters/fmt.toml fmt --no-script"');
+    expect(stderr).not.toContain('"lint"');
+    expect(stderr).not.toContain('lint:fix');
+  });
+
+  test('a script the project already has is not listed again', () => {
+    const root = createProject({
+      files: {
+        'package.json': JSON.stringify({ name: 'demo', scripts: { fmt: 'x', 'lint:fix': 'x' } }),
+      },
+    });
+    const { stderr } = runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
+
+    expect(stderr).toContain('"lint": "bun --config=.configs/linters/lint.toml lint --no-script"');
+    expect(stderr).not.toContain('"fmt"');
+    expect(stderr).not.toContain('"lint:fix"');
+  });
+
+  test('the scripts to add are listed in what is left to do: init never edits package.json', () => {
+    const root = createProject({ files: { 'package.json': STYLED_PACKAGE } });
+    const { stderr } = runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
+
+    expect(stderr).toContain('bun --config=.configs/linters/lint.toml lint --no-script');
+    expect(stderr).toContain('bun --config=.configs/formatters/fmt.toml fmt --no-script');
+  });
+
+  test('the lint:fix script leaves arrow-body-style out: its fix drops type operators', () => {
+    const root = createProject({ files: { 'package.json': STYLED_PACKAGE } });
+    const { stderr } = runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
+
+    expect(stderr).toContain(
+      '"lint:fix": "bun --config=.configs/linters/lint.toml lint --no-script --fix --rule=arrow-body-style:off"',
+    );
   });
 
   test('a root .dockerignore is created when there is none, and reported', () => {
@@ -64,32 +132,29 @@ describe('vulcan project init', () => {
     expect(lines).toContain('.cursor/mcp.json');
     expect(lines).not.toContain('bun.lock');
 
-    const secrets = ['**/.env', '**/.env.*', '!**/.env.example'].map((line) => lines.indexOf(line));
+    const secrets = ['**/.env', '**/.env.*', '!**/.env.example'].map((line) => {
+      return lines.indexOf(line);
+    });
 
-    expect(secrets.every((index) => index > 0)).toBe(true);
-    expect(secrets).toEqual([...secrets].sort((a, b) => a - b));
+    expect(
+      secrets.every((index) => {
+        return index > 0;
+      }),
+    ).toBe(true);
+    expect(secrets).toEqual(
+      [...secrets].sort((a, b) => {
+        return a - b;
+      }),
+    );
   });
 
-  test('a root bunfig.toml with telemetry off and [fmt] is created when there is none, and reported', () => {
-    const root = createProject({ files: { 'package.json': STYLED_PACKAGE } });
-    const result = runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
-    const text = readFileSync(join(root, 'bunfig.toml'), 'utf8');
-
-    expect(result.stderr).toContain('created  bunfig.toml');
-    expect(text.split('\n')).toContain('telemetry = false');
-    expect(text.split('\n')).toContain('[fmt]');
-    expect(text).toContain('every folder below it');
-    // No release-age gate: it fails a fresh install whose floors are the latest versions.
-    expect(text).not.toContain('minimumReleaseAge');
-  });
-
-  test('an existing bunfig.toml is kept byte for byte and reported, and sync leaves it alone', () => {
+  test('an existing bunfig.toml is kept byte for byte and not mentioned, and sync leaves it alone', () => {
     const root = createProject({
       files: { 'package.json': STYLED_PACKAGE, 'bunfig.toml': '[install]\nexact = true\n' },
     });
     const result = runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
 
-    expect(result.stderr).toContain('kept     bunfig.toml');
+    expect(result.stderr).not.toContain('bunfig.toml');
     expect(readFileSync(join(root, 'bunfig.toml'), 'utf8')).toBe('[install]\nexact = true\n');
 
     runCli({ args: ['project', 'sync', '--agents', 'omp'], cwd: root, env: NO_INSTALL });
@@ -159,9 +224,12 @@ describe('vulcan project init', () => {
   });
 
   describe('a .gitignore that already has .env rules', () => {
-    const ignored = (opts: { root: string; name: string }): boolean =>
-      Bun.spawnSync(['git', 'check-ignore', '-q', '--no-index', opts.name], { cwd: opts.root })
-        .exitCode === 0;
+    const ignored = (opts: { root: string; name: string }): boolean => {
+      return (
+        Bun.spawnSync(['git', 'check-ignore', '-q', '--no-index', opts.name], { cwd: opts.root })
+          .exitCode === 0
+      );
+    };
 
     const initialised = (gitignore: string): { root: string; stderr: string } => {
       const root = createProject({
@@ -215,22 +283,18 @@ describe('vulcan project init', () => {
     );
   });
 
-  test('lint tools the scaffolded configs need are installed when undeclared', () => {
+  test('the style package the scaffolded configs name is installed when undeclared, and no lint tool with it', () => {
     const root = createProject({ files: { 'package.json': '{ "name": "demo" }' } });
     const result = runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
 
-    expect(result.stderr).toContain(
-      'skipped  bun add -d --exact oxlint oxlint-tsgolint eslint @venizia/dev-configs',
-    );
+    expect(result.stderr).toContain(`skipped  bun add -d --exact ${STYLE_SPEC}`);
     expect(readFileSync(join(root, 'package.json'), 'utf8')).toBe('{ "name": "demo" }');
   });
 
   test('the packages to install are listed before the install runs', () => {
     const root = createProject({ files: { 'package.json': '{ "name": "demo" }' } });
     const { stderr } = runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
-    const listed = stderr.indexOf(
-      'installing oxlint oxlint-tsgolint eslint @venizia/dev-configs\n',
-    );
+    const listed = stderr.indexOf(`installing ${STYLE_SPEC}\n`);
 
     expect(listed).toBeGreaterThan(-1);
     expect(listed).toBeLessThan(stderr.indexOf('skipped  bun add'));
@@ -246,7 +310,7 @@ describe('vulcan project init', () => {
 
     expect(result.code).toBe(1);
     expect(result.stderr).toContain(
-      "vulcan project init: 'bun add -d --exact oxlint oxlint-tsgolint eslint @venizia/dev-configs' failed - run it yourself",
+      `vulcan project init: 'bun add -d --exact ${STYLE_SPEC}' failed - run it yourself`,
     );
     expect(result.stderr).toContain('left to do:');
     expect(existsSync(join(root, 'AGENTS.md'))).toBe(true);
@@ -263,11 +327,11 @@ describe('vulcan project init', () => {
     expect(existsSync(join(root, '.configs'))).toBe(false);
   });
 
-  test('declared lint tools are not installed again', () => {
+  test('a declared style package is not installed again', () => {
     const root = createProject({
       files: {
         'package.json':
-          '{ "name": "demo", "devDependencies": { "@venizia/dev-configs": "0.3.1", "oxlint": "1", "oxlint-tsgolint": "7", "eslint": "10" } }',
+          '{ "name": "demo", "devDependencies": { "@venizia/dev-configs": "0.3.1" } }',
       },
     });
     const result = runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
@@ -282,7 +346,7 @@ describe('vulcan project init', () => {
     const result = runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
 
     expect(result.stderr).toContain(
-      'skipped  bun add -d --exact @venizia/dev-configs (VULCAN_NO_INSTALL)',
+      `skipped  bun add -d --exact ${STYLE_SPEC} (VULCAN_NO_INSTALL)`,
     );
   });
 
@@ -328,13 +392,16 @@ describe('vulcan project init', () => {
 
     // Under `make test` the parent's MAKEFLAGS would make the child print "Entering directory".
     const env = { ...process.env, MAKEFLAGS: '', MAKELEVEL: '', MFLAGS: '' };
-    const make = (target: string) =>
-      Bun.spawnSync(['make', '--no-print-directory', target], {
+
+    const make = (target: string) => {
+      return Bun.spawnSync(['make', '--no-print-directory', target], {
         cwd: root,
         env,
         stderr: 'pipe',
         stdout: 'pipe',
       });
+    };
+
     const shipped = make('okf-check-strict');
     const own = make('install');
 
@@ -352,13 +419,8 @@ describe('vulcan project init', () => {
     });
     const result = runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
 
-    for (const file of [
-      'lints/oxlint.config.mts',
-      'lints/eslint.config.mjs',
-      'formatters/oxfmt.config.mts',
-    ]) {
-      expect(existsSync(join(root, '.configs', file))).toBe(false);
-    }
+    expect(existsSync(join(root, '.configs/linters'))).toBe(false);
+    expect(existsSync(join(root, '.configs/formatters/fmt.toml'))).toBe(true);
 
     expect(existsSync(join(root, '.configs/vulcan.config.mts'))).toBe(true);
     expect(result.stderr).toContain('skipped');
@@ -371,7 +433,7 @@ describe('vulcan project init', () => {
     });
 
     runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
-    expect(existsSync(join(root, '.configs/lints/oxlint.config.mts'))).toBe(false);
+    expect(existsSync(join(root, '.configs/linters/lint.toml'))).toBe(false);
   });
 
   test('init, then sync: doctor names what is left to fill in, and is green once it is', () => {
@@ -390,7 +452,9 @@ describe('vulcan project init', () => {
       index,
       readFileSync(index, 'utf8')
         .split('\n')
-        .filter((line) => !line.includes('vulcan:scaffold'))
+        .filter((line) => {
+          return !line.includes('vulcan:scaffold');
+        })
         .join('\n'),
     );
     const filled = runCli({ args: ['project', 'doctor'], cwd: root });

@@ -1,17 +1,19 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { AgentScopes, AgentSelection, AgentTable } from '../agents/index.ts';
 import { ProjectFileReader, ProjectLayout, RecordValue } from '../common/index.ts';
 import { MCP_SERVER_HINT } from '../init/index.ts';
-import { AgentScopes, AgentSelection, AgentTable } from '../agents/index.ts';
 import { DoctorChecks } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
 import { Violations } from './violations.ts';
 
 const CANONICAL_ATLAS_ARGS = ['node_modules/.bin/vulcan', 'atlas', 'mcp', '--root', '.'];
+
 /** The entry of the release before the scopes: it still runs, so it is out of date and not a different server. */
 const PREVIOUS_ATLAS_ARGS = ['node_modules/.bin/vulcan', 'x', 'atlas', 'mcp', '--root', '.']; // retired-form: the entry of the release before the scopes
-/** What sync wrote before V-S-08: it can run a copy bunx cached, so it is stale and not merely different. */
+
+/** What sync wrote before V-S01-002: it can run a copy bunx cached, so it is stale and not merely different. */
 const LEGACY_ATLAS_ARGS = ['x', '--no-install', 'vulcan', 'x', 'atlas', 'mcp', '--root', '.']; // retired-form: the entry an earlier release wrote, which a sync still recognises
 
 const MCP_FILE = '.mcp.json';
@@ -31,12 +33,13 @@ const isUntrackedAndVisible = (opts: { root: string; path: string }): boolean =>
   return listed.status === 0 && listed.stdout.startsWith('?? ');
 };
 
-const mcpWarning = (opts: { file: string; message: string }): IViolation =>
-  Violations.createViolation({
+const mcpWarning = (opts: { file: string; message: string }): IViolation => {
+  return Violations.createViolation({
     check: DoctorChecks.MCP,
     file: opts.file,
     message: opts.message,
   });
+};
 
 /** The check of how the atlas server is registered in `.mcp.json` and enabled in the Claude settings. */
 export class McpChecks {
@@ -54,9 +57,9 @@ export class McpChecks {
       root: opts.root,
       configAgents: opts.config.agents,
     });
-    const readsMcpFile = AgentTable.read().some(
-      (entry) => chosen.includes(entry.id) && entry.mcp.scope === AgentScopes.SHARED,
-    );
+    const readsMcpFile = AgentTable.read().some((entry) => {
+      return chosen.includes(entry.id) && entry.mcp.scope === AgentScopes.SHARED;
+    });
 
     // The root `.mcp.json` is a per-machine file of the agents that read it; a missing one is the
     // `adapters` check's (not synced yet), so only an existing file is looked at.
@@ -88,9 +91,7 @@ export class McpChecks {
         const isCanonical =
           RecordValue.isRecord(entry.value) &&
           entry.value['command'] === 'bun' &&
-          Array.isArray(args) &&
-          args.length === CANONICAL_ATLAS_ARGS.length &&
-          args.every((arg, index) => arg === CANONICAL_ATLAS_ARGS[index]);
+          Bun.deepEquals(args, CANONICAL_ATLAS_ARGS);
 
         if (!RecordValue.isRecord(entry.value)) {
           warnings.push(
@@ -99,22 +100,14 @@ export class McpChecks {
               message: `no server named atlas (found: ${Object.keys(servers).join(', ') || 'none'}): a differently named server is not enabled automatically - use ${MCP_SERVER_HINT}`,
             }),
           );
-        } else if (
-          Array.isArray(args) &&
-          args.length === PREVIOUS_ATLAS_ARGS.length &&
-          args.every((arg, index) => arg === PREVIOUS_ATLAS_ARGS[index])
-        ) {
+        } else if (Bun.deepEquals(args, PREVIOUS_ATLAS_ARGS)) {
           warnings.push(
             mcpWarning({
               file: MCP_FILE,
               message: `the atlas entry is out of date: it starts the server with the old \`x atlas\` form, which is \`atlas\` now (the old name still works in this release) - run '${ProjectLayout.VULCAN_COMMAND} project sync' to rewrite it as ${MCP_SERVER_HINT}`,
             }),
           );
-        } else if (
-          Array.isArray(args) &&
-          args.length === LEGACY_ATLAS_ARGS.length &&
-          args.every((arg, index) => arg === LEGACY_ATLAS_ARGS[index])
-        ) {
+        } else if (Bun.deepEquals(args, LEGACY_ATLAS_ARGS)) {
           warnings.push(
             mcpWarning({
               file: MCP_FILE,

@@ -1,11 +1,10 @@
-import { AtlasConstants } from '@/common';
-import type { TCorpus } from '@/common';
-import type { IToolHandler } from '@/protocol/common';
-import type { IHit } from '@/search/common';
-import type { IChunkIndex } from '@/search/common';
-import type { ISymbolBrief, ISymbolIndex } from '@/symbols';
+import { AtlasConstants } from '#src/common/index';
+import type { TCorpus } from '#src/common/index';
+import type { IToolHandler } from '#src/protocol/common/index';
+import type { IChunkIndex, IHit } from '#src/search/common/index';
+import type { ISymbolBrief, ISymbolIndex } from '#src/symbols/index';
 import { z } from 'zod';
-import { SearchInputSchema, ToolInput, ToolTriggers } from './common';
+import { SearchInputSchema, ToolInput, ToolTriggers } from './common/index.ts';
 
 const DESCRIPTION =
   'Search the wiki, changelogs and knowledge bundle for chunks matching a keyword query, ranked ' +

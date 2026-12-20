@@ -1,9 +1,9 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { GROUPS, MEASURE } from './alignment.group.ts';
 import { alignmentSpec } from './alignment.fixture.ts';
+import { GROUPS, MEASURE } from './alignment.group.ts';
 import { architectureSpec } from './architecture.fixture.ts';
-import { figuresSpec } from './figures.fixture.ts';
 import { BrowserPage } from './browser.helper.ts';
+import { figuresSpec } from './figures.fixture.ts';
 import { renderSpec } from './render.helper.ts';
 
 /**
@@ -27,7 +27,9 @@ const html = ((): string => {
 
 const hasBrowser = await BrowserPage.available();
 
-afterAll(() => BrowserPage.close());
+afterAll(() => {
+  return BrowserPage.close();
+});
 
 describe.skipIf(!hasBrowser)('repeated cards share their rows (measured in a browser)', () => {
   for (const width of [1280, 390]) {
@@ -71,7 +73,11 @@ describe.skipIf(!hasBrowser)('repeated cards share their rows (measured in a bro
       expression: `${MEASURE}${JSON.stringify(GROUPS)})`,
     });
 
-    expect(found.some((entry) => entry.group === 'comparison cards')).toBe(true);
+    expect(
+      found.some((entry) => {
+        return entry.group === 'comparison cards';
+      }),
+    ).toBe(true);
   });
 });
 
@@ -178,20 +184,34 @@ describe.skipIf(!hasBrowser)('figures hold their text (measured in a browser)', 
     const wide = figuresHtml
       .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '')
       .replace('.fig{overflow-x:auto}', '.fig{overflow-x:auto;width:300px}');
-    const measure = (page: string) =>
-      BrowserPage.measure<{ issues: string[] }>({
+
+    const measure = (page: string) => {
+      return BrowserPage.measure<{ issues: string[] }>({
         html: page,
         width: 1280,
         dark: false,
         expression: FIGURES,
       });
+    };
 
     const result = await measure(narrowed);
-    expect(result.issues.some((issue) => issue.startsWith('box text'))).toBe(true);
+    expect(
+      result.issues.some((issue) => {
+        return issue.startsWith('box text');
+      }),
+    ).toBe(true);
     const result2 = await measure(moved);
-    expect(result2.issues.some((issue) => issue.startsWith('arrow label'))).toBe(true);
+    expect(
+      result2.issues.some((issue) => {
+        return issue.startsWith('arrow label');
+      }),
+    ).toBe(true);
     const result3 = await measure(wide);
-    expect(result3.issues.some((issue) => issue.startsWith('a figure scrolls'))).toBe(true);
+    expect(
+      result3.issues.some((issue) => {
+        return issue.startsWith('a figure scrolls');
+      }),
+    ).toBe(true);
   });
 });
 
@@ -401,13 +421,15 @@ describe.skipIf(!hasBrowser)(
     }
 
     test('the check sees a link through a box, a label on a box, and a box text that sticks out', async () => {
-      const measure = (page: string) =>
-        BrowserPage.measure<{ issues: string[] }>({
+      const measure = (page: string) => {
+        return BrowserPage.measure<{ issues: string[] }>({
           html: page,
           width: 1280,
           dark: false,
           expression: ARCHITECTURE,
         });
+      };
+
       const through = architectureHtml.replace(
         /(<g class="dlink"><path d=")M[^"]*(" class="dline"\/>)/,
         '$1M0 60L2000 60$2',
@@ -422,11 +444,23 @@ describe.skipIf(!hasBrowser)(
       );
 
       const result = await measure(through);
-      expect(result.issues.some((issue) => issue.startsWith('a link runs through'))).toBe(true);
+      expect(
+        result.issues.some((issue) => {
+          return issue.startsWith('a link runs through');
+        }),
+      ).toBe(true);
       const result2 = await measure(onBox);
-      expect(result2.issues.some((issue) => issue.startsWith('link label on box'))).toBe(true);
+      expect(
+        result2.issues.some((issue) => {
+          return issue.startsWith('link label on box');
+        }),
+      ).toBe(true);
       const result3 = await measure(narrow);
-      expect(result3.issues.some((issue) => issue.startsWith('box text outside'))).toBe(true);
+      expect(
+        result3.issues.some((issue) => {
+          return issue.startsWith('box text outside');
+        }),
+      ).toBe(true);
     });
   },
 );
@@ -434,13 +468,14 @@ describe.skipIf(!hasBrowser)(
 describe.skipIf(!hasBrowser)(
   'the architecture figure is checked in all its parts (measured in a browser)',
   () => {
-    const measure = (page: string) =>
-      BrowserPage.measure<{ drawn: boolean; issues: string[] }>({
+    const measure = (page: string) => {
+      return BrowserPage.measure<{ drawn: boolean; issues: string[] }>({
         html: page,
         width: 1280,
         dark: false,
         expression: ARCHITECTURE,
       });
+    };
 
     test('the check sees a missing label, a label away from its line, two lines too close and a step with no purpose', async () => {
       const lost = architectureHtml.replace(/<text class="dl"[^>]*>sync ghi<\/text>/, '');
@@ -449,30 +484,50 @@ describe.skipIf(!hasBrowser)(
         '$1700$2500$3',
       );
       const paths = [...architectureHtml.matchAll(/<path d="(M[^"]*)" class="dline"\/>/g)].map(
-        (match) => match[1] ?? '',
+        (match) => {
+          return match[1] ?? '';
+        },
       );
       const shifted = (paths[1] ?? '').replace(
         /M([\d.]+) |L([\d.]+) /g,
-        (_match, first: string | undefined, next: string | undefined) =>
-          `${first === undefined ? 'L' : 'M'}${Number(first ?? next) + 8} `,
+        (_match, first: string | undefined, next: string | undefined) => {
+          return `${first === undefined ? 'L' : 'M'}${Number(first ?? next) + 8} `;
+        },
       );
       const close = architectureHtml.replace(paths[0] ?? '', shifted);
       const jog = architectureHtml.replace(
         /(<g class="dlink"><path d="M)([\d.]+)( [\d.]+L)[\d.]+( [\d.]+L)[\d.]+( [\d.]+L)[\d.]+/,
-        (_match, before: string, x: string, one: string, two: string, three: string) =>
-          `${before}${x}${one}${x}${two}${Number(x) + 8}${three}${Number(x) + 8}`,
+        (_match, before: string, x: string, one: string, two: string, three: string) => {
+          return `${before}${x}${one}${x}${two}${Number(x) + 8}${three}${Number(x) + 8}`;
+        },
       );
 
       const result = await measure(lost);
-      expect(result.issues.some((issue) => issue.includes('no label drawn'))).toBe(true);
+      expect(
+        result.issues.some((issue) => {
+          return issue.includes('no label drawn');
+        }),
+      ).toBe(true);
       const result2 = await measure(away);
-      expect(result2.issues.some((issue) => issue.includes('away from its own line'))).toBe(true);
+      expect(
+        result2.issues.some((issue) => {
+          return issue.includes('away from its own line');
+        }),
+      ).toBe(true);
       expect(close).not.toBe(architectureHtml);
       const result4 = await measure(close);
-      expect(result4.issues.some((issue) => issue.includes('closer than 20 px'))).toBe(true);
+      expect(
+        result4.issues.some((issue) => {
+          return issue.includes('closer than 20 px');
+        }),
+      ).toBe(true);
       expect(jog).not.toBe(architectureHtml);
       const result3 = await measure(jog);
-      expect(result3.issues.some((issue) => issue.includes('bend with no purpose'))).toBe(true);
+      expect(
+        result3.issues.some((issue) => {
+          return issue.includes('bend with no purpose');
+        }),
+      ).toBe(true);
     });
 
     test('a link with no label still says what it does, in the page language', () => {

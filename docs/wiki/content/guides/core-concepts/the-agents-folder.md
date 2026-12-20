@@ -5,7 +5,7 @@ description: What lives in .agents, which parts git tracks, which parts are loca
 
 # The .agents folder
 
-`.agents/` holds what the coding agents of a project read and what they leave behind. Part of it is committed, part of it is yours alone. Scratch goes to `.agents/tmp` by default (`common.local.tmp` moves it), not to `local/`. Rule `V-B-08` tells agents to keep everything they make inside the project.
+`.agents/` holds what the coding agents of a project read and what they leave behind. Part of it is committed, part of it is yours alone. Scratch goes to `.agents/tmp` by default (`common.local.tmp` moves it), not to `local/`. Rule `V-B01-001` tells agents to keep everything they make inside the project.
 
 ```text
 .agents/
@@ -72,6 +72,9 @@ Every folder of `local/` has a lifetime. `vulcan project clean` has a flag for e
 | `cache/` | by `sync` | You ask; it rebuilds | `vulcan project clean --cache` |
 | `reports/` | by `sync` | You delete it | `vulcan project clean --reports` |
 | `prototypes/` | by `sync` | You delete it | `vulcan project clean --prototypes` |
+| `profile.json` | by `vulcan profile` | `vulcan project clean --profile` resets your answers (address, language, tone, habits); the file stays | `vulcan project clean --profile` |
+| `vulcan.manifest.json` | by `sync` | Keep it: until the next `sync` the guards deny asks and outside writes, and that `sync` lists no changed rules | No `clean` flag names it |
+| `auto-clean.json` | by the automatic clean, once a day | You delete it; the clean runs again at the next session start | No `clean` flag names it |
 | `agents/` | on first write | You delete it | No `clean` flag names it |
 | `events/` | on the first flow | You delete the day files (`*.jsonl`) after `vulcan project sync`; the clean never touches the folder, and `.flow-ids/` stays | none: delete the day files yourself |
 | `vulz.db` | on first write | The automatic clean removes rows past its limits | `vulcan project clean --events` (rows past the limits) |
@@ -106,7 +109,7 @@ The hook reads the stamp `auto-clean.json` and a manifest, and it also writes th
 |---|---|
 | Entries in the configured scratch folder (`.agents/tmp` by default) and in `local/tmp/` | older than a day, unless it holds a repository, its scratch folder is one (see below), or git tracks it or a file in it |
 | `com.google.Chrome.*` and `org.chromium.Chromium.*` folders directly under `.agents/local/` | older than an hour |
-| Event rows in `vulz.db` | past `maxAgeDays` or `maxSize`; never the exempt rows (aliases, the newest queue row, an open flow's newest row) |
+| Event rows in `vulz.db` | past `maxAge` or `maxSize`; never the exempt rows (aliases, the newest queue row, an open flow's newest row) |
 | `release-candidates/` folders | whose version is tagged |
 
 The clean also keeps a release candidate folder that is or holds a file git tracks, and it keeps both kinds when git cannot give a clear answer for a repository. See [the automatic clean](/references/commands/clean#the-automatic-clean) for the limits and the details.
@@ -140,5 +143,5 @@ Folders left directly under `.agents/local/` by an earlier run or by another too
 - [The project layer](/guides/core-concepts/the-project-layer): who owns which file
 - [vulcan project clean](/references/commands/clean): the flags and the safety rules
 - [vulcan project doctor](/references/commands/doctor): the warnings
-- [vulcan event](/references/commands/event): the event log in `events/`
+- [vulcan event](/references/commands/event/): the event log in `events/`
 - [vulcan board show](/references/commands/board): the page it writes to `reports/board.html`

@@ -1,3 +1,5 @@
+import { SourcesServer } from '#src/server/index';
+import { SourceCache, SourceResolver } from '#src/sources/index';
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import {
   lstatSync,
@@ -9,8 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { SourcesServer } from '@/server/index';
-import { SourceCache, SourceResolver } from '@/sources';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import {
   commitAll,
   git,
@@ -19,9 +20,8 @@ import {
   NO_REGISTRY,
   TEMP_DIRECTORIES,
   writeSourceFile,
-} from './source-repo.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
-import { SymbolFetches } from './symbol-fetches.helper';
+} from './source-repo.helper.ts';
+import { SymbolFetches } from './symbol-fetches.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -118,18 +118,26 @@ describe('a pull', () => {
       const source = makeSourceRepository();
       const cwd = makeTempDirectory({ prefix: 'atlas-consumer-' });
       const starts = await Promise.all(
-        [1, 2, 3].map(() => startInProcess({ url: source.url, cwd, cacheDir })),
+        [1, 2, 3].map(() => {
+          return startInProcess({ url: source.url, cwd, cacheDir });
+        }),
       );
       const sha = git({ cwd: source.work, args: ['rev-parse', 'HEAD'] });
 
       // A failed start shows its stderr - what it hit is the finding.
-      expect(starts.map((start) => (start.exitCode === 0 ? 'ok' : start.stderr))).toEqual([
-        'ok',
-        'ok',
-        'ok',
-      ]);
-      expect(starts.map((start) => start.stdout)).toEqual(
-        [1, 2, 3].map(() => JSON.stringify({ sha })),
+      expect(
+        starts.map((start) => {
+          return start.exitCode === 0 ? 'ok' : start.stderr;
+        }),
+      ).toEqual(['ok', 'ok', 'ok']);
+      expect(
+        starts.map((start) => {
+          return start.stdout;
+        }),
+      ).toEqual(
+        [1, 2, 3].map(() => {
+          return JSON.stringify({ sha });
+        }),
       );
     },
     { timeout: 90_000 },
@@ -161,9 +169,23 @@ describe('a pull', () => {
     const entries = readdirSync(cacheRoot);
     const kept = pulled.slice(1).sort();
 
-    expect(entries.filter((name) => /^[0-9a-f]{40}$/.test(name)).sort()).toEqual(kept);
-    expect(entries.filter((name) => name.endsWith('.atlas')).sort()).toEqual(
-      kept.map((sha) => `${sha}.atlas`),
+    expect(
+      entries
+        .filter((name) => {
+          return /^[0-9a-f]{40}$/.test(name);
+        })
+        .sort(),
+    ).toEqual(kept);
+    expect(
+      entries
+        .filter((name) => {
+          return name.endsWith('.atlas');
+        })
+        .sort(),
+    ).toEqual(
+      kept.map((sha) => {
+        return `${sha}.atlas`;
+      }),
     );
     expect(
       git({ cwd: join(cacheRoot, 'git'), args: ['worktree', 'list', '--porcelain'] }),
@@ -202,7 +224,9 @@ describe('a pull', () => {
     }
 
     const refs = readdirSync(join(cacheRoot, 'refs')).sort();
-    const sets = readdirSync(cacheRoot).filter((name) => /^[0-9a-f]{40}$/.test(name));
+    const sets = readdirSync(cacheRoot).filter((name) => {
+      return /^[0-9a-f]{40}$/.test(name);
+    });
 
     expect(refs).toEqual(['ref-v5', 'ref-v6', 'ref-v7', 'ref-v8', 'ref-v9']);
     // The five refs' SHAs, and the one a ref that just left held until the next pull prunes it.

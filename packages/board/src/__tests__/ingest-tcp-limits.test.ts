@@ -28,6 +28,7 @@ import {
 } from './ingest-tcp.helper.ts';
 
 afterAll(removeProjects);
+
 afterEach(cleanUp);
 
 const NOTHING = { sockets: 0, sources: 0, tokens: 0 };
@@ -41,12 +42,14 @@ const framed = (body: unknown): Buffer => {
   return Buffer.concat([length, text]);
 };
 
-const batchOf = (batch: number, over: Record<string, unknown> = {}) => ({
-  v: 1,
-  origin: A,
-  batch,
-  events: [{ seq: batch, event: JSON.parse(row(batch, over).line) }],
-});
+const batchOf = (batch: number, over: Record<string, unknown> = {}) => {
+  return {
+    v: 1,
+    origin: A,
+    batch,
+    events: [{ seq: batch, event: JSON.parse(row(batch, over).line) }],
+  };
+};
 
 /** A listener not yet started, over a certificate of its own. */
 const unstarted = async (
@@ -85,14 +88,18 @@ describe('a refused connection', () => {
       tls: { ca: pair.cert },
       socket: {
         data: () => {},
-        end: () => ended.resolve(),
+        end: () => {
+          return ended.resolve();
+        },
         error: () => {},
         handshake: (socket) => {
           for (const one of opts.first) {
             socket.write(one);
           }
         },
-        close: () => ended.resolve(),
+        close: () => {
+          return ended.resolve();
+        },
       },
     });
 
@@ -100,8 +107,18 @@ describe('a refused connection', () => {
   };
 
   test.each([
-    ['a wrong token', (_: string) => [framed(auth('nope'))]],
-    ['a bad frame after the token', (token: string) => [framed(auth(token)), framed('x')]],
+    [
+      'a wrong token',
+      (_: string) => {
+        return [framed(auth('nope'))];
+      },
+    ],
+    [
+      'a bad frame after the token',
+      (token: string) => {
+        return [framed(auth(token)), framed('x')];
+      },
+    ],
   ])('is gone soon after %s, though its client holds on, and holds no place', async (_, first) => {
     const server = await listen();
 
@@ -110,7 +127,12 @@ describe('a refused connection', () => {
     // The server destroys what its client keeps open 1 s after the answer.
     const deadline = Date.now() + 2500;
 
-    while (Date.now() < deadline && Object.values(server.tcp.counts()).some((count) => count > 0)) {
+    while (
+      Date.now() < deadline &&
+      Object.values(server.tcp.counts()).some((count) => {
+        return count > 0;
+      })
+    ) {
       await Bun.sleep(20);
     }
 
@@ -119,7 +141,9 @@ describe('a refused connection', () => {
 
   test('is still read by a client that was sending a large batch with no token', async () => {
     const server = await listen();
-    const rows = Array.from({ length: 80 }, (_, at) => row(at + 1, { summary: 'x'.repeat(8000) }));
+    const rows = Array.from({ length: 80 }, (_, at) => {
+      return row(at + 1, { summary: 'x'.repeat(8000) });
+    });
 
     const sent = await sender({ port: server.port }).send({ rows });
 
@@ -193,7 +217,11 @@ describe('a token on a connection it holds', () => {
     link.send(next);
 
     const answers = await answered(link, 3);
-    expect(answers.map((one) => Reflect.get(Object(one), 'status'))).toEqual([200, 200, 401]);
+    expect(
+      answers.map((one) => {
+        return Reflect.get(Object(one), 'status');
+      }),
+    ).toEqual([200, 200, 401]);
   });
 
   test('a client behind on a moved number is told to try again, and nothing is stored', async () => {
@@ -222,7 +250,9 @@ describe('a token on a connection it holds', () => {
 });
 
 describe('where connections come from', () => {
-  const sourceOf = (address: string) => IngestAddress.sourceOf({ address });
+  const sourceOf = (address: string) => {
+    return IngestAddress.sourceOf({ address });
+  };
 
   test('one IPv4 address is one source however it is written, and one /64 is one source', () => {
     expect(sourceOf('::ffff:10.0.0.1')).toBe(sourceOf('10.0.0.1'));
@@ -249,18 +279,31 @@ describe('an address in bytes', () => {
 
 describe('a start that fails, or is stopped', () => {
   test('a listener closed while it starts resolves, with no port', async () => {
-    const tcp = await unstarted(() => ({}));
+    const tcp = await unstarted(() => {
+      return {};
+    });
     const started = tcp.listen();
 
     await tcp.close();
 
-    const port = await Promise.race([started, Bun.sleep(2000).then(() => 'pending')]);
+    const port = await Promise.race([
+      started,
+      Bun.sleep(2000).then(() => {
+        return 'pending';
+      }),
+    ]);
     expect(port).toBe(0);
   });
 
   /** A config with a fixed http port, so a test can ask whether it was let go. */
   const configured = async (listeners: Record<string, unknown>) => {
-    const free = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response('') });
+    const free = Bun.serve({
+      port: 0,
+      hostname: '127.0.0.1',
+      fetch: () => {
+        return new Response('');
+      },
+    });
     const { port = 0 } = free;
 
     await free.stop(true);
@@ -285,11 +328,23 @@ describe('a start that fails, or is stopped', () => {
   };
 
   test.each([
-    ['the tcp certificate is missing', () => ({ tcp: { ...good, certificate: 'missing.pem' } })],
-    ['the tcp port is taken', (taken: number) => ({ tcp: { ...good, port: taken } })],
+    [
+      'the tcp certificate is missing',
+      () => {
+        return { tcp: { ...good, certificate: 'missing.pem' } };
+      },
+    ],
+    [
+      'the tcp port is taken',
+      (taken: number) => {
+        return { tcp: { ...good, port: taken } };
+      },
+    ],
     [
       'the udp key, opened last, is missing',
-      () => ({ tcp: good, udp: { host: '127.0.0.1', port: 0, key: 'missing.key' } }),
+      () => {
+        return { tcp: good, udp: { host: '127.0.0.1', port: 0, key: 'missing.key' } };
+      },
     ],
   ])(
     'a start that fails because %s leaves the http port free and the database closed',
@@ -300,7 +355,13 @@ describe('a start that fails, or is stopped', () => {
       const [started] = await Promise.allSettled([
         IngestServer.start({ config: IngestConfig.read({ file }) }),
       ]);
-      const again = Bun.serve({ port, hostname: '127.0.0.1', fetch: () => new Response('') });
+      const again = Bun.serve({
+        port,
+        hostname: '127.0.0.1',
+        fetch: () => {
+          return new Response('');
+        },
+      });
 
       holder.stop(true);
       await again.stop(true);
@@ -356,14 +417,34 @@ describe('the TLS files', () => {
   };
 
   test.each([
-    ['an empty client CA', (dir: string) => ({ clientCa: put(dir, '') }), 'no certificate'],
     [
-      'a client CA that is no PEM',
-      (dir: string) => ({ clientCa: put(dir, 'x') }),
+      'an empty client CA',
+      (dir: string) => {
+        return { clientCa: put(dir, '') };
+      },
       'no certificate',
     ],
-    ['a folder for a client CA', (dir: string) => ({ clientCa: dir }), 'not a file'],
-    ['an empty certificate', (dir: string) => ({ certificate: put(dir, '') }), 'no certificate'],
+    [
+      'a client CA that is no PEM',
+      (dir: string) => {
+        return { clientCa: put(dir, 'x') };
+      },
+      'no certificate',
+    ],
+    [
+      'a folder for a client CA',
+      (dir: string) => {
+        return { clientCa: dir };
+      },
+      'not a file',
+    ],
+    [
+      'an empty certificate',
+      (dir: string) => {
+        return { certificate: put(dir, '') };
+      },
+      'no certificate',
+    ],
     [
       'a certificate of more than 1 MiB',
       (dir: string) => {

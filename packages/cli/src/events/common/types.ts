@@ -1,21 +1,27 @@
 import type { TConstValue } from '../../common/index.ts';
 import type {
-  EventSources,
   AliasOutcomes,
-  EventTypes,
+  EventSources,
   EventStatuses,
+  EventTypes,
   FlowStates,
   GitActivities,
   TranscriptSides,
 } from './constants.ts';
 
 export type TEventType = TConstValue<typeof EventTypes>;
+
 export type TAliasOutcome = TConstValue<typeof AliasOutcomes>;
+
 /** One of the writers of an event line: `EventSources`. */
 export type TEventSource = TConstValue<typeof EventSources>;
+
 export type TEventStatus = TConstValue<typeof EventStatuses>;
+
 export type TGitActivity = TConstValue<typeof GitActivities>;
+
 export type TTranscriptSide = TConstValue<typeof TranscriptSides>;
+
 export type TFlowState = TConstValue<typeof FlowStates>;
 
 /** What a stated state means and does. */
@@ -130,7 +136,7 @@ export interface IEventLimits {
 export interface IEventSettings {
   log: boolean;
   /** The limits the manifest sets; a missing one takes its default when the log is on. */
-  maxSize?: string;
+  maxBytes?: number;
   maxAgeDays?: number;
 }
 

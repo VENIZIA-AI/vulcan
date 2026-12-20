@@ -1,15 +1,17 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
 
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+
 const FILE = '.agents/local/profile.json';
+
 const CONFIG =
-  "export default { project: { name: 'acme' }, agent: { rules: { 'V-W-01': 'on-user-word' } } };\n";
+  "export default { project: { name: 'acme' }, agent: { rules: { 'V-W02-001': 'on-user-word' } } };\n";
 
 /** Runs `vulcan profile ...` with `lines` on stdin, as a pipe: the plain questions, not the menus. */
 const profile = (opts: {
@@ -18,7 +20,7 @@ const profile = (opts: {
   lines?: string[];
   env?: Record<string, string>;
 }) => {
-  const child = SpawnUtility.spawnSyncBounded({
+  const child = Spawn.syncBounded({
     cmd: [process.execPath, CLI, 'profile', ...(opts.args ?? [])],
     cwd: opts.root,
     env: { ...process.env, TERM: 'dumb', LANG: 'en_US.UTF-8', ...opts.env },
@@ -34,14 +36,15 @@ const profile = (opts: {
   };
 };
 
-const project = (): string =>
-  createProject({
+const project = (): string => {
+  return createProject({
     files: {
       '.configs/vulcan.config.mts': CONFIG,
       '.gitignore': '.agents/local/\n',
       'package.json': '{}',
     },
   });
+};
 
 // The ten questions in order: language, you, self, formality, tone, detail, ask first, propose commits, about, code taste.
 const ANSWERS = [
@@ -80,7 +83,9 @@ describe('vulcan profile', () => {
     const result = profile({
       root,
       // Ten questions and, for a language that is not English, one more: type the report words or let the agent write them.
-      lines: Array.from({ length: 11 }, () => ''),
+      lines: Array.from({ length: 11 }, () => {
+        return '';
+      }),
       env: { LANG: 'fr_FR.UTF-8' },
     });
 
@@ -122,7 +127,14 @@ describe('vulcan profile', () => {
     const root = project();
 
     expect(profile({ root, lines: ANSWERS }).code).toBe(0);
-    expect(profile({ root, lines: Array.from({ length: 10 }, () => '') }).code).toBe(0);
+    expect(
+      profile({
+        root,
+        lines: Array.from({ length: 10 }, () => {
+          return '';
+        }),
+      }).code,
+    ).toBe(0);
 
     const saved = JSON.parse(readFileSync(join(root, FILE), 'utf8'));
 
@@ -143,7 +155,13 @@ describe('vulcan profile', () => {
     expect(shown.code).toBe(0);
     expect(JSON.parse(shown.stdout).address.you).toBe('Sam');
     expect(
-      profile({ root, args: ['edit'], lines: Array.from({ length: 10 }, () => '') }).code,
+      profile({
+        root,
+        args: ['edit'],
+        lines: Array.from({ length: 10 }, () => {
+          return '';
+        }),
+      }).code,
     ).toBe(0);
   });
 

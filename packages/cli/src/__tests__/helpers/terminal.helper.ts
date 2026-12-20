@@ -1,13 +1,21 @@
 import { join } from 'node:path';
 
 const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+
 const ESC = String.fromCharCode(27);
+
 const ANSI = new RegExp(`${ESC}\\[[0-9;?]*[A-Za-z]`, 'g');
+
 const COLOUR = new RegExp(`${ESC}\\[(?:3[0-7]|9[0-7])m`);
+
 const POLL_MS = 25;
+
 const SETTLE_MS = 60;
+
 const STEP_TIMEOUT_MS = 20_000;
+
 const COLUMNS = 120;
+
 const ROWS = 40;
 
 export const KEYS = {
@@ -26,10 +34,19 @@ export interface ITerminalStep {
 }
 
 /** Whether the output carries a foreground colour sequence. */
-export const hasColour = (opts: { output: string }): boolean => COLOUR.test(opts.output);
+export const hasColour = (opts: { output: string }): boolean => {
+  return COLOUR.test(opts.output);
+};
 
-const quote = (value: string): string => `'${value.replaceAll("'", "'\\''")}'`;
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+const quote = (value: string): string => {
+  return `'${value.replaceAll("'", "'\\''")}'`;
+};
+
+const sleep = (ms: number): Promise<void> => {
+  return new Promise((resolve) => {
+    return setTimeout(resolve, ms);
+  });
+};
 
 /**
  * Runs the CLI under a pseudo-terminal (`script`) and presses keys when the menu they answer is on
@@ -58,24 +75,34 @@ export const driveTerminal = async (opts: {
       output += decoder.decode(chunk);
     }
   })();
-  const plainOf = (): string => output.replace(ANSI, '');
+
+  const plainOf = (): string => {
+    return output.replace(ANSI, '');
+  };
+
+  const appearAt = async (find: { text: string; from: number }): Promise<number> => {
+    const started = Date.now();
+    let at = plainOf().indexOf(find.text, find.from);
+
+    while (at === -1) {
+      if (Date.now() - started > STEP_TIMEOUT_MS) {
+        throw new Error(
+          `[driveTerminal] '${find.text}' never appeared | output so far: ${plainOf().slice(find.from).slice(-600)}`,
+        );
+      }
+
+      await sleep(POLL_MS);
+      at = plainOf().indexOf(find.text, find.from);
+    }
+
+    return at;
+  };
+
   let cursor = 0;
 
   try {
     for (const step of opts.steps) {
-      const started = Date.now();
-      let at = plainOf().indexOf(step.waitFor, cursor);
-
-      while (at === -1) {
-        if (Date.now() - started > STEP_TIMEOUT_MS) {
-          throw new Error(
-            `[driveTerminal] '${step.waitFor}' never appeared | output so far: ${plainOf().slice(cursor).slice(-600)}`,
-          );
-        }
-
-        await sleep(POLL_MS);
-        at = plainOf().indexOf(step.waitFor, cursor);
-      }
+      const at = await appearAt({ text: step.waitFor, from: cursor });
 
       cursor = at + step.waitFor.length;
       await sleep(SETTLE_MS);

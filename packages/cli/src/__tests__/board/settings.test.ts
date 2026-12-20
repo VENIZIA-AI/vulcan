@@ -5,15 +5,18 @@ import { BoardSettings } from '../../board/settings.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
 import { ProjectManifest } from '../../manifest/index.ts';
 import { git } from '../helpers/git-repo.helper.ts';
+import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
-import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 
 afterAll(removeProjects);
 
 const SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>';
-const parse = (board: unknown) => VulcanConfigSchema.safeParse({ board });
+
+const parse = (board: unknown) => {
+  return VulcanConfigSchema.safeParse({ board });
+};
 
 describe('board in the config', () => {
   test('nothing is set by default', () => {
@@ -44,13 +47,14 @@ describe('board in the config', () => {
   });
 
   test('the manifest carries board only when something is set, and only what is set', () => {
-    const manifestOf = (board: unknown) =>
-      JSON.parse(
+    const manifestOf = (board: unknown) => {
+      return JSON.parse(
         ProjectManifest.render({
           root: createProject({ files: {} }),
           config: VulcanConfigSchema.parse({ board }),
         }),
       );
+    };
 
     expect(manifestOf(undefined).board).toBeUndefined();
     expect(manifestOf({ agents: {} }).board).toBeUndefined();
@@ -63,7 +67,9 @@ describe('board in the config', () => {
 });
 
 describe('BoardSettings.resolve', () => {
-  const none = (): undefined => undefined;
+  const none = (): undefined => {
+    return undefined;
+  };
 
   test('the project owns the names: owner, title and key from the manifest', () => {
     const settings = BoardSettings.resolve({
@@ -152,10 +158,11 @@ describe('BoardSettings.resolve', () => {
 });
 
 describe('BoardSettings.read', () => {
-  const project = (opts: { manifest: object; files?: Record<string, string> }) =>
-    createProject({
+  const project = (opts: { manifest: object; files?: Record<string, string> }) => {
+    return createProject({
       files: { '.agents/local/vulcan.manifest.json': JSON.stringify(opts.manifest), ...opts.files },
     });
+  };
 
   test('reads the manifest, and an svg of the project as a data URL', () => {
     const root = project({
@@ -309,9 +316,13 @@ describe('vulcan board show uses the settings', () => {
 });
 
 describe('board.agents: a face, or { shape?, lane? }', () => {
-  const agents = (value: unknown) => parse({ agents: value });
-  const messageOf = (result: ReturnType<typeof parse>): string =>
-    result.success ? '' : result.error.message;
+  const agents = (value: unknown) => {
+    return parse({ agents: value });
+  };
+
+  const messageOf = (result: ReturnType<typeof parse>): string => {
+    return result.success ? '' : result.error.message;
+  };
 
   test('a face, an object with a shape, a lane, both, or nothing is accepted', () => {
     expect(
@@ -370,12 +381,15 @@ describe('board.agents: a face, or { shape?, lane? }', () => {
 });
 
 describe('BoardSettings.resolve: the roster and the lanes', () => {
-  const resolve = (agents: unknown) =>
-    BoardSettings.resolve({
+  const resolve = (agents: unknown) => {
+    return BoardSettings.resolve({
       manifest: { name: 'Acme', board: { agents } },
       gitUser: undefined,
-      readLogo: () => undefined,
+      readLogo: () => {
+        return undefined;
+      },
     });
+  };
 
   test('nothing listed: no roster, so everyone shows as before', () => {
     expect(resolve({})).toMatchObject({ roster: [], lanes: {}, shapes: {} });
@@ -435,7 +449,9 @@ describe('BoardSettings.read: the git user', () => {
 });
 
 describe('board.hostname: the name of the address of board serve', () => {
-  const hostnameOf = (hostname: unknown) => VulcanConfigSchema.safeParse({ board: { hostname } });
+  const hostnameOf = (hostname: unknown) => {
+    return VulcanConfigSchema.safeParse({ board: { hostname } });
+  };
 
   test.each(['my-board.localhost', 'board.acme.localhost', 'a.localhost', 'a1-b2.c3.localhost'])(
     '%s is accepted',
@@ -465,13 +481,14 @@ describe('board.hostname: the name of the address of board serve', () => {
   });
 
   test('the manifest carries it only when it is set', () => {
-    const manifestOf = (board: unknown) =>
-      JSON.parse(
+    const manifestOf = (board: unknown) => {
+      return JSON.parse(
         ProjectManifest.render({
           root: createProject({ files: {} }),
           config: VulcanConfigSchema.parse({ board }),
         }),
       );
+    };
 
     expect(manifestOf({ hostname: 'my-board.localhost' }).board).toEqual({
       hostname: 'my-board.localhost',
@@ -480,8 +497,15 @@ describe('board.hostname: the name of the address of board serve', () => {
   });
 
   test('the default when nothing valid is set: the product name; a project name when it is', () => {
-    const resolve = (manifest: unknown) =>
-      BoardSettings.resolve({ manifest, gitUser: undefined, readLogo: () => undefined }).hostname;
+    const resolve = (manifest: unknown) => {
+      return BoardSettings.resolve({
+        manifest,
+        gitUser: undefined,
+        readLogo: () => {
+          return undefined;
+        },
+      }).hostname;
+    };
 
     expect(resolve({})).toBe('vulz-board.venizia.ai.localhost');
     expect(resolve({ board: { hostname: 'my-board.localhost' } })).toBe('my-board.localhost');

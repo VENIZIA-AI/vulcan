@@ -8,15 +8,18 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const PROJECT = {
-  '.configs/vulcan.config.mts': "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+  '.configs/vulcan.config.mts':
+    "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
 
-const sync = (opts: { root: string; agents: string }) =>
-  runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: opts.root });
+const sync = (opts: { root: string; agents: string }) => {
+  return runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: opts.root });
+};
 
-const readJson = (opts: { root: string; path: string }) =>
-  JSON.parse(readFileSync(join(opts.root, opts.path), 'utf8'));
+const readJSON = (opts: { root: string; path: string }) => {
+  return JSON.parse(readFileSync(join(opts.root, opts.path), 'utf8'));
+};
 
 const PROJECT_FILES: [string, string, string][] = [
   ['cursor', '.cursor/mcp.json', 'mcpServers'],
@@ -40,8 +43,8 @@ describe('a project that moved', () => {
       const result = sync({ root, agents: agent });
 
       expect(result.stderr).toContain(`replaced  ${path}`);
-      expect(JSON.stringify(readJson({ root, path })[key].atlas)).toContain(root);
-      expect(JSON.stringify(readJson({ root, path })[key].atlas)).not.toContain('/old/place');
+      expect(JSON.stringify(readJSON({ root, path })[key].atlas)).toContain(root);
+      expect(JSON.stringify(readJSON({ root, path })[key].atlas)).not.toContain('/old/place');
     });
   }
 
@@ -66,7 +69,7 @@ describe('vulcan project sync writes the atlas entry where each agent reads it',
       const expected = key === 'servers' ? { type: 'stdio', ...entry } : entry;
 
       expect(result.code).toBe(0);
-      expect(readJson({ root, path })[key].atlas).toEqual(expected);
+      expect(readJSON({ root, path })[key].atlas).toEqual(expected);
       expect(result.stderr).toContain(`created   ${path}`);
     });
   }
@@ -124,7 +127,7 @@ describe('vulcan project sync writes the atlas entry where each agent reads it',
 
     sync({ root, agents: 'cursor' });
 
-    const after = readJson({ root, path: '.cursor/mcp.json' });
+    const after = readJSON({ root, path: '.cursor/mcp.json' });
 
     expect(after.mcpServers.mine).toEqual({ command: 'x' });
     expect(after.other).toBe(1);

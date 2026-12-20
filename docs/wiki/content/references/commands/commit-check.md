@@ -27,7 +27,7 @@ export default {
 };
 ```
 
-`sync` writes the key to the manifest, which the command reads, and installs the [`commit-msg` hook](#the-hook) in your clone. Every developer gets it on their next `sync`. The [config reference](/references/configuration/#check-commit) lists every key.
+`sync` writes the key to the manifest, which the command reads, and installs the [`commit-msg` hook](#the-hook) in your clone. Every developer gets it on their next `sync`. The [config reference](/references/configuration/check#check-commit) lists every key.
 
 ## Usage
 
@@ -132,7 +132,7 @@ The hook that sync writes lets the commit through, with a note on stderr, when b
 
 That promise covers the hook sync writes: a hook of your own that calls the command, such as VULCAN's own `.githooks/commit-msg`, blocks on any failure unless you write it to pass. `git commit --no-verify` skips it, as it skips any hook, so this is a check against drift, not a sandbox. Run the check in CI with `--range` to catch what a skipped hook let through.
 
-`vulcan project doctor` warns when a check is on and the hook is missing, out of date, or not calling the command ([commit-hook](/references/commands/doctor#commit-hook)).
+`vulcan project doctor` warns when a check is on and the hook is missing, out of date, or not calling the command ([commit-hook](/references/commands/doctor/runtime-checks#commit-hook)).
 
 ## Claude Code's own attribution
 
@@ -149,5 +149,5 @@ For other coding agents, VULCAN changes no attribution settings. Where the `comm
 ## See also
 
 - [vulcan project sync](/references/commands/sync#the-commit-msg-hook): when the hook is written
-- [vulcan project doctor](/references/commands/doctor#commit-hook): the warning
-- [Configuration](/references/configuration/#check-commit): the `commit` key
+- [vulcan project doctor](/references/commands/doctor/runtime-checks#commit-hook): the warning
+- [Configuration](/references/configuration/check#check-commit): the `commit` key

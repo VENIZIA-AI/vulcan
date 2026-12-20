@@ -1,17 +1,17 @@
-import { ProjectTmp } from '../hooks/project-tmp.ts';
 import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
+import { Fallback } from '../common/fallback.ts';
 import { ProjectLayout } from '../common/index.ts';
 import { EventConstants, EventStoreConstants } from '../events/common/index.ts';
 import { EventRetention } from '../events/retention.ts';
 import { EventSettings } from '../events/settings.ts';
 import { EventStore } from '../events/store.ts';
+import { ProjectTmp } from '../hooks/project-tmp.ts';
 import type { ILocalEntry } from './common/index.ts';
 import { CleanScopes, LocalConstants, LocalProtected, LocalStates } from './constants.ts';
-import { GitReader } from './git-reader.ts';
 import { Directories } from './directories.ts';
+import { GitReader } from './git-reader.ts';
 import { WorktreeReader } from './worktree-reader.ts';
-import { Fallback } from '../common/fallback.ts';
 
 /** Whether a release version has a tag in the repository: `v<version>` or `<version>`. */
 class ReleaseTags {
@@ -23,13 +23,14 @@ class ReleaseTags {
   static isTagged(opts: { root: string; version: string }): boolean {
     const bare = opts.version.replace(/^v/, '');
 
-    return [`v${bare}`, bare].some(
-      (tag) =>
+    return [`v${bare}`, bare].some((tag) => {
+      return (
         GitReader.run({
           cwd: opts.root,
           args: ['show-ref', '--verify', '--quiet', `refs/tags/${tag}`],
-        }) !== undefined,
-    );
+        }) !== undefined
+      );
+    });
   }
 }
 
@@ -46,11 +47,9 @@ export class LocalScan {
       return stat.mtimeMs;
     }
 
-    return readdirSync(opts.path).reduce(
-      (newest, name) =>
-        Math.max(newest, LocalScan.newestModifiedAt({ path: join(opts.path, name) })),
-      stat.mtimeMs,
-    );
+    return readdirSync(opts.path).reduce((newest, name) => {
+      return Math.max(newest, LocalScan.newestModifiedAt({ path: join(opts.path, name) }));
+    }, stat.mtimeMs);
   }
 
   /** The bytes under `path`, symlinks counted as themselves and never followed. */
@@ -65,10 +64,9 @@ export class LocalScan {
       return stat.size;
     }
 
-    return readdirSync(opts.path).reduce(
-      (total, name) => total + LocalScan.sizeOf({ path: join(opts.path, name) }),
-      0,
-    );
+    return readdirSync(opts.path).reduce((total, name) => {
+      return total + LocalScan.sizeOf({ path: join(opts.path, name) });
+    }, 0);
   }
 
   /**
@@ -97,6 +95,89 @@ export class LocalScan {
     });
   }
 
+  private static entryOf(opts: {
+    root: string;
+    layout: (typeof ProjectLayout.LOCAL_LAYOUT)[number];
+    directory: string;
+    name: string;
+    now: number;
+    registered: ReturnType<typeof WorktreeReader.registeredWorktrees>;
+  }): ILocalEntry {
+    const { layout, directory, name, now, registered } = opts;
+    const path = join(directory, name);
+    const stat = lstatSync(path);
+    const newestAt = LocalScan.newestModifiedAt({ path });
+    const ageMs = now - newestAt;
+    const staleAfter =
+      'staleAfterDays' in layout ? layout.staleAfterDays * LocalConstants.DAY_MS : undefined;
+    let state: string = LocalStates.OK;
+    let removable = true;
+    let isRegistered = false;
+    let note = '';
+
+    if (layout.name === CleanScopes.WORKTREES) {
+      const verdict = WorktreeReader.classify({
+        root: opts.root,
+        real: stat.isSymbolicLink() ? resolve(path) : realpathSync(path),
+        registered,
+      });
+
+      ({ state, removable, registered: isRegistered, note } = verdict);
+    } else if (layout.name === CleanScopes.EVENTS) {
+      ({ removable, note } = {
+        removable: false,
+        note:
+          name === EventConstants.FLOW_CLAIM_DIR
+            ? LocalConstants.EVENTS_CLAIMS_NOTE
+            : LocalConstants.EVENTS_ARCHIVE_NOTE,
+      });
+    } else if (layout.name === CleanScopes.RELEASE_CANDIDATES) {
+      // A candidate is named by its version: once that version is tagged the release has shipped.
+      const isShipped =
+        ReleaseTags.isVersion({ name }) && ReleaseTags.isTagged({ root: opts.root, version: name });
+
+      ({ state, removable, note } = isShipped
+        ? {
+            state: LocalStates.SHIPPED,
+            removable: true,
+            note: `version ${name} is tagged: the release shipped`,
+          }
+        : {
+            state: LocalStates.OK,
+            removable: false,
+            note: ReleaseTags.isVersion({ name })
+              ? `version ${name} is not tagged yet`
+              : `${name} is not a version (1.2.3, v1.2.3 or 1.2.3-rc.1): kept`,
+          });
+    } else if (staleAfter !== undefined && ageMs > staleAfter) {
+      state = LocalStates.STALE;
+    }
+
+    const inUse = name.endsWith('.vulcan-removing')
+      ? 'a leftover from a clean that did not finish: check it, then remove it by hand'
+      : LocalProtected.noteOf({ scope: layout.name, name });
+
+    if (inUse !== undefined) {
+      // Not stale either: it is in use, and doctor must not tell anyone to clean what clean never takes.
+      ({ state, removable, note } = { state: LocalStates.OK, removable: false, note: inUse });
+    }
+
+    return {
+      scope: layout.name,
+      name,
+      where: `${layout.name}/${name}`,
+      path,
+      bytes: LocalScan.sizeOf({ path }),
+      ageMs,
+      newestAt,
+      state,
+      removable,
+      isSymlink: stat.isSymbolicLink(),
+      registered: isRegistered,
+      note,
+    };
+  }
+
   /** Every entry of `.agents/local/`, with size, age and what may be removed. Nothing is followed outside it. */
   static scan(opts: { root: string; now?: number; only?: string[] }): ILocalEntry[] {
     const local = LocalScan.localRootOf({ root: opts.root });
@@ -107,7 +188,10 @@ export class LocalScan {
     }
 
     // `only` names the folders to look at: the automatic clean asks for two and never starts git for the worktrees.
-    const wants = (name: string): boolean => opts.only === undefined || opts.only.includes(name);
+    const wants = (name: string): boolean => {
+      return opts.only === undefined || opts.only.includes(name);
+    };
+
     const registered = wants(CleanScopes.WORKTREES)
       ? WorktreeReader.registeredWorktrees({ root: opts.root })
       : undefined;
@@ -138,87 +222,19 @@ export class LocalScan {
           homes[layout.name] ?? join(local, layout.name),
           ...(layout.name === CleanScopes.TMP ? [join(local, layout.name)] : []),
         ]),
-      ].filter((path) => Directories.isReal({ path }));
+      ].filter((path) => {
+        return Directories.isReal({ path });
+      });
 
       for (const directory of directories) {
-        for (const name of readdirSync(directory)) {
-          if (name === '.gitkeep') {
-            continue;
-          }
+        const names = readdirSync(directory).filter((name) => {
+          return name !== '.gitkeep';
+        });
 
-          const path = join(directory, name);
-          const stat = lstatSync(path);
-          const newestAt = LocalScan.newestModifiedAt({ path });
-          const ageMs = now - newestAt;
-          const staleAfter =
-            'staleAfterDays' in layout ? layout.staleAfterDays * LocalConstants.DAY_MS : undefined;
-          let state: string = LocalStates.OK;
-          let removable = true;
-          let isRegistered = false;
-          let note = '';
-
-          if (layout.name === CleanScopes.WORKTREES) {
-            const verdict = WorktreeReader.classify({
-              root: opts.root,
-              real: stat.isSymbolicLink() ? resolve(path) : realpathSync(path),
-              registered,
-            });
-
-            ({ state, removable, registered: isRegistered, note } = verdict);
-          } else if (layout.name === CleanScopes.EVENTS) {
-            ({ removable, note } = {
-              removable: false,
-              note:
-                name === EventConstants.FLOW_CLAIM_DIR
-                  ? LocalConstants.EVENTS_CLAIMS_NOTE
-                  : LocalConstants.EVENTS_ARCHIVE_NOTE,
-            });
-          } else if (layout.name === CleanScopes.RELEASE_CANDIDATES) {
-            // A candidate is named by its version: once that version is tagged the release has shipped.
-            const isShipped =
-              ReleaseTags.isVersion({ name }) &&
-              ReleaseTags.isTagged({ root: opts.root, version: name });
-
-            ({ state, removable, note } = isShipped
-              ? {
-                  state: LocalStates.SHIPPED,
-                  removable: true,
-                  note: `version ${name} is tagged: the release shipped`,
-                }
-              : {
-                  state: LocalStates.OK,
-                  removable: false,
-                  note: ReleaseTags.isVersion({ name })
-                    ? `version ${name} is not tagged yet`
-                    : `${name} is not a version (1.2.3, v1.2.3 or 1.2.3-rc.1): kept`,
-                });
-          } else if (staleAfter !== undefined && ageMs > staleAfter) {
-            state = LocalStates.STALE;
-          }
-
-          const inUse = name.endsWith('.vulcan-removing')
-            ? 'a leftover from a clean that did not finish: check it, then remove it by hand'
-            : LocalProtected.noteOf({ scope: layout.name, name });
-
-          if (inUse !== undefined) {
-            // Not stale either: it is in use, and doctor must not tell anyone to clean what clean never takes.
-            ({ state, removable, note } = { state: LocalStates.OK, removable: false, note: inUse });
-          }
-
-          entries.push({
-            scope: layout.name,
-            name,
-            where: `${layout.name}/${name}`,
-            path,
-            bytes: LocalScan.sizeOf({ path }),
-            ageMs,
-            newestAt,
-            state,
-            removable,
-            isSymlink: stat.isSymbolicLink(),
-            registered: isRegistered,
-            note,
-          });
+        for (const name of names) {
+          entries.push(
+            LocalScan.entryOf({ root: opts.root, layout, directory, name, now, registered }),
+          );
         }
       }
     }
@@ -270,7 +286,11 @@ export class LocalScan {
    */
   private static strays(opts: { local: string; now: number }): ILocalEntry[] {
     return readdirSync(opts.local)
-      .filter((name) => LocalConstants.STRAY_TEMP.some((pattern) => pattern.test(name)))
+      .filter((name) => {
+        return LocalConstants.STRAY_TEMP.some((pattern) => {
+          return pattern.test(name);
+        });
+      })
       .map((name) => {
         const path = join(opts.local, name);
         const stat = lstatSync(path);
@@ -310,17 +330,26 @@ export class LocalScan {
       return [];
     }
 
-    const known = new Set<string>(ProjectLayout.LOCAL_LAYOUT.map((entry) => entry.name));
+    const known = new Set<string>(
+      ProjectLayout.LOCAL_LAYOUT.map((entry) => {
+        return entry.name;
+      }),
+    );
 
     return readdirSync(local)
-      .filter(
-        (name) =>
+      .filter((name) => {
+        return (
           !known.has(name) &&
           !LocalConstants.KNOWN_FILES.has(name) &&
-          !LocalConstants.STRAY_TEMP.some((pattern) => pattern.test(name)),
-      )
+          !LocalConstants.STRAY_TEMP.some((pattern) => {
+            return pattern.test(name);
+          })
+        );
+      })
       .sort()
-      .map((name) => ({ name, bytes: LocalScan.sizeOf({ path: join(local, name) }) }));
+      .map((name) => {
+        return { name, bytes: LocalScan.sizeOf({ path: join(local, name) }) };
+      });
   }
 
   /**
@@ -331,7 +360,9 @@ export class LocalScan {
     const bases = [
       LocalScan.localRootOf({ root: opts.root }),
       LocalScan.tmpRootOf({ root: opts.root }),
-    ].filter((base): base is string => base !== undefined);
+    ].filter((base): base is string => {
+      return base !== undefined;
+    });
     const parent = resolve(opts.path, '..');
 
     if (bases.length === 0 || !existsSync(parent)) {
@@ -340,7 +371,9 @@ export class LocalScan {
 
     const target = join(realpathSync(parent), resolve(opts.path).split(sep).at(-1) ?? '');
 
-    return bases.some((base) => target.startsWith(`${base}${sep}`));
+    return bases.some((base) => {
+      return target.startsWith(`${base}${sep}`);
+    });
   }
 
   /**

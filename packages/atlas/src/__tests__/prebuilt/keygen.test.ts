@@ -1,10 +1,10 @@
+import { Envelope, IndexKeygen } from '#src/prebuilt/index';
+import type { IIndexPayload } from '#src/prebuilt/index';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Envelope, IndexKeygen } from '@/prebuilt';
-import type { IIndexPayload } from '@/prebuilt';
 import { gzipSync } from 'node:zlib';
-import { git, makeTempDirectory, TEMP_DIRECTORIES } from '../sources/source-repo.helper';
+import { git, makeTempDirectory, TEMP_DIRECTORIES } from '../sources/source-repo.helper.ts';
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {
@@ -28,7 +28,12 @@ describe('atlas index keygen (C9)', () => {
   test('the private key lands under .agents/local with mode 0600, and only the public key is printed', () => {
     const root = repository({ ignoresLocal: true });
     const printed: string[] = [];
-    const result = IndexKeygen.run({ root, print: (line) => printed.push(line) });
+    const result = IndexKeygen.run({
+      root,
+      print: (line) => {
+        return printed.push(line);
+      },
+    });
     const file = join(root, '.agents/local/atlas-index.key');
 
     expect(result.file).toBe(file);
@@ -67,25 +72,51 @@ describe('atlas index keygen (C9)', () => {
   test('it refuses while .agents/local is not gitignored, and writes nothing', () => {
     const root = repository({ ignoresLocal: false });
 
-    expect(() => IndexKeygen.run({ root, print: () => undefined })).toThrow('gitignore');
+    expect(() => {
+      return IndexKeygen.run({
+        root,
+        print: () => {
+          return undefined;
+        },
+      });
+    }).toThrow('gitignore');
     expect(existsSync(join(root, '.agents/local/atlas-index.key'))).toBe(false);
   });
 
   test('it refuses outside a git repository', () => {
     const root = makeTempDirectory({ prefix: 'atlas-keygen-nogit-' });
 
-    expect(() => IndexKeygen.run({ root, print: () => undefined })).toThrow('gitignore');
+    expect(() => {
+      return IndexKeygen.run({
+        root,
+        print: () => {
+          return undefined;
+        },
+      });
+    }).toThrow('gitignore');
     expect(existsSync(join(root, '.agents/local/atlas-index.key'))).toBe(false);
   });
 
   test('it never overwrites a key that is already there', () => {
     const root = repository({ ignoresLocal: true });
 
-    IndexKeygen.run({ root, print: () => undefined });
+    IndexKeygen.run({
+      root,
+      print: () => {
+        return undefined;
+      },
+    });
 
     const before = readFileSync(join(root, '.agents/local/atlas-index.key'), 'utf8');
 
-    expect(() => IndexKeygen.run({ root, print: () => undefined })).toThrow('already');
+    expect(() => {
+      return IndexKeygen.run({
+        root,
+        print: () => {
+          return undefined;
+        },
+      });
+    }).toThrow('already');
     expect(readFileSync(join(root, '.agents/local/atlas-index.key'), 'utf8')).toBe(before);
   });
 });

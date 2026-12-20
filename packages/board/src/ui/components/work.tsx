@@ -1,11 +1,12 @@
 import type { KeyboardEvent, SyntheticEvent } from 'react';
+
 import { ListBase, useListContext } from 'ra-core';
+import { BOARD_LIST, BoardResources } from '../app/data.provider.ts';
+import { BoardURL } from '../app/url.ts';
 import { useUi } from '../i18n/context.ts';
 import { BoardTabs, TAB_LABELS } from '../state/lists.ts';
 import type { IWorkRow, TBoardTab } from '../state/lists.ts';
 import { BoardTime } from '../state/time.ts';
-import { BoardUrl } from '../app/url.ts';
-import { BOARD_LIST, BoardResources } from '../app/data.provider.ts';
 import { toShortCount } from './agents.tsx';
 
 /** The CI word of a pull request; a merged one says so. */
@@ -15,6 +16,7 @@ export const CI_WORDS: Record<string, string> = {
   running: 'ci.running',
   merged: 'ci.merged',
 };
+
 const COLUMNS = ['col.code', 'col.title', 'col.agent', 'col.steps', 'col.tokens', 'col.age'];
 
 const MAX_SEGMENTS = 6;
@@ -33,11 +35,13 @@ const Steps = (props: { row: IWorkRow; noWork: boolean }) => {
     <>
       {steps.total > MAX_SEGMENTS ? null : (
         <span className="seg" aria-hidden="true">
-          {Array.from({ length: steps.total }, (_, index) => (
-            <i key={index} className={index < steps.done ? 'on' : undefined}>
-              {index < steps.done ? '━' : '─'}
-            </i>
-          ))}
+          {Array.from({ length: steps.total }, (_, index) => {
+            return (
+              <i key={index} className={index < steps.done ? 'on' : undefined}>
+                {index < steps.done ? '━' : '─'}
+              </i>
+            );
+          })}
         </span>
       )}
       <span className="f">{`${steps.done}/${steps.total}`}</span>
@@ -69,13 +73,13 @@ const PrLink = (props: { pr: NonNullable<IWorkRow['pr']> }) => {
     </>
   );
 
-  return BoardUrl.safe({ value: pr.href }) === undefined ? (
+  return BoardURL.safe({ value: pr.href }) === undefined ? (
     <span className="nolink" translate="no" title={pr.full}>
       {inner}
     </span>
   ) : (
     <a
-      href={BoardUrl.safe({ value: pr.href })}
+      href={BoardURL.safe({ value: pr.href })}
       target="_blank"
       rel="noopener"
       translate="no"
@@ -116,7 +120,9 @@ const Row = (props: {
           className="rowbtn"
           title={row.id}
           aria-label={`${t('wk.open')}: ${row.id} · ${row.title}${ask ? ` · ${t('st.ask')}` : ''}`}
-          onClick={() => props.onOpen(row.id)}
+          onClick={() => {
+            return props.onOpen(row.id);
+          }}
         >
           {row.id}
         </button>
@@ -171,25 +177,29 @@ const Rows = (props: {
             <th scope="col">
               <span className="sr">{t('st.ask')}</span>
             </th>
-            {COLUMNS.map((column) => (
-              <th key={column} scope="col">
-                {t(column)}
-              </th>
-            ))}
+            {COLUMNS.map((column) => {
+              return (
+                <th key={column} scope="col">
+                  {t(column)}
+                </th>
+              );
+            })}
             <th scope="col">{t('col.pr')}</th>
           </tr>
         </thead>
         <tbody>
-          {(data ?? []).map((row) => (
-            <Row
-              key={row.id}
-              row={row}
-              now={props.nows[row.id]}
-              noWork={props.noWork.has(row.id)}
-              selected={props.selected === row.id}
-              onOpen={props.onOpen}
-            />
-          ))}
+          {(data ?? []).map((row) => {
+            return (
+              <Row
+                key={row.id}
+                row={row}
+                now={props.nows[row.id]}
+                noWork={props.noWork.has(row.id)}
+                selected={props.selected === row.id}
+                onOpen={props.onOpen}
+              />
+            );
+          })}
         </tbody>
       </table>
       {data !== undefined && data.length === 0 ? <p className="empty">{props.empty}</p> : null}
@@ -238,23 +248,27 @@ export const WorkPane = (props: {
   return (
     <section className="work fr" id="work" data-pane="">
       <div className="tabs ft" role="tablist" aria-label={t('wk.tabs')} onKeyDown={onKeyDown}>
-        {tabs.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            role="tab"
-            id={`tab-${tab}`}
-            data-tab={tab}
-            aria-selected={props.tab === tab}
-            aria-controls="list"
-            aria-label={`${t(TAB_LABELS[tab])} ${props.counts[tab]}`}
-            tabIndex={props.tab === tab ? 0 : -1}
-            onClick={() => props.onTab(tab)}
-          >
-            {t(TAB_LABELS[tab])}
-            <b>{props.counts[tab]}</b>
-          </button>
-        ))}
+        {tabs.map((tab) => {
+          return (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              id={`tab-${tab}`}
+              data-tab={tab}
+              aria-selected={props.tab === tab}
+              aria-controls="list"
+              aria-label={`${t(TAB_LABELS[tab])} ${props.counts[tab]}`}
+              tabIndex={props.tab === tab ? 0 : -1}
+              onClick={() => {
+                return props.onTab(tab);
+              }}
+            >
+              {t(TAB_LABELS[tab])}
+              <b>{props.counts[tab]}</b>
+            </button>
+          );
+        })}
       </div>
       <div
         className="list"

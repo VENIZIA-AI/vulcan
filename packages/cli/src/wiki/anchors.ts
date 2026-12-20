@@ -17,8 +17,8 @@ interface IBrokenAnchor {
   reason: TAnchorProblem;
 }
 
-const walk = (opts: { directory: string; extension: string }): string[] =>
-  readdirSync(opts.directory).flatMap((name) => {
+const walk = (opts: { directory: string; extension: string }): string[] => {
+  return readdirSync(opts.directory).flatMap((name) => {
     const full = join(opts.directory, name);
 
     if (statSync(full).isDirectory()) {
@@ -27,6 +27,7 @@ const walk = (opts: { directory: string; extension: string }): string[] =>
 
     return full.endsWith(opts.extension) ? [full] : [];
   });
+};
 
 /** `a/b.html` and `a/index.html` answer to `/a/b` and `/a`. */
 const routeOf = (opts: { file: string; root: string; extension: string }): string => {
@@ -35,8 +36,9 @@ const routeOf = (opts: { file: string; root: string; extension: string }): strin
   return `/${bare.replace(/\/?index$/, '')}`.replace(/\/$/, '') || '/';
 };
 
-const normalizeRoute = (opts: { route: string }): string =>
-  opts.route.replace(/\/?index$/, '').replace(/\/$/, '') || '/';
+const normalizeRoute = (opts: { route: string }): string => {
+  return opts.route.replace(/\/?index$/, '').replace(/\/$/, '') || '/';
+};
 
 /** Resolves a link target - empty (same page), absolute or relative - to a dist route. */
 const resolveRoute = (opts: { file: string; target: string; content: string }): string => {
@@ -64,11 +66,13 @@ const resolveRoute = (opts: { file: string; target: string; content: string }): 
 const readAnchors = (opts: { dist: string }): Map<string, Set<string>> => {
   const anchorsByRoute = new Map<string, Set<string>>();
 
-  for (const file of walk({ directory: opts.dist, extension: '.html' })) {
+  const htmlFiles = walk({ directory: opts.dist, extension: '.html' });
+
+  for (const file of htmlFiles) {
     const ids = new Set(
-      [...readFileSync(file, 'utf8').matchAll(/\sid="([^"]+)"/g)].flatMap((match) =>
-        match[1] === undefined ? [] : [match[1]],
-      ),
+      [...readFileSync(file, 'utf8').matchAll(/\sid="([^"]+)"/g)].flatMap((match) => {
+        return match[1] === undefined ? [] : [match[1]];
+      }),
     );
 
     anchorsByRoute.set(routeOf({ file, root: opts.dist, extension: '.html' }), ids);
@@ -92,34 +96,57 @@ export class AnchorCheck {
     const broken: IBrokenAnchor[] = [];
     let checked = 0;
 
-    const files = walk({ directory: content, extension: '.md' }).filter(
-      (path) => !skip.some((directory) => SourceLinkCheck.isUnder({ path, directory })),
-    );
+    const files = walk({ directory: content, extension: '.md' }).filter((path) => {
+      return !skip.some((directory) => {
+        return SourceLinkCheck.isUnder({ path, directory });
+      });
+    });
 
     for (const file of files) {
-      // Fenced code carries example links that are not ours to resolve.
-      const body = readFileSync(file, 'utf8').replace(/```[\s\S]*?```/g, (match) =>
-        match.replace(/[^\n]/g, ' '),
-      );
+      const result = AnchorCheck.checkFile({ file, content, anchorsByRoute });
 
-      for (const [index, text] of body.split('\n').entries()) {
-        for (const match of text.matchAll(/\]\(([^)\s]*?)#([\w.-]+)\)/g)) {
-          const [, page = '', anchor = ''] = match;
+      checked += result.checked;
+      broken.push(...result.broken);
+    }
 
-          if (page.startsWith('http')) {
-            continue;
-          }
+    return { checked, broken };
+  }
 
-          checked += 1;
+  private static checkFile(opts: {
+    file: string;
+    content: string;
+    anchorsByRoute: Map<string, Set<string>>;
+  }): { checked: number; broken: IBrokenAnchor[] } {
+    const { file, content, anchorsByRoute } = opts;
+    const broken: IBrokenAnchor[] = [];
+    let checked = 0;
 
-          const ids = anchorsByRoute.get(resolveRoute({ file, target: page, content }));
-          const target = `${page}#${anchor}`;
+    // Fenced code carries example links that are not ours to resolve.
+    const body = readFileSync(file, 'utf8').replace(/```[\s\S]*?```/g, (match) => {
+      return match.replace(/[^\n]/g, ' ');
+    });
 
-          if (ids === undefined) {
-            broken.push({ file, line: index + 1, target, reason: AnchorProblems.MISSING_PAGE });
-          } else if (!ids.has(anchor)) {
-            broken.push({ file, line: index + 1, target, reason: AnchorProblems.DEAD_ANCHOR });
-          }
+    const indexedBodyLines = body.split('\n').entries();
+
+    for (const [index, text] of indexedBodyLines) {
+      const linkMatches = text.matchAll(/\]\(([^)\s]*?)#([\w.-]+)\)/g);
+
+      for (const match of linkMatches) {
+        const [, page = '', anchor = ''] = match;
+
+        if (page.startsWith('http')) {
+          continue;
+        }
+
+        checked += 1;
+
+        const ids = anchorsByRoute.get(resolveRoute({ file, target: page, content }));
+        const target = `${page}#${anchor}`;
+
+        if (ids === undefined) {
+          broken.push({ file, line: index + 1, target, reason: AnchorProblems.MISSING_PAGE });
+        } else if (!ids.has(anchor)) {
+          broken.push({ file, line: index + 1, target, reason: AnchorProblems.DEAD_ANCHOR });
         }
       }
     }

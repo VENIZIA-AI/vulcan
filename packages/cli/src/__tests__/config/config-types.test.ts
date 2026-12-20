@@ -2,22 +2,26 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ConfigCodemod } from '../../config/codemod.ts';
-import { ConfigTypesCodemod } from '../../config/config-types.ts';
 import type { TCodemodResult } from '../../config/common/index.ts';
+import { ConfigTypesCodemod } from '../../config/config-types.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
 const CONFIG = '.configs/vulcan.config.mts';
+
 const PACKAGE = "'@venizia/vulcan'";
 
-const run = (opts: { files: Record<string, string>; isReverse?: boolean }): TCodemodResult =>
-  ConfigTypesCodemod.run({
+const run = (opts: { files: Record<string, string>; isReverse?: boolean }): TCodemodResult => {
+  return ConfigTypesCodemod.run({
     root: process.cwd(),
-    read: (path) => opts.files[path],
+    read: (path) => {
+      return opts.files[path];
+    },
     isReverse: opts.isReverse,
   });
+};
 
 const ok = (result: TCodemodResult) => {
   if (!result.ok) {
@@ -31,14 +35,21 @@ const ok = (result: TCodemodResult) => {
 const after = (opts: {
   files: Record<string, string>;
   isReverse?: boolean;
-}): Record<string, string> => ({
-  ...opts.files,
-  ...Object.fromEntries(ok(run(opts)).changes.map((change) => [change.path, change.text ?? ''])),
-});
+}): Record<string, string> => {
+  return {
+    ...opts.files,
+    ...Object.fromEntries(
+      ok(run(opts)).changes.map((change) => {
+        return [change.path, change.text ?? ''];
+      }),
+    ),
+  };
+};
 
 /** One file in, one file out. */
-const rewrite = (opts: { text: string; isReverse?: boolean }): string =>
-  after({ files: { [CONFIG]: opts.text }, isReverse: opts.isReverse })[CONFIG] ?? '';
+const rewrite = (opts: { text: string; isReverse?: boolean }): string => {
+  return after({ files: { [CONFIG]: opts.text }, isReverse: opts.isReverse })[CONFIG] ?? '';
+};
 
 const SINGLE = `import type { VulcanConfig } from ${PACKAGE};
 
@@ -101,14 +112,21 @@ describe('a name imported twice', () => {
 
 describe('a long export line is written as the formatter writes it', () => {
   const groups = ['project', 'agent', 'guard', 'board', 'knowledge', 'check', 'common'];
-  const file = (line: string) => `import type { VulcanConfig } from ${PACKAGE};\n\n${line}\n`;
+
+  const file = (line: string) => {
+    return `import type { VulcanConfig } from ${PACKAGE};\n\n${line}\n`;
+  };
 
   test('over 100 characters after the rename: one property a line', () => {
     const line = `export default { ${groups.join(', ')} } satisfies VulcanConfig;`;
 
     expect(line.length).toBeLessThanOrEqual(100);
     expect(rewrite({ text: file(line) })).toContain(
-      `export default {\n${groups.map((group) => `  ${group},\n`).join('')}} satisfies VulcanConfigType;\n`,
+      `export default {\n${groups
+        .map((group) => {
+          return `  ${group},\n`;
+        })
+        .join('')}} satisfies VulcanConfigType;\n`,
     );
   });
 
@@ -157,7 +175,11 @@ describe('the config-types codemod', () => {
   test('every group name is renamed', () => {
     const names = ['Project', 'Agent', 'Guard', 'Board', 'Knowledge', 'Check', 'Common', 'Groups'];
     const text = `import type { VulcanConfig } from ${PACKAGE};
-${names.map((name) => `export type T${name} = VulcanConfig.${name};`).join('\n')}
+${names
+  .map((name) => {
+    return `export type T${name} = VulcanConfig.${name};`;
+  })
+  .join('\n')}
 `;
     const result = rewrite({ text });
 
@@ -283,14 +305,27 @@ export const claude = {} satisfies NonNullable<VulcanConfig['claude']>;
     };
     const renamed = ok(run({ files }));
 
-    expect(renamed.changes.map((change) => change.path)).toEqual([CONFIG]);
+    expect(
+      renamed.changes.map((change) => {
+        return change.path;
+      }),
+    ).toEqual([CONFIG]);
     expect(renamed.notes.join('\n')).toContain('run `config-groups` first');
 
     const first = after({ files });
-    const grouped = ok(ConfigCodemod.run({ root: process.cwd(), read: (path) => first[path] }));
+    const grouped = ok(
+      ConfigCodemod.run({
+        root: process.cwd(),
+        read: (path) => {
+          return first[path];
+        },
+      }),
+    );
 
     expect(
-      grouped.changes.find((change) => change.path === '.configs/vulcan/claude.mts')?.text,
+      grouped.changes.find((change) => {
+        return change.path === '.configs/vulcan/claude.mts';
+      })?.text,
     ).toContain("VulcanConfig.AgentType['claude']");
   });
 
@@ -326,10 +361,17 @@ export const claude = {} satisfies NonNullable<VulcanConfig['claude']>;
 });
 
 describe('vulcan config codemod config-types', () => {
-  const cli = (root: string, args: string[]) =>
-    runCli({ args: ['config', 'codemod', 'config-types', ...args], cwd: root });
-  const project = () => createProject({ files: { [CONFIG]: SINGLE, 'package.json': '{}' } });
-  const read = (root: string) => readFileSync(join(root, CONFIG), 'utf8');
+  const cli = (root: string, args: string[]) => {
+    return runCli({ args: ['config', 'codemod', 'config-types', ...args], cwd: root });
+  };
+
+  const project = () => {
+    return createProject({ files: { [CONFIG]: SINGLE, 'package.json': '{}' } });
+  };
+
+  const read = (root: string) => {
+    return readFileSync(join(root, CONFIG), 'utf8');
+  };
 
   test('a dry run writes nothing; --write writes; --reverse --write puts it back', () => {
     const root = project();

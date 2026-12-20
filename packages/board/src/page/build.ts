@@ -1,14 +1,17 @@
+import { IgnisArtifactsVitePlugin } from '@venizia/ignis-boot/vite';
+import { getError } from '@venizia/ignis-helpers/core';
+import react from '@vitejs/plugin-react';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { IgnisArtifactsVitePlugin } from '@venizia/ignis-boot/vite';
-import react from '@vitejs/plugin-react';
 import { build } from 'vite';
-import { getError } from '@venizia/ignis-helpers/core';
 
 const PACKAGE = join(import.meta.dir, '..', '..');
+
 const ROOT = join(PACKAGE, '..', '..');
+
 const UI = join(PACKAGE, 'src', 'ui');
+
 const OWN_FILES = ['packages/board/src/page/build.ts', 'packages/board/tsconfig.json'];
 
 /** Builds the board page with Vite into one self-contained HTML file, the data marker left for `BoardPage.render`. */
@@ -40,9 +43,9 @@ export class BoardPageBuild {
         },
       });
 
-      return (Array.isArray(result) ? result : [result]).flatMap((one) =>
-        'output' in one ? one.output : [],
-      );
+      return (Array.isArray(result) ? result : [result]).flatMap((one) => {
+        return 'output' in one ? one.output : [];
+      });
     } catch (error) {
       throw getError({ message: `the board UI did not build:\n${String(error)}` });
     } finally {
@@ -65,22 +68,40 @@ export class BoardPageBuild {
     inputs: string[];
   }> {
     const outputs = await BoardPageBuild.outputsOf(opts);
-    const chunks = outputs.filter((one) => one.type === 'chunk');
-    const assets = outputs.filter((one) => one.type === 'asset');
-    const html = assets.find((one) => one.fileName.endsWith('.html'));
-    const styles = assets.filter((one) => one.fileName.endsWith('.css'));
+    const chunks = outputs.filter((one) => {
+      return one.type === 'chunk';
+    });
+    const assets = outputs.filter((one) => {
+      return one.type === 'asset';
+    });
+    const html = assets.find((one) => {
+      return one.fileName.endsWith('.html');
+    });
+    const styles = assets.filter((one) => {
+      return one.fileName.endsWith('.css');
+    });
 
     if (chunks.length !== 1 || styles.length > 1 || html === undefined) {
       throw getError({
-        message: `the board UI did not build into one page: ${outputs.map((one) => one.fileName).join(', ')}`,
+        message: `the board UI did not build into one page: ${outputs
+          .map((one) => {
+            return one.fileName;
+          })
+          .join(', ')}`,
       });
     }
 
     // A module id is absolute and may carry a query or name a virtual module; the fingerprint keeps the files only.
     const inputs = chunks[0].moduleIds
-      .map((id) => IgnisArtifactsVitePlugin.filePathOf({ id }))
-      .filter((file) => file.startsWith(ROOT))
-      .map((file) => relative(ROOT, file));
+      .map((id) => {
+        return IgnisArtifactsVitePlugin.filePathOf({ id });
+      })
+      .filter((file) => {
+        return file.startsWith(ROOT);
+      })
+      .map((file) => {
+        return relative(ROOT, file);
+      });
 
     return {
       html: String(html.source),
@@ -99,7 +120,9 @@ export class BoardPageBuild {
     const hash = createHash('sha256');
     const files = new Set([...opts.inputs, 'packages/board/src/ui/index.html', ...OWN_FILES]);
 
-    for (const file of [...files].sort()) {
+    const sortedFiles = [...files].sort();
+
+    for (const file of sortedFiles) {
       hash.update(`${file}\n${readFileSync(join(ROOT, file), 'utf8')}\n`);
     }
 
@@ -124,17 +147,17 @@ export class BoardPageBuild {
     }
 
     return shell
-      .replace('<style></style>', () => `<style>${style}</style>`)
-      .replace(
-        '</body>',
-        () =>
-          `<script type="module">${script}</script>\n    <!-- built from ${BoardPageBuild.hashOf({ inputs: bundled.inputs })}; run make board-ui after a change to packages/board/src/ui -->\n  </body>`,
-      );
+      .replace('<style></style>', () => {
+        return `<style>${style}</style>`;
+      })
+      .replace('</body>', () => {
+        return `<script type="module">${script}</script>\n    <!-- built from ${BoardPageBuild.hashOf({ inputs: bundled.inputs })}; run make board-ui after a change to packages/board/src/ui -->\n  </body>`;
+      });
   }
 }
 
 if (import.meta.main) {
-  const out = process.argv[2] ?? join(PACKAGE, 'base', 'board.html');
+  const out = process.argv[2] ?? join(PACKAGE, 'board.html');
   const html = await BoardPageBuild.build();
 
   mkdirSync(dirname(out), { recursive: true });

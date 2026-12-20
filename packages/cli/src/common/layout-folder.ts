@@ -34,14 +34,17 @@ export class LayoutKeys {
 }
 
 /** Whether `inner` is `outer` or sits below it. */
-const isWithin = (opts: { inner: string; outer: string }): boolean =>
-  opts.inner === opts.outer || opts.inner.startsWith(`${opts.outer}/`);
+const isWithin = (opts: { inner: string; outer: string }): boolean => {
+  return opts.inner === opts.outer || opts.inner.startsWith(`${opts.outer}/`);
+};
 
 export class LayoutFolder {
   private static entriesOf(opts: { layout: ILayout }): { key: string; folder: string }[] {
-    return LayoutKeys.ALL.flatMap((key) =>
-      LayoutFolder.layoutFoldersOf({ value: opts.layout[key] }).map((folder) => ({ key, folder })),
-    );
+    return LayoutKeys.ALL.flatMap((key) => {
+      return LayoutFolder.layoutFoldersOf({ value: opts.layout[key] }).map((folder) => {
+        return { key, folder };
+      });
+    });
   }
 
   /** Why a layout folder is not one, or undefined when it is: 1 to 4 segments, each a plain lower-case name. */
@@ -96,19 +99,25 @@ export class LayoutFolder {
     }
 
     return Array.isArray(value)
-      ? value.filter((entry): entry is string => typeof entry === 'string')
+      ? value.filter((entry): entry is string => {
+          return typeof entry === 'string';
+        })
       : [];
   }
 
   /** A folder listed twice or under two keys, and a folder inside another: a package path must belong to exactly one folder. */
   static layoutOverlapProblems(opts: { layout: ILayout }): string[] {
-    const entries = LayoutFolder.entriesOf({ layout: opts.layout }).filter(
-      (entry) => LayoutFolder.layoutFolderProblem({ folder: entry.folder }) === undefined,
-    );
+    const entries = LayoutFolder.entriesOf({ layout: opts.layout }).filter((entry) => {
+      return LayoutFolder.layoutFolderProblem({ folder: entry.folder }) === undefined;
+    });
     const problems: string[] = [];
 
-    for (const [index, entry] of entries.entries()) {
-      for (const other of entries.slice(index + 1)) {
+    const indexedEntries = entries.entries();
+
+    for (const [index, entry] of indexedEntries) {
+      const laterEntries = entries.slice(index + 1);
+
+      for (const other of laterEntries) {
         if (entry.folder === other.folder) {
           problems.push(
             `layout.${other.key} names '${other.folder}' again (also layout.${entry.key}): a folder belongs to one kind of code`,
@@ -140,14 +149,18 @@ export class LayoutFolder {
 
   /** The valid folders of a layout value; a manifest is read through this, never trusted. */
   static valid(opts: { value: unknown }): string[] {
-    return LayoutFolder.layoutFoldersOf({ value: opts.value }).filter(
-      (folder) => LayoutFolder.layoutFolderProblem({ folder }) === undefined,
-    );
+    return LayoutFolder.layoutFoldersOf({ value: opts.value }).filter((folder) => {
+      return LayoutFolder.layoutFolderProblem({ folder }) === undefined;
+    });
   }
 
   /** The folders as a sentence part: `'a'`, or `'a', 'b'`. */
   static describe(opts: { folders: string[] }): string {
-    return opts.folders.map((folder) => `'${folder}'`).join(', ');
+    return opts.folders
+      .map((folder) => {
+        return `'${folder}'`;
+      })
+      .join(', ');
   }
 
   /** What an error says when a flag must pick among several listed folders. */

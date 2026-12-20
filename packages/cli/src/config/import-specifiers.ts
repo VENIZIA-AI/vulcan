@@ -1,6 +1,7 @@
 import type { TypeScriptCompiler } from '@venizia/vulcan-atlas';
 
 type TTypeScript = ReturnType<typeof TypeScriptCompiler.load>;
+
 type TNode = Parameters<TTypeScript['forEachChild']>[0];
 
 /** What a module imports at run time: a type-only import or export brings no value, so no policy, and is left out. */
@@ -16,14 +17,19 @@ export class ImportSpecifiers {
       typescript.ScriptKind.TS,
     );
     const found: string[] = [];
-    const literalOf = (node: TNode | undefined): string | undefined =>
-      node !== undefined && typescript.isStringLiteralLike(node) ? node.text : undefined;
+
+    const literalOf = (node: TNode | undefined): string | undefined => {
+      return node !== undefined && typescript.isStringLiteralLike(node) ? node.text : undefined;
+    };
 
     const visit = (node: TNode): void => {
       if (typescript.isImportDeclaration(node)) {
         const specifier = literalOf(node.moduleSpecifier);
 
-        if (specifier !== undefined && node.importClause?.isTypeOnly !== true) {
+        if (
+          specifier !== undefined &&
+          node.importClause?.phaseModifier !== typescript.SyntaxKind.TypeKeyword
+        ) {
           found.push(specifier);
         }
 

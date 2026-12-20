@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
+import { EventInput, WireRecord } from '../../events/event-input.ts';
 import {
   EventActorNames,
   EventHook,
@@ -8,7 +9,6 @@ import {
   SessionMark,
   VulzLogger,
 } from '../../events/index.ts';
-import { EventInput, WireRecord } from '../../events/event-input.ts';
 import events from '../fixtures/antigravity-events-1.5.25.json';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -16,8 +16,11 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const PACKAGE = join(import.meta.dir, '../../..');
+
 const HOOKS = join(PACKAGE, 'base', 'hooks');
+
 const ROOT = '/work/project';
+
 const CHILD = '22222222-2222-4222-8222-222222222222';
 
 /** A payload agy 1.5.25 sent, recorded and sanitized (`__ROOT__` is the project); `changes` overrides top-level fields. */
@@ -25,18 +28,20 @@ const recorded = (opts: {
   name: keyof typeof events;
   root?: string;
   changes?: Record<string, unknown>;
-}): string =>
-  JSON.stringify({
+}): string => {
+  return JSON.stringify({
     ...JSON.parse(JSON.stringify(events[opts.name]).replaceAll('__ROOT__', opts.root ?? ROOT)),
     ...opts.changes,
   });
+};
 
-const parse = (opts: { name: keyof typeof events; changes?: Record<string, unknown> }) =>
-  EventInput.parse({
+const parse = (opts: { name: keyof typeof events; changes?: Record<string, unknown> }) => {
+  return EventInput.parse({
     agent: 'antigravity',
     text: recorded(opts),
     hookCwd: join(ROOT, '.agents'),
   });
+};
 
 describe('EventInput reads Claude Code as it always did', () => {
   test('the payload is the record, nothing is added, and text that is not an object is unreadable', () => {
@@ -274,17 +279,17 @@ describe('the hooks run for Antigravity', () => {
       stdin: recorded({ name: 'sessionStart', root }),
       env: { CLAUDE_PROJECT_DIR: other },
     });
-    const logged = EventStore.readAll({ root, since: 0 }).events.filter(
-      (event) => event.type === 'session-start',
-    );
+    const logged = EventStore.readAll({ root, since: 0 }).events.filter((event) => {
+      return event.type === 'session-start';
+    });
 
     expect(result).toMatchObject({ code: 0, error: '' });
     expect(logged).toHaveLength(1);
     expect(logged[0]?.actor).toMatch(/^antigravity:[0-9a-f]{8}$/);
     expect(
-      EventStore.readAll({ root: other, since: 0 }).events.filter(
-        (event) => event.type === 'session-start',
-      ),
+      EventStore.readAll({ root: other, since: 0 }).events.filter((event) => {
+        return event.type === 'session-start';
+      }),
     ).toHaveLength(0);
   });
 
@@ -298,10 +303,20 @@ describe('the hooks run for Antigravity', () => {
       ).toBe(0);
     }
 
-    const types = EventStore.readAll({ root, since: 0 }).events.map((event) => event.type);
+    const types = EventStore.readAll({ root, since: 0 }).events.map((event) => {
+      return event.type;
+    });
 
-    expect(types.filter((type) => type === 'msg-sent')).toHaveLength(1);
-    expect(types.filter((type) => type === 'subagent-start')).toHaveLength(1);
+    expect(
+      types.filter((type) => {
+        return type === 'msg-sent';
+      }),
+    ).toHaveLength(1);
+    expect(
+      types.filter((type) => {
+        return type === 'subagent-start';
+      }),
+    ).toHaveLength(1);
     expect(types).not.toContain('session-stop');
   });
 
@@ -354,9 +369,9 @@ describe('the hooks run for Antigravity', () => {
       run({ script: 'event.ts', args: ['antigravity'], root, stdin: commit(root) }),
     ).toMatchObject({ code: 0, error: '' });
 
-    const commits = EventStore.readAll({ root, since: 0 }).events.filter(
-      (event) => event.type === 'commit',
-    );
+    const commits = EventStore.readAll({ root, since: 0 }).events.filter((event) => {
+      return event.type === 'commit';
+    });
 
     expect(commits).toHaveLength(1);
     expect(commits[0]?.flowId).toBe('VULZ-ACME-1');
@@ -374,7 +389,9 @@ describe('the hooks run for Antigravity', () => {
     });
 
     expect(
-      EventStore.readAll({ root, since: 0 }).events.filter((event) => event.type === 'commit'),
+      EventStore.readAll({ root, since: 0 }).events.filter((event) => {
+        return event.type === 'commit';
+      }),
     ).toHaveLength(0);
   });
 
@@ -401,10 +418,14 @@ describe('the hooks run for Antigravity', () => {
       env: { VULCAN_ACTOR: 'forge' },
     });
 
-    const logged = EventStore.readAll({ root, since: 0 }).events.filter(
-      (event) => event.type === 'session-start',
-    );
+    const logged = EventStore.readAll({ root, since: 0 }).events.filter((event) => {
+      return event.type === 'session-start';
+    });
 
-    expect(logged.map((event) => event.actor)).toEqual(['antigravity:11111111']);
+    expect(
+      logged.map((event) => {
+        return event.actor;
+      }),
+    ).toEqual(['antigravity:11111111']);
   });
 });

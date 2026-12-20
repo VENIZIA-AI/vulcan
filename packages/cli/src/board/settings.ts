@@ -2,16 +2,16 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AgentConstants } from '../agents/common/constants.ts';
+import { Fallback } from '../common/fallback.ts';
 import { LocalSettings } from '../common/local-settings.ts';
 import { RecordValue } from '../common/record.ts';
+import { ProjectTmp } from '../hooks/project-tmp.ts';
+import { BoardAgentSetting } from './agent-setting.ts';
 import { BoardConstants, BoardServe, ProviderTypes } from './common/index.ts';
 import type { IBoardProvider } from './common/index.ts';
-import { BoardAgentSetting } from './agent-setting.ts';
 import { BoardLogo } from './logo.ts';
 import { BoardAgentSettingSchema, BoardAgentsSchema } from './schema.ts';
 import type { TBoardAgentSetting } from './schema.ts';
-import { Fallback } from '../common/fallback.ts';
-import { ProjectTmp } from '../hooks/project-tmp.ts';
 
 /** The board settings of a project, resolved from its config, manifest and profile. */
 export interface IBoardSettings {
@@ -51,8 +51,11 @@ export class BoardSettings {
     const block = RecordValue.isRecord(manifest.board) ? manifest.board : {};
     const name =
       typeof manifest.name === 'string' && manifest.name !== '' ? manifest.name : 'Project';
-    const text = (value: unknown): string | undefined =>
-      typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+
+    const text = (value: unknown): string | undefined => {
+      return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+    };
+
     const notes: string[] = [];
     const { shapes, roster, lanes, roles, problem } = BoardSettings.agentsOf({
       value: block.agents,
@@ -110,9 +113,9 @@ export class BoardSettings {
   } {
     const listed: Record<string, TBoardAgentSetting> = {};
 
-    for (const [name, value] of Object.entries(
-      RecordValue.isRecord(opts.value) ? opts.value : {},
-    )) {
+    const valueEntries = Object.entries(RecordValue.isRecord(opts.value) ? opts.value : {});
+
+    for (const [name, value] of valueEntries) {
       const entry = BoardAgentSettingSchema.safeParse(value);
 
       if (entry.success) {
@@ -137,7 +140,9 @@ export class BoardSettings {
     const roles: Record<string, string> = {};
     const roster: string[] = [];
 
-    for (const [name, setting] of Object.entries(parsed.data)) {
+    const dataEntries = Object.entries(parsed.data);
+
+    for (const [name, setting] of dataEntries) {
       const shape = BoardAgentSetting.shapeOf({ setting });
       const lane = BoardAgentSetting.laneOf({ setting });
       const role = BoardAgentSetting.roleOf({ setting });
@@ -179,8 +184,9 @@ export class BoardSettings {
   /** `resolve` for the project at `root`: its manifest, the git user (read by `readGitUser`, by default from git), and the logo file. */
   static read(opts: { root: string; readGitUser?: () => string | undefined }): IBoardSettings {
     const manifest = Fallback.of({
-      read: (): unknown =>
-        JSON.parse(readFileSync(join(opts.root, BoardConstants.MANIFEST_FILE), 'utf8')),
+      read: (): unknown => {
+        return JSON.parse(readFileSync(join(opts.root, BoardConstants.MANIFEST_FILE), 'utf8'));
+      },
       orElse: {},
     });
 
@@ -196,8 +202,15 @@ export class BoardSettings {
             board: { ...block, agents: checked.data },
           }
         : manifest,
-      gitUser: (opts.readGitUser ?? (() => BoardSettings.gitUserOf({ root: opts.root })))(),
-      readLogo: (path) => BoardLogo.read({ root: opts.root, path }),
+      gitUser: (
+        opts.readGitUser ??
+        (() => {
+          return BoardSettings.gitUserOf({ root: opts.root });
+        })
+      )(),
+      readLogo: (path) => {
+        return BoardLogo.read({ root: opts.root, path });
+      },
     });
     const issue = checked === undefined || checked.success ? undefined : checked.error.issues[0];
 

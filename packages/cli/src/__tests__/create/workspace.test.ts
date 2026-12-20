@@ -1,13 +1,13 @@
-import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
-import { WorkspaceManifest, PortRegistry, PresetRecord } from '../../create/workspace.ts';
-import { AppsBlock, WorkspaceDocs } from '../../create/workspace-docs.ts';
 import { OkfFrontmatter } from '@venizia/vulcan-okf';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { ProjectLayout } from '../../common/constants.ts';
-import { Bunfig } from '../../create/bunfig.ts';
-import { checkManifests } from '../helpers/format.helper.ts';
-import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { AppsBlockProblems } from '../../create/common/index.ts';
 import type { IAppsBlock, IPreset } from '../../create/index.ts';
+import { AppsBlock, WorkspaceDocs } from '../../create/workspace-docs.ts';
+import { PortRegistry, PresetRecord, WorkspaceManifest } from '../../create/workspace.ts';
+import { ProjectScaffold } from '../../init/index.ts';
+import { checkManifests } from '../helpers/format.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
@@ -31,6 +31,7 @@ const PRESET: IPreset = {
   files: '/x',
   atlas: [],
 };
+
 const BLOCK: IAppsBlock = {
   layout: { backend: 'services', shared: 'libs' },
   packages: [{ dir: 'core-api', name: 'core-api', path: 'services/core-api' }],
@@ -39,9 +40,23 @@ const BLOCK: IAppsBlock = {
 };
 
 /** The module of a new monorepo that holds the apps block: `.configs/vulcan/project.mts`. */
-const projectModule = (opts: { project: string; key: string; block: IAppsBlock }): string =>
-  WorkspaceDocs.renderSplitConfig(opts).find((file) => file.path === '.configs/vulcan/project.mts')
-    ?.content ?? '';
+const projectModule = (opts: { project: string; key: string; block: IAppsBlock }): string => {
+  return (
+    WorkspaceDocs.renderSplitConfig(opts).find((file) => {
+      return file.path === '.configs/vulcan/project.mts';
+    })?.content ?? ''
+  );
+};
+
+// A project with the format settings init writes: what the renderers format with.
+const FORMAT_ROOT = createProject({
+  files: {
+    '.configs/formatters/fmt.toml': ProjectScaffold.renderTemplate({
+      template: 'fmt.toml',
+      name: 'demo',
+    }),
+  },
+});
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
 afterEach(() => {
@@ -56,6 +71,7 @@ describe('workspace planners', () => {
         workspaces: ['services/*', 'libs/*'],
         catalog: { hono: '^4' },
         vulcanVersion: '0.3.0',
+        root: FORMAT_ROOT,
       }),
     );
 
@@ -65,6 +81,7 @@ describe('workspace planners', () => {
       workspaces: { packages: ['services/*', 'libs/*'], catalog: { hono: '^4' } },
       scripts: {
         dev: "bun run --filter '*' server:dev",
+        fmt: 'bun --config=.configs/formatters/fmt.toml fmt --no-script',
         prepare: ProjectLayout.PREPARE_SCRIPT,
       },
       devDependencies: { '@venizia/vulcan': '0.3.0' },
@@ -297,6 +314,7 @@ describe('workspace planners', () => {
         app: 'core-api',
         preset: PRESET,
         presetPackage: { name: '@venizia/widget', version: '0.2.2' },
+        root: FORMAT_ROOT,
       }),
     );
 
@@ -407,7 +425,11 @@ describe('workspace planners', () => {
 
     expect(once.presets).toEqual([{ spec: 'ignis', side: 'backend', summary: 'old' }]);
     expect(again.presets).toEqual([{ spec: 'ignis', side: 'backend', summary: 'new' }]);
-    expect(other.presets?.map((item) => item.spec)).toEqual(['ignis', 'ardor']);
+    expect(
+      other.presets?.map((item) => {
+        return item.spec;
+      }),
+    ).toEqual(['ignis', 'ardor']);
   });
 
   test('PresetRecord.presetSpecOf records a package spec as typed and a file: spec relative to the project', () => {
@@ -604,10 +626,19 @@ describe('rendered manifests are sorted the way bun fmt wants', () => {
     },
   };
 
-  const accepted = (opts: { text: string }): { code: number; output: string } =>
-    checkManifests({
-      root: createProject({ files: { 'bunfig.toml': Bunfig.render(), 'package.json': opts.text } }),
+  const accepted = (opts: { text: string }): { code: number; output: string } => {
+    return checkManifests({
+      root: createProject({
+        files: {
+          '.configs/formatters/fmt.toml': ProjectScaffold.renderTemplate({
+            template: 'fmt.toml',
+            name: 'demo',
+          }),
+          'package.json': opts.text,
+        },
+      }),
     });
+  };
 
   test('the root manifest', () => {
     const text = WorkspaceManifest.renderRoot({
@@ -615,6 +646,7 @@ describe('rendered manifests are sorted the way bun fmt wants', () => {
       workspaces: ['services/*', 'libs/*'],
       catalog: { zod: '^4', hono: '^4' },
       vulcanVersion: '0.3.0',
+      root: FORMAT_ROOT,
     });
 
     expect(accepted({ text }).code, accepted({ text }).output).toBe(0);
@@ -625,13 +657,14 @@ describe('rendered manifests are sorted the way bun fmt wants', () => {
       app: 'core-api',
       preset: { ...PRESET, urls: ['http://localhost:3000'], imports: { '#/*': './src/*' } },
       presetPackage: { name: '@fixture/backend', version: '1.0.0' },
+      root: FORMAT_ROOT,
     });
 
     expect(accepted({ text }).code, accepted({ text }).output).toBe(0);
   });
 
   test('a library manifest, whatever order the lib preset passes its fields in', () => {
-    const text = WorkspaceManifest.renderLib(LIB);
+    const text = WorkspaceManifest.renderLib({ ...LIB, root: FORMAT_ROOT });
 
     expect(Object.keys(JSON.parse(text))[0]).toBe('name');
     expect(accepted({ text }).code, accepted({ text }).output).toBe(0);

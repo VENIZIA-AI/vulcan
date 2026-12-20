@@ -1,16 +1,17 @@
-import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   FileSourceMemory,
   SourceBoot,
   SourceNotice,
-  SourceStatus,
   SourcesServer,
-} from '@/server/index';
-import type { ISourceMemory, ISourceRecord } from '@/server/index';
-import { SourceResolver } from '@/sources';
-import type { IAtlasSource, IResolvedSource } from '@/sources';
+  SourceStatus,
+} from '#src/server/index';
+import type { ISourceMemory, ISourceRecord } from '#src/server/index';
+import { SourceResolver } from '#src/sources/index';
+import type { IAtlasSource, IResolvedSource } from '#src/sources/index';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import {
   commitAll,
   git,
@@ -21,9 +22,8 @@ import {
   SOURCE_MANIFEST,
   TEMP_DIRECTORIES,
   writeSourceFile,
-} from '../sources/source-repo.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
-import { SymbolFetches } from '../sources/symbol-fetches.helper';
+} from '../sources/source-repo.helper.ts';
+import { SymbolFetches } from '../sources/symbol-fetches.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -58,19 +58,33 @@ const gate = <T>() => {
   return { promise, release };
 };
 
-const declared = (names: string[]): IAtlasSource[] =>
-  names.map((name) => ({ name, repo: `file:///none/${name}.git`, ref: 'develop' }));
+const declared = (names: string[]): IAtlasSource[] => {
+  return names.map((name) => {
+    return { name, repo: `file:///none/${name}.git`, ref: 'develop' };
+  });
+};
+
 const memoryOf = (opts: {
   last?: IResolvedSource;
   expectedMs?: number;
   records?: { name: string; entry: ISourceRecord }[];
   pruned?: string[][];
-}): ISourceMemory => ({
-  lastGood: () => opts.last,
-  expectedMs: () => opts.expectedMs,
-  record: ({ source, entry }) => opts.records?.push({ name: source.name, entry }),
-  prune: ({ keep }) => opts.pruned?.push(keep),
-});
+}): ISourceMemory => {
+  return {
+    lastGood: () => {
+      return opts.last;
+    },
+    expectedMs: () => {
+      return opts.expectedMs;
+    },
+    record: ({ source, entry }) => {
+      return opts.records?.push({ name: source.name, entry });
+    },
+    prune: ({ keep }) => {
+      return opts.pruned?.push(keep);
+    },
+  };
+};
 
 /** A released source repository (tags kernel-v1.0.0 and kernel-v1.1.0) and a consumer that has its own manifest. */
 const world = () => {
@@ -126,11 +140,15 @@ describe('a source served from its last good index while the remote is checked a
     const boot = new SourceBoot({
       sources: declared(['a']),
       memory: memoryOf({ last: stale, records }),
-      indexer: () => held.promise,
+      indexer: () => {
+        return held.promise;
+      },
     });
 
     boot.listen({
-      onReady: ({ resolved, isReplacement }) => seen.push({ sha: resolved.sha, isReplacement }),
+      onReady: ({ resolved, isReplacement }) => {
+        return seen.push({ sha: resolved.sha, isReplacement });
+      },
     });
     boot.start();
 
@@ -153,7 +171,11 @@ describe('a source served from its last good index while the remote is checked a
     expect(seen.at(-1)).toEqual({ sha: 'newnewnew', isReplacement: true });
     expect(boot.progress()[0]).toMatchObject({ state: 'ready', isStale: false });
     expect(boot.progress()[0]?.staleAt).toBeUndefined();
-    expect(records.map((entry) => entry.entry.state)).toEqual(['building', 'ready']);
+    expect(
+      records.map((entry) => {
+        return entry.entry.state;
+      }),
+    ).toEqual(['building', 'ready']);
     expect(records[0]?.entry.pid).toBe(process.pid);
     expect(records.at(-1)?.entry.resolved).toEqual(fresh);
   });
@@ -163,7 +185,9 @@ describe('a source served from its last good index while the remote is checked a
     const boot = new SourceBoot({
       sources: declared(['a']),
       memory: memoryOf({ last: { name: 'a' } as IResolvedSource }),
-      indexer: () => held.promise,
+      indexer: () => {
+        return held.promise;
+      },
     });
     let isFresh = false;
 
@@ -219,10 +243,13 @@ describe('a source served from its last good index while the remote is checked a
       concurrency: 1,
       memory: {
         ...memoryOf({}),
-        lastGood: ({ source }) =>
-          source.name === 'a' ? ({ name: 'a' } as IResolvedSource) : undefined,
+        lastGood: ({ source }) => {
+          return source.name === 'a' ? ({ name: 'a' } as IResolvedSource) : undefined;
+        },
       },
-      indexer: async ({ source }) => ({ name: source.name }) as IResolvedSource,
+      indexer: async ({ source }) => {
+        return { name: source.name } as IResolvedSource;
+      },
     });
     let thrown = 0;
 
@@ -241,7 +268,11 @@ describe('a source served from its last good index while the remote is checked a
     await boot.settled;
     expect(ready).toEqual(['a', 'b']);
     expect(boot.unavailable()).toEqual([]);
-    expect(boot.progress().map((entry) => entry.state)).toEqual(['ready', 'ready']);
+    expect(
+      boot.progress().map((entry) => {
+        return entry.state;
+      }),
+    ).toEqual(['ready', 'ready']);
 
     stderr.claim({
       parts: [
@@ -261,7 +292,11 @@ describe('a source served from its last good index while the remote is checked a
 
     boot.start();
     await boot.settled;
-    expect(boot.unavailable().map((entry) => entry.source.name)).toEqual(['a']);
+    expect(
+      boot.unavailable().map((entry) => {
+        return entry.source.name;
+      }),
+    ).toEqual(['a']);
     expect(boot.progress()[0]?.state).toBe('failed');
 
     stderr.claim({ parts: ['[SourceBoot] source not served | source: a | reason: nothing there'] });
@@ -272,7 +307,9 @@ describe('a source served from its last good index while the remote is checked a
     const boot = new SourceBoot({
       sources: declared(['a', 'b']),
       memory: memoryOf({ pruned }),
-      indexer: async ({ source }) => ({ name: source.name }) as IResolvedSource,
+      indexer: async ({ source }) => {
+        return { name: source.name } as IResolvedSource;
+      },
     });
 
     boot.start();
@@ -319,9 +356,13 @@ describe('the notice says how far each source has got', () => {
     const boot = new SourceBoot({
       sources: declared(['a', 'b']),
       concurrency: 2,
-      now: () => clock,
+      now: () => {
+        return clock;
+      },
       memory: memoryOf({ expectedMs: 25_000 }),
-      indexer: () => held.promise,
+      indexer: () => {
+        return held.promise;
+      },
     });
 
     boot.start();
@@ -330,10 +371,18 @@ describe('the notice says how far each source has got', () => {
     const notice = SourceNotice.of({ boot, answeredFrom: ['own'] });
 
     expect(notice?.building).toEqual([
-      { source: 'a', elapsedSeconds: 10, expectedSeconds: 25 },
-      { source: 'b', elapsedSeconds: 10, expectedSeconds: 25 },
+      {
+        source: 'a',
+        elapsed: { value: 10, unit: 'second' },
+        expected: { value: 25, unit: 'second' },
+      },
+      {
+        source: 'b',
+        elapsed: { value: 10, unit: 'second' },
+        expected: { value: 25, unit: 'second' },
+      },
     ]);
-    expect(notice?.retryInSeconds).toBe(15);
+    expect(notice?.retryIn).toEqual({ value: 15, unit: 'second' });
     expect(notice?.message).toContain('a is being indexed (10 s so far, usually about 25 s)');
     held.release({ name: 'x' } as IResolvedSource);
     await boot.fresh;
@@ -342,30 +391,52 @@ describe('the notice says how far each source has got', () => {
   test('with no recorded duration it asks again in 30 s, and never in under 5', () => {
     const boot = new SourceBoot({
       sources: declared(['a']),
-      indexer: () => new Promise(() => undefined),
+      indexer: () => {
+        return new Promise(() => {
+          return undefined;
+        });
+      },
     });
 
     boot.start();
-    expect(SourceNotice.of({ boot, answeredFrom: [] })?.retryInSeconds).toBe(30);
+
+    const notice = SourceNotice.of({ boot, answeredFrom: [] });
+
+    expect(notice?.retryIn).toEqual({ value: 30, unit: 'second' });
+    expect(notice?.building).toEqual([{ source: 'a', elapsed: { value: 0, unit: 'second' } }]);
+    expect(Object.keys(notice ?? {})).not.toContain('retryInSeconds');
 
     let clock = 0;
     const slow = new SourceBoot({
       sources: declared(['a']),
-      now: () => clock,
+      now: () => {
+        return clock;
+      },
       memory: memoryOf({ expectedMs: 3000 }),
-      indexer: () => new Promise(() => undefined),
+      indexer: () => {
+        return new Promise(() => {
+          return undefined;
+        });
+      },
     });
 
     slow.start();
     clock = 60_000;
-    expect(SourceNotice.of({ boot: slow, answeredFrom: [] })?.retryInSeconds).toBe(5);
+    expect(SourceNotice.of({ boot: slow, answeredFrom: [] })?.retryIn).toEqual({
+      value: 5,
+      unit: 'second',
+    });
   });
 
   test('a source served from an older index is named while it refreshes', () => {
     const boot = new SourceBoot({
       sources: declared(['a']),
       memory: memoryOf({ last: { name: 'a', sha: '1234567890' } as IResolvedSource }),
-      indexer: () => new Promise(() => undefined),
+      indexer: () => {
+        return new Promise(() => {
+          return undefined;
+        });
+      },
     });
 
     boot.start();
@@ -395,9 +466,11 @@ describe('the record beside the cache', () => {
     writeFileSync(`${file}.4242.tmp`, 'half');
     SourceStatus.prune({ file, keep: ['a'] });
     expect(Object.keys(SourceStatus.read({ file }))).toEqual(['a']);
-    expect(readdirSync(join(cacheDir, 'atlas')).filter((name) => name.endsWith('.tmp'))).toEqual(
-      [],
-    );
+    expect(
+      readdirSync(join(cacheDir, 'atlas')).filter((name) => {
+        return name.endsWith('.tmp');
+      }),
+    ).toEqual([]);
 
     stderr.claim({
       parts: [
@@ -504,7 +577,13 @@ describe('a server that starts with a recorded source', () => {
 
     const { resolved } = await SourceResolver.resolveServable({ cwd, cacheDir, sources: [] });
     const held = gate<IResolvedSource>();
-    const boot = new SourceBoot({ sources: [source], memory, indexer: () => held.promise });
+    const boot = new SourceBoot({
+      sources: [source],
+      memory,
+      indexer: () => {
+        return held.promise;
+      },
+    });
     const server = SourcesServer.build({ sources: resolved, cwd, version: '0.0.0', boot });
 
     const ask = async () => {
@@ -521,8 +600,12 @@ describe('a server that starts with a recorded source', () => {
     };
 
     const first = await ask();
-    const from = (answer: { hits: { source: string }[] }) =>
-      answer.hits.filter((hit) => hit.source === 'src').length;
+
+    const from = (answer: { hits: { source: string }[] }) => {
+      return answer.hits.filter((hit) => {
+        return hit.source === 'src';
+      }).length;
+    };
 
     expect(first.notServed.stale).toHaveLength(1);
     expect(first.notServed.indexing).toEqual([]);
@@ -555,7 +638,13 @@ describe('the refresher and a source whose child is still building', () => {
     const held = gate<IResolvedSource>();
     let pulls = 0;
     let clock = 0;
-    const boot = new SourceBoot({ sources: [source], memory, indexer: () => held.promise });
+    const boot = new SourceBoot({
+      sources: [source],
+      memory,
+      indexer: () => {
+        return held.promise;
+      },
+    });
     const server = SourcesServer.build({
       sources: resolved,
       cwd,
@@ -563,7 +652,9 @@ describe('the refresher and a source whose child is still building', () => {
       boot,
       refresh: {
         intervalMs: 10,
-        now: () => clock,
+        now: () => {
+          return clock;
+        },
         resolve: async () => {
           pulls += 1;
 

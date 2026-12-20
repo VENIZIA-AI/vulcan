@@ -1,13 +1,17 @@
-import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test';
+import { RecordValue } from '@venizia/vulcan/board';
 import { UdpSessionTable } from '@venizia/vulcan/ingest';
+import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { removeProjects } from '../../../cli/src/__tests__/helpers/project.helper.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
 import { B, bound, byHand, cleanUp, listen, row } from './ingest-udp.helper.ts';
 
 afterAll(removeProjects);
+
 afterEach(cleanUp);
 
-const AUTH = (token: string, pad: number) => ({ v: 1, token, pad: '0'.repeat(pad) });
+const AUTH = (token: string, pad: number) => {
+  return { v: 1, token, pad: '0'.repeat(pad) };
+};
 
 describe('the address a udp server answers', () => {
   test('is answered in full where the handshake proved it, and nowhere else with more than was sent', async () => {
@@ -84,7 +88,10 @@ describe('a session whose token may no longer send', () => {
     const said = await client.say(client.part(1));
 
     expect(said).toMatchObject({ status: 429, batch: 1 });
-    expect(Number(said?.['retryMs'])).toBeGreaterThan(0);
+    expect(RecordValue.isRecord(said?.['retry']) ? said['retry'].unit : '').toBe('millisecond');
+    expect(Number(RecordValue.isRecord(said?.['retry']) ? said['retry'].value : 0)).toBeGreaterThan(
+      0,
+    );
   });
 });
 
@@ -98,7 +105,7 @@ describe('what a refused AUTH says', () => {
 
     full.mockRestore();
     expect(said).toMatchObject({ status: 429, batch: 0 });
-    expect(Number(said?.['retryMs'])).toBeGreaterThan(0);
+    expect(said?.['retry']).toEqual({ value: 30, unit: 'second' });
   });
 
   test('another version is told with the batch of an AUTH', async () => {
@@ -119,7 +126,9 @@ describe('what a quiet udp server holds', () => {
 
     try {
       const server = await listen();
-      const at = started.mock.calls.findIndex(([, every]) => every === 5000);
+      const at = started.mock.calls.findIndex(([, every]) => {
+        return every === 5000;
+      });
       const [run] = started.mock.calls[at] ?? [];
       const timer = started.mock.results[at]?.value;
 

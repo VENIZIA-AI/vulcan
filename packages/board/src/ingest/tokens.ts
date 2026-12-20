@@ -1,7 +1,7 @@
-import type { Database } from 'bun:sqlite';
-import { createHash, randomBytes } from 'node:crypto';
 import { getError } from '@venizia/ignis-helpers/core';
 import { ProjectKey } from '@venizia/vulcan/ingest';
+import type { Database } from 'bun:sqlite';
+import { createHash, randomBytes } from 'node:crypto';
 import { IngestConstants } from './constants.ts';
 import type { IIngestGrant, IIngestToken } from './types.ts';
 
@@ -48,7 +48,9 @@ export class IngestTokens {
     return (
       projects.length > 0 &&
       new Set(projects).size === projects.length &&
-      projects.every((key) => ProjectKey.PATTERN.test(key))
+      projects.every((key) => {
+        return ProjectKey.PATTERN.test(key);
+      })
     );
   }
 
@@ -58,11 +60,13 @@ export class IngestTokens {
         'SELECT id, projects, origin, created, revoked FROM ingest_token ORDER BY created, id',
       )
       .all()
-      .map((row) => ({
-        ...IngestTokens.grantOf({ row }),
-        created: row.created,
-        ...(row.revoked === null ? {} : { revoked: row.revoked }),
-      }));
+      .map((row) => {
+        return {
+          ...IngestTokens.grantOf({ row }),
+          created: row.created,
+          ...(row.revoked === null ? {} : { revoked: row.revoked }),
+        };
+      });
   }
 
   /** `false` when there is no such token, or it is revoked already. */

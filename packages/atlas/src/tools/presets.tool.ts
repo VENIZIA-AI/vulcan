@@ -1,7 +1,7 @@
-import { LibraryTypes, PackageTypes } from '@/common/constants';
-import type { IAtlasPreset, IAtlasProject } from '@/common/project-config';
-import type { TLibraryType } from '@/common/types';
-import type { IToolHandler } from '@/protocol/common';
+import { LibraryTypes, PackageTypes } from '#src/common/constants';
+import type { IAtlasPreset, IAtlasProject } from '#src/common/project-config';
+import type { TLibraryType } from '#src/common/types';
+import type { IToolHandler } from '#src/protocol/common/index';
 import { dirname } from 'node:path';
 import { z } from 'zod';
 import {
@@ -10,8 +10,8 @@ import {
   PresetsInputSchema,
   ToolInput,
   ToolTriggers,
-} from './common';
-import type { IOfficialPreset } from './common';
+} from './common/index.ts';
+import type { IOfficialPreset } from './common/index.ts';
 
 const DESCRIPTION =
   'Lists the presets this project can create from, the folder each one lands in and the exact ' +
@@ -24,6 +24,7 @@ const DESCRIPTION =
 const INPUT_JSON_SCHEMA = z.toJSONSchema(PresetsInputSchema);
 
 const ADD = 'bun node_modules/.bin/vulcan package add';
+
 const NO_HAND_WRITING = 'do not hand-write package.json, tsconfig or scripts';
 
 interface IPresetEntry {
@@ -40,14 +41,17 @@ interface IPresetEntry {
 }
 
 /** A layout value as a list: one folder, several, or none. */
-const listOf = (opts: { value: string | string[] | undefined }): string[] =>
-  opts.value === undefined ? [] : typeof opts.value === 'string' ? [opts.value] : opts.value;
+const listOf = (opts: { value: string | string[] | undefined }): string[] => {
+  return opts.value === undefined ? [] : typeof opts.value === 'string' ? [opts.value] : opts.value;
+};
 
 /** The folders an app of this side can land in: the layout's, or none (never invented). */
 const appFoldersOf = (opts: {
   project: IAtlasProject | undefined;
   side: IAtlasPreset['side'];
-}): string[] => listOf({ value: opts.project?.layout?.[opts.side] });
+}): string[] => {
+  return listOf({ value: opts.project?.layout?.[opts.side] });
+};
 
 /** The folders a library can land in: the layout's shared folders, else the one folder the existing libraries share. */
 const libFoldersOf = (opts: { project: IAtlasProject | undefined }): string[] => {
@@ -60,8 +64,12 @@ const libFoldersOf = (opts: { project: IAtlasProject | undefined }): string[] =>
   const folders = [
     ...new Set(
       (opts.project?.packages ?? [])
-        .filter((entry) => entry.type === PackageTypes.LIB && !entry.retired)
-        .map((entry) => dirname(entry.path)),
+        .filter((entry) => {
+          return entry.type === PackageTypes.LIB && !entry.retired;
+        })
+        .map((entry) => {
+          return dirname(entry.path);
+        }),
     ),
   ];
 
@@ -69,10 +77,11 @@ const libFoldersOf = (opts: { project: IAtlasProject | undefined }): string[] =>
 };
 
 /** The folder flag of a command: nothing when the layout names the one folder, a placeholder (with the list) otherwise. */
-const folderFlagOf = (opts: { flag: string; folders: string[] }): string =>
-  opts.folders.length === 1
+const folderFlagOf = (opts: { flag: string; folders: string[] }): string => {
+  return opts.folders.length === 1
     ? ''
     : ` ${opts.flag} <${opts.folders.length === 0 ? 'folder' : opts.folders.join('|')}>`;
+};
 
 const appEntry = (opts: {
   project: IAtlasProject | undefined;
@@ -141,10 +150,11 @@ const libraryEntries = (opts: {
     }),
     ...opts.official.flatMap((official) => {
       const summary = official[type];
-      const isRecorded = recorded.some(
-        (preset) =>
-          OfficialPresets.idOf({ spec: preset.spec }) === official.id && preset[type] !== undefined,
-      );
+      const isRecorded = recorded.some((preset) => {
+        return (
+          OfficialPresets.idOf({ spec: preset.spec }) === official.id && preset[type] !== undefined
+        );
+      });
 
       return summary === undefined || isRecorded
         ? []
@@ -162,38 +172,45 @@ const appEntries = (opts: {
   name: string;
 }): IPresetEntry[] => {
   const { project, recorded, name } = opts;
-  const fits = (side: IAtlasPreset['side']): boolean =>
-    opts.side === undefined || side === opts.side;
+
+  const fits = (side: IAtlasPreset['side']): boolean => {
+    return opts.side === undefined || side === opts.side;
+  };
 
   return [
     ...recorded
-      .filter((preset) => fits(preset.side))
-      .map((preset) =>
-        appEntry({
+      .filter((preset) => {
+        return fits(preset.side);
+      })
+      .map((preset) => {
+        return appEntry({
           project,
           spec: preset.spec,
           side: preset.side,
           summary: preset.summary,
           name,
           inProject: true,
-        }),
-      ),
+        });
+      }),
     ...opts.official
-      .filter(
-        (official) =>
+      .filter((official) => {
+        return (
           fits(official.side) &&
-          !recorded.some((preset) => OfficialPresets.idOf({ spec: preset.spec }) === official.id),
-      )
-      .map((official) =>
-        appEntry({
+          !recorded.some((preset) => {
+            return OfficialPresets.idOf({ spec: preset.spec }) === official.id;
+          })
+        );
+      })
+      .map((official) => {
+        return appEntry({
           project,
           spec: official.id,
           side: official.side,
           summary: official.summary,
           name,
           inProject: false,
-        }),
-      ),
+        });
+      }),
   ];
 };
 
@@ -224,7 +241,9 @@ export class PresetsTool {
         const type = input.type ?? PackageTypes.APP;
         const name = input.name ?? '<name>';
         const { project, official = OFFICIAL_PRESETS } = opts;
-        const libraryType = LIBRARY_TYPES.find((candidate) => candidate === type);
+        const libraryType = LIBRARY_TYPES.find((candidate) => {
+          return candidate === type;
+        });
 
         if (type !== PackageTypes.APP && libraryType === undefined) {
           return {
@@ -248,7 +267,11 @@ export class PresetsTool {
           };
         }
 
-        if (entries.some((entry) => entry.inProject)) {
+        if (
+          entries.some((entry) => {
+            return entry.inProject;
+          })
+        ) {
           return { type, presets: entries };
         }
 

@@ -12,12 +12,13 @@ setDefaultTimeout(60_000);
 
 afterAll(removeProjects);
 
-const CONFIG = (opts: { signature?: string }) =>
-  `export default {${
+const CONFIG = (opts: { signature?: string }) => {
+  return `export default {${
     opts.signature === undefined
       ? ''
       : ` check: { commit: { message: { agent: { signature: '${opts.signature}' } } } },`
   } };\n`;
+};
 
 const ATTRIBUTION = { commit: '', pr: '', sessionUrl: false };
 
@@ -35,18 +36,21 @@ const repo = (opts: { signature?: string; files?: Record<string, string> }): str
   return root;
 };
 
-const sync = (opts: { root: string; agents?: string; extra?: string[] }) =>
-  runCli({
+const sync = (opts: { root: string; agents?: string; extra?: string[] }) => {
+  return runCli({
     args: ['project', 'sync', '--agents', opts.agents ?? 'claude', ...(opts.extra ?? [])],
     cwd: opts.root,
     env: hermeticEnv(),
   });
+};
 
-const settingsOf = (opts: { root: string }): Record<string, unknown> =>
-  JSON.parse(readFileSync(join(opts.root, '.claude/settings.json'), 'utf8'));
+const settingsOf = (opts: { root: string }): Record<string, unknown> => {
+  return JSON.parse(readFileSync(join(opts.root, '.claude/settings.json'), 'utf8'));
+};
 
-const managedOf = (opts: { root: string }): Record<string, unknown> =>
-  JSON.parse(readFileSync(join(opts.root, '.claude/vulcan-managed.json'), 'utf8'));
+const managedOf = (opts: { root: string }): Record<string, unknown> => {
+  return JSON.parse(readFileSync(join(opts.root, '.claude/vulcan-managed.json'), 'utf8'));
+};
 
 describe('Claude Code attribution while agents may not sign commits', () => {
   test('deny writes an empty commit and pull request attribution, and no session link', () => {
@@ -135,13 +139,21 @@ describe('Claude Code attribution while agents may not sign commits', () => {
 
     const violations = await DoctorRunner.runChecks({ root });
 
-    expect(violations.some((entry) => entry.check === DoctorChecks.ADAPTERS)).toBe(true);
+    expect(
+      violations.some((entry) => {
+        return entry.check === DoctorChecks.ADAPTERS;
+      }),
+    ).toBe(true);
 
     sync({ root });
 
     const after = await DoctorRunner.runChecks({ root });
 
-    expect(after.some((entry) => entry.check === DoctorChecks.ADAPTERS)).toBe(false);
+    expect(
+      after.some((entry) => {
+        return entry.check === DoctorChecks.ADAPTERS;
+      }),
+    ).toBe(false);
   });
 
   test('another setting of the developer survives the first deny', () => {

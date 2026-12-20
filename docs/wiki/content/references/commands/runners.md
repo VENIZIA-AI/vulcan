@@ -23,8 +23,8 @@ bun node_modules/.bin/vulcan check runners
 <!-- runners: example -->
 ```text
 $ bun node_modules/.bin/vulcan check runners
-Makefile:2: bunx shadcn fetches a package by name; run `bun node_modules/.bin/<bin>` from the project root, or through a make target (V-S-08)
-scripts/ci.sh:2: npx --no-install turbo fetches a package by name; run `bun node_modules/.bin/<bin>` from the project root, or through a make target (V-S-08)
+Makefile:2: bunx shadcn fetches a package by name; run `bun node_modules/.bin/<bin>` from the project root, or through a make target (V-S01-002)
+scripts/ci.sh:2: npx --no-install turbo fetches a package by name; run `bun node_modules/.bin/<bin>` from the project root, or through a make target (V-S01-002)
 1 command in Markdown marked as an example (<!-- runners: example -->) not counted
 ```
 
@@ -49,11 +49,11 @@ The `-c` flag of `npx` and of `npm exec` takes a command line, which is read as 
 ### What passes
 
 - A scoped package, whatever its scope: `bun x @venizia/vulcan@<version> init`, `npx @acme/tool`. A scope has an owner, so nobody can register a name in it. In a file, a scoped package may be pinned with a shell placeholder after the `@` (`$(...)` or `${...}`, the form a workflow uses). A command an agent types may not, because a variable can hold `npm:<name>`.
-- A name in [`guard.runners.allow`](/references/configuration/#guard-runners-allow), with a version or a tag after it and nothing else. `shadcn@latest` passes; `shadcn@npm:ardor` is another package and does not.
+- A name in [`guard.runners.allow`](/references/configuration/guard#guard-runners-allow), with a version or a tag after it and nothing else. `shadcn@latest` passes; `shadcn@npm:ardor` is another package and does not.
 
 ## Output
 
-Each finding is one line on stderr: ``<file>:<line>: <runner> <name> fetches a package by name; run `bun node_modules/.bin/<bin>` from the project root, or through a make target (V-S-08)``. The runner is as written, with `--no-install` when it was there.
+Each finding is one line on stderr: ``<file>:<line>: <runner> <name> fetches a package by name; run `bun node_modules/.bin/<bin>` from the project root, or through a make target (V-S01-002)``. The runner is as written, with `--no-install` when it was there.
 
 With no finding, the command exits `0`. It prints nothing, except the line that counts the commands in Markdown marked as examples, when there are any. A runner with no name after it prints `(no name)` in the place of the name.
 
@@ -81,7 +81,7 @@ If a `bunx` of a Venizia name ever ran on a machine, look in `~/.bun/install/cac
 
 On npm today, the names `vulcan`, `devz`, `ardor` and `ignis` belong to unrelated packages. The name `vulcan-atlas` is held by a placeholder package. That package says it reserves the name, and it contains no code and no command. The real tool is `@venizia/vulcan-atlas`. A `bunx` command fetches and runs the package of that name wherever the bin is not linked.
 
-This check is behind rule `V-S-08`. The `guard-git` hook is the agent's side of the same rule.
+This check is behind rule `V-S01-002`. The `guard-git` hook is the agent's side of the same rule.
 
 Bun has a second risk. It can run a copy that an earlier bare `bunx` saved in `~/.bun/install/cache/.bunx-<uid>/<name>@latest/`. In Bun 1.4.5, that copy counts as fresh for 24 hours. After that, bunx refreshes it from the registry. If the registry cannot be reached, bunx uses the old copy. With `--no-install`, the saved copy is used however old it is.
 
@@ -91,10 +91,10 @@ Do not write `bun run <name>` for a command that must not fall back: it falls ba
 
 ## In an agent session
 
-`guard-git` denies the same command in Claude Code, Codex, Antigravity, omp and pi, with rule `V-S-08` and the line above as the way to write it again. Another agent has the rule text only.
+`guard-git` denies the same command in Claude Code, Codex, Antigravity, omp and pi, with rule `V-S01-002` and the line above as the way to write it again. Another agent has the rule text only.
 
 ## See also
 
-- [Hooks reference](/references/hooks/): `guard-git` and rule `V-S-08`.
-- [Configuration](/references/configuration/#guard-runners-allow): `guard.runners.allow`.
+- [Hooks reference](/references/hooks/): `guard-git` and rule `V-S01-002`.
+- [Configuration](/references/configuration/guard#guard-runners-allow): `guard.runners.allow`.
 - [`vulcan project doctor`](/references/commands/doctor): the other check for CI.

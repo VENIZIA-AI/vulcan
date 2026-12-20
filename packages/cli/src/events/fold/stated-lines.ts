@@ -1,4 +1,4 @@
-import { JsonValue } from '../../common/index.ts';
+import { JSONValue } from '../../common/index.ts';
 import { RecordValue } from '../../common/record.ts';
 import { EventTypes } from '../common/index.ts';
 import type { IEvent } from '../common/index.ts';
@@ -8,9 +8,9 @@ import { FlowItems } from '../flow-items.ts';
 import { EventLog } from '../log.ts';
 import { EventStore } from '../store.ts';
 import { EventText } from '../text.ts';
-import type { IFlowEvent, IFoldedFlow } from './types.ts';
 import { FlowFoldConstants } from './constants.ts';
 import { FlowFold } from './fold.ts';
+import type { IFlowEvent, IFoldedFlow } from './types.ts';
 
 /** An older line not yet cleaned: only what puts it in its group and its place is read from it. */
 interface ILine {
@@ -26,8 +26,9 @@ interface IOlderFlow {
 }
 
 /** By time only: the store gives lines of one moment in the order they were written, and a sort keeps that. */
-const inLogOrder = (left: Pick<ILine, 'ts'>, right: Pick<ILine, 'ts'>): number =>
-  left.ts.localeCompare(right.ts);
+const inLogOrder = (left: Pick<ILine, 'ts'>, right: Pick<ILine, 'ts'>): number => {
+  return left.ts.localeCompare(right.ts);
+};
 
 /** What the page and the work order are made of: the lines of the days shown, and the little they need from before. */
 export class StatedLines {
@@ -90,8 +91,10 @@ export class StatedLines {
     const flows = new Map<string, IOlderFlow>();
     const queue: ILine[] = [];
 
-    for (const text of opts.store.olderLines({ before: opts.since })) {
-      const raw = JsonValue.parse({ text });
+    const olderLines = opts.store.olderLines({ before: opts.since });
+
+    for (const text of olderLines) {
+      const raw = JSONValue.parse({ text });
 
       if (!RecordValue.isRecord(raw)) {
         continue;
@@ -156,23 +159,27 @@ export class StatedLines {
     }
 
     const read = store.read({ since: opts.since });
-    const recent = read.events.filter((event) => opts.skip?.has(event.id) !== true);
+    const recent = read.events.filter((event) => {
+      return opts.skip?.has(event.id) !== true;
+    });
     const older = StatedLines.older({ ...opts, store });
     const stated = new Set(
-      recent.flatMap(({ said, flowId }) =>
-        said === undefined || flowId === undefined
+      recent.flatMap(({ said, flowId }) => {
+        return said === undefined || flowId === undefined
           ? []
-          : [FlowId.canon({ id: flowId, key: opts.key })],
-      ),
+          : [FlowId.canon({ id: flowId, key: opts.key })];
+      }),
     );
     const kept = [StatedLines.newest({ lines: older.queue })];
 
     for (const [flow, group] of older.flows) {
       const holding = StatedLines.newest({
-        lines: group.stated.sort((left, right) =>
-          left.at === right.at ? inLogOrder(left, right) : left.at.localeCompare(right.at),
-        ),
-        has: (event) => event.said !== undefined,
+        lines: group.stated.sort((left, right) => {
+          return left.at === right.at ? inLogOrder(left, right) : left.at.localeCompare(right.at);
+        }),
+        has: (event) => {
+          return event.said !== undefined;
+        },
       });
 
       if (holding === undefined && !stated.has(flow)) {
@@ -185,7 +192,12 @@ export class StatedLines {
       kept.push(...(holding?.id === newest?.id ? [] : [holding]), newest);
     }
 
-    const events = [...kept.flatMap((event) => event ?? []), ...recent].sort(inLogOrder);
+    const events = [
+      ...kept.flatMap((event) => {
+        return event ?? [];
+      }),
+      ...recent,
+    ].sort(inLogOrder);
 
     return { events, skipped: read.skipped, count: recent.length };
   }
@@ -203,7 +215,7 @@ export class StatedLines {
     /** The lines of the code host, read since `since`. */
     host?: IFlowEvent[];
   }): ReturnType<typeof FlowFold.fold> &
-    Pick<ReturnType<typeof FlowFold.fromLog>, 'agents' | 'tokens'> {
+    Pick<ReturnType<typeof FlowFold.fromLog>, 'agents' | 'tokens' | 'rules'> {
     // A line of the code host names the flow by the id its branch was made with.
     const aliases = FlowAliases.of({ events: opts.events });
 
@@ -215,11 +227,11 @@ export class StatedLines {
 
     // A pull request that names no flow is on the flow whose log has the commit its branch points to.
     const committed = new Map<string, string>(
-      opts.events.flatMap(({ type, ref, flowId }): [string, string][] =>
-        type === EventTypes.COMMIT && ref !== undefined && flowId !== undefined
+      opts.events.flatMap(({ type, ref, flowId }): [string, string][] => {
+        return type === EventTypes.COMMIT && ref !== undefined && flowId !== undefined
           ? [[ref, flowId]]
-          : [],
-      ),
+          : [];
+      }),
     );
     const host = (opts.host ?? []).map((event) => {
       const flowId =
@@ -231,20 +243,30 @@ export class StatedLines {
     });
 
     const recent = FlowFold.fromLog({
-      events: opts.events.filter((event) => Date.parse(event.ts) >= opts.since),
+      events: opts.events.filter((event) => {
+        return Date.parse(event.ts) >= opts.since;
+      }),
     });
     const all = FlowFold.fromLog({ events: opts.events });
     const { flows, decisions } = FlowFold.fold({
-      events: [...all.events, ...host].map((event) => ({
-        ...event,
-        flowId: canon(event.flowId),
-      })),
+      events: [...all.events, ...host].map((event) => {
+        return {
+          ...event,
+          flowId: canon(event.flowId),
+        };
+      }),
       owner: opts.owner,
       ...(all.queue === undefined ? {} : { queue: all.queue.map(canon) }),
     });
-    const moving = new Set([...recent.events, ...host].map((event) => canon(event.flowId)));
-    const isShown = (flow: IFoldedFlow): boolean =>
-      flow.said === undefined || !flow.closed || moving.has(flow.id);
+    const moving = new Set(
+      [...recent.events, ...host].map((event) => {
+        return canon(event.flowId);
+      }),
+    );
+
+    const isShown = (flow: IFoldedFlow): boolean => {
+      return flow.said === undefined || !flow.closed || moving.has(flow.id);
+    };
 
     return {
       flows: flows.filter(isShown).map((flow) => {
@@ -259,6 +281,7 @@ export class StatedLines {
       decisions,
       agents: recent.agents,
       tokens: recent.tokens,
+      rules: recent.rules,
     };
   }
 }

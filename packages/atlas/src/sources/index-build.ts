@@ -1,6 +1,6 @@
-import { Chunker, CorpusLoader, RepositoryRoots } from '@/corpus';
-import type { IAtlasProject } from '@/common/project-config';
-import { ChunkStore } from '@/search/store';
+import type { IAtlasProject } from '#src/common/project-config';
+import { Chunker, CorpusLoader, RepositoryRoots } from '#src/corpus/index';
+import { ChunkStore } from '#src/search/store';
 
 export class IndexBuild {
   /**
@@ -16,7 +16,11 @@ export class IndexBuild {
     });
     const chunker = Chunker.getInstance();
 
-    store.add({ chunks: documents.flatMap((document) => chunker.chunk({ document })) });
+    store.add({
+      chunks: documents.flatMap((document) => {
+        return chunker.chunk({ document });
+      }),
+    });
 
     const bytes = store.serialize();
 

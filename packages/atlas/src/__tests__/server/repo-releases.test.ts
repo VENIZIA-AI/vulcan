@@ -1,10 +1,10 @@
-import { buildRepositoryServer } from '../helpers/server.helper';
-import { afterAll, expect, test, afterEach, beforeEach } from 'bun:test';
+import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CapturedStderr } from '../helpers/stderr.helper';
+import { buildRepositoryServer } from '../helpers/server.helper.ts';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -14,7 +14,9 @@ beforeEach(() => {
 
 const ROOT = mkdtempSync(join(tmpdir(), 'atlas-repo-releases-'));
 
-afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
+afterAll(() => {
+  return rmSync(ROOT, { recursive: true, force: true });
+});
 
 const git = (args: string[]): void => {
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
@@ -67,9 +69,11 @@ test('repo mode answers changes from git: tags and declared changelogs, no relea
 
   expect(reply.error).toBeUndefined();
   expect(payload.package).toBe('@acme/core');
-  expect(payload.entries.map((entry: { id: string }) => entry.id)).toEqual([
-    'changelog:2026-01-02-faster',
-  ]);
+  expect(
+    payload.entries.map((entry: { id: string }) => {
+      return entry.id;
+    }),
+  ).toEqual(['changelog:2026-01-02-faster']);
 });
 
 test('repo mode with no tag the pattern reads says so on version and changes', async () => {

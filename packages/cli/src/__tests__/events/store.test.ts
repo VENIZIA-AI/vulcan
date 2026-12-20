@@ -9,10 +9,15 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const NOW = Date.parse('2026-11-03T09:30:00.000Z');
+
 const KEY = 'ACME';
-const rootOf = (): string => createProject({ files: {} });
-const eventOf = (opts: { summary: string; now?: number; flowId?: string }) =>
-  EventLog.build({
+
+const rootOf = (): string => {
+  return createProject({ files: {} });
+};
+
+const eventOf = (opts: { summary: string; now?: number; flowId?: string }) => {
+  return EventLog.build({
     type: 'flow',
     actor: 'a',
     source: 'cli',
@@ -22,6 +27,7 @@ const eventOf = (opts: { summary: string; now?: number; flowId?: string }) =>
     order: null,
     now: opts.now ?? NOW,
   });
+};
 
 const withStore = <T>(opts: { root: string; run: (store: EventStore) => T }): T => {
   using store = EventStore.open({ root: opts.root });
@@ -29,12 +35,20 @@ const withStore = <T>(opts: { root: string; run: (store: EventStore) => T }): T 
   return opts.run(store);
 };
 
-const summaries = (opts: { root: string; since?: number; project?: string }) =>
-  withStore({
+const summaries = (opts: { root: string; since?: number; project?: string }) => {
+  return withStore({
     root: opts.root,
-    run: (store) => store.read(opts).events.map((event) => event.summary),
+    run: (store) => {
+      return store.read(opts).events.map((event) => {
+        return event.summary;
+      });
+    },
   });
-const raw = (opts: { root: string }): Database => new Database(EventStore.fileOf(opts));
+};
+
+const raw = (opts: { root: string }): Database => {
+  return new Database(EventStore.fileOf(opts));
+};
 
 describe('EventStore', () => {
   test('gives back every field of an event as it was appended, with its project after id and ts', () => {
@@ -86,16 +100,28 @@ describe('EventStore', () => {
     'two statements and two work orders of one millisecond, %s: the one written last holds',
     (_, since) => {
       const root = rootOf();
-      const stated = (opts: { id: string; state: 'doing' | 'waiting' }) => ({
-        ...eventOf({ summary: opts.state }),
-        id: opts.id,
-        said: { state: opts.state, by: 'a', at: new Date(NOW).toISOString() },
-      });
-      const order = (opts: { id: string; queue: string[] }) => ({
-        ...EventLog.build({ type: 'queue', actor: 'a', source: 'cli', summary: 'order', now: NOW }),
-        id: opts.id,
-        queue: opts.queue,
-      });
+
+      const stated = (opts: { id: string; state: 'doing' | 'waiting' }) => {
+        return {
+          ...eventOf({ summary: opts.state }),
+          id: opts.id,
+          said: { state: opts.state, by: 'a', at: new Date(NOW).toISOString() },
+        };
+      };
+
+      const order = (opts: { id: string; queue: string[] }) => {
+        return {
+          ...EventLog.build({
+            type: 'queue',
+            actor: 'a',
+            source: 'cli',
+            summary: 'order',
+            now: NOW,
+          }),
+          id: opts.id,
+          queue: opts.queue,
+        };
+      };
 
       withStore({
         root,
@@ -120,11 +146,18 @@ describe('EventStore', () => {
       const { events } = StatedLines.read({ root, since, key: KEY });
       const { flows } = StatedLines.shown({ events, since: NOW - 1, owner: 'o', key: KEY });
 
-      expect(flows.map((flow) => flow.state)).toEqual(['waiting']);
-      expect(events.filter((event) => event.type === 'queue').at(-1)?.queue).toEqual([
-        'VULZ-ACME-1',
-        'VULZ-ACME-2',
-      ]);
+      expect(
+        flows.map((flow) => {
+          return flow.state;
+        }),
+      ).toEqual(['waiting']);
+      expect(
+        events
+          .filter((event) => {
+            return event.type === 'queue';
+          })
+          .at(-1)?.queue,
+      ).toEqual(['VULZ-ACME-1', 'VULZ-ACME-2']);
     },
   );
 
@@ -134,11 +167,12 @@ describe('EventStore', () => {
 
     withStore({
       root,
-      run: (store) =>
-        store.append({
+      run: (store) => {
+        return store.append({
           project: KEY,
           events: [eventOf({ summary: 'before', now: NOW - 1 }), eventOf({ summary: 'at' }), other],
-        }),
+        });
+      },
     });
 
     expect(summaries({ root, since: NOW })).toEqual(['at', 'other zone']);
@@ -150,14 +184,16 @@ describe('EventStore', () => {
 
     const counts = withStore({
       root,
-      run: (store) => [
-        store.append({ project: KEY, events: [event] }),
-        store.append({
-          project: KEY,
-          events: [{ ...event, summary: 'twice' }, eventOf({ summary: 'new' })],
-        }),
-        store.append({ project: 'OTHER', events: [{ ...event, summary: 'elsewhere' }] }),
-      ],
+      run: (store) => {
+        return [
+          store.append({ project: KEY, events: [event] }),
+          store.append({
+            project: KEY,
+            events: [{ ...event, summary: 'twice' }, eventOf({ summary: 'new' })],
+          }),
+          store.append({ project: 'OTHER', events: [{ ...event, summary: 'elsewhere' }] }),
+        ];
+      },
     });
 
     expect(counts).toEqual([1, 1, 1]);
@@ -183,7 +219,11 @@ describe('EventStore', () => {
 
     db.close();
 
-    expect(seqs.map((row) => row.seq).length).toBe(2);
+    expect(
+      seqs.map((row) => {
+        return row.seq;
+      }).length,
+    ).toBe(2);
   });
 
   test('a row that is not an event is counted and skipped', () => {
@@ -191,7 +231,9 @@ describe('EventStore', () => {
 
     withStore({
       root,
-      run: (store) => store.append({ project: KEY, events: [eventOf({ summary: 'good' })] }),
+      run: (store) => {
+        return store.append({ project: KEY, events: [eventOf({ summary: 'good' })] });
+      },
     });
 
     const db = raw({ root });
@@ -201,10 +243,19 @@ describe('EventStore', () => {
     ]);
     db.close();
 
-    const read = withStore({ root, run: (store) => store.read({}) });
+    const read = withStore({
+      root,
+      run: (store) => {
+        return store.read({});
+      },
+    });
 
     expect(read.skipped).toBe(1);
-    expect(read.events.map((event) => event.summary)).toEqual(['good']);
+    expect(
+      read.events.map((event) => {
+        return event.summary;
+      }),
+    ).toEqual(['good']);
   });
 
   test.each(['id', 'ts', 'type', 'actor', 'project'])(
@@ -212,12 +263,19 @@ describe('EventStore', () => {
     (field) => {
       const root = rootOf();
 
-      withStore({ root, run: (store) => store.append({ project: KEY, events: [] }) });
+      withStore({
+        root,
+        run: (store) => {
+          return store.append({ project: KEY, events: [] });
+        },
+      });
 
       const db = raw({ root });
       const line = { ...eventOf({ summary: 'x' }), project: KEY, [field]: undefined };
 
-      expect(() => db.run('INSERT INTO event (line) VALUES (?)', [JSON.stringify(line)])).toThrow();
+      expect(() => {
+        return db.run('INSERT INTO event (line) VALUES (?)', [JSON.stringify(line)]);
+      }).toThrow();
       db.close();
     },
   );
@@ -243,18 +301,30 @@ describe('EventStore', () => {
   ])('the line CHECK refuses %s', (_name, line) => {
     const root = rootOf();
 
-    withStore({ root, run: (store) => store.append({ project: KEY, events: [] }) });
+    withStore({
+      root,
+      run: (store) => {
+        return store.append({ project: KEY, events: [] });
+      },
+    });
 
     const db = raw({ root });
 
-    expect(() => db.run('INSERT INTO event (line) VALUES (?)', [line])).toThrow();
+    expect(() => {
+      return db.run('INSERT INTO event (line) VALUES (?)', [line]);
+    }).toThrow();
     db.close();
   });
 
   test('the line CHECK counts bytes: 65,536 fit, 65,537 and a multi-byte line under 65,536 characters do not', () => {
     const root = rootOf();
 
-    withStore({ root, run: (store) => store.append({ project: KEY, events: [] }) });
+    withStore({
+      root,
+      run: (store) => {
+        return store.append({ project: KEY, events: [] });
+      },
+    });
 
     const db = raw({ root });
     const head = { id: 'abcdefgh', ts: 'x', project: 'ACME', type: 't', actor: 'a', summary: '' };
@@ -266,18 +336,25 @@ describe('EventStore', () => {
       return JSON.stringify({ ...head, summary: text });
     };
 
-    const insert = (line: string): unknown => db.run('INSERT INTO event (line) VALUES (?)', [line]);
+    const insert = (line: string): unknown => {
+      return db.run('INSERT INTO event (line) VALUES (?)', [line]);
+    };
+
     const exact = sized(EventStoreConstants.MAX_LINE_BYTES, 'a');
     const multi = sized(EventStoreConstants.MAX_LINE_BYTES + 3000, 'é');
 
     expect(Buffer.byteLength(exact)).toBe(EventStoreConstants.MAX_LINE_BYTES);
-    expect(() => insert(exact)).not.toThrow();
-    expect(() =>
-      insert(exact.replace('abcdefgh', 'abcdefgi').replace('"summary":"', '"summary":"a')),
-    ).toThrow();
+    expect(() => {
+      return insert(exact);
+    }).not.toThrow();
+    expect(() => {
+      return insert(exact.replace('abcdefgh', 'abcdefgi').replace('"summary":"', '"summary":"a'));
+    }).toThrow();
     expect(multi.length).toBeLessThan(EventStoreConstants.MAX_LINE_BYTES + 3000);
     expect(Buffer.byteLength(multi)).toBeGreaterThan(EventStoreConstants.MAX_LINE_BYTES);
-    expect(() => insert(multi)).toThrow();
+    expect(() => {
+      return insert(multi);
+    }).toThrow();
     db.close();
   });
 
@@ -287,7 +364,9 @@ describe('EventStore', () => {
 
     const count = withStore({
       root,
-      run: (store) => store.append({ project: KEY, events: [bad, eventOf({ summary: 'good' })] }),
+      run: (store) => {
+        return store.append({ project: KEY, events: [bad, eventOf({ summary: 'good' })] });
+      },
     });
 
     expect(count).toBe(1);
@@ -297,7 +376,12 @@ describe('EventStore', () => {
   test('its connections check foreign keys, also those a later schema adds', () => {
     const root = rootOf();
 
-    withStore({ root, run: (store) => store.append({ project: KEY, events: [] }) });
+    withStore({
+      root,
+      run: (store) => {
+        return store.append({ project: KEY, events: [] });
+      },
+    });
 
     const db = raw({ root });
 
@@ -308,18 +392,22 @@ describe('EventStore', () => {
     );
     db.close();
 
-    expect(() =>
-      withStore({
+    expect(() => {
+      return withStore({
         root,
-        run: (store) => store.append({ project: KEY, events: [eventOf({ summary: 'x' })] }),
-      }),
-    ).toThrow('FOREIGN KEY');
+        run: (store) => {
+          return store.append({ project: KEY, events: [eventOf({ summary: 'x' })] });
+        },
+      });
+    }).toThrow('FOREIGN KEY');
   });
 
   test('a read-only open of a missing database throws and makes nothing', () => {
     const root = rootOf();
 
-    expect(() => EventStore.open({ root, readonly: true })).toThrow('does not exist');
+    expect(() => {
+      return EventStore.open({ root, readonly: true });
+    }).toThrow('does not exist');
     expect(existsSync(EventStore.fileOf({ root }))).toBe(false);
   });
 
@@ -328,23 +416,37 @@ describe('EventStore', () => {
 
     withStore({
       root,
-      run: (store) => store.append({ project: KEY, events: [eventOf({ summary: 'x' })] }),
+      run: (store) => {
+        return store.append({ project: KEY, events: [eventOf({ summary: 'x' })] });
+      },
     });
 
     using store = EventStore.open({ root, readonly: true });
 
     expect(store.read({}).events.length).toBe(1);
-    expect(() => store.append({ project: KEY, events: [eventOf({ summary: 'y' })] })).toThrow();
+    expect(() => {
+      return store.append({ project: KEY, events: [eventOf({ summary: 'y' })] });
+    }).toThrow();
   });
 
   test('the database is in WAL, gives space back, carries four migrations and the identity rows', () => {
     const root = rootOf();
 
-    withStore({ root, run: (store) => store.append({ project: KEY, events: [] }) });
+    withStore({
+      root,
+      run: (store) => {
+        return store.append({ project: KEY, events: [] });
+      },
+    });
 
     const db = raw({ root });
-    const pragma = (name: string) =>
-      Object.values(db.query<Record<string, string | number>, []>(`PRAGMA ${name}`).get() ?? {})[0];
+
+    const pragma = (name: string) => {
+      return Object.values(
+        db.query<Record<string, string | number>, []>(`PRAGMA ${name}`).get() ?? {},
+      )[0];
+    };
+
     const meta = db
       .query<{ key: string; value: string }, []>('SELECT key, value FROM meta ORDER BY key')
       .all();
@@ -353,7 +455,11 @@ describe('EventStore', () => {
     expect(pragma('auto_vacuum')).toBe(2);
     expect(pragma('user_version')).toBe(EventStoreConstants.VERSION);
     expect(EventStoreConstants.VERSION).toBe(9);
-    expect(meta.map((row) => row.key)).toEqual(['fingerprint_key', 'origin']);
+    expect(
+      meta.map((row) => {
+        return row.key;
+      }),
+    ).toEqual(['fingerprint_key', 'origin']);
     expect(meta[0].value).toMatch(/^[0-9a-f]{64}$/);
     expect(meta[1].value).toMatch(/^[0-9a-f]{16}$/);
     db.close();
@@ -362,7 +468,12 @@ describe('EventStore', () => {
   test('a second open does not migrate again; a hook connection uses the short timeout', () => {
     const root = rootOf();
 
-    withStore({ root, run: (store) => store.append({ project: KEY, events: [] }) });
+    withStore({
+      root,
+      run: (store) => {
+        return store.append({ project: KEY, events: [] });
+      },
+    });
 
     const before = raw({ root });
     const origin = before
@@ -396,21 +507,29 @@ describe('EventStore', () => {
 
     withStore({
       root,
-      run: (store) => store.append({ project: KEY, events: [eventOf({ summary: 'x' })] }),
+      run: (store) => {
+        return store.append({ project: KEY, events: [eventOf({ summary: 'x' })] });
+      },
     });
     stamp(EventStoreConstants.VERSION + 1);
 
     expect(
       withStore({
         root,
-        run: (store) => store.append({ project: KEY, events: [eventOf({ summary: 'y' })] }),
+        run: (store) => {
+          return store.append({ project: KEY, events: [eventOf({ summary: 'y' })] });
+        },
       }),
     ).toBe(1);
 
     stamp(EventStoreConstants.VERSION + EventStoreConstants.MAJOR_STEP);
 
-    expect(() => EventStore.open({ root })).toThrow('a newer vulcan');
-    expect(() => EventStore.open({ root, readonly: true })).toThrow('a newer vulcan');
+    expect(() => {
+      return EventStore.open({ root });
+    }).toThrow('a newer vulcan');
+    expect(() => {
+      return EventStore.open({ root, readonly: true });
+    }).toThrow('a newer vulcan');
   });
 
   test('flow numbers: the seed is honoured, the counter never goes down, ids are consecutive', () => {
@@ -418,12 +537,14 @@ describe('EventStore', () => {
 
     const ids = withStore({
       root,
-      run: (store) => [
-        store.flowNext({ project: KEY, seed: 120 }),
-        store.flowNext({ project: KEY, seed: 5 }),
-        store.flowNext({ project: KEY, seed: 0 }),
-        store.flowNext({ project: 'OTHER', seed: 0 }),
-      ],
+      run: (store) => {
+        return [
+          store.flowNext({ project: KEY, seed: 120 }),
+          store.flowNext({ project: KEY, seed: 5 }),
+          store.flowNext({ project: KEY, seed: 0 }),
+          store.flowNext({ project: 'OTHER', seed: 0 }),
+        ];
+      },
     });
 
     expect(ids).toEqual(['VULZ-ACME-121', 'VULZ-ACME-122', 'VULZ-ACME-123', 'VULZ-OTHER-1']);
@@ -457,9 +578,9 @@ describe('EventStore', () => {
 
         const bad = { ...eventOf({ summary: 'v' }), id: 'short' };
 
-        expect(() =>
-          store.append({ project: KEY, events: [bad], cursor: { ref: 't1', offset: 99 } }),
-        ).toThrow();
+        expect(() => {
+          return store.append({ project: KEY, events: [bad], cursor: { ref: 't1', offset: 99 } });
+        }).toThrow();
         expect(store.usageOffset({ ref: 't1' })).toEqual({ offset: 42, message: 'm' });
       },
     });
@@ -521,15 +642,15 @@ store.append({ project: 'ACME', events: [EventLog.build({ type: 'flow', actor: '
 
     for (let round = 0; round < 6; round++) {
       const root = rootOf();
-      const runs = Array.from({ length: 6 }, (_, index) =>
-        Bun.spawn([process.execPath, '-e', script, module, root, String(index)], {
+      const runs = Array.from({ length: 6 }, (_, index) => {
+        return Bun.spawn([process.execPath, '-e', script, module, root, String(index)], {
           stdout: 'pipe',
           stderr: 'pipe',
-        }),
-      );
+        });
+      });
       const outputs = await Promise.all(
         runs.map(async (run) => {
-          const err = await Bun.readableStreamToText(run.stderr);
+          const err = await run.stderr.text();
           const code = await run.exited;
 
           return { err, code };
@@ -573,16 +694,19 @@ while (!existsSync(process.argv[2]) || reads === 0) {
   await Bun.sleep(5);
 }
 process.stdout.write(JSON.stringify({ reads, bad }));`;
-    const spawn = (args: string[]) =>
-      Bun.spawn([process.execPath, '-e', ...args], { stdout: 'pipe', stderr: 'pipe' });
+
+    const spawn = (args: string[]) => {
+      return Bun.spawn([process.execPath, '-e', ...args], { stdout: 'pipe', stderr: 'pipe' });
+    };
+
     const readerRun = spawn([reader, EventStore.fileOf({ root }), stop]);
-    const runs = Array.from({ length: 8 }, (_, index) =>
-      spawn([writer, module, root, index % 2 === 0 ? 'hook' : 'cli']),
-    );
+    const runs = Array.from({ length: 8 }, (_, index) => {
+      return spawn([writer, module, root, index % 2 === 0 ? 'hook' : 'cli']);
+    });
 
     const readOutput = async (run: (typeof runs)[number]) => {
-      const out = await Bun.readableStreamToText(run.stdout);
-      const err = await Bun.readableStreamToText(run.stderr);
+      const out = await run.stdout.text();
+      const err = await run.stderr.text();
       const code = await run.exited;
 
       return { code, out, err };
@@ -594,19 +718,39 @@ process.stdout.write(JSON.stringify({ reads, bad }));`;
 
     const watched = await readOutput(readerRun);
 
-    expect(outputs.map((output) => output.err)).toEqual(Array(8).fill(''));
-    expect(outputs.map((output) => output.code)).toEqual(Array(8).fill(0));
+    expect(
+      outputs.map((output) => {
+        return output.err;
+      }),
+    ).toEqual(Array(8).fill(''));
+    expect(
+      outputs.map((output) => {
+        return output.code;
+      }),
+    ).toEqual(Array(8).fill(0));
     expect(watched.err).toBe('');
     expect(JSON.parse(watched.out)).toMatchObject({ bad: 0 });
     expect(JSON.parse(watched.out).reads).toBeGreaterThan(0);
 
     const numbers = outputs
-      .flatMap((output) => output.out.trim().split('\n'))
-      .filter((id) => id !== '')
-      .map((id) => Number(id.split('-').at(-1)))
-      .sort((left, right) => left - right);
+      .flatMap((output) => {
+        return output.out.trim().split('\n');
+      })
+      .filter((id) => {
+        return id !== '';
+      })
+      .map((id) => {
+        return Number(id.split('-').at(-1));
+      })
+      .sort((left, right) => {
+        return left - right;
+      });
 
-    expect(numbers).toEqual(Array.from({ length: 400 }, (_, index) => index + 1));
+    expect(numbers).toEqual(
+      Array.from({ length: 400 }, (_, index) => {
+        return index + 1;
+      }),
+    );
     expect(summaries({ root }).length).toBe(1600);
   }, 120_000);
 });

@@ -1,9 +1,9 @@
+import { runIndexCommand } from '#src/prebuilt/command';
+import { Rejection } from '@venizia/dev-configs/testing';
+import { afterAll, describe, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, test } from 'bun:test';
-import { RejectionUtility } from '@venizia/dev-configs/testing';
-import { runIndexCommand } from '@/prebuilt/command';
 
 const root = mkdtempSync(join(tmpdir(), 'atlas-index-command-'));
 
@@ -18,6 +18,6 @@ describe('runIndexCommand', () => {
       version: '0.0.0',
     });
 
-    await RejectionUtility.expectRejection({ task: run, message: 'atlas index: no signing key' });
+    await Rejection.expect({ task: run, message: 'atlas index: no signing key' });
   });
 });

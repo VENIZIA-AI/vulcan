@@ -1,6 +1,6 @@
 import { RecordValue } from '../common/record.ts';
 import { ConceptStatuses, IssueSeverities, OkfVersions, ReservedFiles } from './common/index.ts';
-import type { IBundleFile, IConformanceIssue, TIssueSeverity } from './common/index.ts';
+import type { IBundleFile, IConformanceIssue } from './common/index.ts';
 import { OkfFrontmatter } from './frontmatter.ts';
 import type { TYamlMapping } from './frontmatter.ts';
 
@@ -8,24 +8,17 @@ import type { TYamlMapping } from './frontmatter.ts';
 const VERSION_KEY = 'okf_version';
 
 const ISO_DATE = /^(\d{4}-\d{2}-\d{2})\b/;
+
 const ISO_DATETIME_WITH_OFFSET =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
 const ACTOR = /^(?:(?:human|process):\S+|[^\s/:]+\/[^\s/]+)$/;
+
 const LEVEL_TWO_HEADING = /^## (.*)$/;
 
-const createIssue = (opts: {
-  file: string;
-  rule: string;
-  severity: TIssueSeverity;
-  message: string;
-}): IConformanceIssue => ({
-  file: opts.file,
-  rule: opts.rule,
-  severity: opts.severity,
-  message: opts.message,
-});
-
-const getBaseName = (opts: { path: string }): string => opts.path.split('/').pop() ?? opts.path;
+const getBaseName = (opts: { path: string }): string => {
+  return opts.path.split('/').pop() ?? opts.path;
+};
 
 /** A calendar date that exists: `2026-02-30` round-trips to another day and is rejected. */
 const isRealDate = (opts: { date: string }): boolean => {
@@ -35,10 +28,13 @@ const isRealDate = (opts: { date: string }): boolean => {
 };
 
 /** §5: every timestamp is an ISO 8601 datetime with an explicit UTC offset. */
-const isTimestamp = (opts: { value: unknown }): boolean =>
-  typeof opts.value === 'string' &&
-  ISO_DATETIME_WITH_OFFSET.test(opts.value) &&
-  !Number.isNaN(Date.parse(opts.value));
+const isTimestamp = (opts: { value: unknown }): boolean => {
+  return (
+    typeof opts.value === 'string' &&
+    ISO_DATETIME_WITH_OFFSET.test(opts.value) &&
+    !Number.isNaN(Date.parse(opts.value))
+  );
+};
 
 const toList = (opts: { value: unknown }): unknown[] => {
   if (Array.isArray(opts.value)) {
@@ -52,29 +48,31 @@ const checkTimestamp = (opts: {
   file: string;
   field: string;
   value: unknown;
-}): IConformanceIssue[] =>
-  opts.value === undefined || isTimestamp({ value: opts.value })
+}): IConformanceIssue[] => {
+  return opts.value === undefined || isTimestamp({ value: opts.value })
     ? []
     : [
-        createIssue({
+        {
           file: opts.file,
           rule: '§5',
           severity: IssueSeverities.WARNING,
           message: `${opts.field} must be an ISO 8601 datetime with an offset, e.g. 2026-06-30T14:00:00Z (got ${String(opts.value)})`,
-        }),
+        },
       ];
+};
 
-const checkActor = (opts: { file: string; field: string; value: unknown }): IConformanceIssue[] =>
-  typeof opts.value === 'string' && ACTOR.test(opts.value)
+const checkActor = (opts: { file: string; field: string; value: unknown }): IConformanceIssue[] => {
+  return typeof opts.value === 'string' && ACTOR.test(opts.value)
     ? []
     : [
-        createIssue({
+        {
           file: opts.file,
           rule: '§7',
           severity: IssueSeverities.WARNING,
           message: `${opts.field} must be <producer>/<version>, human:<id> or process:<id> (got ${String(opts.value)})`,
-        }),
+        },
       ];
+};
 
 /** §5 and §7 are soft guidance: every finding here is a warning, never a conformance error. */
 const checkTrustFields = (opts: { file: string; data: TYamlMapping }): IConformanceIssue[] => {
@@ -84,14 +82,12 @@ const checkTrustFields = (opts: { file: string; data: TYamlMapping }): IConforma
   const status = data.status;
 
   if (status !== undefined && (typeof status !== 'string' || !ConceptStatuses.isValid(status))) {
-    issues.push(
-      createIssue({
-        file,
-        rule: '§5.4',
-        severity: IssueSeverities.WARNING,
-        message: `status must be draft, stable or deprecated (got ${String(status)})`,
-      }),
-    );
+    issues.push({
+      file,
+      rule: '§5.4',
+      severity: IssueSeverities.WARNING,
+      message: `status must be draft, stable or deprecated (got ${String(status)})`,
+    });
   }
 
   issues.push(...checkTimestamp({ file, field: 'stale_after', value: data.stale_after }));
@@ -104,14 +100,12 @@ const checkTrustFields = (opts: { file: string; data: TYamlMapping }): IConforma
       typeof holder.value.resource !== 'string' ||
       holder.value.resource === ''
     ) {
-      issues.push(
-        createIssue({
-          file,
-          rule: '§5.1',
-          severity: IssueSeverities.WARNING,
-          message: `sources[${index}] needs a resource`,
-        }),
-      );
+      issues.push({
+        file,
+        rule: '§5.1',
+        severity: IssueSeverities.WARNING,
+        message: `sources[${index}] needs a resource`,
+      });
 
       return;
     }
@@ -153,12 +147,12 @@ const checkConcept = (opts: { file: IBundleFile }): IConformanceIssue[] => {
 
   if (yaml === undefined) {
     return [
-      createIssue({
+      {
         file: path,
         rule: '§11.1',
         severity: IssueSeverities.ERROR,
         message: 'no YAML frontmatter block',
-      }),
+      },
     ];
   }
 
@@ -166,12 +160,12 @@ const checkConcept = (opts: { file: IBundleFile }): IConformanceIssue[] => {
 
   if (!parsed.ok) {
     return [
-      createIssue({
+      {
         file: path,
         rule: '§11.1',
         severity: IssueSeverities.ERROR,
         message: `unparseable frontmatter - ${parsed.reason}`,
-      }),
+      },
     ];
   }
 
@@ -179,12 +173,12 @@ const checkConcept = (opts: { file: IBundleFile }): IConformanceIssue[] => {
 
   if (typeof type !== 'string' || type.trim() === '') {
     return [
-      createIssue({
+      {
         file: path,
         rule: '§11.2',
         severity: IssueSeverities.ERROR,
         message: 'missing or empty top-level type',
-      }),
+      },
     ];
   }
 
@@ -202,12 +196,12 @@ const checkIndex = (opts: { file: IBundleFile }): IConformanceIssue[] => {
 
   if (path !== ReservedFiles.INDEX) {
     return [
-      createIssue({
+      {
         file: path,
         rule: '§8',
         severity: IssueSeverities.ERROR,
         message: 'a nested index.md carries no frontmatter',
-      }),
+      },
     ];
   }
 
@@ -215,40 +209,38 @@ const checkIndex = (opts: { file: IBundleFile }): IConformanceIssue[] => {
 
   if (!parsed.ok) {
     return [
-      createIssue({
+      {
         file: path,
         rule: '§8',
         severity: IssueSeverities.ERROR,
         message: `unparseable frontmatter - ${parsed.reason}`,
-      }),
+      },
     ];
   }
 
   const issues: IConformanceIssue[] = [];
-  const extraKeys = Object.keys(parsed.data).filter((key) => key !== VERSION_KEY);
+  const extraKeys = Object.keys(parsed.data).filter((key) => {
+    return key !== VERSION_KEY;
+  });
 
   if (extraKeys.length > 0) {
-    issues.push(
-      createIssue({
-        file: path,
-        rule: '§8',
-        severity: IssueSeverities.ERROR,
-        message: `the root index may carry only ${VERSION_KEY} - remove: ${extraKeys.join(', ')}`,
-      }),
-    );
+    issues.push({
+      file: path,
+      rule: '§8',
+      severity: IssueSeverities.ERROR,
+      message: `the root index may carry only ${VERSION_KEY} - remove: ${extraKeys.join(', ')}`,
+    });
   }
 
   const version = parsed.data[VERSION_KEY];
 
   if (version !== undefined && String(version) !== OkfVersions.LATEST) {
-    issues.push(
-      createIssue({
-        file: path,
-        rule: '§12',
-        severity: IssueSeverities.WARNING,
-        message: `declares ${VERSION_KEY} ${String(version)}; the latest is ${OkfVersions.LATEST} (read best-effort)`,
-      }),
-    );
+    issues.push({
+      file: path,
+      rule: '§12',
+      severity: IssueSeverities.WARNING,
+      message: `declares ${VERSION_KEY} ${String(version)}; the latest is ${OkfVersions.LATEST} (read best-effort)`,
+    });
   }
 
   return issues;
@@ -260,7 +252,9 @@ const checkLog = (opts: { file: IBundleFile }): IConformanceIssue[] => {
   const issues: IConformanceIssue[] = [];
   let previous: string | undefined;
 
-  for (const line of text.replace(/\r\n/g, '\n').split('\n')) {
+  const textLines = text.replace(/\r\n/g, '\n').split('\n');
+
+  for (const line of textLines) {
     const heading = LEVEL_TWO_HEADING.exec(line)?.[1];
 
     if (heading === undefined) {
@@ -270,26 +264,22 @@ const checkLog = (opts: { file: IBundleFile }): IConformanceIssue[] => {
     const date = ISO_DATE.exec(heading)?.[1];
 
     if (date === undefined || !isRealDate({ date })) {
-      issues.push(
-        createIssue({
-          file: path,
-          rule: '§9',
-          severity: IssueSeverities.ERROR,
-          message: `date heading is not YYYY-MM-DD: "## ${heading}"`,
-        }),
-      );
+      issues.push({
+        file: path,
+        rule: '§9',
+        severity: IssueSeverities.ERROR,
+        message: `date heading is not YYYY-MM-DD: "## ${heading}"`,
+      });
       continue;
     }
 
     if (previous !== undefined && date > previous) {
-      issues.push(
-        createIssue({
-          file: path,
-          rule: '§9',
-          severity: IssueSeverities.ERROR,
-          message: `entries must be newest first: ${date} follows ${previous}`,
-        }),
-      );
+      issues.push({
+        file: path,
+        rule: '§9',
+        severity: IssueSeverities.ERROR,
+        message: `entries must be newest first: ${date} follows ${previous}`,
+      });
     }
 
     previous = date;

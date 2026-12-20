@@ -1,15 +1,20 @@
 import { describe, expect, test } from 'bun:test';
 import { GUARD_HOOK_NAME, GuardHook } from '../../agents/index.ts';
 
-const parse = (text: string): Record<string, unknown> => JSON.parse(text);
+const parse = (text: string): Record<string, unknown> => {
+  return JSON.parse(text);
+};
 
 /** The entry of a user that agy 1.5.25 refuses: SessionStart is a flat list of command hooks, a matcher group there is not one. */
 const BAD_SESSION_START = {
   'my-start': { SessionStart: [{ matcher: '.*', hooks: [{ type: 'command', command: 'true' }] }] },
 };
+
 /** The file as sync leaves it: the entry of VULCAN is in it, and problems are only reported then. */
-const withOwn = (hooks: Record<string, unknown>): string =>
-  JSON.stringify({ ...hooks, [GUARD_HOOK_NAME]: {} });
+const withOwn = (hooks: Record<string, unknown>): string => {
+  return JSON.stringify({ ...hooks, [GUARD_HOOK_NAME]: {} });
+};
+
 const FLAT_SESSION_START = {
   'my-start': {
     SessionStart: [{ type: 'command', command: 'true' }],

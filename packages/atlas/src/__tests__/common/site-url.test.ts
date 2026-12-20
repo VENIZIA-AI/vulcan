@@ -1,12 +1,15 @@
+import { SiteURL } from '#src/common/site-url';
 import { describe, expect, test } from 'bun:test';
-import { SiteUrl } from '@/common/site-url';
 
 const ESC = String.fromCharCode(0x1b);
+
 const BEL = String.fromCharCode(0x07);
+
 const NUL = String.fromCharCode(0x00);
+
 const RLO = String.fromCharCode(0x202e);
 
-describe('SiteUrl.parse', () => {
+describe('SiteURL.parse', () => {
   test('an https address is a base, normalized once, without its trailing slash', () => {
     for (const [value, href] of [
       ['https://wiki.example.com', 'https://wiki.example.com'],
@@ -14,7 +17,7 @@ describe('SiteUrl.parse', () => {
       ['https://wiki.example.com/docs/', 'https://wiki.example.com/docs'],
       ['https://WIKI.example.com:8443/', 'https://wiki.example.com:8443'],
     ]) {
-      expect(SiteUrl.parse({ value })).toEqual({ href });
+      expect(SiteURL.parse({ value })).toEqual({ href });
     }
   });
 
@@ -25,10 +28,10 @@ describe('SiteUrl.parse', () => {
       'http://[::1]:5173',
       'http://wiki.localhost',
     ]) {
-      expect('href' in SiteUrl.parse({ value })).toBe(true);
+      expect('href' in SiteURL.parse({ value })).toBe(true);
     }
 
-    expect('problem' in SiteUrl.parse({ value: 'http://wiki.example.com' })).toBe(true);
+    expect('problem' in SiteURL.parse({ value: 'http://wiki.example.com' })).toBe(true);
   });
 
   test.each([
@@ -48,11 +51,11 @@ describe('SiteUrl.parse', () => {
     ['a space', 'https://wiki.example.com/a b'],
     ['an empty value', ''],
   ])('%s is refused', (_label, value) => {
-    expect('problem' in SiteUrl.parse({ value })).toBe(true);
+    expect('problem' in SiteURL.parse({ value })).toBe(true);
   });
 
   test('the problem quotes the value with every unprintable character escaped', () => {
-    const result = SiteUrl.parse({ value: `https://a.test/${ESC}[2J${RLO}` });
+    const result = SiteURL.parse({ value: `https://a.test/${ESC}[2J${RLO}` });
 
     expect('problem' in result).toBe(true);
 

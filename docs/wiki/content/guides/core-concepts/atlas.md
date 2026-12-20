@@ -22,7 +22,7 @@ atlas is an MCP server: a server that speaks the Model Context Protocol (MCP). I
 
 The agent receives seven tools: `search`, `get`, `symbol`, `version`, `changes`, `migrate` and `presets`.
 
-You do not need to tell the agent to use them. The server's instructions and the tool descriptions say when to call each one. The instructions name this project and every source it reads. `AGENTS.md` also holds an atlas block. The base rule `V-P-07` says facts come from atlas, not from memory.
+You do not need to tell the agent to use them. The server's instructions and the tool descriptions say when to call each one. The instructions name this project and every source it reads. `AGENTS.md` also holds an atlas block. The base rule `V-P00-002` says facts come from atlas, not from memory.
 
 ## Before you start
 
@@ -121,7 +121,7 @@ A repository that others read as a source can publish a signed copy of its index
 1. **Make a key pair.** `bun node_modules/.bin/vulcan atlas index keygen` writes the private key to `.agents/local/atlas-index.key` (mode 0600, only while `.agents/local/` is gitignored) and prints the public key.
 2. **Store the private key as an Actions secret, then delete the file.** `gh secret set ATLAS_INDEX_KEY < .agents/local/atlas-index.key`, then `rm .agents/local/atlas-index.key`. The key lives nowhere else. Protect the default branch and `develop` (a pull request to change them): the workflow that holds the key runs from those branches.
 3. **List the public key in the config.** In `.configs/vulcan.config.mts`, set `knowledge.atlas.index.keys` to `['<the public key>']`, then `vulcan project sync` and commit the manifest.
-4. **Add the workflow.** Use the workflow in [the atlas reference](/references/atlas/#publishing-from-ci): a push to the default branch or `develop`, `contents: write`, a checkout with `fetch-depth: 0`, and the action `VENIZIA-AI/vulcan/.github/actions/atlas-index`, pinned to a commit.
+4. **Add the workflow.** Use the workflow in [the prebuilt index reference](/references/atlas/prebuilt-index#publishing-from-ci): a push to the default branch or `develop`, `contents: write`, a checkout with `fetch-depth: 0`, and the action `VENIZIA-AI/vulcan/.github/actions/atlas-index`, pinned to a commit.
 5. **Check the release.** After the first push, the release `atlas-index` of the repository holds `<sha>.atlas.json` and `<sha>.atlas.gz`.
 
 The projects that read yours need nothing but their usual token: for a private repository, `GITHUB_TOKEN` or `gh auth token` (a classic token with the `repo` scope was checked; a fine-grained token was not). They can turn the download off with `knowledge.atlas.prebuilt: false` or `--no-prebuilt`.

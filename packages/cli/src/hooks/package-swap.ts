@@ -1,16 +1,19 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { Fallback } from '../common/fallback.ts';
 import { GuardDecisions } from './common/index.ts';
 import type { IGitHit } from './common/index.ts';
 import { PackageRunners } from './package-runners.ts';
 import { ShellFolders } from './shell-folders.ts';
-import { ShellParser } from './shell.ts';
 import { ShellPrograms } from './shell-programs.ts';
-import { Fallback } from '../common/fallback.ts';
+import { ShellParser } from './shell.ts';
 
 const NAME = '@venizia/vulcan';
-const RULE = 'V-S-05';
+
+const RULE = 'V-S01-001';
+
 const MANAGERS = new Set(['bun', 'npm', 'pnpm', 'yarn']);
+
 const INSTALL_VERBS = new Set([
   'add',
   'a',
@@ -22,23 +25,32 @@ const INSTALL_VERBS = new Set([
   'up',
   'upgrade',
 ]);
+
 const PATCH_VERBS = new Set(['patch', 'patch-commit']);
+
 /** A word before which a verb-like word is a script name or an argument, not the verb. */
 const NOT_A_VERB = new Set(['run', 'exec', 'x', 'dlx', 'create', 'init', 'pm', 'pkg']);
+
 /** The flags and variables that decide where an install takes its packages from. */
 const SOURCE_FLAGS = /^--(?:registry|cache-dir|config)(?:=|$)/;
+
 const SOURCE_VARIABLES = /^(?:BUN_CONFIG_REGISTRY|npm_config_registry|NPM_CONFIG_REGISTRY)\+?=/;
+
 /** The flags that move the folder a package manager runs in, and the ones whose value is not a package. */
 const FOLDER_FLAGS = /^(?:--cwd|--prefix|--dir|-C)(?:=|$)/;
+
 const VALUE_FLAGS =
   /^(?:--(?:filter|tag|lockfile|loglevel|workspace|omit|include|save-prefix)|-F)(?:=|$)/;
+
 /** A spec a registry serves: a version, a range or a tag. */
 const REGISTRY_SPEC = /^(?:[~^<>=v*xX0-9. |-]+(?:-[\w.]+)?|[A-Za-z][\w.-]*)$/;
+
 /** A word that names a folder, whatever else a package manager takes it for. */
 const FOLDER_WORD = /^(?:\.{0,2}\/|~|file:|link:|workspace:)|^\.{1,2}$/;
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isRecord = (value: unknown): value is Record<string, unknown> => {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+};
 
 /** What a package manager does to the guard package that the owner's CLI runs from `node_modules`: swap it for another. */
 export class PackageSwap {
@@ -115,7 +127,9 @@ export class PackageSwap {
     });
     const hits: IGitHit[] = [];
 
-    for (const [index, command] of parsed.commands.entries()) {
+    const indexedCommands = parsed.commands.entries();
+
+    for (const [index, command] of indexedCommands) {
       const program = ShellPrograms.programOf({ command });
 
       if (MANAGERS.has(ShellPrograms.basenameOf({ word: program.name }))) {
@@ -144,7 +158,9 @@ export class PackageSwap {
   }): IGitHit[] {
     const hits: IGitHit[] = [];
     // A flag that moves the folder moves where a relative path is read from, wherever it stands on the line.
-    const moved = opts.args.findIndex((word) => FOLDER_FLAGS.test(word));
+    const moved = opts.args.findIndex((word) => {
+      return FOLDER_FLAGS.test(word);
+    });
     const movedTo =
       moved === -1 ? undefined : (opts.args[moved]?.split('=')[1] ?? opts.args[moved + 1]);
     // The words without the values of the flags that take one (`--filter x`), so a value is never read as the verb or a package.
@@ -166,11 +182,12 @@ export class PackageSwap {
     }
 
     // The first word that is a verb: a flag before it, known or not, cannot hide it; a `run` or `exec` before it makes it an argument.
-    const stop = args.findIndex((word) => NOT_A_VERB.has(word));
-    const verbAt = args.findIndex(
-      (word, index) =>
-        (stop === -1 || index < stop) && (INSTALL_VERBS.has(word) || PATCH_VERBS.has(word)),
-    );
+    const stop = args.findIndex((word) => {
+      return NOT_A_VERB.has(word);
+    });
+    const verbAt = args.findIndex((word, index) => {
+      return (stop === -1 || index < stop) && (INSTALL_VERBS.has(word) || PATCH_VERBS.has(word));
+    });
 
     if (verbAt === -1) {
       return hits;
@@ -180,8 +197,12 @@ export class PackageSwap {
     const base = movedTo === undefined ? opts.base : resolve(opts.base, movedTo);
 
     if (
-      args.some((word) => SOURCE_FLAGS.test(word)) ||
-      opts.assignments.some((word) => SOURCE_VARIABLES.test(word))
+      args.some((word) => {
+        return SOURCE_FLAGS.test(word);
+      }) ||
+      opts.assignments.some((word) => {
+        return SOURCE_VARIABLES.test(word);
+      })
     ) {
       hits.push(
         PackageSwap.hit({

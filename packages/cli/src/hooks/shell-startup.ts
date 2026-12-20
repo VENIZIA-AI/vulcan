@@ -23,18 +23,27 @@ const ALIAS_TABLE = /^(?:BASH_ALIASES(?:\[|\+?=)|[gs]?aliases\[[^\]]*\]\+?=)/;
  */
 export class ShellStartup {
   static hitsOf(opts: { commands: ISimpleCommand[] }): IWriteHit[] {
-    const settings = opts.commands.flatMap((command) => ShellStartup.settingsOf({ command }));
-    const shells = opts.commands.filter((command) => ShellStartup.isShell({ command }));
+    const settings = opts.commands.flatMap((command) => {
+      return ShellStartup.settingsOf({ command });
+    });
+    const shells = opts.commands.filter((command) => {
+      return ShellStartup.isShell({ command });
+    });
     const setting =
-      settings.find(
-        (word) =>
+      settings.find((word) => {
+        return (
           ALWAYS_READ.test(word) ||
           ALIAS_TABLE.test(word) ||
-          (shells.length > 0 && READ_BY_A_SHELL.test(word)),
-      ) ??
+          (shells.length > 0 && READ_BY_A_SHELL.test(word))
+        );
+      }) ??
       shells
-        .flatMap((command) => ShellPrograms.programOf({ command }).args)
-        .find((word) => NAMES_STARTUP_FILE.test(word));
+        .flatMap((command) => {
+          return ShellPrograms.programOf({ command }).args;
+        })
+        .find((word) => {
+          return NAMES_STARTUP_FILE.test(word);
+        });
 
     if (setting === undefined) {
       return [];
@@ -42,7 +51,7 @@ export class ShellStartup {
 
     return [
       {
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message: `\`${setting.slice(0, 60)}\` makes a shell load commands or aliases the guards do not read. Write the command out`,
       },
     ];

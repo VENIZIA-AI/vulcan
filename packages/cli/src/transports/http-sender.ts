@@ -5,7 +5,7 @@ import { ServerPins } from './server-pins.ts';
 import type { IShipRow, IShipSender, TShipOutcome } from './types.ts';
 
 /** What an http shipper needs: the address, the secrets already read, how the server is trusted, and the wait. */
-export interface IHttpSenderOptions {
+export interface IHTTPSenderOptions {
   url: string;
   origin: string;
   timeoutMs: number;
@@ -25,10 +25,10 @@ export interface IHttpSenderOptions {
 }
 
 /** Posts a batch to an http(s) address and reads the ack of the contract: one request is one batch, with no state on the server. */
-export class HttpSender implements IShipSender {
+export class HTTPSender implements IShipSender {
   private batch = 0;
 
-  constructor(private readonly opts: IHttpSenderOptions) {}
+  constructor(private readonly opts: IHTTPSenderOptions) {}
 
   async send(opts: { rows: IShipRow[] }): Promise<TShipOutcome> {
     const batch = BatchAck.of(opts);
@@ -71,7 +71,7 @@ export class HttpSender implements IShipSender {
       return { status, body: undefined };
     }
 
-    const body = await HttpSender.json({
+    const body = await HTTPSender.json({
       response: sent.response,
       maxBytes: opts.maxAnswerBytes,
     });
@@ -85,8 +85,6 @@ export class HttpSender implements IShipSender {
     timeoutMs?: number;
   }): Promise<{ response: Response } | { outcome: TShipOutcome }> {
     const { token, tls } = this.opts;
-    // `minVersion` is not in Bun's type of `fetch`'s `tls`, which takes it; a spread passes the check.
-    const floor = { minVersion: TransportLimits.TLS_FLOOR.NUMBER };
     let isPinWrong = false;
 
     try {
@@ -101,7 +99,6 @@ export class HttpSender implements IShipSender {
         redirect: 'error',
         signal: AbortSignal.timeout(opts.timeoutMs ?? this.opts.timeoutMs),
         tls: {
-          ...floor,
           ...ServerPins.options({
             tls,
             onMismatch: () => {
@@ -137,7 +134,7 @@ export class HttpSender implements IShipSender {
     const { status } = opts.response;
 
     if (status === 200) {
-      const body = await HttpSender.json({ response: opts.response });
+      const body = await HTTPSender.json({ response: opts.response });
 
       return BatchAck.taken({ body, sent: opts.sent, batch: opts.batch });
     }
@@ -148,7 +145,7 @@ export class HttpSender implements IShipSender {
     return BatchAck.refused({
       status,
       said: `HTTP ${status}`,
-      ...(status === 429 ? HttpSender.waitOf({ response: opts.response }) : {}),
+      ...(status === 429 ? HTTPSender.waitOf({ response: opts.response }) : {}),
     });
   }
 

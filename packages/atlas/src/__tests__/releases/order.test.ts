@@ -1,15 +1,17 @@
+import { ProjectConfig } from '#src/common/project-config';
+import { AtlasReleases } from '#src/releases/generator';
 import { afterAll, expect, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ProjectConfig } from '@/common/project-config';
-import { AtlasReleases } from '@/releases/generator';
-import { isFormatted } from '../helpers/format.helper';
+import { isFormatted } from '../helpers/format.helper.ts';
 
 const ROOT = mkdtempSync(join(tmpdir(), 'atlas-order-'));
 
-afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
+afterAll(() => {
+  return rmSync(ROOT, { recursive: true, force: true });
+});
 
 const git = (opts: { args: string[] }): void => {
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...opts.args], {
@@ -34,7 +36,9 @@ const PROJECT = ProjectConfig.toAtlasProject({
   },
 });
 
-const render = () => JSON.parse(AtlasReleases.render({ project: PROJECT }));
+const render = () => {
+  return JSON.parse(AtlasReleases.render({ project: PROJECT }));
+};
 
 test('a table generated before its changelog is committed still reads fresh after the commit', () => {
   mkdirSync(join(ROOT, 'changelogs'));
@@ -59,8 +63,12 @@ test('a table generated before its changelog is committed still reads fresh afte
 test('each changelog falls in the window after the release before it', () => {
   const table = render();
   const [newer, older] = table.releases.kernel;
-  const orderOf = (opts: { file: string }): number =>
-    table.changelogs.find((entry: { file: string }) => entry.file === opts.file).order;
+
+  const orderOf = (opts: { file: string }): number => {
+    return table.changelogs.find((entry: { file: string }) => {
+      return entry.file === opts.file;
+    }).order;
+  };
 
   expect(orderOf({ file: '2026-01-02-a.md' })).toBeGreaterThan(older.order);
   expect(orderOf({ file: '2026-01-02-a.md' })).toBeLessThanOrEqual(newer.order);

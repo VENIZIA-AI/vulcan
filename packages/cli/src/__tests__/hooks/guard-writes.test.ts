@@ -1,8 +1,8 @@
+import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { ShellParser, ShellPrograms, WriteGuard } from '../../hooks/index.ts';
-import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
-import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
@@ -83,7 +83,9 @@ describe("the free text of vulcan's flow and event commands is data, like a comm
       'runuser -u x --',
       'coproc',
       '!',
-    ].map((prefix) => `${prefix} vulcan flow set --next "${PAYLOAD}"`),
+    ].map((prefix) => {
+      return `${prefix} vulcan flow set --next "${PAYLOAD}"`;
+    }),
     `if true; then vulcan flow "${PAYLOAD}"; fi`,
     `for a in 1; do vulcan flow "${PAYLOAD}"; done`,
     `vulcan() { shift; "$@"; }; vulcan flow ${PAYLOAD}`,
@@ -368,7 +370,9 @@ describe('a line that changes what its commands mean, or an option that runs or 
     `echo "${K}" >&1x; sh 1x`,
     `echo "${K}" 2>&2x`,
     `echo "${K}" > /dev/null.sh`,
-    ...[...'+:]%?^@,![~=*#'].map((mark) => `echo ${K} >&2${mark}x.sh`),
+    ...[...'+:]%?^@,![~=*#'].map((mark) => {
+      return `echo ${K} >&2${mark}x.sh`;
+    }),
     `echo ${K} >&1=x.sh`,
     `echo ${K} >/dev/null+x.sh`,
     `echo ${K} >/dev/null=x.sh`,
@@ -502,7 +506,13 @@ describe('WriteGuard.inspectCommand', () => {
       command: 'kubectl apply -f m.yaml && curl -X DELETE https://x.dev/a',
     });
 
-    expect(hits.map((hit) => hit.rule).sort()).toEqual(['V-W-02', 'V-W-03']);
+    expect(
+      hits
+        .map((hit) => {
+          return hit.rule;
+        })
+        .sort(),
+    ).toEqual(['V-W01-001', 'V-W01-002']);
   });
 });
 
@@ -531,7 +541,7 @@ describe('the guard-writes hook', () => {
 
     expect(decision.hookEventName).toBe('PreToolUse');
     expect(decision.permissionDecision).toBe('ask');
-    expect(decision.permissionDecisionReason).toContain('V-W-03');
+    expect(decision.permissionDecisionReason).toContain('V-W01-002');
   });
 
   test('stays silent for a read', async () => {
@@ -562,7 +572,9 @@ describe('the guard-writes hook', () => {
 describe('the guard-writes hook, on the forms of the commands it covers', () => {
   const root = createProject({ files: {} });
 
-  const runHook = (opts: { command: string }) => runHookAt({ root, command: opts.command });
+  const runHook = (opts: { command: string }) => {
+    return runHookAt({ root, command: opts.command });
+  };
 
   test.each([
     'kubectl -n prod apply -f x',
@@ -752,7 +764,9 @@ describe('the guard-writes hook, on the forms of the commands it covers', () => 
 describe('the guard-writes hook, on the deploy, cloud, migration and request tools it knows', () => {
   const root = createProject({ files: {} });
 
-  const runHook = (opts: { command: string }) => runHookAt({ root, command: opts.command });
+  const runHook = (opts: { command: string }) => {
+    return runHookAt({ root, command: opts.command });
+  };
 
   test.each([
     'terraform apply',
@@ -942,6 +956,12 @@ describe('the guard-writes hook, on the deploy, cloud, migration and request too
     'http :3000/users avatar=@photo.png',
     'xh example.dev/v1/x name=x',
     'http PURGE example.dev/v1/x',
+    'kubectl exec web -- ls',
+    'docker compose up -d',
+    'gsutil cp a.txt gs://bucket/a.txt',
+    './kc apply -f x.yaml',
+    'make db-migrate',
+    'xh PUT example.dev/v1/x',
   ])('asks for %p', async (command) => {
     const result = await runHook({ command });
     expect(result).toEqual({ code: 0, decision: 'ask' });
@@ -1104,7 +1124,7 @@ describe('the guard-writes hook, on the deploy, cloud, migration and request too
   test('names the cloud action in the reason', () => {
     const [hit] = WriteGuard.inspectCommand({ command: 'terraform apply' });
 
-    expect(hit?.rule).toBe('V-W-03');
+    expect(hit?.rule).toBe('V-W01-002');
     expect(hit?.message).toBe('deploying or changing cloud resources');
   });
 });
@@ -1112,7 +1132,9 @@ describe('the guard-writes hook, on the deploy, cloud, migration and request too
 describe('the guard-writes hook, on the SQL a database client is given', () => {
   const root = createProject({ files: {} });
 
-  const runHook = (opts: { command: string }) => runHookAt({ root, command: opts.command });
+  const runHook = (opts: { command: string }) => {
+    return runHookAt({ root, command: opts.command });
+  };
 
   test.each([
     "mariadb -e 'DELETE FROM t'",
@@ -1204,7 +1226,9 @@ describe('the guard-writes hook, on the SQL a database client is given', () => {
 });
 
 describe('a program name is matched exactly, so an identifier that spells one is no call', () => {
-  const heredoc = (body: string) => `python3 - <<'PY'\n${body}\nPY`;
+  const heredoc = (body: string) => {
+    return `python3 - <<'PY'\n${body}\nPY`;
+  };
 
   test.each([
     heredoc("print(1)\nopen('x.ts', 'w').write('export { HTTP as _HTTP };')"),
@@ -1238,9 +1262,15 @@ describe('a program name is matched exactly, so an identifier that spells one is
   );
 });
 
-describe('"http" as a word in what a reading command is given is no httpie request (V-W-02)', () => {
-  const hits = (command: string) => WriteGuard.inspectCommand({ command });
-  const inShell = (script: string) => `sh -c '${script.replaceAll("'", `'\\''`)}'`;
+describe('"http" as a word in what a reading command is given is no httpie request (V-W01-001)', () => {
+  const hits = (command: string) => {
+    return WriteGuard.inspectCommand({ command });
+  };
+
+  const inShell = (script: string) => {
+    return `sh -c '${script.replaceAll("'", `'\\''`)}'`;
+  };
+
   const published = String.raw`cd /work/vulcan; git log --oneline origin/develop..HEAD; git push -u origin feat/x 2>&1 | tail -2; gh pr create --base develop --head feat/x --title "[#1] feat(events): vulcan event ship sends to an http server" --body-file .agents/tmp/body.md 2>&1 | tail -3`;
   const searched = String.raw`cd /work/vulcan; grep -rn "this release ships\\|TransportSenders.http\\|an http server" packages/cli/src; grep -n "udp\\|release ships" packages/cli/src/a.test.ts | head; make lint-fix-cli 2>&1 | grep -B6 " error\\|warning" | head -30; cd packages/cli; bun check --no-pretty 2>&1 | tail -15; wc -l src/transports/senders.ts`;
 
@@ -1276,7 +1306,10 @@ describe('"http" as a word in what a reading command is given is no httpie reque
 });
 
 describe('"http" in a message or a search, on a line that also redirects or uses a variable (#1403)', () => {
-  const hits = (command: string) => WriteGuard.inspectCommand({ command });
+  const hits = (command: string) => {
+    return WriteGuard.inspectCommand({ command });
+  };
+
   // Two lines the guards refused, as they were run; the project root is written /work/vulcan.
   const committed = String.raw`cd /work/vulcan && git status --short; git add packages/cli/src/transports/allocator.ts && git commit -m "[#1371] fix(events): the client reads the whole answer to a register, which names every number it sent" 2>&1 | head -2; git add -A packages && git commit -m "[#1371] feat(events): the http routes of an ingest server, answering in the order the client's shipper counts on" 2>&1 | head -2; make okf atlas > .agents/tmp/build-local.log 2>&1; make lint-all > .agents/tmp/lintall.log 2>&1; echo lintall $?; tail -3 .agents/tmp/lintall.log; git status --short`;
   const started = String.raw`cd /work/vulcan && gh issue comment 1403 --body-file .agents/tmp/1403/comment.md 2>&1; bun node_modules/.bin/vulcan flow set VULZ-VULCAN-143 doing --next 'S1 http row and messages, then S2 parallel, S3 config; one PR each in .agents/tmp/parity-setup' 2>&1; cd .agents/tmp/parity-setup && git fetch -q origin && git checkout -q -b fix/VULZ-VULCAN-143-guard-message-http origin/develop && git log --oneline -1 && bun install --frozen-lockfile 2>&1 | tail -1 && make okf atlas > /work/vulcan/.agents/tmp/143-build.log 2>&1; echo build $?; grep -ln "http POST\|httpie\|an http server" packages/cli/src/__tests__/*.ts packages/cli/src/__tests__/*/*.ts 2>/dev/null; sed -n 1,200p packages/cli/src/hooks/command-forms.ts; wc -l packages/cli/src/hooks/command-view.ts`;
@@ -1413,7 +1446,9 @@ describe('"http" in a message or a search, on a line that also redirects or uses
 });
 
 describe('GNU parallel gives a program its words as xargs does', () => {
-  const hits = (command: string) => WriteGuard.inspectCommand({ command });
+  const hits = (command: string) => {
+    return WriteGuard.inspectCommand({ command });
+  };
 
   test.each([
     'echo apply | parallel kubectl {}',
@@ -1583,7 +1618,9 @@ describe('a line that fetches to disk and also runs more than a plain reader ask
 });
 
 describe('a program or a shell that xargs or parallel feed is read by the write rules (#1417)', () => {
-  const hits = (command: string) => WriteGuard.inspectCommand({ command });
+  const hits = (command: string) => {
+    return WriteGuard.inspectCommand({ command });
+  };
 
   test.each([
     "echo apply | xargs -I{} sh -c 'kubectl {}'",

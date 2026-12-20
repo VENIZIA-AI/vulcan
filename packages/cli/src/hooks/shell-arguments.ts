@@ -40,7 +40,9 @@ const takesNext = (opts: { word: string; shorts: string }): boolean => {
   }
 
   const letters = [...opts.word.slice(1)];
-  const at = letters.findIndex((letter) => opts.shorts.includes(letter));
+  const at = letters.findIndex((letter) => {
+    return opts.shorts.includes(letter);
+  });
 
   return at === letters.length - 1;
 };
@@ -51,8 +53,9 @@ const takesNext = (opts: { word: string; shorts: string }): boolean => {
  * its first value starts (`-dofile` is `-d` with the value `ofile`); without it only the letters asked for count.
  */
 /** Whether `name` is a long option written short: `--output-doc` for `--output-document`. */
-const isPrefixOf = (opts: { name: string; flag: string }): boolean =>
-  opts.name.length >= 3 && opts.name.startsWith('--') && opts.flag.startsWith(opts.name);
+const isPrefixOf = (opts: { name: string; flag: string }): boolean => {
+  return opts.name.length >= 3 && opts.name.startsWith('--') && opts.flag.startsWith(opts.name);
+};
 
 /** How the write readers take the arguments of a command: brace expansion, positional words, option values. */
 export class ShellArguments {
@@ -98,7 +101,9 @@ export class ShellArguments {
       if (commas.length > 0) {
         const bounds = [open, ...commas, close];
 
-        for (const [index, start] of bounds.slice(0, -1).entries()) {
+        const indexedBounds = bounds.slice(0, -1).entries();
+
+        for (const [index, start] of indexedBounds) {
           expand(`${head}${word.slice(start + 1, bounds[index + 1])}${tail}`, open);
         }
       } else if (sequence !== null) {
@@ -182,7 +187,9 @@ export class ShellArguments {
   }): string | undefined {
     const valued = opts.valued ?? (opts.short ?? []).join('');
 
-    for (const [index, word] of opts.args.entries()) {
+    const indexedArgs = opts.args.entries();
+
+    for (const [index, word] of indexedArgs) {
       for (const flag of opts.long ?? []) {
         const name = word.split('=')[0] ?? word;
 
@@ -194,7 +201,9 @@ export class ShellArguments {
 
       if (/^-[A-Za-z0-9]/.test(word)) {
         const letters = [...word.slice(1)];
-        const at = letters.findIndex((letter) => valued.includes(letter));
+        const at = letters.findIndex((letter) => {
+          return valued.includes(letter);
+        });
         const letter = letters[at];
 
         if (at !== -1 && letter !== undefined && (opts.short ?? []).includes(letter)) {

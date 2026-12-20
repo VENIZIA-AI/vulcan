@@ -1,8 +1,8 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
 const SCRIPT = join(ROOT, 'scripts', 'checks', 'check-project-names.ts');
@@ -15,7 +15,7 @@ afterAll(() => {
 });
 
 const run = (opts: { root: string }) => {
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: [process.execPath, SCRIPT, '--root', opts.root],
     stdout: 'pipe',
     stderr: 'pipe',
@@ -103,7 +103,10 @@ test('what VULCAN ships under base/ names no project either', () => {
 test('the venizia pack may name the frameworks; another file under base/ still fails', () => {
   const root = plant({
     files: {
-      'packages/cli/base/packs/venizia.md': 'Use IGNIS and ARDOR fully.\n',
+      'packages/cli/base/rules/process/facts/V-P00-004.md':
+        '---\nid: V-P00-004\npacks: [venizia]\n---\n\nUse IGNIS and ARDOR fully.\n',
+      'packages/cli/base/rules/process/facts/V-P-99.md':
+        '---\nid: V-P-99\n---\n\nUse IGNIS fully.\n',
       'packages/cli/base/packs/other.md': 'Use IGNIS fully.\n',
     },
   });
@@ -111,5 +114,6 @@ test('the venizia pack may name the frameworks; another file under base/ still f
 
   expect(result.code).toBe(1);
   expect(result.stderr).toContain('packages/cli/base/packs/other.md:1');
-  expect(result.stderr).not.toContain('venizia.md');
+  expect(result.stderr).toContain('packages/cli/base/rules/process/facts/V-P-99.md');
+  expect(result.stderr).not.toContain('V-P00-004');
 });

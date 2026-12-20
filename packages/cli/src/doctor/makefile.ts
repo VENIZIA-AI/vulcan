@@ -1,6 +1,6 @@
+import { Glob } from 'bun';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join, sep } from 'node:path';
-import { Glob } from 'bun';
 import { Fallback } from '../common/fallback.ts';
 
 const RULE_TARGET = /^([A-Za-z0-9][A-Za-z0-9_.-]*)\s*:(?!=)/;
@@ -30,6 +30,7 @@ const TAKES_ARGUMENT = new Set(['-j', '-l', '-o', '-W', '--jobs', '--load-averag
 
 /** The recipe lines that run a command: a comment and an echo are not one. */
 const COMMAND_PREFIX = /^[\s@+-]*/;
+
 const NOT_A_COMMAND = /^(?:#|echo\b|printf\b)/;
 
 /** How many levels of `include` and of targets `Makefile.reaches` follows; the visited sets stop a cycle before it. */
@@ -45,16 +46,24 @@ export class Makefile {
   static parseMakeTargets(opts: { makefile: string }): string[] {
     return opts.makefile
       .split('\n')
-      .map((line) => RULE_TARGET.exec(line)?.[1])
-      .filter((target): target is string => target !== undefined);
+      .map((line) => {
+        return RULE_TARGET.exec(line)?.[1];
+      })
+      .filter((target): target is string => {
+        return target !== undefined;
+      });
   }
 
   /** The paths and globs an `include`, `-include` or `sinclude` line names; one built from a variable is skipped. */
   static parseMakeIncludes(opts: { makefile: string }): string[] {
     return opts.makefile
       .split('\n')
-      .flatMap((line) => INCLUDE_LINE.exec(line)?.[1].split(/\s+/) ?? [])
-      .filter((path) => !path.includes('$('));
+      .flatMap((line) => {
+        return INCLUDE_LINE.exec(line)?.[1].split(/\s+/) ?? [];
+      })
+      .filter((path) => {
+        return !path.includes('$(');
+      });
   }
 
   /**
@@ -64,10 +73,14 @@ export class Makefile {
   static parseMakeCalls(opts: { text: string }): string[] {
     const targets: string[] = [];
 
-    for (const line of opts.text.split('\n')) {
+    const makefileLines = opts.text.split('\n');
+
+    for (const line of makefileLines) {
       let isMoved = false;
 
-      for (const part of line.replace(COMMAND_PREFIX, '').split(/&&|\|\||;|\|/)) {
+      const commandParts = line.replace(COMMAND_PREFIX, '').split(/&&|\|\||;|\|/);
+
+      for (const part of commandParts) {
         const command = part.trim().replace(/^\(+/, '').replace(COMMAND_PREFIX, '');
 
         if (/^(?:cd|pushd)\b/.test(command)) {
@@ -82,38 +95,43 @@ export class Makefile {
           continue;
         }
 
-        const words = (call[1] ?? '').split(/\s+/).filter((word) => word !== '');
+        const words = (call[1] ?? '').split(/\s+/).filter((word) => {
+          return word !== '';
+        });
 
         if (
-          words.some((word) => REDIRECTS.has(word) || /^--(?:directory|file|makefile)=/.test(word))
+          words.some((word) => {
+            return REDIRECTS.has(word) || /^--(?:directory|file|makefile)=/.test(word);
+          })
         ) {
           continue;
         }
 
-        for (const [index, word] of words.entries()) {
-          const previous = words[index - 1];
-
-          if (word.startsWith('-') || word.includes('=') || /^['"$<>]/.test(word)) {
-            continue;
-          }
-
-          if (previous !== undefined && TAKES_ARGUMENT.has(previous)) {
-            continue;
-          }
-
-          targets.push(word);
-        }
+        targets.push(...Makefile.targetWords({ words }));
       }
     }
 
     return targets;
   }
 
+  /** The words of a `make` call that name a target: not an option, an assignment, a quoted or expanded word, or the value of an option. */
+  private static targetWords(opts: { words: string[] }): string[] {
+    return opts.words.filter((word, index) => {
+      const previous = opts.words[index - 1];
+
+      if (word.startsWith('-') || word.includes('=') || /^['"$<>]/.test(word)) {
+        return false;
+      }
+
+      return previous === undefined || !TAKES_ARGUMENT.has(previous);
+    });
+  }
+
   /** The Makefile make would read: `GNUmakefile`, else `makefile`, else `Makefile`. */
   private static entryOf(opts: { root: string }): string | undefined {
-    return ['GNUmakefile', 'makefile', 'Makefile'].find((name) =>
-      existsSync(join(opts.root, name)),
-    );
+    return ['GNUmakefile', 'makefile', 'Makefile'].find((name) => {
+      return existsSync(join(opts.root, name));
+    });
   }
 
   /** The text of a file inside the project, or `undefined` when it is absent, unreadable or outside it. */
@@ -153,7 +171,9 @@ export class Makefile {
       let current: IRule[] = [];
       let nesting = 0;
 
-      for (const line of makefile.split('\n')) {
+      const makefileLines = makefile.split('\n');
+
+      for (const line of makefileLines) {
         if (CONDITIONAL.test(line)) {
           nesting += 1;
         } else if (/^\s*endif\b/.test(line)) {
@@ -183,7 +203,9 @@ export class Makefile {
         }
 
         const names = (found[1] ?? '').split(/\s+/);
-        const prerequisites = (found[2] ?? '').split(/[\s|]+/).filter((word) => word !== '');
+        const prerequisites = (found[2] ?? '').split(/[\s|]+/).filter((word) => {
+          return word !== '';
+        });
 
         current = names.map((target) => {
           const rule = rules.get(target) ?? { prerequisites: [], recipe: [] };
@@ -195,12 +217,16 @@ export class Makefile {
         });
       }
 
-      for (const include of Makefile.parseMakeIncludes({ makefile })) {
+      const includePatterns = Makefile.parseMakeIncludes({ makefile });
+
+      for (const include of includePatterns) {
         if (include.startsWith('/') || include.split('/').includes('..')) {
           continue;
         }
 
-        for (const file of new Glob(include).scanSync({ cwd: opts.root, onlyFiles: true })) {
+        const includedFiles = new Glob(include).scanSync({ cwd: opts.root, onlyFiles: true });
+
+        for (const file of includedFiles) {
           read({ file, depth: at.depth + 1 });
         }
       }
@@ -237,11 +263,15 @@ export class Makefile {
 
         seen.add(target);
 
-        const commands = rule.recipe.filter(
-          (line) => !NOT_A_COMMAND.test(line.replace(COMMAND_PREFIX, '')),
-        );
+        const commands = rule.recipe.filter((line) => {
+          return !NOT_A_COMMAND.test(line.replace(COMMAND_PREFIX, ''));
+        });
 
-        if (commands.some((line) => opts.needle.test(line))) {
+        if (
+          commands.some((line) => {
+            return opts.needle.test(line);
+          })
+        ) {
           return true;
         }
 

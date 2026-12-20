@@ -1,16 +1,18 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { GuardWrapper } from '../../agents/guard-wrapper.ts';
 import { fileToolEvent, toolEvent } from '../helpers/hook-event.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { NOT_REPAIRS, REPAIRS } from '../helpers/repair-lines.helper.ts';
 
 setDefaultTimeout(60_000);
+
 afterAll(removeProjects);
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
+
 const ALLOW = '{"decision":"allow"}';
 
 /** A project with the manifest that marks it; `guard` is the body of a stub `guard.ts` (none: the real package). */
@@ -39,9 +41,13 @@ const project = (opts: { guard?: string | undefined; withoutGuard?: boolean } = 
   return root;
 };
 
-const bash = (command: string): string =>
-  toolEvent({ tool: 'Bash', input: { command }, cwd: '/tmp' });
-const write = (path: string): string => fileToolEvent({ tool: 'Write', path, cwd: '/tmp' });
+const bash = (command: string): string => {
+  return toolEvent({ tool: 'Bash', input: { command }, cwd: '/tmp' });
+};
+
+const write = (path: string): string => {
+  return fileToolEvent({ tool: 'Write', path, cwd: '/tmp' });
+};
 
 const run = (opts: {
   root: string;
@@ -74,7 +80,7 @@ const run = (opts: {
     environment.PATH = tools;
   }
 
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: [opts.shell ?? '/bin/sh', '-c', opts.command ?? GuardWrapper.command({})],
     cwd: opts.root,
     env: environment,
@@ -133,7 +139,9 @@ describe.each(['/bin/sh', '/bin/bash'])('the Claude guard wrapper under %s', (sh
     (_name, guard) => {
       const root = project({ guard });
 
-      for (const stdin of [bash('ls'), write(join(root, 'a.txt')), bash('bun install; rm -rf x')]) {
+      const stdins = [bash('ls'), write(join(root, 'a.txt')), bash('bun install; rm -rf x')];
+
+      for (const stdin of stdins) {
         const result = run({ root, shell, stdin });
 
         expect(result.code, stdin).toBe(2);
@@ -193,7 +201,9 @@ describe.each(['/bin/sh', '/bin/bash'])('the Claude guard wrapper under %s', (sh
     ];
 
     for (const { root, withoutBun, text } of cases) {
-      for (const stdin of [bash('ls'), write(join(root, 'a.txt'))]) {
+      const stdins = [bash('ls'), write(join(root, 'a.txt'))];
+
+      for (const stdin of stdins) {
         const result = run({ root, shell, stdin, withoutBun });
 
         expect(result.code, text).toBe(2);
@@ -253,23 +263,28 @@ describe('the watchdog of the Claude guard wrapper', () => {
     return command.replace('sleep 30 &', 'sleep 1.37 &');
   };
 
-  const sleepers = (): string[] =>
-    Bun.spawnSync(['ps', '-eo', 'args='])
+  const sleepers = (): string[] => {
+    return Bun.spawnSync(['ps', '-eo', 'args='])
       .stdout.toString()
       .split('\n')
-      .filter((line) => line.trim() === 'sleep 1.37');
+      .filter((line) => {
+        return line.trim() === 'sleep 1.37';
+      });
+  };
 
   test('a guard process that outlives the deadline is killed and the call is denied, whatever it printed first', () => {
     const marker = join(createProject({ files: {} }), 'pid');
     const root = project({
-      guard: `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(marker)}, String(process.pid));\nprocess.stdout.write('{"hookSpecificOutput":{"permissionDecision":"deny"}}');\nawait new Promise(() => {});\n`,
+      guard: `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(marker)}, String(process.pid));\nprocess.stdout.write('{"hookSpecificOutput":{"permissionDecision":"deny"}}');\nsetInterval(() => {}, 1000);\n`,
     });
     const result = run({ root, stdin: bash('ls'), command: quick() });
 
     expect(result.code).toBe(2);
     expect(result.stdout).toBe('');
     expect(result.stderr).toContain('exit 137');
-    expect(() => process.kill(Number(readFileSync(marker, 'utf8')), 0)).toThrow();
+    expect(() => {
+      return process.kill(Number(readFileSync(marker, 'utf8')), 0);
+    }).toThrow();
     expect(run({ root, stdin: bash('bun install'), command: quick() }).code).toBe(0);
   });
 

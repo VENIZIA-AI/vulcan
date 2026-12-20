@@ -1,17 +1,21 @@
+import { ProcessProbe } from '#src/common/process';
+import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { StderrLogger } from '@venizia/vulcan-okf';
-import { VulcanError } from '@venizia/vulcan-okf';
-import { ProcessProbe } from '@/common/process';
 
 const LOCK = 'pull.lock';
+
 const OWNER = 'owner.json';
+
 /** Longer than any pull runs under git's and the downloads' own bounds: past it, a holder is dead. */
 const STALE_AFTER_MS = 10 * 60_000;
+
 const WAIT_MS = 10 * 60_000;
+
 /** The folder beside the lock that only one waiter at a time holds while it removes a stale lock. */
 const REAP_SUFFIX = '.reap';
+
 const POLL_MS = 100;
 
 interface ILockOwner {
@@ -91,7 +95,10 @@ const tryAcquire = (opts: { lock: string; token: string }): boolean => {
  */
 const reap = (opts: { lock: string; token: string }): boolean => {
   const guard = `${opts.lock}${REAP_SUFFIX}`;
-  const holdsGuard = (): boolean => ownerOf({ lock: guard })?.token === opts.token;
+
+  const holdsGuard = (): boolean => {
+    return ownerOf({ lock: guard })?.token === opts.token;
+  };
 
   if (!tryAcquire({ lock: guard, token: opts.token })) {
     if (isStale({ lock: guard })) {

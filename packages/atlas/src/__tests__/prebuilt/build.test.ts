@@ -1,13 +1,13 @@
-import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
+import { AtlasConstants } from '#src/common/index';
+import { Envelope, IndexPair, PrebuiltKeys } from '#src/prebuilt/index';
+import { GitRepository } from '#src/sources/git';
+import { SourceResolver } from '#src/sources/index';
+import { Spawn } from '@venizia/dev-configs/testing';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { AtlasConstants } from '@/common';
-import { Envelope, IndexPair, PrebuiltKeys } from '@/prebuilt';
-import { GitRepository } from '@/sources/git';
-import { SourceResolver } from '@/sources';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
-import { payloadOf, rowsOf } from './pair.helper';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import {
   commitAll,
   git,
@@ -16,9 +16,9 @@ import {
   NO_REGISTRY,
   TEMP_DIRECTORIES,
   writeSourceFile,
-} from '../sources/source-repo.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
-import { SymbolFetches } from '../sources/symbol-fetches.helper';
+} from '../sources/source-repo.helper.ts';
+import { SymbolFetches } from '../sources/symbol-fetches.helper.ts';
+import { payloadOf, rowsOf } from './pair.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -43,8 +43,9 @@ const checkout = (): { work: string; out: string; bare: string; url: string } =>
   return { ...source, out: join(source.work, '.agents/tmp/pair') };
 };
 
-const files = (opts: { out: string }): string[] =>
-  existsSync(opts.out) ? readdirSync(opts.out) : [];
+const files = (opts: { out: string }): string[] => {
+  return existsSync(opts.out) ? readdirSync(opts.out) : [];
+};
 
 let fetches: SymbolFetches;
 
@@ -129,27 +130,33 @@ describe('atlas index: build and sign the index of HEAD (C5)', () => {
     const empty = makeTempDirectory({ prefix: 'atlas-nocommit-' });
 
     git({ cwd: empty, args: ['init', '-q', '-b', 'develop'] });
-    expect(() =>
-      IndexPair.build({
+    expect(() => {
+      return IndexPair.build({
         root: empty,
         out: join(empty, 'pair'),
         repo: 'a/b',
         privateKey: pair.privateKey,
         atlasVersion: '1',
-      }),
-    ).toThrow('no commit');
-    expect(() =>
-      IndexPair.build({ root: work, out, repo: 'a/b', privateKey: undefined, atlasVersion: '1' }),
-    ).toThrow('ATLAS_INDEX_KEY');
-    expect(() =>
-      IndexPair.build({
+      });
+    }).toThrow('no commit');
+    expect(() => {
+      return IndexPair.build({
+        root: work,
+        out,
+        repo: 'a/b',
+        privateKey: undefined,
+        atlasVersion: '1',
+      });
+    }).toThrow('ATLAS_INDEX_KEY');
+    expect(() => {
+      return IndexPair.build({
         root: work,
         out: join(makeTempDirectory({ prefix: 'atlas-outside-' }), 'pair'),
         repo: 'a/b',
         privateKey: pair.privateKey,
         atlasVersion: '1',
-      }),
-    ).toThrow('inside the project');
+      });
+    }).toThrow('inside the project');
     expect(files({ out })).toEqual([]);
   });
 
@@ -168,8 +175,9 @@ describe('atlas index: build and sign the index of HEAD (C5)', () => {
 
   test('the command runs from the command line, reading the key from the environment', () => {
     const { work, out } = checkout();
-    const run = (opts: { env: Record<string, string> }) =>
-      SpawnUtility.spawnSyncBounded({
+
+    const run = (opts: { env: Record<string, string> }) => {
+      return Spawn.syncBounded({
         cmd: [
           process.execPath,
           join(PACKAGE_ROOT, 'src/cli/main.ts'),
@@ -185,6 +193,7 @@ describe('atlas index: build and sign the index of HEAD (C5)', () => {
         stdout: 'pipe',
         stderr: 'pipe',
       });
+    };
 
     const refused = run({ env: {} });
 

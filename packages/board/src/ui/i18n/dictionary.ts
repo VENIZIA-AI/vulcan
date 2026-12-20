@@ -99,6 +99,9 @@ export const DICTIONARY: Record<TBoardLanguage, Record<string, string>> = {
     'đề xuất': 'proposal',
     'ag.title': 'Agents',
     'ag.everyone': 'Showing every agent',
+    'ag.rules': 'Rules looked up:',
+    'ag.rulesTitle':
+      'Sessions that looked the rules up, over sessions that were told to. Atlas reads are not counted.',
     'ag.only': 'Showing only',
     'ag.pendingShort': 'pending',
     'ag.unanswered': 'unanswered',
@@ -231,6 +234,9 @@ export const DICTIONARY: Record<TBoardLanguage, Record<string, string>> = {
     to: 'cho',
     'ag.title': 'Các agent',
     'ag.everyone': 'Đang hiện mọi agent',
+    'ag.rules': 'Đã tra rule:',
+    'ag.rulesTitle':
+      'Số phiên đã tra rule trên số phiên được nhắc tra. Không tính lần đọc qua atlas.',
     'ag.only': 'Chỉ hiện',
     'ag.pendingShort': 'chờ trả lời',
     'ag.unanswered': 'chưa trả lời',

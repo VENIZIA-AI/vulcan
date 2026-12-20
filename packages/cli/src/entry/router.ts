@@ -6,6 +6,7 @@ import { ExitCodes, VulcanCommands } from '../common/index.ts';
 import { PipedInputRefusal } from '../ui/keyboard.ts';
 
 const HELP_ALIASES = new Set(['--help', '-h']);
+
 const VERSION_ALIASES = new Set(['--version', '-v']);
 
 /** The command name an argv asks for: no argument or a help flag means help. */
@@ -104,7 +105,11 @@ export const runVulcan = async (opts: { argv: string[]; cwd: string }): Promise<
   const accepted = CommandTable.accepted({ name });
 
   if (accepted !== undefined) {
-    if (args.some((arg) => HELP_ALIASES.has(arg))) {
+    if (
+      args.some((arg) => {
+        return HELP_ALIASES.has(arg);
+      })
+    ) {
       return runHelp({ cwd: opts.cwd });
     }
 

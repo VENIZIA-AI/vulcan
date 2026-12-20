@@ -1,3 +1,5 @@
+import { VulcanError } from '@venizia/vulcan-okf';
+import { BoardServe, TextValue } from '@venizia/vulcan/board';
 import {
   chmodSync,
   existsSync,
@@ -9,8 +11,6 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { VulcanError } from '@venizia/vulcan-okf';
-import { BoardServe, TextValue } from '@venizia/vulcan/board';
 
 /**
  * The page `--open` gives the program that opens the browser, so the address with the token is in no argument list. It
@@ -86,7 +86,9 @@ export class BoardOpenFile {
     const uid = opts.uid ?? process.getuid?.();
 
     try {
-      for (const entry of readdirSync(opts.folder, { withFileTypes: true })) {
+      const folderEntries = readdirSync(opts.folder, { withFileTypes: true });
+
+      for (const entry of folderEntries) {
         if (!entry.isDirectory() || !entry.name.startsWith(BoardServe.OPEN_DIRECTORY_PREFIX)) {
           continue;
         }

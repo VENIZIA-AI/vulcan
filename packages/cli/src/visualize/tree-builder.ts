@@ -1,12 +1,11 @@
-import { FigureSvgConstants } from './constants.ts';
-import type { IKindDrawing } from './common/index.ts';
 import { SpecCharts } from './charts.ts';
+import type { IKindDrawing } from './common/index.ts';
+import { FigureSvgConstants } from './constants.ts';
 import type { TChrome } from './constants.ts';
-import { FigureLayout } from './layout.ts';
-import type { ITreeNode } from './kinds-schema.ts';
-import type { TTree } from './kinds-schema.ts';
-import { SpecSections } from './sections.ts';
 import { FigureSvg } from './figure-svg.ts';
+import type { ITreeNode, TTree } from './kinds-schema.ts';
+import { FigureLayout } from './layout.ts';
+import { SpecSections } from './sections.ts';
 
 // -----------------------------------------------------------------------------------------------------------------
 // Tree
@@ -19,7 +18,9 @@ interface IRow {
 }
 
 const INDENT = 36;
+
 const TREE_TOP = 12;
+
 const ROW_GAP = 10;
 
 /** The figure of a tree: each node under its parent, one a row. */
@@ -66,21 +67,35 @@ export class TreeBuilder {
     });
     const width = Math.max(
       FigureSvgConstants.MIN_WIDTH,
-      Math.max(...placed.map((row) => row.x + row.boxWidth)) + FigureSvgConstants.MARGIN,
+      Math.max(
+        ...placed.map((row) => {
+          return row.x + row.boxWidth;
+        }),
+      ) + FigureSvgConstants.MARGIN,
     );
     const height = cursor - ROW_GAP + TREE_TOP;
     const guides = placed
       .map((row, index) => {
-        const children = placed.filter((other) => other.parent === index);
+        const children = placed.filter((other) => {
+          return other.parent === index;
+        });
 
         if (children.length === 0) {
           return '';
         }
 
         const trunk = row.x + 14;
-        const lastCentre = Math.max(...children.map((child) => child.y + child.boxHeight / 2));
+        const lastCentre = Math.max(
+          ...children.map((child) => {
+            return child.y + child.boxHeight / 2;
+          }),
+        );
 
-        return `<path class="kguide" d="M${trunk} ${row.y + row.boxHeight}V${lastCentre}${children.map((child) => `M${trunk} ${child.y + child.boxHeight / 2}H${child.x}`).join('')}"/>`;
+        return `<path class="kguide" d="M${trunk} ${row.y + row.boxHeight}V${lastCentre}${children
+          .map((child) => {
+            return `M${trunk} ${child.y + child.boxHeight / 2}H${child.x}`;
+          })
+          .join('')}"/>`;
       })
       .join('');
     const boxes = placed

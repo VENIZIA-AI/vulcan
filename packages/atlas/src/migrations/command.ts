@@ -1,10 +1,10 @@
+import { VersionNotes } from '#src/changelogs/notes';
+import { VersionFolders } from '#src/changelogs/version-folder';
+import { ProjectConfig } from '#src/common/project-config';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { VersionFolders } from '@/changelogs/version-folder';
-import { VersionNotes } from '@/changelogs/notes';
-import { ProjectConfig } from '@/common/project-config';
-import { ChangelogCheck } from './check';
-import { ChangelogHistory } from './history';
+import { ChangelogCheck } from './check.ts';
+import { ChangelogHistory } from './history.ts';
 
 const USAGE =
   'usage: vulcan atlas changelogs check [--history --base <ref>] | notes --version <X.Y.Z> [--migration]';
@@ -53,7 +53,13 @@ const runNotes = (opts: { args: string[] }): number => {
   process.stdout.write(
     VersionNotes.notesOf({
       log: readFileSync(logFile, 'utf8'),
-      names: project.packages.filter((entry) => !entry.retired).map((entry) => entry.name),
+      names: project.packages
+        .filter((entry) => {
+          return !entry.retired;
+        })
+        .map((entry) => {
+          return entry.name;
+        }),
       version,
     }),
   );

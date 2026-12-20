@@ -5,16 +5,18 @@ import { z } from 'zod';
 import { ConfigLoader } from '../../config/index.ts';
 import { ConfigLayers } from '../../config/layers.ts';
 import { DoctorRunner } from '../../doctor/index.ts';
-import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { initRepo } from '../helpers/git-repo.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
 const [BASE] = ConfigLayers.shipped({ packs: [] }).layers;
+
 const [, PACK] = ConfigLayers.shipped({ packs: ['venizia'] }).layers;
 
 const PERMISSIONS = z.object({ allow: z.array(z.string()), deny: z.array(z.string()).optional() });
+
 const SHIPPED_SCHEMA = z.object({
   claude: z.object({ settings: z.object({ permissions: PERMISSIONS }) }),
   digest: z.object({ oftenDropped: z.array(z.string()) }).optional(),
@@ -30,12 +32,18 @@ const SHIPPED_SCHEMA = z.object({
     })
     .optional(),
 });
-const shippedOf = (opts: { value: unknown }) => SHIPPED_SCHEMA.parse(opts.value);
+
+const shippedOf = (opts: { value: unknown }) => {
+  return SHIPPED_SCHEMA.parse(opts.value);
+};
 
 const base = shippedOf({ value: BASE?.value });
+
 const pack = shippedOf({ value: PACK?.value });
-const project = (config: string): string =>
-  createProject({ files: { '.configs/vulcan.config.mts': config } });
+
+const project = (config: string): string => {
+  return createProject({ files: { '.configs/vulcan.config.mts': config } });
+};
 
 const effective = async (config: string) => {
   const loaded = await ConfigLoader.load({ root: project(config) });
@@ -52,18 +60,18 @@ describe('what the base and the venizia pack ship', () => {
     expect(base.claude.settings.permissions.allow).toHaveLength(42);
     expect(base.claude.settings.permissions.deny).toHaveLength(14);
     expect(base.digest?.oftenDropped).toEqual([
-      'V-C-11',
-      'V-P-08',
-      'V-P-07',
-      'V-B-03',
-      'V-P-05',
-      'V-P-06',
-      'V-B-04',
-      'V-C-02',
-      'V-C-09',
-      'V-C-10',
-      'V-B-07',
-      'V-B-09',
+      'V-C06-002',
+      'V-P00-003',
+      'V-P00-002',
+      'V-B00-001',
+      'V-P01-002',
+      'V-P01-003',
+      'V-B03-002',
+      'V-C05-001',
+      'V-C02-001',
+      'V-C09-002',
+      'V-B00-002',
+      'V-B02-002',
     ]);
     expect(base.doctor?.privateValues.acknowledged).toEqual([
       expect.objectContaining({ path: '**/Dockerfile*', types: ['machine-path'] }),
@@ -95,8 +103,16 @@ describe('what the base and the venizia pack ship', () => {
   });
 
   test('the pack carries the stack: presets, atlas sources and the five script lines', () => {
-    expect(pack.presets?.map((preset) => preset.spec)).toEqual(['ignis', 'ardor']);
-    expect(pack.atlas?.sources.map((source) => source.name)).toEqual(['ignis', 'ardor', 'vulcan']);
+    expect(
+      pack.presets?.map((preset) => {
+        return preset.spec;
+      }),
+    ).toEqual(['ignis', 'ardor']);
+    expect(
+      pack.atlas?.sources.map((source) => {
+        return source.name;
+      }),
+    ).toEqual(['ignis', 'ardor', 'vulcan']);
     expect(pack.claude.settings.permissions.allow).toEqual([
       'Bash(bun run typecheck:*)',
       'Bash(bun run test:*)',
@@ -200,15 +216,25 @@ describe('the effective config of a project that writes none of it', () => {
     const stack = await effective(
       "export default { project: { name: 'acme' }, agent: { packs: ['venizia'] } };\n",
     );
-    const allowOf = (config: typeof plain): string[] =>
-      PERMISSIONS.parse(config.claude.settings.permissions).allow;
+
+    const allowOf = (config: typeof plain): string[] => {
+      return PERMISSIONS.parse(config.claude.settings.permissions).allow;
+    };
 
     expect(allowOf(plain)).toHaveLength(42);
     expect(allowOf(stack)).toHaveLength(47);
     expect([...plain.digest.oftenDropped]).toEqual(base.digest?.oftenDropped ?? []);
     expect(plain.presets).toBeUndefined();
-    expect(stack.presets?.map((preset) => preset.spec)).toEqual(['ignis', 'ardor']);
-    expect(stack.atlas.sources.map((source) => source.name)).toEqual(['ignis', 'ardor', 'vulcan']);
+    expect(
+      stack.presets?.map((preset) => {
+        return preset.spec;
+      }),
+    ).toEqual(['ignis', 'ardor']);
+    expect(
+      stack.atlas.sources.map((source) => {
+        return source.name;
+      }),
+    ).toEqual(['ignis', 'ardor', 'vulcan']);
     expect(plain.atlas.sources).toEqual([]);
     expect(plain.doctor.privateValues.acknowledged).toEqual([
       expect.objectContaining({ path: '**/Dockerfile*', types: ['machine-path'], standing: true }),
@@ -218,7 +244,7 @@ describe('the effective config of a project that writes none of it', () => {
   test('a project adds its own, and remove takes any default out, base or pack', async () => {
     const config =
       await effective(`export default { project: { name: 'acme' }, agent: { packs: ['venizia'], digest: { oftenDropped: ['P-02'] }, claude: { settings: { permissions: { allow: ['Bash(make okf-check:*)'] } } } }, common: { remove: {
-        'digest.oftenDropped': ['V-P-07'],
+        'digest.oftenDropped': ['V-P00-002'],
         presets: ['ardor'],
         'atlas.sources': ['vulcan'],
         'claude.settings.permissions.allow': ['Bash(date:*)', 'Bash(bun test:*)'],
@@ -227,9 +253,17 @@ describe('the effective config of a project that writes none of it', () => {
 
     expect(config.digest.oftenDropped).toHaveLength(12);
     expect(config.digest.oftenDropped).toContain('P-02');
-    expect(config.digest.oftenDropped).not.toContain('V-P-07');
-    expect(config.presets?.map((preset) => preset.spec)).toEqual(['ignis']);
-    expect(config.atlas.sources.map((source) => source.name)).toEqual(['ignis', 'ardor']);
+    expect(config.digest.oftenDropped).not.toContain('V-P00-002');
+    expect(
+      config.presets?.map((preset) => {
+        return preset.spec;
+      }),
+    ).toEqual(['ignis']);
+    expect(
+      config.atlas.sources.map((source) => {
+        return source.name;
+      }),
+    ).toEqual(['ignis', 'ardor']);
     expect(allow).toContain('Bash(make okf-check:*)');
     expect(allow).not.toContain('Bash(date:*)');
     expect(allow).not.toContain('Bash(bun test:*)');
@@ -270,7 +304,9 @@ describe('the effective config of a project that writes none of it', () => {
     initRepo({ cwd: root });
 
     const result = await DoctorRunner.runWarnings({ root });
-    const warnings = result.filter((warning) => warning.check === 'private-values');
+    const warnings = result.filter((warning) => {
+      return warning.check === 'private-values';
+    });
     const text = JSON.stringify(warnings);
 
     // The container path of the Dockerfile is acknowledged and the machine path of the notes is not.
@@ -285,7 +321,11 @@ describe('the effective config of a project that writes none of it', () => {
     const all = await DoctorRunner.runWarnings({ root });
 
     expect(
-      JSON.stringify(all.filter((warning) => warning.check === 'private-values')),
+      JSON.stringify(
+        all.filter((warning) => {
+          return warning.check === 'private-values';
+        }),
+      ),
     ).not.toContain('matches no file');
     expect(JSON.stringify(all)).not.toContain('acknowledged in check.doctor.privateValues');
   });
@@ -304,7 +344,9 @@ const matches = (opts: { rule: string; command: string }): boolean => {
   return new RegExp(
     `^${inner
       .split('*')
-      .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .map((part) => {
+        return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      })
       .join('.*')}$`,
   ).test(opts.command);
 };
@@ -348,7 +390,9 @@ describe('every companion deny matches the flag form it targets', () => {
       for (const command of TARGETS[rule] ?? []) {
         expect(matches({ rule, command }), `${rule} should match: ${command}`).toBe(true);
         expect(
-          allow.some((line) => matches({ rule: line, command })),
+          allow.some((line) => {
+            return matches({ rule: line, command });
+          }),
           `an allow line should cover: ${command}`,
         ).toBe(true);
       }
@@ -372,11 +416,15 @@ describe('every companion deny matches the flag form it targets', () => {
       'grep -rn foo src',
     ]) {
       expect(
-        deny.some((rule) => matches({ rule, command })),
+        deny.some((rule) => {
+          return matches({ rule, command });
+        }),
         command,
       ).toBe(false);
       expect(
-        allow.some((line) => matches({ rule: line, command })),
+        allow.some((line) => {
+          return matches({ rule: line, command });
+        }),
         `still allowed: ${command}`,
       ).toBe(true);
     }
@@ -391,28 +439,50 @@ describe('every companion deny matches the flag form it targets', () => {
       'ps eww',
     ]) {
       expect(
-        allow.some((line) => matches({ rule: line, command })),
+        allow.some((line) => {
+          return matches({ rule: line, command });
+        }),
         command,
       ).toBe(false);
     }
   });
 
   test('the date deny is not widened to a grouped form: it would refuse `date -u +%s`, which only reads', () => {
-    expect(deny.some((rule) => matches({ rule, command: 'date -u +%s' }))).toBe(false);
-    expect(deny.some((rule) => matches({ rule, command: 'date -d @0 +%s' }))).toBe(false);
+    expect(
+      deny.some((rule) => {
+        return matches({ rule, command: 'date -u +%s' });
+      }),
+    ).toBe(false);
+    expect(
+      deny.some((rule) => {
+        return matches({ rule, command: 'date -d @0 +%s' });
+      }),
+    ).toBe(false);
     // `date -us x` (grouped) is a known limit: setting the clock needs root, and it fails without it.
-    expect(deny.some((rule) => matches({ rule, command: 'date -us x' }))).toBe(false);
+    expect(
+      deny.some((rule) => {
+        return matches({ rule, command: 'date -us x' });
+      }),
+    ).toBe(false);
   });
 
   test('known limits, written down: a flag glued to its value, and an environment prefix, are not seen by a pattern', () => {
     // `date -s2020-01-01` is caught because its deny needs no space; `git diff --output=x` after an environment prefix is not
     // matched by the allow line either, so Claude Code asks (whether its matcher splits the prefix is not verified here).
-    expect(deny.some((rule) => matches({ rule, command: 'date -s2020-01-01' }))).toBe(true);
-    expect(deny.some((rule) => matches({ rule, command: 'GIT_EXTERNAL_DIFF=./x git diff' }))).toBe(
-      false,
-    );
     expect(
-      allow.some((line) => matches({ rule: line, command: 'GIT_EXTERNAL_DIFF=./x git diff' })),
+      deny.some((rule) => {
+        return matches({ rule, command: 'date -s2020-01-01' });
+      }),
+    ).toBe(true);
+    expect(
+      deny.some((rule) => {
+        return matches({ rule, command: 'GIT_EXTERNAL_DIFF=./x git diff' });
+      }),
+    ).toBe(false);
+    expect(
+      allow.some((line) => {
+        return matches({ rule: line, command: 'GIT_EXTERNAL_DIFF=./x git diff' });
+      }),
     ).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
+import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { BoardTestPage } from './board-page.helper.ts';
 import { sampleData } from './sample-data.helper.ts';
 
@@ -26,10 +26,14 @@ const NOT_A_DEFAULT = /venizia|\bphát\b|ignis|ardor|claude|đồng bộ/i;
 
 const hasBrowser = await BrowserPage.available();
 
-afterAll(() => BrowserPage.close());
+afterAll(() => {
+  return BrowserPage.close();
+});
 
 /** The page, its storage emptied before the application reads it. */
-const htmlOf = (opts: { data: IBoardData }): string => BoardTestPage.fresh(opts);
+const htmlOf = (opts: { data: IBoardData }): string => {
+  return BoardTestPage.fresh(opts);
+};
 
 /** Runs in the page: counts the rows of every tab, opens the first flow, then reads whether anything sticks out. */
 const MEASURE = `(async () => {
@@ -78,8 +82,12 @@ describe.skipIf(!hasBrowser)('the board page in a real browser', () => {
   const LOGO = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>').toString('base64')}`;
   // The lines are placed in the last two hours, so the day's merged flow is in the Done tab whenever this runs.
   const data = sampleData({ base: Date.now() - 100 * 60_000 });
-  const work = data.flows.filter((flow) => flow.id !== 'Unsorted');
-  const ask = work.find((flow) => flow.state === 'ask');
+  const work = data.flows.filter((flow) => {
+    return flow.id !== 'Unsorted';
+  });
+  const ask = work.find((flow) => {
+    return flow.state === 'ask';
+  });
   const html = htmlOf({ data });
 
   for (const [width, dark] of [
@@ -115,9 +123,9 @@ describe.skipIf(!hasBrowser)('the board page in a real browser', () => {
       expect(layout.headerText).not.toMatch(NOT_A_DEFAULT);
       expect(layout.storageKeys.length).toBeGreaterThan(0);
       expect(
-        layout.storageKeys.filter(
-          (key) => !key.startsWith('board:acme:') && !key.startsWith('@app/prefs/board.acme/'),
-        ),
+        layout.storageKeys.filter((key) => {
+          return !key.startsWith('board:acme:') && !key.startsWith('@app/prefs/board.acme/');
+        }),
       ).toEqual([]);
       expect(layout.logo).toBeNull();
 

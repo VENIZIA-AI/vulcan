@@ -1,8 +1,8 @@
 import { relative, resolve, sep } from 'node:path';
 import { VulcanError } from '../common/error.ts';
+import { TextValue } from '../common/text.ts';
 import type { IRenderedFile } from './define.ts';
 import type { ILoadedRenderer } from './registry.ts';
-import { TextValue } from '../common/text.ts';
 
 /** One page a renderer owns, rendered in memory: `path` is absolute, inside the bundle. */
 interface IRenderedPage {
@@ -37,7 +37,9 @@ export class GeneratedPages {
         });
       }
 
-      for (const file of Array.isArray(rendered) ? rendered : [rendered]) {
+      const renderedFiles = Array.isArray(rendered) ? rendered : [rendered];
+
+      for (const file of renderedFiles) {
         const path = resolve(context.bundle, file.path);
 
         if (!path.startsWith(`${resolve(context.bundle)}${sep}`)) {
@@ -46,7 +48,9 @@ export class GeneratedPages {
           });
         }
 
-        const owner = pages.find((page) => page.path === path);
+        const owner = pages.find((page) => {
+          return page.path === path;
+        });
 
         if (owner !== undefined) {
           throw VulcanError.of({

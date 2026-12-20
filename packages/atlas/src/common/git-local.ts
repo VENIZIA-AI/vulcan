@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { AtlasGit, AtlasTimeouts } from './constants';
+import { AtlasGit, AtlasTimeouts } from './constants.ts';
 
 const GIT_BUFFER = 64 * 1024 * 1024;
+
 /** `GIT_NO_LAZY_FETCH` is git 2.44 and later. */
 const LAZY_FETCH_SWITCH = { major: 2, minor: 44 };
 

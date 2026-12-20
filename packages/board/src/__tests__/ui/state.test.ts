@@ -9,40 +9,53 @@ import { BoardView } from '../../ui/state/view.ts';
 import { BoardWork } from '../../ui/state/work.ts';
 
 /** The page's translate step (ARDOR i18n over `BoardConfiguration`): a key with no entry in the language is its own text. */
-const translate = (opts: { language: TBoardLanguage; key: string }): string =>
-  DICTIONARY[opts.language][opts.key] ?? opts.key;
-const en = (key: string): string => translate({ language: BoardLanguages.EN, key });
-const line = (opts: Partial<IFlowEvent>): IFlowEvent => ({
-  id: 'a',
-  flowId: 'F-1',
-  ts: '2026-11-03T10:00:00.000Z',
-  action: 'note',
-  actor: 'ana',
-  summary: 'did it',
-  source: 'cli',
-  ...opts,
-});
-const agent = (opts: Partial<IFlowAgent>): IFlowAgent => ({
-  name: 'x',
-  state: 'idle',
-  current: '',
-  since: '2026-11-03T10:00:00.000Z',
-  checkedAt: '2026-11-03T10:00:00.000Z',
-  ...opts,
-});
-const data = (opts: Partial<IBoardData>): IBoardData => ({
-  title: 't',
-  owner: 'Ana',
-  key: 'k',
-  shapes: {},
-  generatedAt: '2026-11-03T10:00:00.000Z',
-  since: '2026-10-27T10:00:00.000Z',
-  flows: [],
-  decisions: {},
-  agents: {},
-  sources: [],
-  ...opts,
-});
+const translate = (opts: { language: TBoardLanguage; key: string }): string => {
+  return DICTIONARY[opts.language][opts.key] ?? opts.key;
+};
+
+const en = (key: string): string => {
+  return translate({ language: BoardLanguages.EN, key });
+};
+
+const line = (opts: Partial<IFlowEvent>): IFlowEvent => {
+  return {
+    id: 'a',
+    flowId: 'F-1',
+    ts: '2026-11-03T10:00:00.000Z',
+    action: 'note',
+    actor: 'ana',
+    summary: 'did it',
+    source: 'cli',
+    ...opts,
+  };
+};
+
+const agent = (opts: Partial<IFlowAgent>): IFlowAgent => {
+  return {
+    name: 'x',
+    state: 'idle',
+    current: '',
+    since: '2026-11-03T10:00:00.000Z',
+    checkedAt: '2026-11-03T10:00:00.000Z',
+    ...opts,
+  };
+};
+
+const data = (opts: Partial<IBoardData>): IBoardData => {
+  return {
+    title: 't',
+    owner: 'Ana',
+    key: 'k',
+    shapes: {},
+    generatedAt: '2026-11-03T10:00:00.000Z',
+    since: '2026-10-27T10:00:00.000Z',
+    flows: [],
+    decisions: {},
+    agents: {},
+    sources: [],
+    ...opts,
+  };
+};
 
 describe('the translation', () => {
   test('English translates a Vietnamese source text, Vietnamese keeps it, and a key with no entry is itself', () => {
@@ -55,7 +68,10 @@ describe('the translation', () => {
 
 describe('BoardTime', () => {
   const now = Date.parse('2026-11-03T12:00:00.000Z');
-  const ago = (iso: string): string => BoardTime.ago({ iso, now, translate: en });
+
+  const ago = (iso: string): string => {
+    return BoardTime.ago({ iso, now, translate: en });
+  };
 
   test('ago says just now, minutes, hours with minutes, and days', () => {
     expect(ago('2026-11-03T11:59:40.000Z')).toBe('just now');
@@ -122,9 +138,11 @@ describe('BoardView', () => {
     const board = data({ agents });
     const rows = BoardView.rowsOf({ data: board, flows: [], events: [], ...none });
 
-    expect(rows.map((row) => [row.n, row.st, row.text])).toEqual([
-      ['bo', 'idle', `${en('rảnh · ')}tidy`],
-    ]);
+    expect(
+      rows.map((row) => {
+        return [row.n, row.st, row.text];
+      }),
+    ).toEqual([['bo', 'idle', `${en('rảnh · ')}tidy`]]);
   });
 
   test('working needs a line in the last half hour: a quiet agent is idle whatever its record says', () => {
@@ -134,7 +152,11 @@ describe('BoardView', () => {
     };
     const rows = BoardView.rowsOf({ data: data({ agents }), flows: [], events: [], ...none });
 
-    expect(rows.map((row) => [row.n, row.st])).toEqual([
+    expect(
+      rows.map((row) => {
+        return [row.n, row.st];
+      }),
+    ).toEqual([
       ['fresh', 'working'],
       ['quiet', 'idle'],
     ]);
@@ -146,7 +168,11 @@ describe('BoardView', () => {
     const board = data({ agents, roster: ['dee'], lanes: { cy: 'dee' } });
     const rows = BoardView.rowsOf({ data: board, flows: [], events: [], ...none });
 
-    expect(rows.map((row) => row.n)).toEqual(['dee', 'bo', 'cy']);
+    expect(
+      rows.map((row) => {
+        return row.n;
+      }),
+    ).toEqual(['dee', 'bo', 'cy']);
   });
 
   test('an actor of the lines with no record of its own still has a row', () => {
@@ -154,7 +180,11 @@ describe('BoardView', () => {
     const lines = [line({ actor: 'cy' }), line({ id: 'b', actor: 'dee' })];
     const rows = BoardView.rowsOf({ data: board, flows: [], events: lines, ...none });
 
-    expect(rows.map((row) => row.n)).toEqual(['cy', 'dee']);
+    expect(
+      rows.map((row) => {
+        return row.n;
+      }),
+    ).toEqual(['cy', 'dee']);
   });
 });
 
@@ -163,24 +193,34 @@ describe('the dictionary', () => {
     const ids = Object.keys(DICTIONARY.vi);
 
     expect(ids.length).toBeGreaterThan(50);
-    expect(ids.filter((id) => !(id in DICTIONARY.en))).toEqual([]);
-    expect(Object.entries(DICTIONARY.vi).filter(([key, text]) => key === text)).toEqual([]);
+    expect(
+      ids.filter((id) => {
+        return !(id in DICTIONARY.en);
+      }),
+    ).toEqual([]);
+    expect(
+      Object.entries(DICTIONARY.vi).filter(([key, text]) => {
+        return key === text;
+      }),
+    ).toEqual([]);
   });
 });
 
 describe('the flow an agent row names', () => {
-  const flowOf = (opts: { id: string; events: IFlowEvent[] }): IFoldedFlow => ({
-    id: opts.id,
-    title: opts.id,
-    named: true,
-    state: 'done',
-    closed: true,
-    holder: 'Ana',
-    lastId: opts.events.at(-1)?.id ?? '',
-    ciRuns: 0,
-    reviewRounds: 0,
-    events: opts.events,
-  });
+  const flowOf = (opts: { id: string; events: IFlowEvent[] }): IFoldedFlow => {
+    return {
+      id: opts.id,
+      title: opts.id,
+      named: true,
+      state: 'done',
+      closed: true,
+      holder: 'Ana',
+      lastId: opts.events.at(-1)?.id ?? '',
+      ciRuns: 0,
+      reviewRounds: 0,
+      events: opts.events,
+    };
+  };
 
   const rowOf = (opts: { flows: IFoldedFlow[]; now: string }) => {
     const board = data({ flows: opts.flows });

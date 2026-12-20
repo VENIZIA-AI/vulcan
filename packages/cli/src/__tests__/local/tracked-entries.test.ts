@@ -1,7 +1,7 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { chmodSync, existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { GitQueries } from '../../hooks/git-queries.ts';
 import { AutoCleanRun } from '../../local/auto-clean-run.ts';
 import { TrackedEntries as Check } from '../../local/tracked-entries.ts';
@@ -10,6 +10,7 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 /** Made-up home and templates: neither git of this test nor of the code under test reads the user's own configuration. */
 const HOME = createProject({ files: { 'templates/.keep': '' } });
+
 const OWN_ENV: Record<string, string> = {
   HOME,
   XDG_CONFIG_HOME: HOME,
@@ -18,7 +19,12 @@ const OWN_ENV: Record<string, string> = {
   GIT_CONFIG_NOSYSTEM: '1',
   GIT_TERMINAL_PROMPT: '0',
 };
-const before = new Map(Object.keys(OWN_ENV).map((name) => [name, process.env[name]]));
+
+const before = new Map(
+  Object.keys(OWN_ENV).map((name) => {
+    return [name, process.env[name]];
+  }),
+);
 
 beforeAll(() => {
   Object.assign(process.env, OWN_ENV);
@@ -38,7 +44,7 @@ afterAll(async () => {
 });
 
 const git = (opts: { cwd: string; args: string[] }): string => {
-  const result = SpawnUtility.spawnSyncBounded({
+  const result = Spawn.syncBounded({
     cmd: ['git', '-c', 'core.hooksPath=/dev/null', ...opts.args],
     cwd: opts.cwd,
     env: GitTestEnv.of({ home: HOME }),
@@ -79,12 +85,13 @@ const repository = (opts: { tracked?: string[]; loose?: string[] } = {}): string
   return root;
 };
 
-const keeps = (opts: { root: string; path: string; lookUp?: (path: string) => void }): boolean =>
-  Check.mightBeTracked({
+const keeps = (opts: { root: string; path: string; lookUp?: (path: string) => void }): boolean => {
+  return Check.mightBeTracked({
     path: join(opts.root, opts.path),
     known: new Map(),
     lookUp: opts.lookUp,
   });
+};
 
 /** A look-up that finds no `.git` anywhere: the made-up folders of a test all sit under the repository of this checkout. */
 const noGitAnywhere = (path: string): void => {
@@ -139,7 +146,12 @@ describe('TrackedEntries: what git lists is kept', () => {
       '-dash',
       '[a]*.txt',
     ];
-    const root = repository({ tracked: names.map((name) => `tmp/${name}`), loose: ['tmp/a.txt'] });
+    const root = repository({
+      tracked: names.map((name) => {
+        return `tmp/${name}`;
+      }),
+      loose: ['tmp/a.txt'],
+    });
 
     for (const name of names) {
       expect(keeps({ root, path: `tmp/${name}` }), JSON.stringify(name)).toBe(true);
@@ -179,8 +191,10 @@ describe('TrackedEntries: what git lists is kept', () => {
   test('git is asked once for a folder', () => {
     const root = repository({ tracked: ['tmp/kept.txt'], loose: ['tmp/loose.txt'] });
     const known = new Map<string, ReadonlySet<string> | null>();
-    const ask = (name: string): boolean =>
-      Check.mightBeTracked({ path: join(root, 'tmp', name), known });
+
+    const ask = (name: string): boolean => {
+      return Check.mightBeTracked({ path: join(root, 'tmp', name), known });
+    };
 
     expect(ask('kept.txt')).toBe(true);
     writeFileSync(join(root, '.git', 'index'), 'broken');
@@ -290,7 +304,11 @@ describe('the environment of a test git', () => {
       'GIT_TRACE',
       'GIT_TRACE2_EVENT',
     ];
-    const earlier = new Map(names.map((name) => [name, process.env[name]]));
+    const earlier = new Map(
+      names.map((name) => {
+        return [name, process.env[name]];
+      }),
+    );
 
     // Made-up values, and no git runs while they are set.
     for (const name of names) {
@@ -332,8 +350,18 @@ describe('TrackedEntries: an answer about another repository keeps everything', 
   };
 
   for (const [name, damage] of [
-    ['a link to nothing', (path: string) => symlinkSync(`${path}-nowhere`, path)],
-    ['an empty folder', (path: string) => mkdirSync(path)],
+    [
+      'a link to nothing',
+      (path: string) => {
+        return symlinkSync(`${path}-nowhere`, path);
+      },
+    ],
+    [
+      'an empty folder',
+      (path: string) => {
+        return mkdirSync(path);
+      },
+    ],
     [
       'a damaged folder',
       (path: string) => {
@@ -348,7 +376,9 @@ describe('TrackedEntries: an answer about another repository keeps everything', 
   }
 
   test("the project's own .git folder cannot be read", () => {
-    const root = inside((path) => mkdirSync(path, { mode: 0o000 }));
+    const root = inside((path) => {
+      return mkdirSync(path, { mode: 0o000 });
+    });
 
     try {
       expect(keeps({ root, path: 'tmp/keep.txt' })).toBe(true);

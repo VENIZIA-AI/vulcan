@@ -1,11 +1,11 @@
 import { Database } from 'bun:sqlite';
-import { RecordValue } from '../../common/record.ts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { EventLog } from '../../events/log.ts';
+import { RecordValue } from '../../common/record.ts';
 import { EventConstants, EventStoreConstants } from '../../events/common/index.ts';
-import { EventStore } from '../../events/store.ts';
 import type { IEvent, TEventType } from '../../events/common/index.ts';
+import { EventLog } from '../../events/log.ts';
+import { EventStore } from '../../events/store.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -42,7 +42,9 @@ export class EventRows {
   static seed(opts: { root: string; agos: number[]; now: number }): void {
     EventRows.append({
       root: opts.root,
-      events: opts.agos.map((ago) => EventRows.aged({ ago, now: opts.now })),
+      events: opts.agos.map((ago) => {
+        return EventRows.aged({ ago, now: opts.now });
+      }),
     });
   }
 
@@ -118,7 +120,9 @@ export class EventRows {
         events: {
           log: true,
           transports: [
-            ...EventRows.listed({ file: manifestFile }).filter((one) => one.name !== opts.name),
+            ...EventRows.listed({ file: manifestFile }).filter((one) => {
+              return one.name !== opts.name;
+            }),
             { name: opts.name, type: 'http', use: true, destination: 'https://x/' },
           ],
         },
@@ -174,7 +178,9 @@ export class EventRows {
   static makeNewer(opts: { root: string; count?: number }): void {
     EventRows.insert({
       root: opts.root,
-      rows: Array.from({ length: opts.count ?? 3 }, () => ({ ts: Date.now(), pad: 3000 })),
+      rows: Array.from({ length: opts.count ?? 3 }, () => {
+        return { ts: Date.now(), pad: 3000 };
+      }),
     });
 
     const db = new Database(EventStore.fileOf(opts));
@@ -187,7 +193,9 @@ export class EventRows {
 
   /** The summaries of the rows that are left, oldest first. */
   static left(opts: { root: string }): string[] {
-    return EventStore.readAll({ root: opts.root }).events.map((event) => event.summary);
+    return EventStore.readAll({ root: opts.root }).events.map((event) => {
+      return event.summary;
+    });
   }
 
   /** The position and id of every row of the database, by position. */
@@ -204,7 +212,9 @@ export class EventRows {
 
   /** The ids of the rows that are left, by position. */
   static ids(opts: { root: string }): string[] {
-    return EventRows.stored(opts).map((row) => row.id);
+    return EventRows.stored(opts).map((row) => {
+      return row.id;
+    });
   }
 
   /** The ids of the rows at these positions. */
@@ -212,7 +222,11 @@ export class EventRows {
     const wanted = new Set(opts.seqs);
 
     return EventRows.stored(opts)
-      .filter((row) => wanted.has(row.seq))
-      .map((row) => row.id);
+      .filter((row) => {
+        return wanted.has(row.seq);
+      })
+      .map((row) => {
+        return row.id;
+      });
   }
 }

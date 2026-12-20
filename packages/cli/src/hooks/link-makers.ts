@@ -164,13 +164,19 @@ const read = (opts: {
       const inline = equals === -1 ? undefined : word.slice(equals + 1);
       const keys = Object.hasOwn(table.longs, name)
         ? [name]
-        : Object.keys(table.longs).filter((key) => key.startsWith(name));
+        : Object.keys(table.longs).filter((key) => {
+            return key.startsWith(name);
+          });
 
       for (const key of keys) {
         flags.add(key);
       }
 
-      const takesValue = keys.length > 0 && keys.every((key) => table.longs[key] === true);
+      const takesValue =
+        keys.length > 0 &&
+        keys.every((key) => {
+          return table.longs[key] === true;
+        });
 
       if (keys.length === 1 && keys[0] === 'target-directory') {
         directory = inline ?? args[index + 1];
@@ -185,25 +191,29 @@ const read = (opts: {
 
     const letters = [...word.slice(1)];
 
-    for (const [at, letter] of letters.entries()) {
-      if (table.valued.includes(letter)) {
-        const rest = letters.slice(at + 1).join('');
+    const valuedAt = letters.findIndex((letter) => {
+      return table.valued.includes(letter);
+    });
 
-        if (letter === 't') {
-          directory = rest === '' ? args[index + 1] : rest;
-        }
+    const plain = valuedAt === -1 ? letters : letters.slice(0, valuedAt);
 
-        if (rest === '') {
-          index += 1;
-        }
-
-        break;
-      }
-
+    for (const letter of plain) {
       const key = table.shorts[letter];
 
       if (key !== undefined) {
         flags.add(key);
+      }
+    }
+
+    if (valuedAt !== -1) {
+      const rest = letters.slice(valuedAt + 1).join('');
+
+      if (letters[valuedAt] === 't') {
+        directory = rest === '' ? args[index + 1] : rest;
+      }
+
+      if (rest === '') {
+        index += 1;
       }
     }
   }
@@ -216,13 +226,17 @@ const tarDestination = (opts: { args: string[] }): string | undefined => {
   const first = opts.args[0] ?? '';
   const isExtract =
     (/^-?[a-zA-Z]+$/.test(first) && !first.startsWith('--') && first.includes('x')) ||
-    opts.args.some((word) => word === '--extract' || word === '--get');
+    opts.args.some((word) => {
+      return word === '--extract' || word === '--get';
+    });
 
   if (!isExtract) {
     return undefined;
   }
 
-  for (const [index, word] of opts.args.entries()) {
+  const indexedArgs = opts.args.entries();
+
+  for (const [index, word] of indexedArgs) {
     if (word === '-C' || word === '--directory') {
       return opts.args[index + 1];
     }
@@ -262,8 +276,13 @@ export class LinkMakers {
     const isCarrying =
       opts.name === 'mv' ||
       (opts.name === 'cp' &&
-        ['archive', 'no-dereference', 'recursive'].some((key) => flags.has(key))) ||
-      (opts.name === 'rsync' && ['links', 'archive'].some((key) => flags.has(key)));
+        ['archive', 'no-dereference', 'recursive'].some((key) => {
+          return flags.has(key);
+        })) ||
+      (opts.name === 'rsync' &&
+        ['links', 'archive'].some((key) => {
+          return flags.has(key);
+        }));
     const destination = directory ?? (words.length > 1 ? words.at(-1) : undefined);
 
     return isCarrying && destination !== undefined ? [destination] : [];
@@ -291,8 +310,13 @@ export class LinkMakers {
 
     const link = directory === undefined && words.length > 1 ? words.at(-1) : undefined;
     const sources = directory !== undefined || link === undefined ? words : words.slice(0, -1);
-    const named = (folder: string): string[] =>
-      sources.map((source) => `${folder}${basename(source)}`);
+
+    const named = (folder: string): string[] => {
+      return sources.map((source) => {
+        return `${folder}${basename(source)}`;
+      });
+    };
+
     let names: string[] = [];
 
     if (isSymbolic) {
@@ -308,7 +332,9 @@ export class LinkMakers {
     return {
       hardSources: isHard ? sources : [],
       sources,
-      names: names.filter((name) => !/(?:^|\/)\.{1,2}$/.test(name)),
+      names: names.filter((name) => {
+        return !/(?:^|\/)\.{1,2}$/.test(name);
+      }),
       destination: directory ?? link,
     };
   }

@@ -9,7 +9,7 @@
 import pkg from '../../../../../packages/cli/package.json';
 import type { THomeContent, TSiteInfo } from './shared/home-types';
 
-export const COUNTS = { rules: 36, skills: 10, agents: 7, tools: 7 };
+export const COUNTS = { rules: 48, skills: 11, agents: 7, tools: 7 };
 
 export const SITE: TSiteInfo = {
   id: 'vulcan',
@@ -30,7 +30,7 @@ export const HOME: THomeContent = {
   id: 'vulcan',
   name: 'VULCAN',
   version: VERSION,
-  eyebrow: `VULCAN ${VERSION} · MIT · Bun 1.4.4+`,
+  eyebrow: `VULCAN ${VERSION} · MIT · Bun 1.5.0+`,
   title: [['Guide your coding agents.'], 'VULCAN forges the contract.'],
   lede: 'One config gives every agent in the repository the same rules, skills and project knowledge, and its guards stop a force-push to main.',
   ledeNote:
@@ -54,9 +54,9 @@ export const HOME: THomeContent = {
         ['gap', ''],
         ['out', 'permissionDecisionReason:'],
         ['bad', '  This command is refused by the base rules:'],
-        ['bad', "    - V-W-06: force-pushing to 'main'"],
+        ['bad', "    - V-W00-001: force-pushing to 'main'"],
         ['gap', ''],
-        ['out', '  Hand the exact command to the owner instead (V-W-06);'],
+        ['out', '  Hand the exact command to the owner instead (V-W00-001);'],
         ['out', '  VULCAN_GUARDS=off switches the guards off for a session.'],
       ],
       note: 'What an agent sees when it runs a force-push to <code>main</code>: the hook\'s JSON answer, rendered. <a href="/guides/core-concepts/hooks-and-guards">The guards are not a sandbox.</a>',
@@ -68,7 +68,7 @@ export const HOME: THomeContent = {
 
 export default {
   agents: ['claude', 'omp'],
-  rules: { 'V-W-01': 'on-user-word' },
+  rules: { 'V-W02-001': 'on-user-word' },
   guard: {
     outside: 'deny',
   },
@@ -182,7 +182,7 @@ export default {
       lines: [
         ['cmd', 'bun node_modules/.bin/vulcan project init'],
         ['ok', '  created  AGENTS.md'],
-        ['ok', '  created  .agents/rules.md'],
+        ['ok', '  created  .agents/rules/README.md'],
         ['ok', '  created  .configs/vulcan.config.mts'],
         ['c', '  ...'],
       ],

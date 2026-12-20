@@ -50,7 +50,7 @@ The files are in `knowledge.changelogs`. With no such folder the check has nothi
 
 ### Dated entries
 
-A dated entry is a file named `YYYY-MM-DD-<slug>.md`. What the check reads depends on [`knowledge.migrationFrom`](/references/configuration/#knowledge):
+A dated entry is a file named `YYYY-MM-DD-<slug>.md`. What the check reads depends on [`knowledge.migrationFrom`](/references/configuration/knowledge#knowledge):
 
 - A date: entries dated on or after it are read, and older ones are never read. For the entries that get read:
   - the frontmatter has to be valid;
@@ -87,7 +87,7 @@ A version folder is `changelogs/<X.Y.Z>/log.md`, with `migration.yaml` beside it
 - The sections are the six named below, in that order, each at most once: Breaking, Deprecated, Added, Changed, Fixed, Security. A section with another name is refused, and so is an item outside a section.
 - An item reads ``- **Title** `item-id` (`@pkg`): prose``. Its id is lower-case words joined by `-`, and it is unique in the file. A package it names must be a package of the project.
 - Every Breaking and Deprecated item has a block in `migration.yaml`, and the file holds no block without an item, or for an item of another section.
-- At most one folder lacks `released:`: the line in progress. It is above every released one, and it is the stable the installable package heads to.
+- At most one folder lacks `released:`: the line in progress. It is above every released one, and it is the stable the installable package heads to; when the package is at a stable version, it is the next folder above it.
 - The line in progress also carries what the version page shows:
   - a `summary` of one line and at most 200 characters,
   - between 1 and 5 `highlights` of at most 110 characters each (at least 3 once the folder holds 3 items),
@@ -152,7 +152,7 @@ Each `check` problem is `<file>: <message>`; `file` is the name in the changelog
 | `section '<name>' is out of order: Breaking, Deprecated, Added, Changed, Fixed, Security` | Reorder the sections. |
 | `<name> is in progress but <name> is released and not older: a line in progress is above every released one` | The open folder is not above a released one. |
 | ``more than one version folder has no `released:` date: only the line in progress may lack it`` | Two folders lack `released:`. Only the line in progress may lack it. |
-| `the line in progress is <X.Y.Z> but <package> is at <version>, heading to <X.Y.Z>` | The open folder is not the stable the package heads to. |
+| `the line in progress is <X.Y.Z> but <package> is at <version>, heading to <X.Y.Z>` | The open folder is not the stable the package heads to, and not above a package that is at a stable version. |
 | `<package> is at the prerelease <version>: its line <X.Y.Z> needs a version folder` | Open the folder of the line. |
 | `<name> was released at <ref> and is frozen: its folder may not change (fix it in the line in progress)` | `--history` found a change to a released folder. Move the change to the line in progress. |
 | `<X.Y.Z> is a stable release at or above the cutover <version> and has no version folder` | Write the folder before the stable. |
@@ -164,4 +164,4 @@ Each `check` problem is `<file>: <message>`; `file` is the name in the changelog
 - [Migrate between releases](/guides/core-concepts/migrate-between-releases): how the version folders and their blocks reach an app, and the rule for prereleases.
 - [`vulcan migrate`](/references/commands/migrate): reads the same blocks to plan an upgrade.
 - [atlas tools](/references/atlas/tools): `changelog:<version>#<item-id>` ids and the `changes` tool.
-- [Configuration](/references/configuration/#knowledge): `knowledge.changelogs`, `knowledge.migrationFrom` and `knowledge.datedUntil`.
+- [Configuration](/references/configuration/knowledge#knowledge): `knowledge.changelogs`, `knowledge.migrationFrom` and `knowledge.datedUntil`.

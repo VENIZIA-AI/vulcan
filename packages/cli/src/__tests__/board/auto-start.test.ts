@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import {
   existsSync,
   mkdirSync,
@@ -27,8 +27,9 @@ afterAll(removeProjects);
 // A stand-in for the project's own `vulcan`: it records its arguments, the folder it ran in and the variables it got.
 const FAKE =
   "await Bun.write('started.txt', JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd(), env: Object.keys(process.env) }));\n";
-const project = (opts: { autoStart?: boolean; log?: boolean }): string =>
-  createProject({
+
+const project = (opts: { autoStart?: boolean; log?: boolean }): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify({ events: { log: opts.log ?? true } }),
       '.agents/local/profile.json': JSON.stringify({
@@ -40,6 +41,7 @@ const project = (opts: { autoStart?: boolean; log?: boolean }): string =>
       'node_modules/.bin/vulcan': FAKE,
     },
   });
+};
 
 const waitFor = async (file: string): Promise<boolean> => {
   for (let at = 0; at < 100; at += 1) {
@@ -62,17 +64,22 @@ const freePort = (): number => {
   return port;
 };
 
-const boardHeaders = (opts: { root?: string; version?: string }): Record<string, string> => ({
-  'x-vulcan-board': opts.version ?? VULCAN_VERSION,
-  'x-vulcan-board-root': encodeURI(opts.root ?? realpathSync(process.cwd())),
-});
+const boardHeaders = (opts: { root?: string; version?: string }): Record<string, string> => {
+  return {
+    'x-vulcan-board': opts.version ?? VULCAN_VERSION,
+    'x-vulcan-board-root': encodeURI(opts.root ?? realpathSync(process.cwd())),
+  };
+};
 
-const answering = (opts: { headers?: Record<string, string> }) =>
-  Bun.serve({
+const answering = (opts: { headers?: Record<string, string> }) => {
+  return Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
-    fetch: () => new Response('x', { status: 403, headers: opts.headers }),
+    fetch: () => {
+      return new Response('x', { status: 403, headers: opts.headers });
+    },
   });
+};
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
 afterEach(() => {
@@ -190,7 +197,9 @@ describe('the board started by a session', () => {
           if (request.headers.get('x-vulcan-board-stop') === '1') {
             // A stopped board stops answering: the next probe of the tick is refused, which reads free.
             stopped = true;
-            setTimeout(() => server.stop(true), 50);
+            setTimeout(() => {
+              return server.stop(true);
+            }, 50);
 
             return new Response(null, { status: 200 });
           }
@@ -520,9 +529,13 @@ describe('the board started by a session', () => {
 
   test('a listener that never answers is not a board: the probe gives up after its short timeout', async () => {
     const root = project({ autoStart: true });
-    const silent = createServer(() => undefined);
+    const silent = createServer(() => {
+      return undefined;
+    });
 
-    await new Promise<void>((done) => silent.listen(0, '127.0.0.1', done));
+    await new Promise<void>((done) => {
+      return silent.listen(0, '127.0.0.1', done);
+    });
 
     const address = silent.address();
     const port = typeof address === 'object' && address !== null ? address.port : 0;

@@ -1,12 +1,11 @@
 import {
   BoardConstants,
   EventConstants,
-  Fallback,
   FlowActions,
   FlowFoldConstants,
   FlowOutcomes,
   FlowSources,
-  JsonValue,
+  JSONValue,
   RecordValue,
 } from '@venizia/vulcan/board';
 import type { IFlowEvent } from '@venizia/vulcan/board';
@@ -14,7 +13,9 @@ import { spawnSync } from 'node:child_process';
 import { BoardGithub } from './github.ts';
 
 const text = RecordValue.textOf;
+
 const FINISHED = new Set(['success', 'failed', 'canceled', 'skipped']);
+
 const SCP_REMOTE = /^(?:[^@/\s]+@)?([\w.-]+):(?!\/\/)(.+)$/;
 
 type TBase = Pick<IFlowEvent, 'flowId' | 'source' | 'ref' | 'link'>;
@@ -73,9 +74,9 @@ export class BoardGitlab {
     let path = scp?.[2] ?? '';
 
     if (scp === null) {
-      const parsed = Fallback.of({ read: () => new URL(opts.url), orElse: undefined });
+      const parsed = URL.parse(opts.url);
 
-      if (parsed === undefined) {
+      if (parsed === null) {
         return undefined;
       }
 
@@ -118,7 +119,7 @@ export class BoardGitlab {
       return { problem: (result.stderr ?? '').trim().split('\n')[0] || 'glab failed' };
     }
 
-    const data = JsonValue.parse({ text: result.stdout });
+    const data = JSONValue.parse({ text: result.stdout });
 
     return data === undefined ? { problem: 'glab did not answer with JSON' } : { data };
   }
@@ -138,10 +139,11 @@ export class BoardGitlab {
       opts.problems.push(`${opts.label} skipped (${problem})`);
     }
 
-    return (Array.isArray(data) ? data : []).filter(
-      (item): item is Record<string, unknown> =>
-        RecordValue.isRecord(item) && Date.parse(text({ value: item[opts.stamp] })) >= opts.since,
-    );
+    return (Array.isArray(data) ? data : []).filter((item): item is Record<string, unknown> => {
+      return (
+        RecordValue.isRecord(item) && Date.parse(text({ value: item[opts.stamp] })) >= opts.since
+      );
+    });
   }
 
   private static readProject(opts: { project: string; cwd: string; since: number; host: string }): {
@@ -159,15 +161,24 @@ export class BoardGitlab {
     const problems: string[] = [];
     const moment = encodeURIComponent(new Date(since).toISOString());
     const page = `per_page=${BoardConstants.GH_LIMIT}`;
-    const list = (endpoint: string, label: string, stamp: string) =>
-      BoardGitlab.listOf({ ...opts, endpoint: `${base}/${endpoint}`, label, problems, stamp });
+
+    const list = (endpoint: string, label: string, stamp: string) => {
+      return BoardGitlab.listOf({
+        ...opts,
+        endpoint: `${base}/${endpoint}`,
+        label,
+        problems,
+        stamp,
+      });
+    };
+
     const known = list(
       `merge_requests?state=all&order_by=updated_at&updated_after=${moment}&${page}`,
       'merge requests',
       'updated_at',
     )
-      .flatMap((mr) =>
-        typeof mr.iid === 'number'
+      .flatMap((mr) => {
+        return typeof mr.iid === 'number'
           ? [
               {
                 mr,
@@ -176,8 +187,8 @@ export class BoardGitlab {
                 base: BoardGitlab.baseOf({ mr, iid: mr.iid, project }),
               },
             ]
-          : [],
-      )
+          : [];
+      })
       .slice(0, BoardConstants.GH_LIMIT);
     const events: IFlowEvent[] = [];
 
@@ -200,7 +211,9 @@ export class BoardGitlab {
       'updated_at',
     );
 
-    for (const [index, pipeline] of pipelines.entries()) {
+    const indexedPipelines = pipelines.entries();
+
+    for (const [index, pipeline] of indexedPipelines) {
       if (typeof pipeline.id !== 'number') {
         continue;
       }
@@ -233,12 +246,18 @@ export class BoardGitlab {
             'committed_date',
           );
 
-    events.push(...commits.flatMap((commit) => BoardGitlab.commitEvents({ commit, project })));
+    events.push(
+      ...commits.flatMap((commit) => {
+        return BoardGitlab.commitEvents({ commit, project });
+      }),
+    );
 
     const counted = `${project} ${known.length} merge request(s), ${pipelines.length} pipeline(s), ${commits.length} commit(s) since the date (the newest ${BoardConstants.GH_LIMIT} of each are asked for)`;
 
     return {
-      events: events.filter((event) => event.ts !== ''),
+      events: events.filter((event) => {
+        return event.ts !== '';
+      }),
       note: problems.length === 0 ? counted : `${counted} (${problems.join('; ')})`,
     };
   }
@@ -273,7 +292,11 @@ export class BoardGitlab {
   }): IFlowEvent[] {
     const { mr, base, iid } = opts;
     const author = RecordValue.isRecord(mr.author) ? text({ value: mr.author.username }) : '';
-    const id = (part: string): string => `gl:${opts.project}!${iid}:${part}`;
+
+    const id = (part: string): string => {
+      return `gl:${opts.project}!${iid}:${part}`;
+    };
+
     const events: IFlowEvent[] = [
       {
         ...base,
@@ -290,7 +313,9 @@ export class BoardGitlab {
     const approvedAt = merged || closed || text({ value: mr.updated_at });
     const approvers = RecordValue.isRecord(opts.approvals) ? opts.approvals.approved_by : undefined;
 
-    for (const [index, approval] of (Array.isArray(approvers) ? approvers : []).entries()) {
+    const indexedApprovals = (Array.isArray(approvers) ? approvers : []).entries();
+
+    for (const [index, approval] of indexedApprovals) {
       events.push({
         ...base,
         id: id(`review-${index}`),
@@ -339,9 +364,9 @@ export class BoardGitlab {
   }): IFlowEvent[] {
     const { pipeline, project } = opts;
     const ref = text({ value: pipeline.ref });
-    const owner = opts.requests.find(
-      (request) => request.branch === ref || ref === `refs/merge-requests/${request.iid}/head`,
-    );
+    const owner = opts.requests.find((request) => {
+      return request.branch === ref || ref === `refs/merge-requests/${request.iid}/head`;
+    });
     const base: TBase = owner?.base ?? {
       flowId: FlowFoldConstants.UNSORTED,
       source: FlowSources.GITLAB,
@@ -372,8 +397,8 @@ export class BoardGitlab {
       };
     };
 
-    const fromJobs = (Array.isArray(opts.jobs) ? opts.jobs : []).flatMap((job: unknown) =>
-      RecordValue.isRecord(job) && typeof job.id === 'number'
+    const fromJobs = (Array.isArray(opts.jobs) ? opts.jobs : []).flatMap((job: unknown) => {
+      return RecordValue.isRecord(job) && typeof job.id === 'number'
         ? [
             line({
               id: `ci-${job.id}`,
@@ -383,9 +408,11 @@ export class BoardGitlab {
               link: text({ value: job.web_url }),
             }),
           ]
-        : [],
-    );
-    const lines = fromJobs.filter((event): event is IFlowEvent => event !== undefined);
+        : [];
+    });
+    const lines = fromJobs.filter((event): event is IFlowEvent => {
+      return event !== undefined;
+    });
 
     if (lines.length > 0) {
       return lines;

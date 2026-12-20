@@ -1,7 +1,8 @@
 import 'reflect-metadata';
 import { BaseApplication } from '@venizia/ignis';
 import type { IApplicationInfo } from '@venizia/ignis';
-import { LoggerFactory } from '@venizia/ignis-helpers';
+import { HTTP, LoggerFactory } from '@venizia/ignis-helpers';
+import { DurationUnits } from '@venizia/ignis-helpers/common';
 import { BoardServe, VULCAN_VERSION } from '@venizia/vulcan/board';
 import { BoardController } from './board.controller.ts';
 import { BoardGate } from './gate.ts';
@@ -25,7 +26,10 @@ export class BoardApplication extends BaseApplication {
         port: opts.port,
         path: { base: '/', isStrict: false },
         // A stream stays open while the page does; its heartbeat keeps it so, nothing here should cut it.
-        server: { idleTimeout: 0, shutdownTimeout: BoardServe.STOP_MS },
+        server: {
+          idleTimeout: { value: 0, unit: DurationUnits.SECOND },
+          shutdownTimeout: { value: BoardServe.STOP_MS, unit: DurationUnits.MILLISECOND },
+        },
       },
     });
     this.run = opts.run;
@@ -64,7 +68,7 @@ export class BoardApplication extends BaseApplication {
     this.getServer().onError((error) => {
       logger.error(`a request failed: ${error.message}`);
 
-      return new Response(null, { status: 500 });
+      return new Response(null, { status: HTTP.ResultCodes.RS_5.InternalServerError });
     });
   }
 

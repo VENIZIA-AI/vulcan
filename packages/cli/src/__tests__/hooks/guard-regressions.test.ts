@@ -350,14 +350,21 @@ const counting = (): { run: TGitRunner; calls: () => number } => {
 
       return 'topic';
     },
-    calls: () => calls,
+    calls: () => {
+      return calls;
+    },
   };
 };
 
-const decisions = (opts: { command: string; run?: TGitRunner }): string[] =>
-  GitGuard.inspect({ command: opts.command, cwd: '/p', run: opts.run ?? counting().run }).map(
-    (hit) => hit.decision,
-  );
+const decisions = (opts: { command: string; run?: TGitRunner }): string[] => {
+  return GitGuard.inspect({
+    command: opts.command,
+    cwd: '/p',
+    run: opts.run ?? counting().run,
+  }).map((hit) => {
+    return hit.decision;
+  });
+};
 
 describe('the bypasses the reviews found stay fixed', () => {
   test.each(BYPASSES)('$id ($found) is denied: $command', ({ command }) => {

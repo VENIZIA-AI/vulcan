@@ -1,29 +1,38 @@
-import type { SourceBoot } from './boot';
+import { DurationUnits } from '@venizia/vulcan-okf';
+import type { IDuration } from '@venizia/vulcan-okf';
+import type { SourceBoot } from './boot.ts';
 
 /** What a tool answer says about the sources it did not read. */
 export interface ISourceNotice {
   answeredFrom: string[];
   indexing: string[];
   failed: { source: string; reason: string }[];
-  /** How far each source that is not ready has got: seconds spent, and the usual duration when one was recorded. */
-  building: { source: string; elapsedSeconds: number; expectedSeconds?: number }[];
+  /** How far each source that is not ready has got: the time spent, and the usual duration when one was recorded. */
+  building: { source: string; elapsed: IDuration; expected?: IDuration }[];
   /** Sources answered from an older index while they are checked again, with what the index is and why the last check failed, if it did. */
   stale: { source: string; at: string; refreshError?: string }[];
   /** `N of M sources are ready`, the project's own counted in both. */
   ready: { count: number; total: number };
-  /** About how long until the sources that are building should be served; 30 when no duration was recorded. */
-  retryInSeconds?: number;
+  /** About how long until the sources that are building should be served; 30 seconds when no duration was recorded. */
+  retryIn?: IDuration;
   message: string;
 }
 
 const NAMES_MAX = 6;
+
 const DEFAULT_RETRY_SECONDS = 30;
+
 const MIN_RETRY_SECONDS = 5;
 
-const listOf = (opts: { names: string[] }): string =>
-  opts.names.length <= 1
+const secondsOf = (opts: { milliseconds: number }): IDuration => {
+  return { value: Math.round(opts.milliseconds / 1000), unit: DurationUnits.SECOND };
+};
+
+const listOf = (opts: { names: string[] }): string => {
+  return opts.names.length <= 1
     ? opts.names.join('')
     : `${opts.names.slice(0, -1).join(', ')} and ${opts.names[opts.names.length - 1]}`;
+};
 
 export class SourceNotice {
   /**
@@ -31,14 +40,16 @@ export class SourceNotice {
    * against how long they usually take), which failed and why, what the answer covers, and when to ask again.
    */
   static of(opts: { boot: SourceBoot; answeredFrom: string[] }): ISourceNotice | undefined {
-    const indexing = opts.boot.indexing().map((source) => source.name);
-    const failed = opts.boot
-      .unavailable()
-      .map((entry) => ({ source: entry.source.name, reason: entry.reason }));
+    const indexing = opts.boot.indexing().map((source) => {
+      return source.name;
+    });
+    const failed = opts.boot.unavailable().map((entry) => {
+      return { source: entry.source.name, reason: entry.reason };
+    });
 
     const progress = opts.boot.progress();
-    const stale = progress.flatMap((entry) =>
-      entry.staleAt === undefined
+    const stale = progress.flatMap((entry) => {
+      return entry.staleAt === undefined
         ? []
         : [
             {
@@ -46,45 +57,57 @@ export class SourceNotice {
               at: entry.staleAt,
               ...(entry.refreshError === undefined ? {} : { refreshError: entry.refreshError }),
             },
-          ],
-    );
+          ];
+    });
 
     if (indexing.length === 0 && failed.length === 0 && stale.length === 0) {
       return undefined;
     }
 
     const building = progress
-      .filter((entry) => indexing.includes(entry.source))
-      .map((entry) => ({
-        source: entry.source,
-        elapsedSeconds: Math.round(entry.elapsedMs / 1000),
-        ...(entry.expectedMs === undefined
-          ? {}
-          : { expectedSeconds: Math.round(entry.expectedMs / 1000) }),
-      }));
-    const left = building.flatMap((entry) =>
-      entry.expectedSeconds === undefined ? [] : [entry.expectedSeconds - entry.elapsedSeconds],
-    );
-    const retryInSeconds =
+      .filter((entry) => {
+        return indexing.includes(entry.source);
+      })
+      .map((entry) => {
+        return {
+          source: entry.source,
+          elapsed: secondsOf({ milliseconds: entry.elapsedMs }),
+          ...(entry.expectedMs === undefined
+            ? {}
+            : { expected: secondsOf({ milliseconds: entry.expectedMs }) }),
+        };
+      });
+    const left = building.flatMap((entry) => {
+      return entry.expected === undefined ? [] : [entry.expected.value - entry.elapsed.value];
+    });
+    const retryIn: IDuration | undefined =
       building.length === 0
         ? undefined
-        : Math.max(
-            MIN_RETRY_SECONDS,
-            left.length === 0 ? DEFAULT_RETRY_SECONDS : Math.max(...left),
-          );
+        : {
+            value: Math.max(
+              MIN_RETRY_SECONDS,
+              left.length === 0 ? DEFAULT_RETRY_SECONDS : Math.max(...left),
+            ),
+            unit: DurationUnits.SECOND,
+          };
     const total = opts.answeredFrom.length + indexing.length + failed.length;
-    const describe = (entry: (typeof building)[number]): string =>
-      `${entry.source} is being indexed (${entry.elapsedSeconds} s so far${entry.expectedSeconds === undefined ? '' : `, usually about ${entry.expectedSeconds} s`})`;
+
+    const describe = (entry: (typeof building)[number]): string => {
+      return `${entry.source} is being indexed (${entry.elapsed.value} s so far${entry.expected === undefined ? '' : `, usually about ${entry.expected.value} s`})`;
+    };
+
     const parts = [
-      ...building.slice(0, NAMES_MAX).map((entry) => describe(entry)),
-      ...failed.map(
-        (entry) => `${entry.source} could not be indexed (${entry.reason}) and is not searched`,
-      ),
-      ...stale.map((entry) =>
-        entry.refreshError === undefined
+      ...building.slice(0, NAMES_MAX).map((entry) => {
+        return describe(entry);
+      }),
+      ...failed.map((entry) => {
+        return `${entry.source} could not be indexed (${entry.reason}) and is not searched`;
+      }),
+      ...stale.map((entry) => {
+        return entry.refreshError === undefined
           ? `${entry.source} is answered from ${entry.at} while it refreshes`
-          : `${entry.source} could not be refreshed (${entry.refreshError}) and stays at ${entry.at}`,
-      ),
+          : `${entry.source} could not be refreshed (${entry.refreshError}) and stays at ${entry.at}`;
+      }),
     ];
 
     return {
@@ -94,8 +117,8 @@ export class SourceNotice {
       stale,
       building,
       ready: { count: opts.answeredFrom.length, total },
-      ...(retryInSeconds === undefined ? {} : { retryInSeconds }),
-      message: `${opts.answeredFrom.length} of ${total} sources are ready; ${parts.join('; ')}${indexing.length === 0 && failed.length === 0 ? '' : `; this answer covers only ${opts.answeredFrom.length === 0 ? 'nothing yet' : listOf({ names: opts.answeredFrom })}`}${retryInSeconds === undefined ? '' : `. Ask again in about ${retryInSeconds} s for the rest`}`,
+      ...(retryIn === undefined ? {} : { retryIn }),
+      message: `${opts.answeredFrom.length} of ${total} sources are ready; ${parts.join('; ')}${indexing.length === 0 && failed.length === 0 ? '' : `; this answer covers only ${opts.answeredFrom.length === 0 ? 'nothing yet' : listOf({ names: opts.answeredFrom })}`}${retryIn === undefined ? '' : `. Ask again in about ${retryIn.value} s for the rest`}`,
     };
   }
 

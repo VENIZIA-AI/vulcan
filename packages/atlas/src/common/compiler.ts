@@ -1,19 +1,22 @@
+import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
 import type TypeScript from 'typescript';
-import { PROJECT_ROOT } from './project';
-import { ProjectConfig } from './project-config';
+import { ProjectConfig } from './project-config.ts';
+import { PROJECT_ROOT } from './project.ts';
 
 /** TypeScript 7's main export is its version and nothing else: a compiler is what carries the API atlas calls. */
-const hasCompilerApi = (candidate: unknown): candidate is typeof TypeScript =>
-  typeof candidate === 'object' &&
-  candidate !== null &&
-  'createProgram' in candidate &&
-  typeof candidate.createProgram === 'function' &&
-  'ModuleResolutionKind' in candidate &&
-  'SymbolFlags' in candidate;
+const hasCompilerAPI = (candidate: unknown): candidate is typeof TypeScript => {
+  return (
+    typeof candidate === 'object' &&
+    candidate !== null &&
+    'createProgram' in candidate &&
+    typeof candidate.createProgram === 'function' &&
+    'ModuleResolutionKind' in candidate &&
+    'SymbolFlags' in candidate
+  );
+};
 
 /**
  * The `typescript` package directory Node resolution would pick from `from`: the nearest
@@ -40,8 +43,9 @@ const findTypeScript = (opts: { from: string }): string | undefined => {
   }
 };
 
-const requireFrom = (opts: { directory: string }): unknown =>
-  createRequire(join(opts.directory, 'package.json'))(opts.directory);
+const requireFrom = (opts: { directory: string }): unknown => {
+  return createRequire(join(opts.directory, 'package.json'))(opts.directory);
+};
 
 /**
  * The TypeScript compiler of the project being read, not one of atlas's own: the `.d.ts` it emitted
@@ -78,7 +82,7 @@ export class TypeScriptCompiler {
       try {
         const candidate = requireFrom({ directory: fromProject });
 
-        if (hasCompilerApi(candidate)) {
+        if (hasCompilerAPI(candidate)) {
           return candidate;
         }
       } catch (error) {
@@ -94,7 +98,7 @@ export class TypeScriptCompiler {
     const fromAtlas = findTypeScript({ from: opts.own ?? import.meta.dir });
     const own = fromAtlas === undefined ? undefined : requireFrom({ directory: fromAtlas });
 
-    if (hasCompilerApi(own)) {
+    if (hasCompilerAPI(own)) {
       return own;
     }
 

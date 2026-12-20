@@ -1,10 +1,12 @@
-import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { OkfFrontmatter } from '../../spec/frontmatter.ts';
 import { FrontmatterShapes } from '../helpers/frontmatter-timing.helper.ts';
 
-const split = (text: string) => OkfFrontmatter.split({ text });
+const split = (text: string) => {
+  return OkfFrontmatter.split({ text });
+};
 
 describe('OkfFrontmatter.split: what is a block', () => {
   test.each([
@@ -58,11 +60,12 @@ describe('OkfFrontmatter.split: time on a large file', () => {
   const HELPER = join(import.meta.dir, '..', 'helpers', 'frontmatter-timing.helper.ts');
 
   // A running regular expression cannot be stopped in its own process: the child's timeout is the time bound.
-  const answerOf = (opts: { name: string }): string =>
-    SpawnUtility.spawnSyncBounded({
+  const answerOf = (opts: { name: string }): string => {
+    return Spawn.syncBounded({
       cmd: [process.execPath, HELPER, opts.name],
       timeout: 5_000,
     }).stdout.toString();
+  };
 
   test.each(Object.keys(FrontmatterShapes.NO_BLOCK))(
     'no block, in linear time: %s',

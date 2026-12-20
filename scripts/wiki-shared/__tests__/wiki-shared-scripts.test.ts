@@ -2,11 +2,11 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SharedCopy } from '../copy.ts';
 import { BuildCheck } from '../../../docs/wiki/site/.vitepress/theme/shared/build-check.ts';
 import { SearchIndex } from '../../../docs/wiki/site/.vitepress/theme/shared/search-index.ts';
 import { WikiSearch } from '../../../docs/wiki/site/.vitepress/theme/shared/search.ts';
 import { SharedCheck } from '../check.ts';
+import { SharedCopy } from '../copy.ts';
 import { MANIFEST_FILE, SHARED_DIR, SharedManifest } from '../manifest.ts';
 
 const roots: string[] = [];

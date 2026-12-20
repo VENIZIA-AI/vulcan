@@ -1,10 +1,12 @@
-import { join } from 'node:path';
-import { describe, expect, test } from 'bun:test';
 import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
+import { describe, expect, test } from 'bun:test';
+import { join } from 'node:path';
 
 const PACKAGE_ROOT = join(__dirname, '../../..');
+
 // A project read from its own committed manifest - no IGNIS checkout needed.
 const REPOSITORY_ROOT = join(__dirname, '..', 'fixtures', 'acme');
+
 const READ_WINDOW_MS = 2000;
 
 const REQUESTS = [
@@ -18,8 +20,9 @@ const REQUESTS = [
   },
 ];
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
+const isRecord = (value: unknown): value is Record<string, unknown> => {
+  return typeof value === 'object' && value !== null;
+};
 
 /** A line is a JSON-RPC frame when it parses and carries the fixed `jsonrpc: '2.0'` marker. */
 const isJsonRpcLine = (line: string): boolean => {
@@ -80,7 +83,9 @@ describe('stdout discipline - the mcp subprocess over real stdio', () => {
     });
 
     const stdout = await collectStdout({ process: child, windowMs: READ_WINDOW_MS });
-    const lines = stdout.split('\n').filter((line) => line.trim().length > 0);
+    const lines = stdout.split('\n').filter((line) => {
+      return line.trim().length > 0;
+    });
 
     expect(lines.length).toBeGreaterThan(0);
 

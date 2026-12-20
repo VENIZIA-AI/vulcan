@@ -11,23 +11,27 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DoctorRunner } from '../../doctor/index.ts';
+import { initRepo } from '../helpers/git-repo.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
-import { initRepo } from '../helpers/git-repo.helper.ts';
 
 afterAll(removeProjects);
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
 
 const READ_ONLY_PROJECT = {
-  '.configs/vulcan.config.mts': "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+  '.configs/vulcan.config.mts':
+    "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
 
-const runSync = (opts: { root: string }) => runCli({ args: ['project', 'sync'], cwd: opts.root });
+const runSync = (opts: { root: string }) => {
+  return runCli({ args: ['project', 'sync'], cwd: opts.root });
+};
 
-const readSettings = (opts: { root: string }) =>
-  JSON.parse(readFileSync(join(opts.root, '.claude', 'settings.json'), 'utf8'));
+const readSettings = (opts: { root: string }) => {
+  return JSON.parse(readFileSync(join(opts.root, '.claude', 'settings.json'), 'utf8'));
+};
 
 /** Two project hooks in Claude Code's own settings shape: what the removed `hooks` key wrote for them. */
 const HOOKS_SETTING = JSON.stringify({
@@ -154,7 +158,7 @@ describe('.claude/settings.json', () => {
       files: {
         ...READ_ONLY_PROJECT,
         '.configs/vulcan.config.mts':
-          "export default { agent: { rules: { 'V-W-01': 'on-user-word' } } };\n",
+          "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } } };\n",
       },
     });
 
@@ -162,14 +166,18 @@ describe('.claude/settings.json', () => {
     const deny: string[] = readSettings({ root }).permissions.deny;
 
     expect(deny).toContain('Bash(rg *--pre*)');
-    expect(deny.filter((rule) => /git (commit|push|add|checkout|reset)/.test(rule))).toEqual([]);
+    expect(
+      deny.filter((rule) => {
+        return /git (commit|push|add|checkout|reset)/.test(rule);
+      }),
+    ).toEqual([]);
   });
 
   test('claude.settings hooks are appended after the shipped ones', () => {
     const root = createProject({
       files: {
         ...READ_ONLY_PROJECT,
-        '.configs/vulcan.config.mts': `export default { agent: { rules: { 'V-W-01': 'read-only' }, claude: { settings: { hooks: ${HOOKS_SETTING} } } } };\n`,
+        '.configs/vulcan.config.mts': `export default { agent: { rules: { 'V-W02-001': 'read-only' }, claude: { settings: { hooks: ${HOOKS_SETTING} } } } };\n`,
       },
     });
 
@@ -182,13 +190,13 @@ describe('.claude/settings.json', () => {
     expect(settings.hooks.PreToolUse[1].matcher).toBe('Edit');
   });
 
-  test('switching V-W-01 back to on-user-word removes the deny list sync added', () => {
+  test('switching V-W02-001 back to on-user-word removes the deny list sync added', () => {
     const root = createProject({ files: READ_ONLY_PROJECT });
 
     runSync({ root });
     writeFileSync(
       join(root, '.configs/vulcan.config.mts'),
-      "export default { agent: { rules: { 'V-W-01': 'on-user-word' } } };\n",
+      "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } } };\n",
     );
     expect(runSync({ root }).stderr).toContain('replaced');
 
@@ -203,14 +211,14 @@ describe('.claude/settings.json', () => {
     const root = createProject({
       files: {
         ...READ_ONLY_PROJECT,
-        '.configs/vulcan.config.mts': `export default { agent: { rules: { 'V-W-01': 'read-only' }, claude: { settings: { hooks: ${HOOKS_SETTING} } } } };\n`,
+        '.configs/vulcan.config.mts': `export default { agent: { rules: { 'V-W02-001': 'read-only' }, claude: { settings: { hooks: ${HOOKS_SETTING} } } } };\n`,
       },
     });
 
     runSync({ root });
     writeFileSync(
       join(root, '.configs/vulcan.config.mts'),
-      "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+      "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
     );
     runSync({ root });
     expect(JSON.stringify(readSettings({ root }).hooks)).not.toContain('echo bye');
@@ -223,7 +231,7 @@ describe('.claude/settings.json', () => {
         ...READ_ONLY_PROJECT,
         '.claude/settings.json': '{ "model": "opus", "permissions": { "allow": ["Bash(ls)"] } }',
         '.configs/vulcan.config.mts':
-          "export default { agent: { rules: { 'V-W-01': 'read-only' }, claude: { settings: { env: { CI: '1' }, permissions: { allow: ['Bash(make test)'] } } } } };\n",
+          "export default { agent: { rules: { 'V-W02-001': 'read-only' }, claude: { settings: { env: { CI: '1' }, permissions: { allow: ['Bash(make test)'] } } } } };\n",
       },
     });
 
@@ -237,7 +245,7 @@ describe('.claude/settings.json', () => {
 
     writeFileSync(
       join(root, '.configs/vulcan.config.mts'),
-      "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+      "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
     );
     runSync({ root });
     const after = readSettings({ root });
@@ -272,10 +280,21 @@ describe('.claude/settings.json', () => {
   const OLD_GUARD =
     'bun "${CLAUDE_PROJECT_DIR}"/node_modules/@venizia/vulcan/base/hooks/guard-writes.ts';
 
-  const guardCommandsOf = (opts: { root: string }): string[] =>
-    Object.values(readSettings(opts).hooks as Record<string, { hooks: { command: string }[] }[]>)
-      .flatMap((entries) => entries.flatMap((entry) => entry.hooks.map((hook) => hook.command)))
-      .filter((command) => command.includes('base/hooks/guard.ts'));
+  const guardCommandsOf = (opts: { root: string }): string[] => {
+    return Object.values(
+      readSettings(opts).hooks as Record<string, { hooks: { command: string }[] }[]>,
+    )
+      .flatMap((entries) => {
+        return entries.flatMap((entry) => {
+          return entry.hooks.map((hook) => {
+            return hook.command;
+          });
+        });
+      })
+      .filter((command) => {
+        return command.includes('base/hooks/guard.ts');
+      });
+  };
 
   test('an upgrade takes back a hand-edited shipped hook by its command; other hooks in its entry stay', () => {
     const root = createProject({ files: READ_ONLY_PROJECT });
@@ -426,7 +445,9 @@ describe('skills', () => {
     symlinkSync(join(installed, 'base', 'skills', 'gone-skill'), link);
 
     const result2 = await DoctorRunner.runChecks({ root });
-    const flagged = result2.map((violation) => violation.file);
+    const flagged = result2.map((violation) => {
+      return violation.file;
+    });
 
     expect(flagged).toContain('.claude/skills/gone-skill');
 
@@ -434,7 +455,9 @@ describe('skills', () => {
 
     expect(result.stderr).toContain('removed   .claude/skills/gone-skill');
     expect(lstatSync(dirname(link)).isDirectory()).toBe(true);
-    expect(() => lstatSync(link)).toThrow();
+    expect(() => {
+      return lstatSync(link);
+    }).toThrow();
   });
 
   test('a skill the user writes reaches Claude, and when the user removes it sync takes its dead link back', () => {
@@ -452,7 +475,9 @@ describe('skills', () => {
     const result = runSync({ root });
 
     expect(result.stderr).toContain('removed   .claude/skills/mine (a skill that is gone)');
-    expect(() => lstatSync(join(root, '.claude', 'skills', 'mine'))).toThrow();
+    expect(() => {
+      return lstatSync(join(root, '.claude', 'skills', 'mine'));
+    }).toThrow();
     expect(lstatSync(join(root, '.claude', 'skills', 'vulz-research')).isSymbolicLink()).toBe(true);
   });
 
@@ -509,10 +534,14 @@ describe('idempotence and output', () => {
     expect(dryRun).not.toMatch(/^ {2}(?:created|replaced|removed) /m);
 
     // The widest label is 'would replace': every path starts in the same column after it.
-    for (const line of dryRun
+    const dryRunLines = dryRun
       .trimEnd()
       .split('\n')
-      .filter((entry) => entry.startsWith('  '))) {
+      .filter((entry) => {
+        return entry.startsWith('  ');
+      });
+
+    for (const line of dryRunLines) {
       expect(line.slice(15, 17), line).toMatch(/^ \S$/);
     }
 
@@ -545,7 +574,11 @@ describe('SyncPlanner.plan with the resolved agents', () => {
     const without = SyncPlanner.plan({ root, config: loaded.config, agents: ['omp'] });
     const withClaude = SyncPlanner.plan({ root, config: loaded.config, agents: ['claude', 'omp'] });
 
-    expect(without.map((action) => action.path)).toEqual([
+    expect(
+      without.map((action) => {
+        return action.path;
+      }),
+    ).toEqual([
       join(root, '.agents/skills/vulz-build'),
       join(root, '.agents/skills/vulz-docs'),
       join(root, '.agents/skills/vulz-fix'),
@@ -554,15 +587,24 @@ describe('SyncPlanner.plan with the resolved agents', () => {
       join(root, '.agents/skills/vulz-research'),
       join(root, '.agents/skills/vulz-retro'),
       join(root, '.agents/skills/vulz-review'),
+      join(root, '.agents/skills/vulz-rules'),
       join(root, '.agents/skills/vulz-ship'),
       join(root, '.agents/skills/vulz-visualize'),
       join(root, '.mcp.json'),
       join(root, '.omp/hooks/pre/vulcan-guards.ts'),
       join(root, '.agents/local/vulcan.manifest.json'),
     ]);
-    expect(without.some((action) => action.path === join(root, 'CLAUDE.md'))).toBe(false);
+    expect(
+      without.some((action) => {
+        return action.path === join(root, 'CLAUDE.md');
+      }),
+    ).toBe(false);
     expect(withClaude.length).toBeGreaterThan(without.length);
-    expect(withClaude.some((action) => action.path === join(root, 'CLAUDE.md'))).toBe(true);
+    expect(
+      withClaude.some((action) => {
+        return action.path === join(root, 'CLAUDE.md');
+      }),
+    ).toBe(true);
   });
 });
 

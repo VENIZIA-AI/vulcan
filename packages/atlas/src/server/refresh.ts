@@ -1,5 +1,5 @@
+import { TextValue } from '#src/common/text';
 import { StderrLogger } from '@venizia/vulcan-okf';
-import { TextValue } from '@/common/text';
 
 const DEFAULT_INTERVAL_MS = 300_000;
 

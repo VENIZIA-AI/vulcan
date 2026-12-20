@@ -2,12 +2,15 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
-import { EVENTS_HOOK_NAME, GUARD_HOOK_NAME, GuardHook } from '../../agents/index.ts';
+
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { EVENTS_HOOK_NAME, GUARD_HOOK_NAME, GuardHook } from '../../agents/index.ts';
 import { AntigravityTools } from '../../hooks/guard-tools.ts';
 
-const entriesOf = (text: string): Record<string, Record<string, unknown>> => JSON.parse(text);
+const entriesOf = (text: string): Record<string, Record<string, unknown>> => {
+  return JSON.parse(text);
+};
 
 const merged = (opts: { text?: string; hasEvents?: boolean; hooksFolder?: string }) => {
   const result = GuardHook.merge({
@@ -34,7 +37,10 @@ describe('the events entry of the Antigravity hooks file', () => {
     const post = entry.PostToolUse;
 
     expect(
-      Array.isArray(start) && start.map((hook) => Object.keys(hook).includes('command')),
+      Array.isArray(start) &&
+        start.map((hook) => {
+          return Object.keys(hook).includes('command');
+        }),
     ).toEqual([true, true]);
     expect(JSON.stringify(start)).toContain('event.ts');
     expect(JSON.stringify(start)).toContain('board-context.ts');
@@ -178,7 +184,9 @@ describe('the events wrapper fails open', () => {
   };
 
   test('with the package missing: exit 0 and no output', () => {
-    for (const command of commands()) {
+    const hookCommands = commands();
+
+    for (const command of hookCommands) {
       expect(runIn({ command, withPackage: false, path: `${BUN_DIR}:/usr/bin:/bin` })).toEqual({
         code: 0,
         out: '',
@@ -187,7 +195,9 @@ describe('the events wrapper fails open', () => {
   });
 
   test('with bun missing from the path: exit 0 and no output', () => {
-    for (const command of commands()) {
+    const hookCommands = commands();
+
+    for (const command of hookCommands) {
       expect(runIn({ command, withPackage: true, path: '/usr/bin:/bin' })).toEqual({
         code: 0,
         out: '',
@@ -196,7 +206,9 @@ describe('the events wrapper fails open', () => {
   });
 
   test('with a script that crashes: exit 0 and no output', () => {
-    for (const command of commands()) {
+    const hookCommands = commands();
+
+    for (const command of hookCommands) {
       expect(runIn({ command, withPackage: true, path: `${BUN_DIR}:/usr/bin:/bin` })).toEqual({
         code: 0,
         out: '',

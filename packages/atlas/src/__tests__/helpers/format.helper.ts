@@ -1,7 +1,7 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 
 /** The `[fmt]` section `vulcan project init` writes to the project root. */
 const BUNFIG =
@@ -18,7 +18,7 @@ export const isFormatted = (opts: {
     writeFileSync(join(root, 'bunfig.toml'), BUNFIG);
     writeFileSync(join(root, opts.file), opts.text);
 
-    const result = SpawnUtility.spawnSyncBounded({
+    const result = Spawn.syncBounded({
       cmd: [process.execPath, 'fmt', '--no-script', '--check', opts.file],
       cwd: root,
     });

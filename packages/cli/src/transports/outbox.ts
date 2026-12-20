@@ -209,12 +209,15 @@ export class ShipOutbox {
       db: opts.db,
       name: opts.name,
       owner: opts.owner,
-      run: () =>
-        opts.db
-          .query<{ total: number }, [string]>(
-            "INSERT INTO meta (key, value) VALUES (?, '1') ON CONFLICT (key) DO UPDATE SET value = CAST(value AS INTEGER) + 1 RETURNING CAST(value AS INTEGER) AS total",
-          )
-          .get(`refused:${opts.name}`)?.total ?? 0,
+      run: () => {
+        return (
+          opts.db
+            .query<{ total: number }, [string]>(
+              "INSERT INTO meta (key, value) VALUES (?, '1') ON CONFLICT (key) DO UPDATE SET value = CAST(value AS INTEGER) + 1 RETURNING CAST(value AS INTEGER) AS total",
+            )
+            .get(`refused:${opts.name}`)?.total ?? 0
+        );
+      },
     });
 
     return counted?.value ?? 0;
@@ -247,7 +250,12 @@ export class ShipOutbox {
 
   /** The id of a stored line; a line that does not parse has none, and must not throw out of a fenced write. */
   private static idOf(opts: { line: string }): string {
-    const event: unknown = Fallback.of({ read: () => JSON.parse(opts.line), orElse: undefined });
+    const event: unknown = Fallback.of({
+      read: () => {
+        return JSON.parse(opts.line);
+      },
+      orElse: undefined,
+    });
 
     return RecordValue.isRecord(event) && typeof event['id'] === 'string' ? event['id'] : '';
   }

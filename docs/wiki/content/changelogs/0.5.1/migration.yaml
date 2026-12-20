@@ -1,0 +1,104 @@
+rules-tree:
+  symbols:
+    - RulesTreeCodemod
+  codemod: rules-tree
+  upgrade:
+    steps:
+      - 'Move the project rules into the tree: `migrate apply` has run the codemod already, or run `bun node_modules/.bin/vulcan config codemod rules-tree . --write`. Each row of `.agents/rules.md` becomes `.agents/rules/<group>/general/<ID>.md` with its text and its enforcement cell as written, the title and the description are its first sentence, and the "Must read first" row of `AGENTS.md` points at `.agents/rules/`.'
+      - 'Prose outside the rule tables is moved, as written, into .agents/rules/README.md; a base ID, an ID whose letter has no group (map it to W, S, P, B or C, or delete it) or a rule file that is there already is refused with the line or the path named and nothing is written: fix that row by hand, then run it again.'
+      - 'Review the diff with `git diff`, run `bun node_modules/.bin/vulcan project sync` (it reports the base rules whose statement changed as changed once, which needs no action) and `bun node_modules/.bin/vulcan project doctor`, and commit.'
+      - 'Change a link or an instruction that names `base/rules.md` or `base/packs/venizia.md` to `base/rules/`.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan`, run `bun node_modules/.bin/vulcan config codemod rules-tree . --write --reverse` to rebuild `.agents/rules.md` and the "Must read first" row, then run `bun node_modules/.bin/vulcan project sync`.'
+  data: 'None. The manifest keeps its keys; `rules.project` names `.agents/rules` after the move and `.agents/rules.md` before it. The reverse puts every rule in one table per group, with an empty enforcement cell where a group mixes rules with and without one.'
+
+acronym-names:
+  symbols:
+    - SiteUrl
+    - JsonValue
+  upgrade:
+    steps:
+      - 'Rename `SiteUrl` to `SiteURL` where you import it from `@venizia/vulcan-atlas`, and `JsonValue` to `JSONValue` where you import it from `@venizia/vulcan/board`: `rg -w "SiteUrl|JsonValue"` finds each use.'
+      - 'Run `bun node_modules/.bin/vulcan check layout`. It exits 1 on each `acronym-name` finding, one per file, for an exported name such as `HttpClient` or `getUrls`: rename the names to `HTTPClient` and `getURLs`, or run `bun node_modules/.bin/vulcan check layout --write-baseline` to accept them and keep the check green.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan-atlas` and `@venizia/vulcan` and rename `SiteURL` back to `SiteUrl` and `JSONValue` back to `JsonValue`; remove the `acronym-name` entries from `.configs/vulcan/layout/baseline.json` if you added them.'
+  data: 'None. The baseline file keeps its shape; its `rule` field gains the value `acronym-name`.'
+
+rule-ids:
+  symbols:
+    - RuleIdsCodemod
+  codemod: rule-ids
+  upgrade:
+    steps:
+      - 'If your agent hooks are pinned to an earlier `@venizia/vulcan` release, move that pin to this one first, then run `bun node_modules/.bin/vulcan project sync`: an earlier hook does not know the new IDs.'
+      - 'Rewrite the rule IDs: `migrate apply` has run the codemod already, or run `bun node_modules/.bin/vulcan config codemod rule-ids . --write`. Each earlier base ID (`V-W-02`) in `.configs/` and in `.agents/rules/` becomes the new one (`V-W01-001`), as a whole word; a line in a document, a skill or a script outside those folders is not changed.'
+      - 'Review the diff with `git diff`, run `bun node_modules/.bin/vulcan project sync` (it reads the manifest of the earlier release under the new IDs and reports no rule as changed for it) and `bun node_modules/.bin/vulcan project doctor` (it warns for each earlier ID left in the config), and commit. The earlier IDs in the config are read until 0.6.0; the lookup (`rules get`, `rules search`, the doctor citation check) reads them for good.'
+  downgrade:
+    steps:
+      - 'With this version still installed, run `bun node_modules/.bin/vulcan config codemod rule-ids . --write --reverse`; then pin the earlier `@venizia/vulcan` and run `bun node_modules/.bin/vulcan project sync`.'
+  data: 'None. The first sync reads a manifest keyed by the earlier IDs as the new ones and rewrites `rules.base` under the new IDs; `guard.writes.commands[].rule` stays in the earlier form until 0.6.0.'
+
+quantities:
+  symbols:
+    - ConfigQuantities
+    - TransportLimits
+  codemod: quantities
+  upgrade:
+    steps:
+      - 'If your agent hooks are pinned to an earlier `@venizia/vulcan` release, move that pin to this one first, then run `bun node_modules/.bin/vulcan project sync`: the manifest now keeps `maxBytes` in place of `maxSize`, and an earlier hook would use the default limits.'
+      - "Rewrite the config: `migrate apply` has run the codemod already, or run `bun node_modules/.bin/vulcan config codemod quantities . --write`. In `board.events`: `maxSize: '50MB'` is `maxSize: { value: 50, unit: 'megabyte' }`, `maxAgeDays: 7` is `maxAge: { value: 7, unit: 'day' }`; in each transport entry `timeoutMs: 10000` is `timeout: { value: 10, unit: 'second' }` and `rotate: { ms: 600000 }` is `rotate: { interval: { value: 10, unit: 'minute' } }`. A value that is not a literal is refused with its line: write it by hand."
+      - 'If your code imports `TransportLimits` from `@venizia/vulcan/ingest`, move off `TIMEOUT_MS`, `TIMEOUT_MS_MIN`, `TIMEOUT_MS_MAX` and `ROTATE_MS`: they are gone, and the limits are now `{ value, unit }` objects (`TIMEOUT`, `TIMEOUT_MIN`, `TIMEOUT_MAX`, `ROTATE`, `ROTATE_MIN`).'
+      - 'Review the diff with `git diff`, then run `bun node_modules/.bin/vulcan project sync` and `bun node_modules/.bin/vulcan project doctor`. The defaults are the same real values: 50 megabytes, 30 days, 10 seconds and 10 minutes.'
+  downgrade:
+    steps:
+      - "Pin the earlier `@venizia/vulcan` and write the keys back by hand: `maxSize: '50MB'`, `maxAgeDays: 7`, `timeoutMs: 10000` and `rotate: { ms: 600000 }`; the codemod has no `--reverse`."
+  data: 'None. The manifest `events` block keeps `maxBytes` (a number of bytes) in place of `maxSize`; `project sync` writes it. Until the first sync, a hook that finds the earlier `maxSize` text prunes by age only. Each transport entry has a new digest once, which ends a halt.'
+
+quantities-atlas:
+  symbols:
+    - ISourceNotice
+  upgrade:
+    steps:
+      - 'If a script or an agent reads `notServed` in an atlas answer, read `building[].elapsed` and `building[].expected` (each `{ value, unit }`, in seconds) in place of `elapsedSeconds` and `expectedSeconds`, and `retryIn` (`{ value, unit }`, in seconds) in place of `retryInSeconds`: read `.value` for the number. The type is `ISourceNotice`.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan-atlas`: `ISourceNotice` carries the number fields again, so switch the readers back to `elapsedSeconds`, `expectedSeconds` and `retryInSeconds`.'
+  data: 'None. The fields are in an answer, nothing is stored.'
+
+quantities-board:
+  symbols:
+    - IUdpRefusal
+  upgrade:
+    steps:
+      - 'Update the ingest server and every client of it together: the answers that said `retryMs` (a number of milliseconds) now say `retry`, `{ value, unit }`, in the tcp body and the udp ack. A client of an earlier release reads no wait from a newer server, and the other way round, and falls back to its own backoff.'
+      - 'Edit the server config file (`ingest.json`): `retention.maxAgeDays: 90` is `retention.maxAge: { "value": 90, "unit": "day" }`, `retention.maxBytes: 2147483648` is `retention.maxSize: { "value": 2, "unit": "gigabyte" }` and `quotaBytes: 268435456` is `quota: { "value": 256, "unit": "megabyte" }`. The server refuses the earlier keys and names the one to write.'
+      - 'If your code reads `IUdpRefusal` from `@venizia/vulcan/ingest`, read `retry` ({ value, unit }) in place of `retryMs`.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan` and `@venizia/vulcan-board`, write `maxAgeDays`, `maxBytes` and `quotaBytes` back into `ingest.json`, and downgrade every client with the server.'
+  data: 'None. The server config file is read at start; the database is unchanged.'
+
+bun-1-5-0:
+  symbols:
+    - TransportLimits.TLS_FLOOR
+  upgrade:
+    steps:
+      - 'Install Bun 1.5.0 or newer (`bun upgrade`), set it in `.bun-version` and in the Bun version of your CI, and run `bun install`.'
+      - 'If you read `TransportLimits.TLS_FLOOR.NUMBER` of `@venizia/vulcan/ingest`, read `TransportLimits.TLS_FLOOR.NAME` (`TLSv1.3`) instead.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan` packages; they run on Bun 1.4.4 or newer. Read `TLS_FLOOR.NUMBER` (772) again where you used it.'
+  data: 'None.'
+
+quantities-transport-limits:
+  symbols:
+    - TransportLimits
+  upgrade:
+    steps:
+      - 'The step of `quantities` that says the limits of `TransportLimits` are `{ value, unit }` objects named `TIMEOUT`, `TIMEOUT_MIN`, `TIMEOUT_MAX`, `ROTATE` and `ROTATE_MIN` is wrong: `@venizia/vulcan/ingest` exports no such constants. `TIMEOUT_MS`, `TIMEOUT_MS_MIN`, `TIMEOUT_MS_MAX` and `ROTATE_MS` are gone with no replacement: write your own value where you used one, for example `{ value: 10, unit: DurationUnits.SECOND }`.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan`; it still exports the four constants.'
+  data: 'None.'

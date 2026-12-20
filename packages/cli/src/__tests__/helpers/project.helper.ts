@@ -1,7 +1,7 @@
+import { RepoTmp } from '@venizia/dev-configs/testing';
 import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { RepoTmp } from '@venizia/dev-configs/testing';
 
 /** The repository's test folder, from this file: a run from any folder, with no preload, keeps out of the system temp. */
 const TEST_TMP = RepoTmp.apply({ root: RepoTmp.findRoot({ start: import.meta.dir }) });
@@ -14,7 +14,9 @@ export const createProject = (opts: { files: Record<string, string> }): string =
 
   createdRoots.push(root);
 
-  for (const [path, content] of Object.entries(opts.files)) {
+  const fileEntries = Object.entries(opts.files);
+
+  for (const [path, content] of fileEntries) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), content);
   }
@@ -36,7 +38,9 @@ export const packFolder = (opts: { folder: string }): string => {
     throw new Error(`bun pm pack failed in ${opts.folder}: ${result.stderr.toString()}`);
   }
 
-  const [tarball] = readdirSync(destination).filter((name) => name.endsWith('.tgz'));
+  const [tarball] = readdirSync(destination).filter((name) => {
+    return name.endsWith('.tgz');
+  });
 
   return join(destination, tarball);
 };
@@ -47,6 +51,8 @@ export const packFolder = (opts: { folder: string }): string => {
  */
 export const removeProjects = async (): Promise<void> => {
   await Promise.all(
-    createdRoots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    createdRoots.splice(0).map((root) => {
+      return rm(root, { recursive: true, force: true });
+    }),
   );
 };

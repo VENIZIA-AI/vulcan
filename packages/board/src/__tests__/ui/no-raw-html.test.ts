@@ -3,23 +3,26 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const UI = join(import.meta.dir, '..', '..', 'ui');
+
 /** What puts text into the page as markup or as code: any of these on event text would run it. */
 const RAW_HTML =
   /dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|setHTMLUnsafe|srcDoc|createContextualFragment|parseFromString|document\.write|\beval\s*\(|\bFunction\s*\(/;
+
 /**
  * A link or a source built from data: React blocks only a `javascript:` address, not every other one data can hold. The
- * value of these attributes is a text or goes through `BoardUrl.safe`, which lets only an `https://` address pass.
+ * value of these attributes is a text or goes through `BoardURL.safe`, which lets only an `https://` address pass.
  */
-const UNSAFE_URL = /\b(?:href|src|action|formAction|xlinkHref)\s*=\s*\{(?!\s*BoardUrl\.safe\()/;
+const UNSAFE_URL = /\b(?:href|src|action|formAction|xlinkHref)\s*=\s*\{(?!\s*BoardURL\.safe\()/;
 
-const sources = (opts: { folder: string }): string[] =>
-  readdirSync(opts.folder, { withFileTypes: true }).flatMap((entry) =>
-    entry.isDirectory()
+const sources = (opts: { folder: string }): string[] => {
+  return readdirSync(opts.folder, { withFileTypes: true }).flatMap((entry) => {
+    return entry.isDirectory()
       ? sources({ folder: join(opts.folder, entry.name) })
       : /\.(ts|tsx)$/.test(entry.name)
         ? [join(opts.folder, entry.name)]
-        : [],
-  );
+        : [];
+  });
+};
 
 describe('the board UI source', () => {
   test('no file puts text into the page as markup', () => {
@@ -32,8 +35,10 @@ describe('the board UI source', () => {
     }
   });
 
-  test('no link or source takes data that did not go through BoardUrl.safe', () => {
-    for (const file of sources({ folder: UI })) {
+  test('no link or source takes data that did not go through BoardURL.safe', () => {
+    const uiFiles = sources({ folder: UI });
+
+    for (const file of uiFiles) {
       expect(UNSAFE_URL.test(readFileSync(file, 'utf8')), file).toBe(false);
     }
   });
@@ -49,8 +54,8 @@ describe('the board UI source', () => {
     }
 
     for (const good of [
-      '<a href={BoardUrl.safe({ value: link })}>',
-      '<a href={ BoardUrl.safe({ value: link }) }>',
+      '<a href={BoardURL.safe({ value: link })}>',
+      '<a href={ BoardURL.safe({ value: link }) }>',
       '<a href="https://x.example">',
     ]) {
       expect(UNSAFE_URL.test(good), good).toBe(false);

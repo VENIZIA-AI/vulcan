@@ -3,34 +3,52 @@ import { IconSet } from './icons.ts';
 import type { TVisualizeSpec } from './schema.ts';
 
 type TFlow = NonNullable<TVisualizeSpec['flow']>;
+
 type TNode = TFlow['nodes'][number];
+
 type TEdge = TFlow['edges'][number];
 
 const MARGIN = 24;
+
 const MIN_BOX_WIDTH = 176;
+
 const MAX_BOX_WIDTH = 264;
+
 const MIN_BOX_HEIGHT = 60;
+
 const SIDE_PADDING = 24;
+
 const TOP_PADDING = 26;
+
 const MIN_COLUMN_GAP = 114;
+
 const MIN_ROW_GAP = 52;
+
 const TITLE_SIZE = 16;
+
 const SUBTITLE_SIZE = 13;
+
 const EDGE_SIZE = 13;
+
 const TITLE_LINE = 19;
+
 const SUBTITLE_LINE = 16;
+
 const EDGE_LINE = 16;
+
 const MAX_EDGE_LABEL_WIDTH = 96;
+
 /** A box does not widen for its second line: a sublabel longer than this wraps. */
 const SUBTITLE_WRAP = 168;
+
 const LABEL_CLEARANCE = 10;
 
 /**
  * The width of a text in pixels, by a per-character estimate that errs wide: the page draws the figure before any
  * script runs, so the boxes and the gaps are sized from the text, never from a measurement.
  */
-const widthOf = (opts: { text: string; size: number; isBold?: boolean }): number =>
-  [...opts.text].reduce((sum, char) => {
+const widthOf = (opts: { text: string; size: number; isBold?: boolean }): number => {
+  return [...opts.text].reduce((sum, char) => {
     const code = char.codePointAt(0) ?? 0;
     const bold = opts.isBold === true;
     // Wide scripts (CJK, Hangul, fullwidth forms) are about one em; a combining mark adds nothing; every Latin
@@ -50,6 +68,7 @@ const widthOf = (opts: { text: string; size: number; isBold?: boolean }): number
 
     return sum + unit * opts.size;
   }, 0);
+};
 
 /** The lines a text breaks into at `max` pixels: at spaces, and inside a word only when the word alone is wider. */
 const breakLines = (opts: {
@@ -61,7 +80,11 @@ const breakLines = (opts: {
   const lines: string[] = [];
   let line = '';
 
-  for (const word of opts.text.split(/\s+/).filter((item) => item !== '')) {
+  const words = opts.text.split(/\s+/).filter((item) => {
+    return item !== '';
+  });
+
+  for (const word of words) {
     const next = line === '' ? word : `${line} ${word}`;
 
     if (widthOf({ ...opts, text: next }) <= opts.max) {
@@ -86,16 +109,18 @@ const breakLines = (opts: {
       // Break at a hyphen, dot, slash, comma or a capital letter after a small one (resolve|Update|Operations)
       // near the middle when the word has one, else wherever it fits.
       const marks = [...rest.slice(0, cut)]
-        .map((char, index) =>
-          ['-', '.', '/', '_', ','].includes(char) ||
-          (/[a-z0-9]/.test(char) && /[A-Z]/.test(rest[index + 1] ?? ''))
+        .map((char, index) => {
+          return ['-', '.', '/', '_', ','].includes(char) ||
+            (/[a-z0-9]/.test(char) && /[A-Z]/.test(rest[index + 1] ?? ''))
             ? index + 1
-            : 0,
-        )
-        .filter((index) => index >= 2 && index < rest.length);
-      const soft = marks.sort(
-        (first, second) => Math.abs(first - rest.length / 2) - Math.abs(second - rest.length / 2),
-      )[0];
+            : 0;
+        })
+        .filter((index) => {
+          return index >= 2 && index < rest.length;
+        });
+      const soft = marks.sort((first, second) => {
+        return Math.abs(first - rest.length / 2) - Math.abs(second - rest.length / 2);
+      })[0];
 
       if (soft !== undefined) {
         cut = soft;
@@ -118,7 +143,9 @@ const wrap = (opts: { text: string; size: number; isBold?: boolean; max: number 
 
   // Never narrower than the widest word: balancing moves a break, it does not split a word.
   const widest = Math.max(
-    ...opts.text.split(/\s+/).map((word) => widthOf({ ...opts, text: word })),
+    ...opts.text.split(/\s+/).map((word) => {
+      return widthOf({ ...opts, text: word });
+    }),
   );
 
   if (lines.length > 1) {
@@ -211,11 +238,17 @@ const boxOf = (opts: { node: TNode }): IBox => {
   };
 };
 
-const edgeLinesOf = (opts: { edge: TEdge }): string[] =>
-  wrap({ text: opts.edge.label, size: EDGE_SIZE, max: MAX_EDGE_LABEL_WIDTH });
+const edgeLinesOf = (opts: { edge: TEdge }): string[] => {
+  return wrap({ text: opts.edge.label, size: EDGE_SIZE, max: MAX_EDGE_LABEL_WIDTH });
+};
 
-const edgeWidthOf = (opts: { lines: string[] }): number =>
-  Math.max(...opts.lines.map((line) => widthOf({ text: line, size: EDGE_SIZE })));
+const edgeWidthOf = (opts: { lines: string[] }): number => {
+  return Math.max(
+    ...opts.lines.map((line) => {
+      return widthOf({ text: line, size: EDGE_SIZE });
+    }),
+  );
+};
 
 /**
  * The boxes of a figure on its grid, sized from their text: a column is as wide as its widest box, a row as tall as
@@ -223,23 +256,53 @@ const edgeWidthOf = (opts: { lines: string[] }): number =>
  * free part of its arrow to itself.
  */
 const geometryOf = (opts: { nodes: TNode[]; edges: TEdge[] }): IGeometry => {
-  const boxes = opts.nodes.map((node) => boxOf({ node }));
-  const columns = Math.max(...opts.nodes.map((node) => node.col)) + 1;
-  const rows = Math.max(...opts.nodes.map((node) => node.row)) + 1;
-  const columnWidths = Array.from({ length: columns }, (_, column) =>
+  const boxes = opts.nodes.map((node) => {
+    return boxOf({ node });
+  });
+  const columns =
     Math.max(
+      ...opts.nodes.map((node) => {
+        return node.col;
+      }),
+    ) + 1;
+  const rows =
+    Math.max(
+      ...opts.nodes.map((node) => {
+        return node.row;
+      }),
+    ) + 1;
+  const columnWidths = Array.from({ length: columns }, (_, column) => {
+    return Math.max(
       MIN_BOX_WIDTH,
-      ...boxes.filter((box) => box.node.col === column).map((box) => box.width),
-    ),
-  );
-  const rowHeights = Array.from({ length: rows }, (_, row) =>
-    Math.max(
+      ...boxes
+        .filter((box) => {
+          return box.node.col === column;
+        })
+        .map((box) => {
+          return box.width;
+        }),
+    );
+  });
+  const rowHeights = Array.from({ length: rows }, (_, row) => {
+    return Math.max(
       MIN_BOX_HEIGHT,
-      ...boxes.filter((box) => box.node.row === row).map((box) => box.height),
-    ),
+      ...boxes
+        .filter((box) => {
+          return box.node.row === row;
+        })
+        .map((box) => {
+          return box.height;
+        }),
+    );
+  });
+  const byId = new Map(
+    opts.nodes.map((node) => {
+      return [node.id, node];
+    }),
   );
-  const byId = new Map(opts.nodes.map((node) => [node.id, node]));
-  const columnGaps = Array.from({ length: columns }, () => MIN_COLUMN_GAP);
+  const columnGaps = Array.from({ length: columns }, () => {
+    return MIN_COLUMN_GAP;
+  });
 
   for (const edge of opts.edges) {
     const from = byId.get(edge.from);
@@ -255,18 +318,24 @@ const geometryOf = (opts: { nodes: TNode[]; edges: TEdge[] }): IGeometry => {
     columnGaps[gap] = Math.max(columnGaps[gap] ?? MIN_COLUMN_GAP, need);
   }
 
-  const rowGaps = Array.from({ length: rows }, () => MIN_ROW_GAP);
+  const rowGaps = Array.from({ length: rows }, () => {
+    return MIN_ROW_GAP;
+  });
   const columnLefts: number[] = [];
   const rowTops: number[] = [];
   let x = MARGIN + SIDE_PADDING;
   let y = MARGIN + TOP_PADDING;
 
-  for (const [column, width] of columnWidths.entries()) {
+  const indexedColumnWidths = columnWidths.entries();
+
+  for (const [column, width] of indexedColumnWidths) {
     columnLefts.push(x);
     x += width + (columnGaps[column] ?? 0);
   }
 
-  for (const [row, height] of rowHeights.entries()) {
+  const indexedRowHeights = rowHeights.entries();
+
+  for (const [row, height] of indexedRowHeights) {
     rowTops.push(y);
     y += height + (rowGaps[row] ?? 0);
   }
@@ -421,10 +490,9 @@ export class FigureLayout {
     }
 
     return `<text x="${route.label.x}" y="${top}" text-anchor="${anchor}">${route.lines
-      .map(
-        (line, index) =>
-          `<tspan x="${route.label.x}"${index === 0 ? '' : ` dy="${EDGE_LINE}"`}>${FigureLayout.escaped(line)}</tspan>`,
-      )
+      .map((line, index) => {
+        return `<tspan x="${route.label.x}"${index === 0 ? '' : ` dy="${EDGE_LINE}"`}>${FigureLayout.escaped(line)}</tspan>`;
+      })
       .join('')}</text>`;
   }
 
@@ -433,7 +501,11 @@ export class FigureLayout {
     const { flow } = opts;
     const geometry = geometryOf({ nodes: flow.nodes, edges: flow.edges });
     const { width, height } = geometry;
-    const byId = new Map(flow.nodes.map((node) => [node.id, node]));
+    const byId = new Map(
+      flow.nodes.map((node) => {
+        return [node.id, node];
+      }),
+    );
     const edges = flow.edges
       .map((edge) => {
         const from = geometry.boxes.get(edge.from);
@@ -471,16 +543,14 @@ export class FigureLayout {
             ? ''
             : `${gate ? `<circle class="halo" cx="${left + 22}" cy="${centre.y}" r="20"/><circle class="core" cx="${left + 22}" cy="${centre.y}" r="13"/>` : ''}<g class="st" transform="translate(${left + 12} ${centre.y - 10})">${IconSet.iconSvg({ name: NodeStates.iconOf(node.state), size: 20 }).replace('<svg', '<svg x="0" y="0"')}</g>`;
         const titles = box.titleLines
-          .map(
-            (line, index) =>
-              `<text x="${textX}" y="${first + 14 + index * TITLE_LINE}" text-anchor="${anchor}" class="t">${FigureLayout.escaped(line)}</text>`,
-          )
+          .map((line, index) => {
+            return `<text x="${textX}" y="${first + 14 + index * TITLE_LINE}" text-anchor="${anchor}" class="t">${FigureLayout.escaped(line)}</text>`;
+          })
           .join('');
         const subtitles = box.subtitleLines
-          .map(
-            (line, index) =>
-              `<text x="${textX}" y="${first + box.titleLines.length * TITLE_LINE + 16 + index * SUBTITLE_LINE}" text-anchor="${anchor}" class="s">${FigureLayout.escaped(line)}</text>`,
-          )
+          .map((line, index) => {
+            return `<text x="${textX}" y="${first + box.titleLines.length * TITLE_LINE + 16 + index * SUBTITLE_LINE}" text-anchor="${anchor}" class="s">${FigureLayout.escaped(line)}</text>`;
+          })
           .join('');
 
         return `<g class="node ${FigureLayout.escaped(node.type ?? 'step')}${tone}${gate ? ' gate' : ''}" tabindex="0" role="img" aria-label="${FigureLayout.escaped(node.label)}${node.sublabel === undefined ? '' : `, ${FigureLayout.escaped(node.sublabel)}`}" data-node="${FigureLayout.escaped(node.id)}" data-detail="${FigureLayout.escaped(node.detail ?? node.sublabel ?? node.label)}"><title>${FigureLayout.escaped(node.label)}</title><rect x="${left}" y="${top}" width="${box.width}" height="${box.height}" rx="4"/>${mark}${titles}${subtitles}</g>`;
@@ -496,7 +566,11 @@ export class FigureLayout {
    */
   static renderPathList(opts: { flow: TFlow }): string {
     const { flow } = opts;
-    const byId = new Map(flow.nodes.map((node) => [node.id, node]));
+    const byId = new Map(
+      flow.nodes.map((node) => {
+        return [node.id, node];
+      }),
+    );
 
     const nameOf = (id: string): string => {
       const node = byId.get(id);
@@ -509,17 +583,17 @@ export class FigureLayout {
     };
 
     const arrows = flow.edges
-      .map(
-        (edge) =>
-          `<li><b>${nameOf(edge.from)}</b><span class="verb ${FigureLayout.escaped(edge.variant ?? 'main')}">${FigureLayout.escaped(edge.label)}</span><b>${nameOf(edge.to)}</b></li>`,
-      )
+      .map((edge) => {
+        return `<li><b>${nameOf(edge.from)}</b><span class="verb ${FigureLayout.escaped(edge.variant ?? 'main')}">${FigureLayout.escaped(edge.label)}</span><b>${nameOf(edge.to)}</b></li>`;
+      })
       .join('');
     const details = flow.nodes
-      .filter((node) => node.detail !== undefined)
-      .map(
-        (node) =>
-          `<li><b>${FigureLayout.escaped(node.label)}</b> ${FigureLayout.escaped(node.detail ?? '')}</li>`,
-      )
+      .filter((node) => {
+        return node.detail !== undefined;
+      })
+      .map((node) => {
+        return `<li><b>${FigureLayout.escaped(node.label)}</b> ${FigureLayout.escaped(node.detail ?? '')}</li>`;
+      })
       .join('');
 
     return `<ol class="path">${arrows}</ol>${details === '' ? '' : `<ul class="path-detail">${details}</ul>`}`;

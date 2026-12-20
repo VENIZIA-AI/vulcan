@@ -17,19 +17,29 @@ const recordingBun = (): { bun: string; calls: () => string[][] } => {
 
   return {
     bun: createFakeCommand({ body: `printf '%s\\n' "$*" >> '${log}'\nexit 0` }),
-    calls: () =>
-      readFileSync(log, 'utf8')
+    calls: () => {
+      return readFileSync(log, 'utf8')
         .split('\n')
-        .filter((line) => line !== '')
-        .map((line) => line.split(' ')),
+        .filter((line) => {
+          return line !== '';
+        })
+        .map((line) => {
+          return line.split(' ');
+        });
+    },
   };
 };
 
 /** What the project's own `vulcan` was asked to run: the words after the bin, from the recorded calls. */
-const vulcanCalls = (calls: string[][]): string[][] =>
-  calls
-    .filter((call) => call[0]?.endsWith('/node_modules/.bin/vulcan'))
-    .map((call) => call.slice(1));
+const vulcanCalls = (calls: string[][]): string[][] => {
+  return calls
+    .filter((call) => {
+      return call[0]?.endsWith('/node_modules/.bin/vulcan');
+    })
+    .map((call) => {
+      return call.slice(1);
+    });
+};
 
 describe('the commands a command starts', () => {
   test('init --preset, package add --lib and package add --app start the installed vulcan by names the router answers without a notice', () => {
@@ -78,9 +88,21 @@ describe('the commands a command starts', () => {
     const started = vulcanCalls(calls());
 
     // Each of the three runs syncs and checks: the words are the public ones.
-    expect(started.filter((words) => words.join(' ') === 'project sync')).toHaveLength(3);
-    expect(started.filter((words) => words.join(' ') === 'project doctor')).toHaveLength(3);
-    expect(started.filter((words) => words.join(' ') === 'okf check --strict')).toHaveLength(3);
+    expect(
+      started.filter((words) => {
+        return words.join(' ') === 'project sync';
+      }),
+    ).toHaveLength(3);
+    expect(
+      started.filter((words) => {
+        return words.join(' ') === 'project doctor';
+      }),
+    ).toHaveLength(3);
+    expect(
+      started.filter((words) => {
+        return words.join(' ') === 'okf check --strict';
+      }),
+    ).toHaveLength(3);
 
     for (const words of started) {
       const resolved = CommandScopes.resolve({ argv: words });
@@ -96,8 +118,8 @@ describe('the commands a command starts', () => {
       expect(CommandScopes.resolve({ argv: words })?.type, words.join(' ')).toBe('run');
     }
 
-    expect(() => CommandScopes.argvOf({ scope: 'project', action: 'frobnicate' })).toThrow(
-      "no command 'project frobnicate'",
-    );
+    expect(() => {
+      return CommandScopes.argvOf({ scope: 'project', action: 'frobnicate' });
+    }).toThrow("no command 'project frobnicate'");
   });
 });

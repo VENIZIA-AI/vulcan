@@ -29,7 +29,9 @@ export class CompareChecks {
       return found;
     };
 
-    for (const col of between(from.col, to.col)) {
+    const columns = between(from.col, to.col);
+
+    for (const col of columns) {
       crossed.push({ row: from.row, col });
     }
 
@@ -37,11 +39,15 @@ export class CompareChecks {
       crossed.push({ row: from.row, col: to.col });
     }
 
-    for (const row of between(from.row, to.row)) {
+    const rows = between(from.row, to.row);
+
+    for (const row of rows) {
       crossed.push({ row, col: to.col });
     }
 
-    return crossed.flatMap((cell) => cells.get(`${cell.row},${cell.col}`) ?? []);
+    return crossed.flatMap((cell) => {
+      return cells.get(`${cell.row},${cell.col}`) ?? [];
+    });
   }
 
   static check(opts: { spec: ICompareSpec }): string[] {
@@ -106,7 +112,9 @@ export class CompareChecks {
       const to = positions.get(edge.to);
 
       if (from !== undefined && to !== undefined && edge.from !== edge.to) {
-        for (const blocker of CompareChecks.blockersOf({ from, to, cells })) {
+        const blockers = CompareChecks.blockersOf({ from, to, cells });
+
+        for (const blocker of blockers) {
           problems.push(
             `compare.edges: '${name}' would be drawn through box '${blocker}' - move a box`,
           );
@@ -114,7 +122,11 @@ export class CompareChecks {
       }
     }
 
-    if (!compare.edges.some((edge) => (edge.in ?? EdgeSides.BOTH) !== EdgeSides.BOTH)) {
+    if (
+      !compare.edges.some((edge) => {
+        return (edge.in ?? EdgeSides.BOTH) !== EdgeSides.BOTH;
+      })
+    ) {
       problems.push("compare: no edge differs between 'a' and 'b'");
     }
 

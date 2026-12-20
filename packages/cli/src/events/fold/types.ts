@@ -4,6 +4,7 @@ import type { FlowAgentStates, FlowDecisionChoices } from './constants.ts';
 
 /** The owner's answer to a flow, as the page says it. */
 export type TFlowDecisionChoice = TConstValue<typeof FlowDecisionChoices>;
+
 /** What an agent is doing, as the fold reads it from its lines. */
 export type TFlowAgentState = TConstValue<typeof FlowAgentStates>;
 
@@ -159,4 +160,12 @@ export interface IFlowActivity {
   flowId?: string;
   /** Who a sent message went to, or who a received one came from. */
   peer?: string;
+}
+
+/** Per agent, the sessions told to look the rules up (`shown`), those of them that did (`read`), and every session that read them (`readers`). */
+export interface IRulesShare {
+  agent: string;
+  shown: number;
+  read: number;
+  readers: number;
 }

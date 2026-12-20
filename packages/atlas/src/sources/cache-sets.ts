@@ -1,3 +1,9 @@
+import { AtlasConstants } from '#src/common/constants';
+import { MANIFEST_FILE, ProjectConfig } from '#src/common/project-config';
+import type { IAtlasProject } from '#src/common/project-config';
+import type { IReleaseTable } from '#src/releases/common/index';
+import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
+import { randomUUID } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -8,30 +14,26 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { randomUUID } from 'node:crypto';
 import { join, relative } from 'node:path';
-import { MANIFEST_FILE, ProjectConfig } from '@/common/project-config';
-import { AtlasConstants } from '@/common/constants';
-import { VulcanError } from '@venizia/vulcan-okf';
-import { StderrLogger } from '@venizia/vulcan-okf';
-import type { IAtlasProject } from '@/common/project-config';
-import type { IReleaseTable } from '@/releases/common';
-import { SourceCache } from './cache';
-import { ChangelogGuard } from './changelog-guard';
-import type { IAtlasSource, IResolvedSource, TSourceMode } from './common';
-import { SourceSetFiles } from './common';
-import { GitRepository } from './git';
+import { SourceCache } from './cache.ts';
+import { ChangelogGuard } from './changelog-guard.ts';
+import type { IAtlasSource, IResolvedSource, TSourceMode } from './common/index.ts';
+import { SourceSetFiles } from './common/index.ts';
+import { GitRepository } from './git.ts';
 
 /** A source's newest SHAs the cache keeps - each one a checkout and an index - so it never grows unbounded. */
 const KEPT_SHAS = 3;
+
 /** The `refs/ref-*` files the cache keeps, the newest served first: each one holds a SHA out of pruning. */
 const KEPT_REFS = 5;
+
 /** `refs/ref-<ref>` holds the SHA last served for that ref: an offline start stays on its ref. */
 const REFS = 'refs';
 
 // The prefix keeps a ref of `.` or `..` a plain file name; encoding leaves no `/` in it.
-const refFileOf = (opts: { cacheRoot: string; ref: string }): string =>
-  join(opts.cacheRoot, REFS, `ref-${encodeURIComponent(opts.ref)}`);
+const refFileOf = (opts: { cacheRoot: string; ref: string }): string => {
+  return join(opts.cacheRoot, REFS, `ref-${encodeURIComponent(opts.ref)}`);
+};
 
 /** Written beside its place and moved in: a start racing this one reads one SHA or the other. */
 const recordRef = (opts: { cacheRoot: string; ref: string; sha: string }): void => {
@@ -53,8 +55,12 @@ const recordedShas = (opts: { cacheRoot: string }): Set<string> => {
 
   return new Set(
     readdirSync(directory)
-      .filter((name) => name.startsWith('ref-'))
-      .map((name) => readFileSync(join(directory, name), 'utf8').trim()),
+      .filter((name) => {
+        return name.startsWith('ref-');
+      })
+      .map((name) => {
+        return readFileSync(join(directory, name), 'utf8').trim();
+      }),
   );
 };
 
@@ -70,11 +76,19 @@ const pruneOlderRefs = (opts: { cacheRoot: string }): void => {
   }
 
   const refs = readdirSync(directory)
-    .filter((name) => name.startsWith('ref-'))
-    .map((name) => ({ name, at: statSync(join(directory, name)).mtimeMs }))
-    .sort((left, right) => right.at - left.at);
+    .filter((name) => {
+      return name.startsWith('ref-');
+    })
+    .map((name) => {
+      return { name, at: statSync(join(directory, name)).mtimeMs };
+    })
+    .sort((left, right) => {
+      return right.at - left.at;
+    });
 
-  for (const ref of refs.slice(KEPT_REFS)) {
+  const staleRefs = refs.slice(KEPT_REFS);
+
+  for (const ref of staleRefs) {
     rmSync(join(directory, ref.name), { force: true });
   }
 };
@@ -96,9 +110,12 @@ const isCurrentFormat = (opts: { cacheRoot: string; sha: string }): boolean => {
 };
 
 /** A pull finished for this SHA, at whatever format: what the cache keeps and prunes. */
-const isComplete = (opts: { cacheRoot: string; sha: string }): boolean =>
-  existsSync(join(SourceCache.artifactsOf(opts), SourceSetFiles.COMPLETE)) &&
-  existsSync(SourceCache.checkoutOf(opts));
+const isComplete = (opts: { cacheRoot: string; sha: string }): boolean => {
+  return (
+    existsSync(join(SourceCache.artifactsOf(opts), SourceSetFiles.COMPLETE)) &&
+    existsSync(SourceCache.checkoutOf(opts))
+  );
+};
 
 /** Every SHA pulled completely, the most recent pull first. */
 const completeShas = (opts: { cacheRoot: string }): string[] => {
@@ -107,17 +124,32 @@ const completeShas = (opts: { cacheRoot: string }): string[] => {
   }
 
   return readdirSync(opts.cacheRoot)
-    .filter((name) => name.endsWith('.atlas'))
-    .map((name) => name.slice(0, -'.atlas'.length))
-    .filter((sha) => isComplete({ cacheRoot: opts.cacheRoot, sha }))
-    .map((sha) => ({
-      sha,
-      at: statSync(
-        join(SourceCache.artifactsOf({ cacheRoot: opts.cacheRoot, sha }), SourceSetFiles.COMPLETE),
-      ).mtimeMs,
-    }))
-    .sort((left, right) => right.at - left.at)
-    .map((entry) => entry.sha);
+    .filter((name) => {
+      return name.endsWith('.atlas');
+    })
+    .map((name) => {
+      return name.slice(0, -'.atlas'.length);
+    })
+    .filter((sha) => {
+      return isComplete({ cacheRoot: opts.cacheRoot, sha });
+    })
+    .map((sha) => {
+      return {
+        sha,
+        at: statSync(
+          join(
+            SourceCache.artifactsOf({ cacheRoot: opts.cacheRoot, sha }),
+            SourceSetFiles.COMPLETE,
+          ),
+        ).mtimeMs,
+      };
+    })
+    .sort((left, right) => {
+      return right.at - left.at;
+    })
+    .map((entry) => {
+      return entry.sha;
+    });
 };
 
 /** The cached SHA sets of a source: which are complete and current, what is served from one, which are pruned. */
@@ -233,12 +265,17 @@ export class CacheSets {
     });
 
     return ChangelogGuard.datedIn({
-      names: listed.split('\n').filter((line) => line.length > 0),
-      holdsLog: ({ folder }) =>
-        GitRepository.run({
-          cwd: opts.checkout,
-          args: ['ls-tree', '--name-only', 'HEAD', '--', `${folder}/log.md`],
-        }).trim().length > 0,
+      names: listed.split('\n').filter((line) => {
+        return line.length > 0;
+      }),
+      holdsLog: ({ folder }) => {
+        return (
+          GitRepository.run({
+            cwd: opts.checkout,
+            args: ['ls-tree', '--name-only', 'HEAD', '--', `${folder}/log.md`],
+          }).trim().length > 0
+        );
+      },
     });
   }
 
@@ -265,9 +302,13 @@ export class CacheSets {
   static pruneOlderShas(opts: { cacheRoot: string; served: string }): void {
     const recorded = recordedShas(opts);
     const older = completeShas(opts)
-      .filter((sha) => sha !== opts.served)
+      .filter((sha) => {
+        return sha !== opts.served;
+      })
       .slice(KEPT_SHAS - 1)
-      .filter((sha) => !recorded.has(sha));
+      .filter((sha) => {
+        return !recorded.has(sha);
+      });
 
     for (const sha of older) {
       rmSync(SourceCache.checkoutOf({ cacheRoot: opts.cacheRoot, sha }), {

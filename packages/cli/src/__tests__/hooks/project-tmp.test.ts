@@ -1,7 +1,7 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { ProjectLayout } from '../../common/index.ts';
 import { HookConstants, ProjectTmp } from '../../hooks/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -13,7 +13,11 @@ const HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'session-s
 describe('ProjectTmp.projectOf', () => {
   test('is the tmp folder of the local layout every other command reads', () => {
     expect(HookConstants.PROJECT_TMP).toBe(ProjectLayout.TMP_DIRECTORY);
-    expect(ProjectLayout.LOCAL_LAYOUT.map((entry) => entry.name)).toContain('tmp');
+    expect(
+      ProjectLayout.LOCAL_LAYOUT.map((entry) => {
+        return entry.name;
+      }),
+    ).toContain('tmp');
   });
 
   test('is .agents/tmp of the project, absolute', () => {
@@ -22,7 +26,9 @@ describe('ProjectTmp.projectOf', () => {
 });
 
 describe('ProjectTmp.exportProjectTmp', () => {
-  const envFileOf = (): string => join(createProject({ files: {} }), 'env-file.sh');
+  const envFileOf = (): string => {
+    return join(createProject({ files: {} }), 'env-file.sh');
+  };
 
   test('appends one export of TMPDIR to the file the harness sources, and makes the folder', () => {
     const root = createProject({ files: {} });
@@ -53,7 +59,7 @@ describe('ProjectTmp.exportProjectTmp', () => {
     mkdirSync(root, { recursive: true });
     expect(ProjectTmp.exportProjectTmp({ root, envFile })).toBe(true);
 
-    const shell = SpawnUtility.spawnSyncBounded({
+    const shell = Spawn.syncBounded({
       cmd: ['sh', '-c', `. '${envFile}'; printf '%s' "$TMPDIR"`],
       stdout: 'pipe',
     });
@@ -77,7 +83,7 @@ describe('ProjectTmp.exportProjectTmp', () => {
 
     ProjectTmp.exportProjectTmp({ root, envFile });
 
-    const shell = SpawnUtility.spawnSyncBounded({
+    const shell = Spawn.syncBounded({
       cmd: [
         'sh',
         '-c',
@@ -96,7 +102,7 @@ describe('the session-start hook', () => {
   test('writes the export when Claude Code gives it a file, and still prints the digest', () => {
     const root = createProject({ files: {} });
     const envFile = join(root, 'env-file.sh');
-    const child = SpawnUtility.spawnSyncBounded({
+    const child = Spawn.syncBounded({
       cmd: [process.execPath, HOOK],
       env: {
         ...process.env,
@@ -118,7 +124,7 @@ describe('the session-start hook', () => {
 
     delete env.CLAUDE_ENV_FILE;
 
-    const child = SpawnUtility.spawnSyncBounded({
+    const child = Spawn.syncBounded({
       cmd: [process.execPath, HOOK],
       env,
       stdout: 'pipe',

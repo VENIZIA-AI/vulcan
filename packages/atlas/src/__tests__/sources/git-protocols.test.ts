@@ -1,17 +1,17 @@
-import { afterAll, afterEach, describe, expect, test, beforeEach } from 'bun:test';
+import { AtlasGit } from '#src/common/constants';
+import { GitRepository } from '#src/sources/git';
+import { SourceResolver } from '#src/sources/index';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { spawnSync } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
-import { AtlasGit } from '@/common/constants';
-import { GitRepository } from '@/sources/git';
-import { SourceResolver } from '@/sources';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import {
   makeSourceRepository,
   makeTempDirectory,
   NO_REGISTRY,
   TEMP_DIRECTORIES,
-} from './source-repo.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
+} from './source-repo.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -95,7 +95,11 @@ describe('the transports git is given', () => {
   test('git:// and http:// are not allowed, whatever the URL: git refuses them itself', () => {
     for (const url of ['git://127.0.0.1:1/a.git', 'http://127.0.0.1:1/a.git']) {
       expect(
-        messageOf({ run: () => GitRepository.run({ args: ['ls-remote', '--', url] }) }),
+        messageOf({
+          run: () => {
+            return GitRepository.run({ args: ['ls-remote', '--', url] });
+          },
+        }),
         url,
       ).toContain('not allowed');
     }
@@ -124,11 +128,12 @@ describe('the transports git is given', () => {
     expect(GitRepository.lsRemote({ url, ref: 'develop' })).toEqual({ reachable: false });
     expect(
       messageOf({
-        run: () =>
-          GitRepository.updateClone({
+        run: () => {
+          return GitRepository.updateClone({
             url,
             gitDir: join(makeTempDirectory({ prefix: 'atlas-ext-' }), 'c.git'),
-          }),
+          });
+        },
       }),
     ).toContain('not allowed');
     expect(existsSync(marker)).toBe(false);

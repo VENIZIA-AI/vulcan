@@ -1,6 +1,5 @@
-import { readSync } from 'node:fs';
 import type { TNullable } from '@venizia/vulcan-okf';
-
+import { readSync } from 'node:fs';
 import { LayoutFolder } from '../common/layout-folder.ts';
 import { TerminalCapability, TerminalPrompt } from '../ui/index.ts';
 import { AppSides, CreateConstants, CreateFlags } from './common/index.ts';
@@ -32,8 +31,9 @@ export const SIDE_FIELDS: Record<TAppSide, INameField> = {
 /** `@acme`: what `--scope` takes, for a library and for an app. */
 export const SCOPE_PATTERN = /^@[a-z0-9][a-z0-9-]*$/;
 
-const isValidName = (opts: { name: string }): boolean =>
-  CreateConstants.NAME_PATTERN.test(opts.name);
+const isValidName = (opts: { name: string }): boolean => {
+  return CreateConstants.NAME_PATTERN.test(opts.name);
+};
 
 const NEWLINE = 0x0a;
 
@@ -41,16 +41,18 @@ const CARRIAGE_RETURN = 0x0d;
 
 const RETRY_PAUSE_MILLISECONDS = 5;
 
-const readFromDescriptor: TByteReader = (opts) =>
-  readSync(opts.descriptor, opts.buffer, 0, 1, null);
+const readFromDescriptor: TByteReader = (opts) => {
+  return readSync(opts.descriptor, opts.buffer, 0, 1, null);
+};
 
 /** A sleep that does not burn the CPU: nothing else runs on this thread while a prompt waits. */
 const pauseBriefly = (): void => {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RETRY_PAUSE_MILLISECONDS);
 };
 
-const isWouldBlock = (opts: { error: unknown }): boolean =>
-  opts.error instanceof Error && 'code' in opts.error && opts.error.code === 'EAGAIN';
+const isWouldBlock = (opts: { error: unknown }): boolean => {
+  return opts.error instanceof Error && 'code' in opts.error && opts.error.code === 'EAGAIN';
+};
 
 export class ProjectNames {
   /** Why a value is not valid for a field: a folder path for a path field, a name for the rest. Undefined when it is valid. */
@@ -111,10 +113,11 @@ export class ProjectNames {
   static async askScope(): Promise<TNullable<string>> {
     const answer = await TerminalPrompt.promptText({
       message: 'Package scope (optional, like @acme; empty for none)',
-      validate: (value) =>
-        value.trim() === '' || SCOPE_PATTERN.test(value.trim())
+      validate: (value) => {
+        return value.trim() === '' || SCOPE_PATTERN.test(value.trim())
           ? undefined
-          : `'${value.trim()}' is not a scope like @acme`,
+          : `'${value.trim()}' is not a scope like @acme`;
+      },
     });
 
     return answer === null ? null : answer.trim() === '' ? undefined : answer.trim();
@@ -282,8 +285,12 @@ export class ProjectNames {
 
   /** Two folders given the same name would mix kinds of code; the error names both flags. */
   static findFolderClash(opts: { folders: { flag: string; value: string }[] }): string | undefined {
-    for (const [index, first] of opts.folders.entries()) {
-      const second = opts.folders.slice(index + 1).find((other) => other.value === first.value);
+    const indexedFolders = opts.folders.entries();
+
+    for (const [index, first] of indexedFolders) {
+      const second = opts.folders.slice(index + 1).find((other) => {
+        return other.value === first.value;
+      });
 
       if (second !== undefined) {
         return `${first.flag} and ${second.flag} both name '${first.value}' - each kind of code needs its own folder`;
@@ -302,7 +309,9 @@ const askWithMenus: TAsk = async (opts) => {
     const picked = await TerminalPrompt.promptSelect({
       message: opts.question,
       choices: [
-        ...opts.choices.map((value) => ({ value, label: value })),
+        ...opts.choices.map((value) => {
+          return { value, label: value };
+        }),
         { value: NEW_FOLDER, label: 'New folder...' },
       ],
       initial: opts.previous,
@@ -321,5 +330,8 @@ const askWithMenus: TAsk = async (opts) => {
 };
 
 /** Menus in a terminal that can draw them, the plain question everywhere else. */
-export const askInTerminal: TAsk = (opts) =>
-  TerminalCapability.menusAvailable() ? askWithMenus(opts) : ProjectNames.askWithPrompt(opts);
+export const askInTerminal: TAsk = (opts) => {
+  return TerminalCapability.menusAvailable()
+    ? askWithMenus(opts)
+    : ProjectNames.askWithPrompt(opts);
+};

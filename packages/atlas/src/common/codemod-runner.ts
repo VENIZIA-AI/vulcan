@@ -1,7 +1,7 @@
+import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
 import { readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
-import { WireValue } from './wire';
+import { WireValue } from './wire.ts';
 
 /** An npm package name, lower case: every character is safe in a path and a URL. */
 export const NPM_NAME_PATTERN = /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/;
@@ -72,7 +72,11 @@ export class CodemodRunner {
       return `${binary} does not resolve to a file`;
     }
 
-    for (const name of opts.packages.filter((entry) => NPM_NAME_PATTERN.test(entry))) {
+    const npmPackages = opts.packages.filter((entry) => {
+      return NPM_NAME_PATTERN.test(entry);
+    });
+
+    for (const name of npmPackages) {
       let installed: string;
 
       try {
@@ -101,7 +105,11 @@ export class CodemodRunner {
   }): { file: string } | { reason: string } {
     const missing = `${CodemodRunner.binaryIn({ directory: opts.root, name: opts.name })} does not resolve to a file`;
 
-    for (const entry of opts.packages.filter((item) => !item.retired)) {
+    const activePackages = opts.packages.filter((item) => {
+      return !item.retired;
+    });
+
+    for (const entry of activePackages) {
       const directory = resolve(opts.root, entry.path);
       const target = CodemodRunner.declaredBinOf({
         directory,

@@ -12,13 +12,22 @@ const PAGE = join(
   '..',
   'docs/wiki/content/references/agents.md',
 );
+
 const page = readFileSync(PAGE, 'utf8');
-const rowOf = (opts: { id: string }): string =>
-  page.split('\n').find((line) => line.startsWith(`| \`${opts.id}\` |`)) ?? '';
+
+const rowOf = (opts: { id: string }): string => {
+  return (
+    page.split('\n').find((line) => {
+      return line.startsWith(`| \`${opts.id}\` |`);
+    }) ?? ''
+  );
+};
 
 // The page is written by hand but checked against the table, so it cannot drift from what sync does.
 describe('references/agents.md follows base/agents.json', () => {
-  for (const entry of AgentTable.read()) {
+  const agentEntries = AgentTable.read();
+
+  for (const entry of agentEntries) {
     test(`${entry.id}: its row names the MCP file, the scope and the skills folder`, () => {
       const row = rowOf({ id: entry.id });
 
@@ -32,12 +41,14 @@ describe('references/agents.md follows base/agents.json', () => {
   }
 
   test('the guards column names the file sync writes for omp and pi and nothing for the rest', () => {
-    for (const entry of AgentTable.read()) {
+    const guardEntries = AgentTable.read();
+
+    for (const entry of guardEntries) {
       const row = rowOf({ id: entry.id });
 
       if (entry.guards === null) {
         expect(row).toContain(
-          entry.id === 'claude' ? 'hooks in `.claude/settings.json`' : 'not yet',
+          entry.id === 'claude' ? 'hooks in `.claude/settings.json`' : '`sync` writes nothing',
         );
       } else {
         expect(row).toContain(`\`${entry.guards.path}\``);
@@ -53,7 +64,11 @@ describe('references/agents.md follows base/agents.json', () => {
   });
 
   test('every note of the table is on the page', () => {
-    for (const note of AgentTable.read().flatMap((entry) => entry.notes)) {
+    const agentNotes = AgentTable.read().flatMap((entry) => {
+      return entry.notes;
+    });
+
+    for (const note of agentNotes) {
       expect(page).toContain(note);
     }
   });
@@ -62,9 +77,17 @@ describe('references/agents.md follows base/agents.json', () => {
     const listed = page
       .slice(0, page.indexOf('## What you get'))
       .split('\n')
-      .filter((line) => /^\| `[a-z-]+` \|/.test(line))
-      .map((line) => /^\| `([a-z-]+)` \|/.exec(line)?.[1]);
+      .filter((line) => {
+        return /^\| `[a-z-]+` \|/.test(line);
+      })
+      .map((line) => {
+        return /^\| `([a-z-]+)` \|/.exec(line)?.[1];
+      });
 
-    expect(listed).toEqual(AgentTable.read().map((entry) => entry.id));
+    expect(listed).toEqual(
+      AgentTable.read().map((entry) => {
+        return entry.id;
+      }),
+    );
   });
 });

@@ -2,11 +2,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE_DIRECTORY } from '../common/paths.ts';
 import { RecordValue } from '../common/record.ts';
+import { TextValue } from '../common/text.ts';
 import { RulePacks } from '../rules/packs.ts';
 import { ConfigConstants } from './common/index.ts';
 import { ConfigGroups } from './groups.ts';
 import { VulcanConfigSchema } from './schema.ts';
-import { TextValue } from '../common/text.ts';
 
 /** One layer of the config: the shipped defaults, a pack's config, or the project's own file. */
 export interface IConfigLayer {
@@ -101,7 +101,9 @@ export class ConfigLayers {
       read({
         name: 'base',
         file: `base/${DEFAULTS_FILE}`,
-        load: () => JSON.parse(readFileSync(join(BASE_DIRECTORY, DEFAULTS_FILE), 'utf8')),
+        load: () => {
+          return JSON.parse(readFileSync(join(BASE_DIRECTORY, DEFAULTS_FILE), 'utf8'));
+        },
       });
     }
 
@@ -112,7 +114,9 @@ export class ConfigLayers {
         read({
           name: `pack ${name}`,
           file: `base/packs/${name}.config.json`,
-          load: () => config.value,
+          load: () => {
+            return config.value;
+          },
         });
       }
     }
@@ -166,27 +170,41 @@ export class ConfigLayers {
 
     const unmatched: string[] = [];
 
-    for (const [path, items] of Object.entries(opts.remove ?? {})) {
+    const removeEntries = Object.entries(opts.remove ?? {});
+
+    for (const [path, items] of removeEntries) {
       const identity = ConfigConstants.LAYERED_ARRAYS[path];
       const holder = ConfigLayers.holderOf({ value, path });
       const current = holder?.object[holder.key];
 
       if (holder === undefined || !Array.isArray(current)) {
-        unmatched.push(...items.map((item) => `${path}: ${item}`));
+        unmatched.push(
+          ...items.map((item) => {
+            return `${path}: ${item}`;
+          }),
+        );
         continue;
       }
 
-      const names = current.map((entry: unknown) =>
-        ConfigLayers.identityOf({ item: entry, identity }),
-      );
+      const names = current.map((entry: unknown) => {
+        return ConfigLayers.identityOf({ item: entry, identity });
+      });
 
       unmatched.push(
-        ...items.filter((item) => !names.includes(item)).map((item) => `${path}: ${item}`),
+        ...items
+          .filter((item) => {
+            return !names.includes(item);
+          })
+          .map((item) => {
+            return `${path}: ${item}`;
+          }),
       );
       define({
         into: holder.object,
         key: holder.key,
-        value: current.filter((_, at) => !items.includes(names[at] ?? '')),
+        value: current.filter((_, at) => {
+          return !items.includes(names[at] ?? '');
+        }),
       });
     }
 
@@ -198,12 +216,13 @@ export class ConfigLayers {
     const lower = ConfigLayers.merge({ layers: opts.below });
     const upper = ConfigLayers.merge({ layers: [{ name: 'project', value: opts.project }] });
 
-    return Object.keys(upper.from).filter(
-      (path) =>
+    return Object.keys(upper.from).filter((path) => {
+      return (
         path in lower.from &&
         ConfigLayers.valueAt({ value: lower.value, path }) ===
-          ConfigLayers.valueAt({ value: upper.value, path }),
-    );
+          ConfigLayers.valueAt({ value: upper.value, path })
+      );
+    });
   }
 
   /** The name of an item: itself for a string, else its identity fields joined by `|` (the `types` of an acknowledgement sorted, joined by `,`). */
@@ -240,7 +259,9 @@ export class ConfigLayers {
   }): Record<string, unknown> {
     const out: Record<string, unknown> = { ...opts.into };
 
-    for (const [key, incoming] of Object.entries(opts.add)) {
+    const addEntries = Object.entries(opts.add);
+
+    for (const [key, incoming] of addEntries) {
       const path = opts.path === '' ? key : `${opts.path}.${key}`;
       const current = Object.hasOwn(out, key) ? out[key] : undefined;
 
@@ -294,7 +315,9 @@ export class ConfigLayers {
   }): unknown[] {
     const identity = ConfigConstants.LAYERED_ARRAYS[opts.path];
     const out = [...opts.into];
-    const earlier = opts.into.map((entry) => ConfigLayers.identityOf({ item: entry, identity }));
+    const earlier = opts.into.map((entry) => {
+      return ConfigLayers.identityOf({ item: entry, identity });
+    });
     const met = new Set<number>();
 
     for (const item of opts.add) {
@@ -345,13 +368,14 @@ export class ConfigLayers {
       ? JSON.stringify(found)
       : JSON.stringify(
           Array.isArray(found)
-            ? found.find(
-                (item: unknown) =>
+            ? found.find((item: unknown) => {
+                return (
                   ConfigLayers.identityOf({
                     item,
                     identity: ConfigConstants.LAYERED_ARRAYS[bracket[1] ?? ''],
-                  }) === bracket[2],
-              )
+                  }) === bracket[2]
+                );
+              })
             : undefined,
         );
   }

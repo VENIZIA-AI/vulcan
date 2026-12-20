@@ -2,22 +2,24 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOCAL_AGENTS_FILE, LocalChoice } from '../../agents/index.ts';
-import { OwnerProfile } from '../../owner/index.ts';
-import { LocalSettings } from '../../common/local-settings.ts';
 import { BoardSettings } from '../../board/settings.ts';
-import { OwnerChecks } from '../../doctor/owner-checks.ts';
-import { LocalChecks } from '../../doctor/local-checks.ts';
+import { LocalSettings } from '../../common/local-settings.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
+import { LocalChecks } from '../../doctor/local-checks.ts';
+import { OwnerChecks } from '../../doctor/owner-checks.ts';
 import { ProjectTmp } from '../../hooks/index.ts';
+import { OwnerProfile } from '../../owner/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
 const MANIFEST = '.agents/local/vulcan.manifest.json';
+
 const ROSTER = { aurora: { shape: 'flame', role: 'Frontend' } };
+
 const CONFIG =
-  "export default { project: { name: 'acme' }, agent: { rules: { 'V-W-01': 'read-only' } } };\n";
+  "export default { project: { name: 'acme' }, agent: { rules: { 'V-W02-001': 'read-only' } } };\n";
 
 const projectWith = (opts: {
   local?: unknown;
@@ -39,8 +41,9 @@ const projectWith = (opts: {
   return root;
 };
 
-const git = (root: string, ...args: string[]) =>
-  Bun.spawnSync(['git', ...args], { cwd: root, stdout: 'pipe', stderr: 'pipe' });
+const git = (root: string, ...args: string[]) => {
+  return Bun.spawnSync(['git', ...args], { cwd: root, stdout: 'pipe', stderr: 'pipe' });
+};
 
 describe('the local file reads board.agents and local.tmp', () => {
   test('a file with only the two keys is valid and chooses no agents', () => {
@@ -71,7 +74,9 @@ describe('the local file reads board.agents and local.tmp', () => {
       expect(read.ok).toBe(false);
       expect(read.ok ? '' : read.error).toMatch(error);
       // A hook never throws: a bad folder is not used, a roster is handed on and the board says why.
-      expect(() => LocalSettings.read({ root })).not.toThrow();
+      expect(() => {
+        return LocalSettings.read({ root });
+      }).not.toThrow();
       expect(LocalSettings.read({ root }).tmp).toBe((used as { tmp?: string }).tmp);
     }
   });
@@ -94,7 +99,9 @@ describe('the local file reads board.agents and local.tmp', () => {
       root,
       config: VulcanConfigSchema.parse({}),
       configFile: '.configs/vulcan.config.mts',
-    }).map((violation) => violation.message);
+    }).map((violation) => {
+      return violation.message;
+    });
 
     expect(messages.join('\n')).toContain('boards');
   });
@@ -157,8 +164,9 @@ describe('precedence: the local value replaces the whole key', () => {
 });
 
 describe('vulcan project sync with a local file', () => {
-  const sync = (root: string, agents = 'claude') =>
-    runCli({ args: ['project', 'sync', '--agents', agents], cwd: root });
+  const sync = (root: string, agents = 'claude') => {
+    return runCli({ args: ['project', 'sync', '--agents', agents], cwd: root });
+  };
 
   test('keeps board and local when it writes the agents, and writes nothing else of them', () => {
     const root = projectWith({
@@ -244,6 +252,10 @@ describe('vulcan project doctor', () => {
     });
 
     expect(violations.length).toBeGreaterThan(0);
-    expect(violations.every((violation) => violation.file === LOCAL_AGENTS_FILE)).toBe(true);
+    expect(
+      violations.every((violation) => {
+        return violation.file === LOCAL_AGENTS_FILE;
+      }),
+    ).toBe(true);
   });
 });

@@ -17,8 +17,11 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const KEY = 'ACME';
+
 const NOW = Date.parse('2026-12-01T00:00:00.000Z');
+
 const DAY = 86_400_000;
+
 const LIMITS = { maxBytes: 20_000, maxAgeDays: 30 };
 
 const put = (root: string, file: string, value: unknown): void => {
@@ -30,21 +33,29 @@ const set = (opts: {
   active: { name: string; destination: string; type?: 'http' | 'tcp' | 'udp' }[];
   names?: string[];
   loadedMs?: number;
-}): ITransportSet => ({
-  names: opts.names ?? opts.active.map((one) => one.name),
-  active: opts.active.map((one) => ({ type: 'http', ...one })),
-  loadedMs: opts.loadedMs ?? Date.now(),
-  isReadable: true,
-});
+}): ITransportSet => {
+  return {
+    names:
+      opts.names ??
+      opts.active.map((one) => {
+        return one.name;
+      }),
+    active: opts.active.map((one) => {
+      return { type: 'http', ...one };
+    }),
+    loadedMs: opts.loadedMs ?? Date.now(),
+    isReadable: true,
+  };
+};
 
 const append = (opts: { root: string; summaries: string[]; transports?: ITransportSet }): void => {
   using store = EventStore.open({ root: opts.root });
 
   store.append({
     project: KEY,
-    events: opts.summaries.map((summary) =>
-      EventLog.build({ type: 'commit', actor: 'a', source: 'cli', summary, now: NOW }),
-    ),
+    events: opts.summaries.map((summary) => {
+      return EventLog.build({ type: 'commit', actor: 'a', source: 'cli', summary, now: NOW });
+    }),
     ...(opts.transports === undefined ? {} : { transports: opts.transports }),
   });
 };
@@ -66,16 +77,22 @@ const run = (root: string, sql: string): void => {
   db.close();
 };
 
-const cursors = (root: string) =>
-  query<{ transport: string; destination: string; ackedSeq: number; boundMs: number }>(
+const cursors = (root: string) => {
+  return query<{ transport: string; destination: string; ackedSeq: number; boundMs: number }>(
     root,
     'SELECT transport, destination, acked_seq AS ackedSeq, bound_ms AS boundMs FROM ship_cursor ORDER BY transport',
   );
+};
 
-const notes = (root: string): string[] =>
-  EventStore.readAll({ root })
-    .events.filter((event) => event.type === 'needs-owner')
-    .map((event) => event.summary);
+const notes = (root: string): string[] => {
+  return EventStore.readAll({ root })
+    .events.filter((event) => {
+      return event.type === 'needs-owner';
+    })
+    .map((event) => {
+      return event.summary;
+    });
+};
 
 const seeded2 = (): string => {
   const root = createProject({ files: {} });
@@ -143,7 +160,11 @@ describe('the manifest carries the transports', () => {
         EventLog.build({ type: 'commit', actor: 'a', source: 'cli', summary: 'x', now: NOW }),
       ],
     });
-    expect(cursors(root).map((row) => row.transport)).toEqual(['central']);
+    expect(
+      cursors(root).map((row) => {
+        return row.transport;
+      }),
+    ).toEqual(['central']);
   });
 });
 
@@ -195,7 +216,9 @@ describe('the reader of a manifest it cannot use', () => {
 
     EventRows.insert({
       root,
-      rows: Array.from({ length: 3 }, () => ({ ts: NOW - 40 * DAY, pad: 100 })),
+      rows: Array.from({ length: 3 }, () => {
+        return { ts: NOW - 40 * DAY, pad: 100 };
+      }),
     });
     EventRows.acknowledge({ root, seq: 1, transport: 'central' });
     run(root, 'UPDATE ship_cursor SET updated_ms = ' + (NOW - 90 * DAY));
@@ -237,12 +260,20 @@ describe('the heir of a cursor', () => {
       }),
     });
 
-    const acked = Object.fromEntries(cursors(root).map((row) => [row.transport, row.ackedSeq]));
+    const acked = Object.fromEntries(
+      cursors(root).map((row) => {
+        return [row.transport, row.ackedSeq];
+      }),
+    );
 
     expect(acked['x']).toBe(3);
     expect(acked['y']).toBe(1);
     expect(acked['z']).toBe(3);
-    expect(notes(root).filter((text) => text.includes('transport z'))).toHaveLength(1);
+    expect(
+      notes(root).filter((text) => {
+        return text.includes('transport z');
+      }),
+    ).toHaveLength(1);
   });
 });
 
@@ -273,8 +304,12 @@ describe('the stamp of a binding is the load time of the config', () => {
 
 describe('a name that was off while the log deleted rows', () => {
   const on = set({ active: [{ name: 'a', destination: 'https://d/' }] });
-  const wasOff = (root: string): string[] =>
-    notes(root).filter((text) => text.includes('were deleted before it was sent'));
+
+  const wasOff = (root: string): string[] => {
+    return notes(root).filter((text) => {
+      return text.includes('were deleted before it was sent');
+    });
+  };
 
   test('rows between an exempt row that stays and the next kept row are noticed once', () => {
     const root = createProject({ files: {} });
@@ -339,7 +374,9 @@ describe('a name that was off while the log deleted rows', () => {
 
     EventRows.insert({
       root,
-      rows: Array.from({ length: 3 }, () => ({ ts: NOW - 40 * DAY, pad: 100 })),
+      rows: Array.from({ length: 3 }, () => {
+        return { ts: NOW - 40 * DAY, pad: 100 };
+      }),
     });
     EventRetention.run({ root, limits: LIMITS, now: NOW });
 
@@ -356,7 +393,12 @@ describe('the hard cap', () => {
   const seeded = (rows: number, pad: number): string => {
     const root = createProject({ files: {} });
 
-    EventRows.insert({ root, rows: Array.from({ length: rows }, () => ({ ts: NOW - 1000, pad })) });
+    EventRows.insert({
+      root,
+      rows: Array.from({ length: rows }, () => {
+        return { ts: NOW - 1000, pad };
+      }),
+    });
 
     return root;
   };
@@ -405,7 +447,9 @@ describe('the hard cap while the list cannot be read', () => {
 
     EventRows.insert({
       root: withRow,
-      rows: Array.from({ length: 150 }, () => ({ ts: NOW - 1000, pad: 400 })),
+      rows: Array.from({ length: 150 }, () => {
+        return { ts: NOW - 1000, pad: 400 };
+      }),
     });
     EventRows.acknowledge({ root: withRow, seq: 1, transport: 'central' });
     put(
@@ -422,7 +466,9 @@ describe('the hard cap while the list cannot be read', () => {
 
     EventRows.insert({
       root: none,
-      rows: Array.from({ length: 150 }, () => ({ ts: NOW - 1000, pad: 400 })),
+      rows: Array.from({ length: 150 }, () => {
+        return { ts: NOW - 1000, pad: 400 };
+      }),
     });
     put(
       none,
@@ -452,9 +498,9 @@ describe('pruning', () => {
     EventRetention.run({ root, limits: LIMITS, now: NOW });
 
     expect(
-      query<{ transport: string }>(root, 'SELECT transport FROM shipper_lock').map(
-        (row) => row.transport,
-      ),
+      query<{ transport: string }>(root, 'SELECT transport FROM shipper_lock').map((row) => {
+        return row.transport;
+      }),
     ).toEqual(['live']);
     expect(query(root, 'SELECT 1 FROM ship_dead')).toHaveLength(0);
     expect(query(root, 'SELECT 1 FROM ship_loss')).toHaveLength(0);

@@ -5,13 +5,15 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
+
 setDefaultTimeout(30_000);
 
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
+
 const ACTOR = 'pnt-vulcan-1';
 
-const project = (): string =>
-  createProject({
+const project = (): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify({
         project: { key: 'ACME' },
@@ -19,15 +21,19 @@ const project = (): string =>
       }),
     },
   });
-const run = (opts: { root: string; args: string[]; env?: Record<string, string> }) =>
-  runCli({
+};
+
+const run = (opts: { root: string; args: string[]; env?: Record<string, string> }) => {
+  return runCli({
     args: opts.args,
     cwd: opts.root,
     // The runner's own session id would be found in the log and pick the flow: a test names its session or has none.
     env: { ...hermeticEnv(), VULCAN_ACTOR: ACTOR, CLAUDE_CODE_SESSION_ID: '', ...opts.env },
   });
-const open = (root: string, title: string, env: Record<string, string> = {}): string =>
-  run({
+};
+
+const open = (root: string, title: string, env: Record<string, string> = {}): string => {
+  return run({
     root,
     env,
     args: [
@@ -43,10 +49,44 @@ const open = (root: string, title: string, env: Record<string, string> = {}): st
       'Refresh',
     ],
   }).stdout.trim();
-const show = (root: string, ...args: string[]) =>
-  run({ root, args: ['flow', 'show', ...args], env: { CLAUDE_CODE_SESSION_ID: SESSION } });
+};
+
+const show = (root: string, ...args: string[]) => {
+  return run({ root, args: ['flow', 'show', ...args], env: { CLAUDE_CODE_SESSION_ID: SESSION } });
+};
 
 describe('vulcan flow show', () => {
+  test('the checks are printed beside the steps, as text and as JSON', () => {
+    const root = project();
+    const id = run({
+      root,
+      args: [
+        'flow',
+        'add',
+        '--title',
+        'Sign in',
+        '--step',
+        'Token',
+        '--check',
+        'It renews',
+        '--check',
+        'It expires',
+      ],
+    }).stdout.trim();
+
+    run({ root, args: ['flow', 'set', id, '--done', '2'] });
+
+    const text = show(root, id).stdout;
+    const json = JSON.parse(show(root, id, '--json').stdout);
+
+    expect(text).toContain('steps:\n  [ ] 1 Token');
+    expect(text).toContain('checks:\n  [x] 2 It renews\n  [ ] 3 It expires');
+    expect(json.checks).toEqual([
+      { text: 'It renews', isDone: true, n: 2 },
+      { text: 'It expires', isDone: false, n: 3 },
+    ]);
+  });
+
   test('a flow by its id: title, state, owner, why, steps and place, as text and as JSON', () => {
     const root = project();
     const id = open(root, 'Sign in');
@@ -68,8 +108,11 @@ describe('vulcan flow show', () => {
       { text: 'Token', isDone: true, n: 1 },
       { text: 'Refresh', isDone: false, n: 2 },
     ]);
+    expect(json.checks).toEqual([]);
+    expect(text.stdout).not.toContain('checks:');
     expect(Object.keys(json).sort()).toEqual(
       [
+        'checks',
         'context',
         'events',
         'id',
@@ -83,7 +126,9 @@ describe('vulcan flow show', () => {
         'title',
         'why',
       ]
-        .filter((key) => key in json)
+        .filter((key) => {
+          return key in json;
+        })
         .sort(),
     );
   });

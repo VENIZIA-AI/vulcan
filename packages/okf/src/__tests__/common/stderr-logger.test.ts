@@ -2,6 +2,7 @@ import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { StderrLogger } from '../../index.ts';
 
 const LEVEL_ENV_KEY = 'APP_ENV_LOGGER_LEVEL';
+
 const originalLevel = process.env[LEVEL_ENV_KEY];
 
 const restoreLevelEnv = (): void => {
@@ -17,8 +18,12 @@ afterEach(restoreLevelEnv);
 describe('StderrLogger.note', () => {
   test('writes the message and its values to stderr whatever the threshold', () => {
     process.env[LEVEL_ENV_KEY] = 'error';
-    const errorSpy = spyOn(console, 'error').mockImplementation(() => undefined);
-    const outputSpy = spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const errorSpy = spyOn(console, 'error').mockImplementation(() => {
+      return undefined;
+    });
+    const outputSpy = spyOn(process.stdout, 'write').mockImplementation(() => {
+      return true;
+    });
 
     try {
       StderrLogger.note('a note', 1);
@@ -36,7 +41,9 @@ describe('StderrLogger level threshold (M2)', () => {
   test('default threshold is info: a debug call writes nothing, a warn call writes one line', () => {
     delete process.env[LEVEL_ENV_KEY];
     const logger = StderrLogger.get('logger-test-default-threshold');
-    const errorSpy = spyOn(console, 'error').mockImplementation(() => undefined);
+    const errorSpy = spyOn(console, 'error').mockImplementation(() => {
+      return undefined;
+    });
 
     try {
       logger.debug('a debug line');
@@ -52,7 +59,9 @@ describe('StderrLogger level threshold (M2)', () => {
   test('APP_ENV_LOGGER_LEVEL=debug lets a debug call through', () => {
     process.env[LEVEL_ENV_KEY] = 'debug';
     const logger = StderrLogger.get('logger-test-debug-override');
-    const errorSpy = spyOn(console, 'error').mockImplementation(() => undefined);
+    const errorSpy = spyOn(console, 'error').mockImplementation(() => {
+      return undefined;
+    });
 
     try {
       logger.debug('a debug line');
@@ -67,7 +76,9 @@ describe('StderrLogger level threshold (M2)', () => {
     const logger = StderrLogger.get('logger-test-construction-once');
 
     process.env[LEVEL_ENV_KEY] = 'debug';
-    const errorSpy = spyOn(console, 'error').mockImplementation(() => undefined);
+    const errorSpy = spyOn(console, 'error').mockImplementation(() => {
+      return undefined;
+    });
 
     try {
       logger.debug('still dropped - this instance was built while the threshold was info');

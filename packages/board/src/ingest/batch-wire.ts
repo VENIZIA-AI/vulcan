@@ -24,7 +24,12 @@ export class IngestBatchWire {
       }
 
       // A value nested deep enough cannot be written out again; no line a client keeps is.
-      const line = Fallback.of({ read: () => JSON.stringify(one['event']), orElse: undefined });
+      const line = Fallback.of({
+        read: () => {
+          return JSON.stringify(one['event']);
+        },
+        orElse: undefined,
+      });
 
       return line === undefined ? [] : [{ seq: one['seq'], line }];
     });

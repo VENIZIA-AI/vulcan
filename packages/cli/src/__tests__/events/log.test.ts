@@ -1,19 +1,19 @@
-import { afterAll, describe, expect, test } from 'bun:test';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { Database } from 'bun:sqlite';
+import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 import {
   EventActor,
   EventActorNames,
   EventConstants,
   EventFlow,
-  EventTypes,
   EventLog,
   EventSecrets,
   EventSettings,
   EventStore,
   EventText,
+  EventTypes,
   VulzLogger,
 } from '../../events/index.ts';
 import { git } from '../helpers/git-repo.helper.ts';
@@ -24,8 +24,8 @@ afterAll(removeProjects);
 const NOW = Date.parse('2026-11-03T09:30:00.000Z');
 
 /** A project folder whose manifest has the key the events are written under. */
-const keyed = (): string =>
-  createProject({
+const keyed = (): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify({
         project: { key: 'ACME' },
@@ -33,6 +33,8 @@ const keyed = (): string =>
       }),
     },
   });
+};
+
 /** Pieces that, repeated, make a long line of names, separators, runs and prefixes for the redaction to read. */
 const PIECES = [
   'key.',
@@ -79,7 +81,7 @@ const PIECES = [
 ];
 
 describe('EventTypes', () => {
-  test('the sixteen types of line, and isValid', () => {
+  test('the eighteen types of line, and isValid', () => {
     expect(EventTypes.values()).toEqual([
       'session-start',
       'session-stop',
@@ -97,9 +99,18 @@ describe('EventTypes', () => {
       'usage',
       'queue',
       'flow-alias',
+      'rules-shown',
+      'rules-read',
     ]);
     expect(EventTypes.isValid('commit')).toBe(true);
     expect(EventTypes.isValid('rollout')).toBe(false);
+  });
+
+  test('the rules lines are reserved: event add does not take them', () => {
+    expect(EventTypes.RESERVED).toContain('rules-shown');
+    expect(EventTypes.RESERVED).toContain('rules-read');
+    expect(EventTypes.addable()).not.toContain('rules-shown');
+    expect(EventTypes.addable()).not.toContain('rules-read');
   });
 });
 
@@ -673,7 +684,11 @@ describe('EventLog', () => {
   test('ids are UUIDv7, carry the time they were made for, sort by it and do not collide', () => {
     const first = EventLog.newId({ now: NOW });
     const later = EventLog.newId({ now: NOW + 1 });
-    const ids = new Set(Array.from({ length: 200 }, () => EventLog.newId({ now: NOW })));
+    const ids = new Set(
+      Array.from({ length: 200 }, () => {
+        return EventLog.newId({ now: NOW });
+      }),
+    );
 
     expect(first < later).toBe(true);
     expect(ids.size).toBe(200);
@@ -706,7 +721,9 @@ describe('EventLog', () => {
     expect(JSON.parse(rows[0]?.line ?? '')).toEqual({ ...event, project: 'ACME' });
     expect(EventStore.readAll({ root }).events).toEqual([{ ...event, project: 'ACME' }]);
     expect(
-      readdirSync(join(root, '.agents/local')).filter((name) => name.endsWith('.jsonl')),
+      readdirSync(join(root, '.agents/local')).filter((name) => {
+        return name.endsWith('.jsonl');
+      }),
     ).toEqual([]);
   });
 
@@ -714,22 +731,28 @@ describe('EventLog', () => {
     const root = createProject({ files: {} });
     const event = EventLog.build({ type: 'pr', summary: 'x', actor: 'a', source: 'cli', now: NOW });
 
-    expect(() => VulzLogger.commit({ source: 'cli', root, events: [event] })).toThrow();
+    expect(() => {
+      return VulzLogger.commit({ source: 'cli', root, events: [event] });
+    }).toThrow();
     expect(EventStore.exists({ root })).toBe(false);
   });
 
   test('read returns the events oldest first, filtered by since, and counts what is not an event', () => {
     const root = keyed();
-    const at = (offset: number, type: 'commit' | 'pr') =>
-      EventLog.build({
+
+    const at = (offset: number, type: 'commit' | 'pr') => {
+      return EventLog.build({
         type,
         summary: `at ${offset}`,
         actor: 'a',
         source: 'cli',
         now: NOW + offset,
       });
+    };
 
-    for (const event of [at(2000, 'pr'), at(0, 'commit'), at(1000, 'commit')]) {
+    const shuffledEvents = [at(2000, 'pr'), at(0, 'commit'), at(1000, 'commit')];
+
+    for (const event of shuffledEvents) {
       VulzLogger.commit({ source: 'cli', root, events: [event] });
     }
 
@@ -760,12 +783,20 @@ describe('EventLog', () => {
 
     const all = EventStore.readAll({ root });
 
-    expect(all.events.map((event) => event.summary)).toEqual(['old', 'at 0', 'at 1000', 'at 2000']);
+    expect(
+      all.events.map((event) => {
+        return event.summary;
+      }),
+    ).toEqual(['old', 'at 0', 'at 1000', 'at 2000']);
     expect(all.skipped).toBe(3);
 
     const since = EventStore.readAll({ root, since: NOW + 500 });
 
-    expect(since.events.map((event) => event.summary)).toEqual(['at 1000', 'at 2000']);
+    expect(
+      since.events.map((event) => {
+        return event.summary;
+      }),
+    ).toEqual(['at 1000', 'at 2000']);
   });
 
   test('a project with no database holds no events, and reading makes none', () => {
@@ -778,31 +809,42 @@ describe('EventLog', () => {
   test('sessions appending at the same moment do not interleave or lose a line', () => {
     const root = keyed();
     const script = join(import.meta.dir, 'append-many.helper.ts');
-    const children = Array.from({ length: 6 }, (_, index) =>
-      Bun.spawn([process.execPath, script, root, String(index), '150'], {
+    const children = Array.from({ length: 6 }, (_, index) => {
+      return Bun.spawn([process.execPath, script, root, String(index), '150'], {
         stdout: 'pipe',
         stderr: 'pipe',
-      }),
-    );
+      });
+    });
 
-    return Promise.all(children.map((child) => child.exited)).then(() => {
+    return Promise.all(
+      children.map((child) => {
+        return child.exited;
+      }),
+    ).then(() => {
       const { events, skipped } = EventStore.readAll({ root });
 
       expect(skipped).toBe(0);
       expect(events.length).toBe(6 * 150);
-      expect(new Set(events.map((event) => event.id)).size).toBe(6 * 150);
+      expect(
+        new Set(
+          events.map((event) => {
+            return event.id;
+          }),
+        ).size,
+      ).toBe(6 * 150);
     });
   });
 });
 
 describe('EventSettings', () => {
-  const projectWith = (opts: { events?: unknown; raw?: string }): string =>
-    createProject({
+  const projectWith = (opts: { events?: unknown; raw?: string }): string => {
+    return createProject({
       files: {
         '.agents/local/vulcan.manifest.json':
           opts.raw ?? JSON.stringify(opts.events === undefined ? {} : { events: opts.events }),
       },
     });
+  };
 
   test('off and in the project when the manifest is silent, missing or broken', () => {
     expect(EventSettings.read({ root: createProject({ files: {} }) })).toEqual({ log: false });
@@ -859,7 +901,9 @@ describe('EventActor', () => {
 
     mkdirSync(join(config, 'sessions'));
 
-    for (const [name, text] of Object.entries(opts.files)) {
+    const fileEntries = Object.entries(opts.files);
+
+    for (const [name, text] of fileEntries) {
       writeFileSync(join(config, 'sessions', name), text);
     }
 
@@ -892,10 +936,17 @@ describe('EventActor', () => {
 
   test('several files for one session: a live process wins, then the newest', () => {
     const DEAD = 2_147_483_000;
-    const file = (opts: { name: string; pid: number; updatedAt: number }) =>
-      JSON.stringify({ sessionId: 's1', ...opts });
-    const resolve = (files: Record<string, string>) =>
-      EventActor.resolve({ sessionId: 's1', env: { CLAUDE_CONFIG_DIR: sessions({ files }) } });
+
+    const file = (opts: { name: string; pid: number; updatedAt: number }) => {
+      return JSON.stringify({ sessionId: 's1', ...opts });
+    };
+
+    const resolve = (files: Record<string, string>) => {
+      return EventActor.resolve({
+        sessionId: 's1',
+        env: { CLAUDE_CONFIG_DIR: sessions({ files }) },
+      });
+    };
 
     expect(
       resolve({
@@ -931,8 +982,8 @@ describe('EventActor', () => {
   });
 
   test('a name is the actor only when the session was named: derived, auto and collision names are not', () => {
-    const resolve = (nameSource: string | undefined): string =>
-      EventActor.resolve({
+    const resolve = (nameSource: string | undefined): string => {
+      return EventActor.resolve({
         sessionId: 'abcdef12-0000',
         env: {
           CLAUDE_CONFIG_DIR: sessions({
@@ -946,6 +997,7 @@ describe('EventActor', () => {
           }),
         },
       });
+    };
 
     for (const given of ['user', 'peer']) {
       expect(resolve(given)).toBe('my-folder-6d');
@@ -961,10 +1013,16 @@ describe('EventActor', () => {
   });
 
   test('two registry files for one session, a derived name and a given one: the given name wins, even when the derived file is newer or lives', () => {
-    const file = (opts: { name: string; nameSource: string; pid: number; updatedAt: number }) =>
-      JSON.stringify({ sessionId: 's1', ...opts });
-    const resolve = (files: Record<string, string>) =>
-      EventActor.resolve({ sessionId: 's1', env: { CLAUDE_CONFIG_DIR: sessions({ files }) } });
+    const file = (opts: { name: string; nameSource: string; pid: number; updatedAt: number }) => {
+      return JSON.stringify({ sessionId: 's1', ...opts });
+    };
+
+    const resolve = (files: Record<string, string>) => {
+      return EventActor.resolve({
+        sessionId: 's1',
+        env: { CLAUDE_CONFIG_DIR: sessions({ files }) },
+      });
+    };
 
     expect(
       resolve({
@@ -1013,5 +1071,5 @@ describe('EventActor', () => {
 });
 
 test('git is available to the tests that need it', () => {
-  expect(SpawnUtility.spawnSyncBounded({ cmd: ['git', '--version'], cwd: '.' }).exitCode).toBe(0);
+  expect(Spawn.syncBounded({ cmd: ['git', '--version'], cwd: '.' }).exitCode).toBe(0);
 });

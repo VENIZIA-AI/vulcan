@@ -29,7 +29,9 @@ export class AliasStore {
     }
 
     // An alias older than the window still says what the ids inside it mean, so it comes along.
-    const older = named.filter((line) => line.ts < opts.from);
+    const older = named.filter((line) => {
+      return line.ts < opts.from;
+    });
 
     return FlowAliases.apply({
       events: [...older, ...opts.events],
@@ -67,15 +69,21 @@ export class AliasStore {
         "SELECT line FROM event WHERE type = 'flow-alias' ORDER BY +ts, seq",
       )
       .all()
-      .flatMap(({ line }) => EventLog.parse({ line }) ?? [])
-      .filter((event) => opts.project === undefined || event.project === opts.project);
+      .flatMap(({ line }) => {
+        return EventLog.parse({ line }) ?? [];
+      })
+      .filter((event) => {
+        return opts.project === undefined || event.project === opts.project;
+      });
   }
 
   /** A temporary id, `VULZ-<key>-T<8 of A-Z2-7>`, not yet written anywhere. */
   static tempId(opts: { project: string }): string {
     // 32 characters, so the low five bits of a random byte pick one without a bias.
     const letters = [...crypto.getRandomValues(new Uint8Array(8))]
-      .map((byte) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'[byte & 31])
+      .map((byte) => {
+        return 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'[byte & 31];
+      })
       .join('');
 
     return `${EventConstants.FLOW_PREFIX}-${opts.project}-T${letters}`;
@@ -233,7 +241,11 @@ export class AliasStore {
           'INSERT OR IGNORE INTO flow (id, project, num, is_temp, created) SELECT ?1, ?2, ?3, 0, ?4 WHERE NOT EXISTS (SELECT 1 FROM flow_alias WHERE alias = ?1)',
         );
 
-        for (const number of opts.claimed.filter((one) => one > 0)) {
+        const positiveNumbers = opts.claimed.filter((one) => {
+          return one > 0;
+        });
+
+        for (const number of positiveNumbers) {
           row.run(`${EventConstants.FLOW_PREFIX}-${project}-${number}`, project, number, now);
         }
 
@@ -242,7 +254,9 @@ export class AliasStore {
             "SELECT num FROM flow WHERE project = ?1 AND num IS NOT NULL AND NOT EXISTS (SELECT 1 FROM json_each(coalesce(registered_to, '[]')) WHERE value = ?2) AND id NOT IN (SELECT alias FROM flow_alias) ORDER BY num",
           )
           .all(project, server)
-          .map((one) => one.num);
+          .map((one) => {
+            return one.num;
+          });
       })
       .immediate();
   }
@@ -255,7 +269,9 @@ export class AliasStore {
           'SELECT num FROM flow WHERE project = ? AND num IS NOT NULL',
         )
         .all(opts.project)
-        .map((one) => one.num),
+        .map((one) => {
+          return one.num;
+        }),
     );
   }
 
@@ -280,7 +296,9 @@ export class AliasStore {
         'SELECT id FROM flow WHERE project = ? AND is_temp = 1 AND NOT EXISTS (SELECT 1 FROM meta WHERE key = ? || flow.id) ORDER BY rowid LIMIT ?',
       )
       .all(opts.project, EventStoreConstants.STUCK_KEY, opts.limit)
-      .map((row) => row.id);
+      .map((row) => {
+        return row.id;
+      });
   }
 
   /** Marks a temporary id the server gives a number already used here: it would give the same one again, so it is not asked. */

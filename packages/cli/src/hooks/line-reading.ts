@@ -1,6 +1,6 @@
-import { ShellPrograms } from './shell-programs.ts';
 import { CommandForms } from './command-forms.ts';
 import type { ILineReading, ISimpleCommand } from './common/index.ts';
+import { ShellPrograms } from './shell-programs.ts';
 
 /**
  * A line that is one command and nothing else: no operator, redirect, parenthesis, brace, comment, expansion or second line
@@ -35,7 +35,9 @@ export class LineReader {
     const keepsData =
       isRead &&
       PLAIN_LINE.test(line) &&
-      commands.every((command) => LineReader.isPlain({ command }));
+      commands.every((command) => {
+        return LineReader.isPlain({ command });
+      });
 
     return { isOneCommand: ONE_COMMAND.test(line.trim()), keepsData };
   }
@@ -45,7 +47,11 @@ export class LineReader {
     const { name, args } = ShellPrograms.programOf({ command: opts.command });
     const attached = ATTACHED_RUNS.get(ShellPrograms.basenameOf({ word: name }));
 
-    return attached === undefined ? [] : args.flatMap((word) => attached.exec(word)?.[1] ?? []);
+    return attached === undefined
+      ? []
+      : args.flatMap((word) => {
+          return attached.exec(word)?.[1] ?? [];
+        });
   }
 
   /** Whether a text is written with literal words only (`PLAIN_LINE`). */

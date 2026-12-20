@@ -1,14 +1,15 @@
+import { PackageMap } from '#src/common/package-map';
+import { ProjectConfig } from '#src/common/project-config';
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ProjectConfig } from '@/common/project-config';
-import { PackageMap } from '@/common/package-map';
-import { clearAtlasProject, useAtlasProject } from '../helpers/project.helper';
+import { clearAtlasProject, useAtlasProject } from '../helpers/project.helper.ts';
 
 const roots: string[] = [];
 
 afterEach(clearAtlasProject);
+
 afterAll(() => {
   for (const root of roots) {
     rmSync(root, { recursive: true, force: true });
@@ -117,9 +118,11 @@ describe('ProjectConfig.readAtlasProject', () => {
     );
     process.env.VULCAN_PROJECT_ROOT = root;
 
-    expect(ProjectConfig.readAtlasProject().packages.map((entry) => entry.name)).toEqual([
-      '@a/core',
-    ]);
+    expect(
+      ProjectConfig.readAtlasProject().packages.map((entry) => {
+        return entry.name;
+      }),
+    ).toEqual(['@a/core']);
   });
 
   test('no manifest: it stops with what to do', () => {
@@ -128,7 +131,9 @@ describe('ProjectConfig.readAtlasProject', () => {
     roots.push(root);
     process.env.VULCAN_PROJECT_ROOT = root;
 
-    expect(() => ProjectConfig.readAtlasProject()).toThrow(
+    expect(() => {
+      return ProjectConfig.readAtlasProject();
+    }).toThrow(
       'atlas: no project manifest (.agents/atlas.manifest.json) - run `vulcan project sync`',
     );
   });
@@ -139,9 +144,9 @@ describe('ProjectConfig.readAtlasProject', () => {
       manifest: { name: 'acme', packages: [{ name: '../../../escape', dir: 'kernel' }] },
     });
 
-    expect(() => ProjectConfig.readAtlasProject()).toThrow(
-      "atlas: project 'acme' - package name '../../../escape' is not an npm package name",
-    );
+    expect(() => {
+      return ProjectConfig.readAtlasProject();
+    }).toThrow("atlas: project 'acme' - package name '../../../escape' is not an npm package name");
   });
 
   test.each(['2026-11-1', 'soon', '2026-11-14T00:00'])(
@@ -152,7 +157,9 @@ describe('ProjectConfig.readAtlasProject', () => {
         manifest: { name: 'acme', knowledge: { datedUntil: value }, packages: [] },
       });
 
-      expect(() => ProjectConfig.readAtlasProject()).toThrow(
+      expect(() => {
+        return ProjectConfig.readAtlasProject();
+      }).toThrow(
         `atlas: project 'acme' - knowledge.datedUntil '${value}' is not a date (YYYY-MM-DD)`,
       );
     },
@@ -194,9 +201,9 @@ describe('ProjectConfig.readAtlasProject', () => {
       manifest: { name: 'acme', knowledge: { siteUrl: value }, packages: [] },
     });
 
-    expect(() => ProjectConfig.readAtlasProject()).toThrow(
-      "atlas: project 'acme' - knowledge.siteUrl ",
-    );
+    expect(() => {
+      return ProjectConfig.readAtlasProject();
+    }).toThrow("atlas: project 'acme' - knowledge.siteUrl ");
   });
 
   test('a siteUrl with an escape sequence is refused and never echoed raw', () => {
@@ -226,9 +233,9 @@ describe('ProjectConfig.readAtlasProject', () => {
   test('a package without a name takes its directory, which must be an npm name too', () => {
     useAtlasProject({ root: ROOT, manifest: { name: 'acme', packages: [{ dir: 'a b' }] } });
 
-    expect(() => ProjectConfig.readAtlasProject()).toThrow(
-      "atlas: project 'acme' - package name 'a b' is not an npm package name",
-    );
+    expect(() => {
+      return ProjectConfig.readAtlasProject();
+    }).toThrow("atlas: project 'acme' - package name 'a b' is not an npm package name");
   });
 
   test('scoped and unscoped lower-case npm names read', () => {
@@ -242,10 +249,11 @@ describe('ProjectConfig.readAtlasProject', () => {
       },
     });
 
-    expect(ProjectConfig.readAtlasProject().packages.map((entry) => entry.name)).toEqual([
-      '@venizia/ignis-kernel',
-      'left-pad.js',
-    ]);
+    expect(
+      ProjectConfig.readAtlasProject().packages.map((entry) => {
+        return entry.name;
+      }),
+    ).toEqual(['@venizia/ignis-kernel', 'left-pad.js']);
   });
 
   test.each(['JSONStream', '@Venizia/kernel'])(
@@ -256,16 +264,18 @@ describe('ProjectConfig.readAtlasProject', () => {
         manifest: { name: 'acme', packages: [{ name, dir: 'kernel' }] },
       });
 
-      expect(() => ProjectConfig.readAtlasProject()).toThrow(
-        `atlas: project 'acme' - package name '${name}' is not an npm package name`,
-      );
+      expect(() => {
+        return ProjectConfig.readAtlasProject();
+      }).toThrow(`atlas: project 'acme' - package name '${name}' is not an npm package name`);
     },
   );
 
   test('a manifest from a newer VULCAN fails loudly, naming the upgrade', () => {
     useAtlasProject({ root: ROOT, manifest: { schemaVersion: 2 } });
 
-    expect(() => ProjectConfig.readAtlasProject()).toThrow(
+    expect(() => {
+      return ProjectConfig.readAtlasProject();
+    }).toThrow(
       'atlas: the manifest is schemaVersion 2; @venizia/vulcan-atlas reads 1 - upgrade @venizia/vulcan',
     );
   });
@@ -290,20 +300,23 @@ describe('live and known packages', () => {
   test('no live package: surface and symbols have nothing to walk and say what to add', () => {
     useAtlasProject({ root: ROOT, manifest: {} });
 
-    expect(() =>
-      ProjectConfig.livePackageDirs({ project: ProjectConfig.readAtlasProject() }),
-    ).toThrow('atlas: add packages to .configs/vulcan.config.*');
+    expect(() => {
+      return ProjectConfig.livePackageDirs({ project: ProjectConfig.readAtlasProject() });
+    }).toThrow('atlas: add packages to .configs/vulcan.config.*');
   });
 });
 
 describe('the prebuilt index in a manifest', () => {
   const KEY = 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=';
-  const manifest = (atlas?: unknown) => ({
-    packages: [{ name: '@a/kernel', dir: 'kernel', aliases: [], retired: false }],
-    knowledge: { bundle: '.agents/knowledge' },
-    release: { tagPattern: '<dir>-v<version>', ignoreTags: [] },
-    ...(atlas === undefined ? {} : { atlas }),
-  });
+
+  const manifest = (atlas?: unknown) => {
+    return {
+      packages: [{ name: '@a/kernel', dir: 'kernel', aliases: [], retired: false }],
+      knowledge: { bundle: '.agents/knowledge' },
+      release: { tagPattern: '<dir>-v<version>', ignoreTags: [] },
+      ...(atlas === undefined ? {} : { atlas }),
+    };
+  };
 
   test('the listed keys and the switch are read; text that is not a key is dropped', () => {
     useAtlasProject({

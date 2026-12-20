@@ -1,14 +1,20 @@
+import { BunFormatter } from '@venizia/vulcan-okf';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
+import { TextValue } from '../common/text.ts';
 import { LayoutConstants, LayoutRules } from './common/index.ts';
 import type { ILayoutFinding, TLayoutRule } from './common/index.ts';
-import { TextValue } from '../common/text.ts';
 
 const LayoutBaselineEntrySchema = z.strictObject({
-  rule: z.custom<TLayoutRule>((value) => LayoutRules.isValid(value), {
-    message: `one of ${LayoutRules.values().join(', ')}`,
-  }),
+  rule: z.custom<TLayoutRule>(
+    (value) => {
+      return LayoutRules.isValid(value);
+    },
+    {
+      message: `one of ${LayoutRules.values().join(', ')}`,
+    },
+  ),
   path: z.string().min(1),
 });
 
@@ -16,8 +22,9 @@ const LayoutBaselineSchema = z.array(LayoutBaselineEntrySchema);
 
 export type TLayoutBaselineEntry = z.output<typeof LayoutBaselineEntrySchema>;
 
-const keyOf = (opts: { entry: TLayoutBaselineEntry }): string =>
-  `${opts.entry.rule}\0${opts.entry.path}`;
+const keyOf = (opts: { entry: TLayoutBaselineEntry }): string => {
+  return `${opts.entry.rule}\0${opts.entry.path}`;
+};
 
 /** The findings a project accepted when it adopted the layout check: `.configs/vulcan/layout/baseline.json`, a list of `{ rule, path }`. */
 export class LayoutBaseline {
@@ -59,7 +66,11 @@ export class LayoutBaseline {
     return result.success
       ? { entries: result.data }
       : {
-          error: `${LayoutConstants.BASELINE_FILE}: ${result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`,
+          error: `${LayoutConstants.BASELINE_FILE}: ${result.error.issues
+            .map((issue) => {
+              return `${issue.path.join('.')}: ${issue.message}`;
+            })
+            .join('; ')}`,
         };
   }
 
@@ -67,7 +78,9 @@ export class LayoutBaseline {
   static write(opts: { root: string; findings: ILayoutFinding[] }): number {
     return LayoutBaseline.save({
       root: opts.root,
-      entries: opts.findings.map((finding) => ({ rule: finding.rule, path: finding.path })),
+      entries: opts.findings.map((finding) => {
+        return { rule: finding.rule, path: finding.path };
+      }),
     });
   }
 
@@ -77,10 +90,16 @@ export class LayoutBaseline {
     entries: TLayoutBaselineEntry[];
     stale: TLayoutBaselineEntry[];
   }): { dropped: number; kept: number } {
-    const stale = new Set(opts.stale.map((entry) => keyOf({ entry })));
+    const stale = new Set(
+      opts.stale.map((entry) => {
+        return keyOf({ entry });
+      }),
+    );
     const kept = LayoutBaseline.save({
       root: opts.root,
-      entries: opts.entries.filter((entry) => !stale.has(keyOf({ entry }))),
+      entries: opts.entries.filter((entry) => {
+        return !stale.has(keyOf({ entry }));
+      }),
     });
 
     return { dropped: stale.size, kept };
@@ -88,15 +107,26 @@ export class LayoutBaseline {
 
   private static save(opts: { root: string; entries: TLayoutBaselineEntry[] }): number {
     const entries = [
-      ...new Map(opts.entries.map((entry) => [keyOf({ entry }), entry])).values(),
-    ].sort(
-      (left, right) => left.path.localeCompare(right.path) || left.rule.localeCompare(right.rule),
-    );
+      ...new Map(
+        opts.entries.map((entry) => {
+          return [keyOf({ entry }), entry];
+        }),
+      ).values(),
+    ].sort((left, right) => {
+      return left.path.localeCompare(right.path) || left.rule.localeCompare(right.rule);
+    });
 
     const file = join(opts.root, LayoutConstants.BASELINE_FILE);
 
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, `${JSON.stringify(entries, null, 2)}\n`);
+    writeFileSync(
+      file,
+      BunFormatter.format({
+        text: `${JSON.stringify(entries, null, 2)}\n`,
+        file: LayoutConstants.BASELINE_FILE,
+        root: opts.root,
+      }),
+    );
 
     return entries.length;
   }
@@ -107,13 +137,27 @@ export class LayoutBaseline {
     accepted: ILayoutFinding[];
     stale: TLayoutBaselineEntry[];
   } {
-    const listed = new Set(opts.entries.map((entry) => keyOf({ entry })));
-    const found = new Set(opts.findings.map((entry) => keyOf({ entry })));
+    const listed = new Set(
+      opts.entries.map((entry) => {
+        return keyOf({ entry });
+      }),
+    );
+    const found = new Set(
+      opts.findings.map((entry) => {
+        return keyOf({ entry });
+      }),
+    );
 
     return {
-      open: opts.findings.filter((entry) => !listed.has(keyOf({ entry }))),
-      accepted: opts.findings.filter((entry) => listed.has(keyOf({ entry }))),
-      stale: opts.entries.filter((entry) => !found.has(keyOf({ entry }))),
+      open: opts.findings.filter((entry) => {
+        return !listed.has(keyOf({ entry }));
+      }),
+      accepted: opts.findings.filter((entry) => {
+        return listed.has(keyOf({ entry }));
+      }),
+      stale: opts.entries.filter((entry) => {
+        return !found.has(keyOf({ entry }));
+      }),
     };
   }
 }

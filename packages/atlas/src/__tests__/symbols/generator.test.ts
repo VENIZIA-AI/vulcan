@@ -1,10 +1,10 @@
-import { ProjectConfig } from '@/common/project-config';
+import { ProjectConfig } from '#src/common/project-config';
+import { SymbolsCommand } from '#src/symbols/command';
+import { AtlasSymbols } from '#src/symbols/generator';
 import { describe, expect, spyOn, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { SymbolsCommand } from '@/symbols/command';
-import { AtlasSymbols } from '@/symbols/generator';
-import { IGNIS_IS_BUILT, IGNIS_ROOT } from '../helpers/ignis-root.helper';
+import { IGNIS_IS_BUILT, IGNIS_ROOT } from '../helpers/ignis-root.helper.ts';
 
 describe('AtlasSymbols.sourcePathOf', () => {
   test('maps a dist/cjs declaration back to its source file', () => {
@@ -22,6 +22,15 @@ describe('AtlasSymbols.sourcePathOf', () => {
   test('maps a flat dist declaration back to its source file', () => {
     expect(AtlasSymbols.sourcePathOf({ distPath: 'packages/core-server/dist/index.d.ts' })).toBe(
       'packages/core-server/src/index.ts',
+    );
+  });
+
+  test('maps a .d.mts and a .d.cts declaration to its .mts and .cts source', () => {
+    expect(AtlasSymbols.sourcePathOf({ distPath: 'packages/x/dist/util.d.mts' })).toBe(
+      'packages/x/src/util.mts',
+    );
+    expect(AtlasSymbols.sourcePathOf({ distPath: 'packages/x/dist/util.d.cts' })).toBe(
+      'packages/x/src/util.cts',
     );
   });
 
@@ -64,16 +73,22 @@ describe.skipIf(!IGNIS_IS_BUILT || !existsSync(join(IGNIS_ROOT, '.agents/vulcan.
       "renders IGNIS's live packages, each mapped to its npm name",
       () => {
         const packages = ProjectConfig.readAtlasProject({ root: IGNIS_ROOT })
-          .packages.filter((entry) => !entry.retired)
-          .map((entry) => entry.dir);
+          .packages.filter((entry) => {
+            return !entry.retired;
+          })
+          .map((entry) => {
+            return entry.dir;
+          });
         const { packageMap, symbols } = JSON.parse(
           AtlasSymbols.render({ repoRoot: IGNIS_ROOT, packages }),
         );
 
         expect(symbols.length).toBeGreaterThan(0);
-        expect(packageMap.find((entry: { dir: string }) => entry.dir === 'core-server')?.name).toBe(
-          '@venizia/ignis',
-        );
+        expect(
+          packageMap.find((entry: { dir: string }) => {
+            return entry.dir === 'core-server';
+          })?.name,
+        ).toBe('@venizia/ignis');
       },
       WHOLE_SURFACE_TIMEOUT_MS,
     );

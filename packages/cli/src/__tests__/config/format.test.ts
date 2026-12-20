@@ -2,9 +2,9 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ConfigKeyOrder } from '../../config/common/index.ts';
-import { ConfigGroups } from '../../config/groups.ts';
 import { ConfigFormat } from '../../config/format.ts';
 import type { TConfigFormatResult } from '../../config/format.ts';
+import { ConfigGroups } from '../../config/groups.ts';
 import { VulcanConfigSchema } from '../../config/schema.ts';
 import { WorkspaceDocs } from '../../create/workspace-docs.ts';
 import { DoctorRunner } from '../../doctor/index.ts';
@@ -15,8 +15,9 @@ afterAll(removeProjects);
 
 const CONFIG = '.configs/vulcan.config.mts';
 
-const format = (opts: { text: string }): TConfigFormatResult =>
-  ConfigFormat.format({ text: opts.text, root: import.meta.dir });
+const format = (opts: { text: string }): TConfigFormatResult => {
+  return ConfigFormat.format({ text: opts.text, root: import.meta.dir });
+};
 
 const formatted = (opts: { text: string }): string => {
   const result = format(opts);
@@ -174,7 +175,9 @@ export default {
     const schemaKeys = Object.keys(VulcanConfigSchema.shape);
 
     expect(
-      [...ConfigKeyOrder.KEYS, ConfigKeyOrder.LAST].filter((key) => !schemaKeys.includes(key)),
+      [...ConfigKeyOrder.KEYS, ConfigKeyOrder.LAST].filter((key) => {
+        return !schemaKeys.includes(key);
+      }),
     ).toEqual([]);
   });
 
@@ -185,9 +188,17 @@ export default {
       block: { layout: {}, packages: [], presets: [], sources: [] },
     });
 
-    expect(files.map((file) => file.path)).toContain('.configs/vulcan/project.mts');
+    expect(
+      files.map((file) => {
+        return file.path;
+      }),
+    ).toContain('.configs/vulcan/project.mts');
 
-    for (const file of files.filter((entry) => entry.path === '.configs/vulcan.config.mts')) {
+    const configFiles = files.filter((entry) => {
+      return entry.path === '.configs/vulcan.config.mts';
+    });
+
+    for (const file of configFiles) {
       expect(format({ text: file.content }), file.path).toMatchObject({ ok: true, moved: [] });
     }
   });
@@ -223,19 +234,27 @@ describe('vulcan config format', () => {
   });
 
   test('the doctor notes a config out of order, and says nothing of one in order', async () => {
-    const config = (opts: { text: string }) => createProject({ files: { [CONFIG]: opts.text } });
+    const config = (opts: { text: string }) => {
+      return createProject({ files: { [CONFIG]: opts.text } });
+    };
 
     const notes = async (opts: { root: string }) => {
       const all = await DoctorRunner.runNotes({ root: opts.root, env: {} });
 
-      return all.filter((note) => note.check === 'config-order');
+      return all.filter((note) => {
+        return note.check === 'config-order';
+      });
     };
 
     const outOfOrder = await notes({
       root: config({ text: "export default {\n  agent: {},\n  project: { name: 'demo' },\n};\n" }),
     });
 
-    expect(outOfOrder.map((note) => note.message)).toEqual([
+    expect(
+      outOfOrder.map((note) => {
+        return note.message;
+      }),
+    ).toEqual([
       '1 key(s) out of the canonical order (project): run `bun node_modules/.bin/vulcan config format`',
     ]);
     const result = await notes({
@@ -383,7 +402,13 @@ describe('doctor and a grouped file', () => {
     const messages = async (root: string): Promise<string[]> => {
       const notes = await DoctorRunner.runNotes({ root, env: {} });
 
-      return notes.filter((note) => note.check === 'config-order').map((note) => note.message);
+      return notes
+        .filter((note) => {
+          return note.check === 'config-order';
+        })
+        .map((note) => {
+          return note.message;
+        });
     };
 
     const result = await messages(out);

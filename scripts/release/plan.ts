@@ -36,9 +36,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GithubRelease, GithubReleaseConstants } from './github-release.ts';
 import { MergeBackConstants, ReleaseMergeBack } from './merge-back.ts';
-import { ReleaseStamp } from './stamp-release.ts';
 import { ReleaseBumps, ReleaseKinds } from './release-args.ts';
 import type { TReleaseKind } from './release-args.ts';
+import { ReleaseStamp } from './stamp-release.ts';
 
 class ReleaseNpmTags {
   static readonly NEXT = 'next';

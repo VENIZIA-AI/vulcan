@@ -1,13 +1,13 @@
 import { ProjectLayout } from '../common/constants.ts';
+import type { IListFlag } from './command-args.ts';
 import { EventConstants, EventFlags, EventTypes, FlowFields, FlowStates } from './common/index.ts';
 import type { IEvent, IEventItem, TFlowState } from './common/index.ts';
-import { EventFlow } from './flow.ts';
 import { FlowId } from './flow-id.ts';
 import { FlowItems } from './flow-items.ts';
 import type { IFlowItems } from './flow-items.ts';
 import { FlowSteps } from './flow-steps.ts';
+import { EventFlow } from './flow.ts';
 import { EventLog } from './log.ts';
-import type { IListFlag } from './command-args.ts';
 import { EventText } from './text.ts';
 
 export type TFlowChange =
@@ -17,7 +17,9 @@ export type TFlowChange =
 
 /** A step or check by its number, alone or as the full id `<flow id>.<number>`. */
 const ITEM_NUMBER = /^(?:(.+)\.)?([1-9][0-9]*)$/;
+
 const CHANGES_OF_ITEMS = new Set<string>([EventFlags.DONE, EventFlags.OPEN, EventFlags.DROP]);
+
 /** The fields of a line that say who wrote it and when, not what the flow is. */
 const WHO_AND_WHEN = new Set([
   'id',
@@ -111,7 +113,10 @@ export class FlowSet {
   }): TFlowChange {
     const { id, values, lists, state } = opts;
     const command = `${ProjectLayout.VULCAN_COMMAND} flow set ${EventFlow.isValid({ flow: id }) ? id : '<flow id>'}`;
-    const fail = (message: string): TFlowChange => ({ ok: false, message });
+
+    const fail = (message: string): TFlowChange => {
+      return { ok: false, message };
+    };
 
     if (state !== undefined && !FlowStates.isValid(state)) {
       return fail(
@@ -156,12 +161,13 @@ export class FlowSet {
       );
     }
 
-    const lines = opts.events.filter(
-      (event) =>
+    const lines = opts.events.filter((event) => {
+      return (
         event.type === EventTypes.FLOW &&
         event.flowId !== undefined &&
-        FlowId.canon({ id: event.flowId, key: opts.key }) === FlowId.canon({ id, key: opts.key }),
-    );
+        FlowId.canon({ id: event.flowId, key: opts.key }) === FlowId.canon({ id, key: opts.key })
+      );
+    });
     // The flow as it is, with the numbers it showed: what this change starts from, and stores.
     const held = FlowItems.numbered(last);
     const heldUsed = FlowItems.highest({ lines: [...lines, last] });
@@ -179,11 +185,17 @@ export class FlowSet {
     }
 
     const { steps, checks, used } = items;
-    const open = steps.filter((step) => !step.done);
+    const open = steps.filter((step) => {
+      return !step.done;
+    });
 
     if (after === FlowStates.DONE && open.length > 0) {
       // What the change asked for, said again with a new state; a change of a field alone asks for neither.
-      const asked = new Set(lists.map(({ flag }) => flag));
+      const asked = new Set(
+        lists.map(({ flag }) => {
+          return flag;
+        }),
+      );
       const goesOn = asked.has(EventFlags.OPEN)
         ? ` ${EventFlags.OPEN} <number>`
         : asked.has(EventFlags.STEP)
@@ -261,15 +273,20 @@ export class FlowSet {
 
   /** The flags given that change a field of the flow. */
   private static fieldFlags(opts: { values: Record<string, string> }): string[] {
-    return [...FlowFields.TEXTS.map((text) => text.flag), EventFlags.DUE].filter(
-      (flag) => opts.values[flag] !== undefined,
-    );
+    return [
+      ...FlowFields.TEXTS.map((text) => {
+        return text.flag;
+      }),
+      EventFlags.DUE,
+    ].filter((flag) => {
+      return opts.values[flag] !== undefined;
+    });
   }
 
   private static valueProblem(opts: { values: Record<string, string> }): string | undefined {
-    const empty = FlowFields.TEXTS.find(
-      ({ flag, clears }) => !clears && opts.values[flag]?.trim() === '',
-    );
+    const empty = FlowFields.TEXTS.find(({ flag, clears }) => {
+      return !clears && opts.values[flag]?.trim() === '';
+    });
 
     if (empty !== undefined) {
       return `${empty.flag} needs a text: it cannot be cleared`;
@@ -303,7 +320,9 @@ export class FlowSet {
 
   /** The apps after the change: each given one is added, an empty one clears them; `undefined` when none is given. */
   private static appsOf(opts: { last: IEvent; lists: IListFlag[] }): string[] | undefined {
-    const given = opts.lists.filter(({ flag }) => flag === EventFlags.APP);
+    const given = opts.lists.filter(({ flag }) => {
+      return flag === EventFlags.APP;
+    });
 
     return given.length === 0
       ? undefined
@@ -356,11 +375,19 @@ export class FlowSet {
       checks = isStep ? checks : [...checks, item];
     }
 
-    for (const { flag, value } of lists.filter((one) => CHANGES_OF_ITEMS.has(one.flag))) {
+    const itemLists = lists.filter((one) => {
+      return CHANGES_OF_ITEMS.has(one.flag);
+    });
+
+    for (const { flag, value } of itemLists) {
       const [, flow, digits] = ITEM_NUMBER.exec(value.trim()) ?? [];
       const isOurs = flow === undefined || FlowId.canon({ id: flow, key }) === flowId;
       const all = [...steps, ...checks];
-      const item = isOurs ? all.find(({ n }) => n === Number(digits)) : undefined;
+      const item = isOurs
+        ? all.find(({ n }) => {
+            return n === Number(digits);
+          })
+        : undefined;
 
       if (item === undefined) {
         const hasNone = all.length === 0;
@@ -374,10 +401,17 @@ export class FlowSet {
       }
 
       const isStep = steps.includes(item);
-      const change = (list: IEventItem[]): IEventItem[] =>
-        flag === EventFlags.DROP
-          ? list.filter((one) => one !== item)
-          : list.map((one) => (one === item ? { ...one, done: flag === EventFlags.DONE } : one));
+
+      const change = (list: IEventItem[]): IEventItem[] => {
+        return flag === EventFlags.DROP
+          ? list.filter((one) => {
+              return one !== item;
+            })
+          : list.map((one) => {
+              return one === item ? { ...one, done: flag === EventFlags.DONE } : one;
+            });
+      };
+
       const what =
         flag === EventFlags.DROP ? 'removed' : flag === EventFlags.DONE ? 'done' : 'opened again';
 
@@ -394,7 +428,9 @@ export class FlowSet {
       ['steps', steps.length],
       ['checks', checks.length],
     ] as const;
-    const full = over.find(([, count]) => count > EventConstants.ITEM_COUNT_MAX);
+    const full = over.find(([, count]) => {
+      return count > EventConstants.ITEM_COUNT_MAX;
+    });
 
     if (full !== undefined) {
       return {
@@ -417,25 +453,39 @@ export class FlowSet {
     key?: string;
   }): boolean {
     const { event, key } = opts;
-    const flow = (line: IEvent): string => FlowId.canon({ id: line.flowId ?? '', key });
-    const read = new Set(opts.before.map((line) => line.id));
 
-    return opts.after.some(
-      (line) =>
+    const flow = (line: IEvent): string => {
+      return FlowId.canon({ id: line.flowId ?? '', key });
+    };
+
+    const read = new Set(
+      opts.before.map((line) => {
+        return line.id;
+      }),
+    );
+
+    return opts.after.some((line) => {
+      return (
         line.type === EventTypes.FLOW &&
         line.id !== event.id &&
         !read.has(line.id) &&
-        flow(line) === flow(event),
-    );
+        flow(line) === flow(event)
+      );
+    });
   }
 
   private static isUnchanged(opts: { event: IEvent; last: IEvent }): boolean {
-    const content = (event: IEvent): string =>
-      JSON.stringify(
+    const content = (event: IEvent): string => {
+      return JSON.stringify(
         Object.entries(event)
-          .filter(([field]) => !WHO_AND_WHEN.has(field))
-          .sort(([left], [right]) => left.localeCompare(right)),
+          .filter(([field]) => {
+            return !WHO_AND_WHEN.has(field);
+          })
+          .sort(([left], [right]) => {
+            return left.localeCompare(right);
+          }),
       );
+    };
 
     return content(opts.event) === content(opts.last);
   }

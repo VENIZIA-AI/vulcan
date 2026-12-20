@@ -8,8 +8,13 @@ import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
-const layer = (name: string, value: Record<string, unknown>): IConfigLayer => ({ name, value });
-const source = (name: string) => ({ name, repo: `org/${name}` });
+const layer = (name: string, value: Record<string, unknown>): IConfigLayer => {
+  return { name, value };
+};
+
+const source = (name: string) => {
+  return { name, repo: `org/${name}` };
+};
 
 describe('ConfigLayers.merge: the rules, the same for every key', () => {
   test('objects merge key by key, and the last layer wins a scalar', () => {
@@ -89,7 +94,11 @@ describe('ConfigLayers.merge: the rules, the same for every key', () => {
     const list = (value as { doctor: { privateValues: { acknowledged: { reason: string }[] } } })
       .doctor.privateValues.acknowledged;
 
-    expect(list.map((entry) => entry.reason)).toEqual(['three', 'two']);
+    expect(
+      list.map((entry) => {
+        return entry.reason;
+      }),
+    ).toEqual(['three', 'two']);
   });
 
   test('an array that is not a layered one is replaced by the later layer, never added to or deduplicated', () => {
@@ -109,9 +118,12 @@ describe('ConfigLayers.merge: the rules, the same for every key', () => {
   test('duplicates inside one layer are kept, and only the earlier layers are compared', () => {
     const { value } = ConfigLayers.merge({
       layers: [
-        layer('base', { digest: { oftenDropped: ['V-P-07'] }, atlas: { sources: [source('a')] } }),
+        layer('base', {
+          digest: { oftenDropped: ['V-P00-002'] },
+          atlas: { sources: [source('a')] },
+        }),
         layer('project', {
-          digest: { oftenDropped: ['V-P-07', 'V-B-03', 'V-B-03'] },
+          digest: { oftenDropped: ['V-P00-002', 'V-B00-001', 'V-B00-001'] },
           atlas: {
             sources: [
               { name: 'a', repo: 'mine/a' },
@@ -123,7 +135,7 @@ describe('ConfigLayers.merge: the rules, the same for every key', () => {
     });
 
     expect(value).toEqual({
-      digest: { oftenDropped: ['V-P-07', 'V-B-03', 'V-B-03'] },
+      digest: { oftenDropped: ['V-P00-002', 'V-B00-001', 'V-B00-001'] },
       atlas: {
         sources: [
           { name: 'a', repo: 'mine/a' },
@@ -155,7 +167,7 @@ describe('ConfigLayers.merge: the rules, the same for every key', () => {
     expect(
       ConfigLayers.merge({
         layers: [
-          layer('base', { digest: { oftenDropped: ['V-P-07'] } }),
+          layer('base', { digest: { oftenDropped: ['V-P00-002'] } }),
           layer('project', { digest: 'x' }),
         ],
       }).value,
@@ -196,8 +208,16 @@ describe('ConfigLayers.merge: remove', () => {
       doctor: { privateValues: { acknowledged: unknown[] } };
     };
 
-    expect(found.presets.map((preset) => preset.spec)).toEqual(['ignis']);
-    expect(found.atlas.sources.map((entry) => entry.name)).toEqual(['ardor', 'own']);
+    expect(
+      found.presets.map((preset) => {
+        return preset.spec;
+      }),
+    ).toEqual(['ignis']);
+    expect(
+      found.atlas.sources.map((entry) => {
+        return entry.name;
+      }),
+    ).toEqual(['ardor', 'own']);
     expect(found.claude.settings.permissions.allow).toEqual(['Bash(ls:*)']);
     expect(found.doctor.privateValues.acknowledged).toEqual([]);
     expect(unmatched).toEqual([]);
@@ -214,9 +234,12 @@ describe('ConfigLayers.merge: remove', () => {
 });
 
 describe('claude.settings.permissions: ask is layered like allow and deny', () => {
-  const permissions = (opts: { allow?: string[]; ask?: string[]; deny?: string[] }) => ({
-    claude: { settings: { permissions: opts } },
-  });
+  const permissions = (opts: { allow?: string[]; ask?: string[]; deny?: string[] }) => {
+    return {
+      claude: { settings: { permissions: opts } },
+    };
+  };
+
   const layers = [
     layer('base', permissions({ allow: ['Bash(ls:*)'], deny: ['Bash(rm:*)'] })),
     layer('pack venizia', permissions({ ask: ['Bash(make deploy:*)', 'Bash(git push:*)'] })),
@@ -228,7 +251,10 @@ describe('claude.settings.permissions: ask is layered like allow and deny', () =
       }),
     ),
   ];
-  const settingsOf = (value: unknown) => VulcanConfigSchema.parse(value).claude.settings;
+
+  const settingsOf = (value: unknown) => {
+    return VulcanConfigSchema.parse(value).claude.settings;
+  };
 
   test('a pack ask and the project ask are both kept, with no duplicate, and allow and deny are as before', () => {
     const { value } = ConfigLayers.merge({ layers });
@@ -309,19 +335,27 @@ describe('the shipped layers', () => {
     const { layers, problems } = ConfigLayers.shipped({ packs: RulePacks.names() });
 
     expect(problems).toEqual([]);
-    expect(layers.map((entry) => entry.name)).toEqual([
+    expect(
+      layers.map((entry) => {
+        return entry.name;
+      }),
+    ).toEqual([
       'base',
-      ...RulePacks.names().map((name) => `pack ${name}`),
+      ...RulePacks.names().map((name) => {
+        return `pack ${name}`;
+      }),
     ]);
-    expect(ConfigLayers.shipped({ packs: ['nope'] }).layers.map((entry) => entry.name)).toEqual([
-      'base',
-    ]);
+    expect(
+      ConfigLayers.shipped({ packs: ['nope'] }).layers.map((entry) => {
+        return entry.name;
+      }),
+    ).toEqual(['base']);
   });
 
   test.each([
     [{ name: 'x' }, 'cannot be set by shipped defaults'],
     [{ layout: { backend: 'a' } }, 'layout'],
-    [{ digest: { oftenDropped: 'V-P-07' } }, 'digest'],
+    [{ digest: { oftenDropped: 'V-P00-002' } }, 'digest'],
     [{ guard: { outside: 'maybe' } }, 'guard'],
     [{ atlas: { sources: [{ name: 'a' }] } }, 'atlas'],
   ])('%j is refused by name', (value, word) => {
@@ -332,7 +366,7 @@ describe('the shipped layers', () => {
     expect(ConfigLayers.checkShipped({ value: [] })).toContain('must be an object');
     expect(
       ConfigLayers.checkShipped({
-        value: { agent: { digest: { oftenDropped: ['V-P-07'] } }, project: { presets: [] } },
+        value: { agent: { digest: { oftenDropped: ['V-P00-002'] } }, project: { presets: [] } },
       }),
     ).toBeUndefined();
     // A project's own facts are not defaults: the stray keys are named by their grouped path.
@@ -366,7 +400,11 @@ describe('the merge and the schema', () => {
     const parsed = VulcanConfigSchema.parse(value);
 
     expect(parsed.name).toBe('acme');
-    expect(parsed.atlas.sources.map((entry) => entry.name)).toEqual(['ignis']);
+    expect(
+      parsed.atlas.sources.map((entry) => {
+        return entry.name;
+      }),
+    ).toEqual(['ignis']);
     expect(from['atlas.sources[ignis]']).toBe('pack venizia');
   });
 
@@ -390,10 +428,13 @@ describe('the merge and the schema', () => {
       name: 'acme',
       packs: ['venizia'],
     });
-    expect(loaded.ok ? loaded.layers.below.map((entry) => entry.name) : []).toEqual([
-      'base',
-      'pack venizia',
-    ]);
+    expect(
+      loaded.ok
+        ? loaded.layers.below.map((entry) => {
+            return entry.name;
+          })
+        : [],
+    ).toEqual(['base', 'pack venizia']);
   });
 });
 
@@ -411,7 +452,7 @@ describe('a project object alone, through the merge, is exactly what the schema 
         { dir: 'shared-contracts', name: '@x/contracts', path: 'shared/contracts' },
         { dir: 'umbras-core', name: '@x/core', path: 'umbras/core' },
       ],
-      digest: { oftenDropped: ['P-02', 'V-P-07'] },
+      digest: { oftenDropped: ['P-02', 'V-P00-002'] },
       atlas: { tagPattern: '<date>_v<version>', sources: [{ name: 'ignis', repo: 'o/ignis' }] },
       claude: {
         settings: {
@@ -430,7 +471,7 @@ describe('a project object alone, through the merge, is exactly what the schema 
       events: { hooks: { use: true } },
     },
     'duplicate arrays, hooks and atlas sources': {
-      digest: { oftenDropped: ['V-P-07', 'V-P-07'] },
+      digest: { oftenDropped: ['V-P00-002', 'V-P00-002'] },
       presets: [
         { spec: 'ignis', side: 'backend', summary: 'first' },
         { spec: 'ignis', side: 'backend', summary: 'second' },
@@ -477,13 +518,14 @@ describe('a broken shipped layer', () => {
 });
 
 describe('vulcan config', () => {
-  const project = () =>
-    createProject({
+  const project = () => {
+    return createProject({
       files: {
         '.configs/vulcan.config.mts':
           "export default { project: { name: 'acme' }, agent: { packs: ['venizia'] }, common: { remove: { 'atlas.sources': ['ghost'] } } };\n",
       },
     });
+  };
 
   test('--effective prints the config, where each value came from, and the remove entries that matched nothing', () => {
     const result = runCli({ args: ['config', 'effective'], cwd: project() });
@@ -505,7 +547,7 @@ describe('vulcan config', () => {
     expect(out.config.check.doctor.layout).toBeUndefined();
     expect(out.config.check.layout).toBeDefined();
     expect(Object.keys(out.config.common.remove)).toEqual(['knowledge.atlas.sources']);
-    expect(out.from['agent.digest.oftenDropped[V-P-07]']).toBe('base');
+    expect(out.from['agent.digest.oftenDropped[V-P00-002]']).toBe('base');
     expect(out.from['project.name']).toBe('project');
     expect(out.unmatchedRemove).toEqual(['knowledge.atlas.sources: ghost']);
   });

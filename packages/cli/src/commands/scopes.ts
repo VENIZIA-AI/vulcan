@@ -31,6 +31,7 @@ export class CommandScopes {
     { scope: 'project', action: 'upgrade', command: VulcanCommands.UPGRADE },
     { scope: 'project', action: 'clean', command: VulcanCommands.CLEAN },
     { scope: 'package', action: 'add', command: VulcanCommands.ADD },
+    { scope: 'package', action: 'codemod', command: VulcanCommands.CODEMOD },
     { scope: 'package', action: 'diff', command: VulcanCommands.PRESET, prefix: ['diff'] },
     { scope: 'agent', action: 'list', command: VulcanCommands.AGENTS, prefix: ['list'] },
     { scope: 'agent', action: 'add', command: VulcanCommands.AGENTS, prefix: ['add'] },
@@ -45,6 +46,9 @@ export class CommandScopes {
     { scope: 'config', action: 'diff', command: VulcanCommands.CONFIG, prefix: ['--diff'] },
     { scope: 'config', action: 'codemod', command: VulcanCommands.CONFIG, prefix: ['codemod'] },
     { scope: 'config', action: 'format', command: VulcanCommands.CONFIG, prefix: ['format'] },
+    { scope: 'rules', action: 'search', command: VulcanCommands.RULES, prefix: ['search'] },
+    { scope: 'rules', action: 'get', command: VulcanCommands.RULES, prefix: ['get'] },
+    { scope: 'rules', action: 'list', command: VulcanCommands.RULES, prefix: ['list'] },
     { scope: 'check', action: 'layout', command: VulcanCommands.LAYOUT, prefix: ['check'] },
     { scope: 'check', action: 'commit', command: VulcanCommands.COMMIT_CHECK },
     { scope: 'check', action: 'runners', command: VulcanCommands.RUNNERS, prefix: ['check'] },
@@ -111,9 +115,9 @@ export class CommandScopes {
   static argvOf(opts: { scope: string; action: string }): string[] {
     const known =
       TOOL_SCOPES.has(opts.scope) ||
-      CommandScopes.COMMANDS.some(
-        (entry) => entry.scope === opts.scope && entry.action === opts.action,
-      );
+      CommandScopes.COMMANDS.some((entry) => {
+        return entry.scope === opts.scope && entry.action === opts.action;
+      });
 
     if (!known) {
       throw VulcanError.of({
@@ -127,7 +131,9 @@ export class CommandScopes {
   static scopes(): string[] {
     return [
       ...new Set([
-        ...CommandScopes.COMMANDS.map((entry) => entry.scope),
+        ...CommandScopes.COMMANDS.map((entry) => {
+          return entry.scope;
+        }),
         ...CommandScopes.NATIVE_SCOPES,
         ...TOOL_SCOPES,
       ]),
@@ -135,9 +141,11 @@ export class CommandScopes {
   }
 
   static actionsOf(opts: { scope: string }): string[] {
-    return CommandScopes.COMMANDS.filter((entry) => entry.scope === opts.scope).map(
-      (entry) => entry.action,
-    );
+    return CommandScopes.COMMANDS.filter((entry) => {
+      return entry.scope === opts.scope;
+    }).map((entry) => {
+      return entry.action;
+    });
   }
 
   /** Where an argv goes: to a handler (in its own words), to a refusal that names the form to type, or forwarded with a notice. */
@@ -164,9 +172,9 @@ export class CommandScopes {
     const actions = CommandScopes.actionsOf({ scope: first });
 
     if (actions.length > 0) {
-      const found = CommandScopes.COMMANDS.find(
-        (entry) => entry.scope === first && entry.action === second,
-      );
+      const found = CommandScopes.COMMANDS.find((entry) => {
+        return entry.scope === first && entry.action === second;
+      });
 
       // `migrate plan` and `migrate apply` are the handler's own words.
       if (found === undefined && CommandScopes.NATIVE_SCOPES.has(first)) {

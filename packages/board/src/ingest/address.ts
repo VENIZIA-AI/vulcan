@@ -1,5 +1,5 @@
-import { isIPv4 } from 'node:net';
 import { UdpHandshakeLimiter } from '@venizia/vulcan/ingest';
+import { isIPv4 } from 'node:net';
 
 /** The addresses a listener hears from. */
 export class IngestAddress {
@@ -19,7 +19,14 @@ export class IngestAddress {
     const last = tail === undefined || tail === '' ? [] : tail.split(':');
     const groups = [...first, ...Array<string>(8 - first.length - last.length).fill('0'), ...last];
 
-    return Buffer.from(groups.map((group) => group.padStart(4, '0')).join(''), 'hex');
+    return Buffer.from(
+      groups
+        .map((group) => {
+          return group.padStart(4, '0');
+        })
+        .join(''),
+      'hex',
+    );
   }
 
   /** What one source is: an IPv4 address, or the /64 an IPv6 host is given. The rule of the udp handshakes. */

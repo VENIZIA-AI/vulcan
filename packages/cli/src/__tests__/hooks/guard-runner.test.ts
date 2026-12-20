@@ -1,10 +1,10 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { RunnerGuard } from '../../hooks/guard-runner.ts';
-import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
@@ -22,12 +22,17 @@ const projectWithBins = (opts: { bins: string[]; files?: Record<string, string> 
 };
 
 /** The folder, apart from the project's, in which `zzbin` is not linked. */
-const bareFolder = (): string => projectWithBins({ bins: [] });
+const bareFolder = (): string => {
+  return projectWithBins({ bins: [] });
+};
 
-const refusedBy = (opts: { command: string; cwd: string; allow?: string[] }): string[] =>
-  RunnerGuard.inspect({ command: opts.command, cwd: opts.cwd, allow: opts.allow ?? [] }).map(
-    (hit) => `${hit.rule}:${hit.decision}`,
+const refusedBy = (opts: { command: string; cwd: string; allow?: string[] }): string[] => {
+  return RunnerGuard.inspect({ command: opts.command, cwd: opts.cwd, allow: opts.allow ?? [] }).map(
+    (hit) => {
+      return `${hit.rule}:${hit.decision}`;
+    },
   );
+};
 
 describe('RunnerGuard: an agent that runs a package by name', () => {
   const root = projectWithBins({ bins: ['vulcan'] });
@@ -87,7 +92,7 @@ describe('RunnerGuard: an agent that runs a package by name', () => {
     'pnpm dlx --shell-mode ardor',
     "pnpm dlx -c 'ardor hi'",
   ])('denies %s', (command) => {
-    expect(refusedBy({ command, cwd: root })).toEqual(['V-S-08:deny']);
+    expect(refusedBy({ command, cwd: root })).toEqual(['V-S01-002:deny']);
   });
 
   test.each([
@@ -128,7 +133,7 @@ describe('RunnerGuard: an agent that runs a package by name', () => {
     );
     // a bin no folder above holds (the test folder lives inside a checkout that has vulcan and devz linked)
     expect(refusedBy({ command: 'bun x --no-install no-such-bin-xyz sync', cwd: root })).toEqual([
-      'V-S-08:deny',
+      'V-S01-002:deny',
     ]);
   });
 
@@ -167,7 +172,7 @@ describe('RunnerGuard: an agent that runs a package by name', () => {
       `nsenter --wd=${bare} bun x --no-install zzbin`,
       `find . -execdir bun x --no-install zzbin ';'`,
     ]) {
-      expect(refusedBy({ command, cwd: linked })).toEqual(['V-S-08:deny']);
+      expect(refusedBy({ command, cwd: linked })).toEqual(['V-S01-002:deny']);
     }
   });
 
@@ -176,11 +181,11 @@ describe('RunnerGuard: an agent that runs a package by name', () => {
       refusedBy({ command: 'bunx shadcn@latest add button', cwd: root, allow: ['shadcn'] }),
     ).toEqual([]);
     expect(refusedBy({ command: 'bunx shadcn add button', cwd: root, allow: [] })).toEqual([
-      'V-S-08:deny',
+      'V-S01-002:deny',
     ]);
     expect(
       refusedBy({ command: 'bunx shadcn@npm:ardor add button', cwd: root, allow: ['shadcn'] }),
-    ).toEqual(['V-S-08:deny']);
+    ).toEqual(['V-S01-002:deny']);
   });
 
   test('the message names the command and the safe forms', () => {
@@ -194,7 +199,7 @@ describe('RunnerGuard: an agent that runs a package by name', () => {
 
 describe('the guard-git hook runs it, for every agent that runs that script', () => {
   const run = (opts: { root: string; command: string; env?: Record<string, string> }) => {
-    const child = SpawnUtility.spawnSyncBounded({
+    const child = Spawn.syncBounded({
       cmd: CLAUDE_GUARD_COMMAND,
       env: { ...process.env, CLAUDE_PROJECT_DIR: opts.root, VULCAN_GUARDS: '', ...opts.env },
       stdin: Buffer.from(
@@ -213,12 +218,12 @@ describe('the guard-git hook runs it, for every agent that runs that script', ()
     return { stdout: quiet({ stdout: child.stdout.toString() }), stderr: child.stderr.toString() };
   };
 
-  test('denies a bare bunx with V-S-08 and the way out', () => {
+  test('denies a bare bunx with V-S01-002 and the way out', () => {
     const root = projectWithBins({ bins: [] });
     const out = JSON.parse(run({ root, command: 'bunx ardor codemod' }).stdout);
 
     expect(out.hookSpecificOutput.permissionDecision).toBe('deny');
-    expect(out.hookSpecificOutput.permissionDecisionReason).toContain('V-S-08');
+    expect(out.hookSpecificOutput.permissionDecisionReason).toContain('V-S01-002');
     expect(out.hookSpecificOutput.permissionDecisionReason).toContain(
       'bun node_modules/.bin/ardor',
     );

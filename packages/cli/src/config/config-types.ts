@@ -1,8 +1,8 @@
 import { TypeScriptCompiler } from '@venizia/vulcan-atlas';
 import { CodemodOutputBuilder } from './codemod-output.ts';
-import { ConfigTypeRewriter } from './config-types-rewrite.ts';
 import { CodemodConstants } from './common/index.ts';
 import type { IFileChange, TCodemodResult } from './common/index.ts';
+import { ConfigTypeRewriter } from './config-types-rewrite.ts';
 
 /**
  * The codemod `config-types`: the type names a config imports from `@venizia/vulcan`. The whole-file type `VulcanConfig` is
@@ -21,8 +21,8 @@ export class ConfigTypesCodemod {
   }): TCodemodResult {
     const typescript = TypeScriptCompiler.load({ from: opts.root });
     const standard = [CodemodConstants.CONFIG_PATH, ...CodemodConstants.STANDARD_MODULE_PATHS];
-    const reached = standard.flatMap((path) =>
-      CodemodOutputBuilder.moduleFiles({
+    const reached = standard.flatMap((path) => {
+      return CodemodOutputBuilder.moduleFiles({
         typescript,
         source: typescript.createSourceFile(
           path,
@@ -32,8 +32,8 @@ export class ConfigTypesCodemod {
           typescript.ScriptKind.TS,
         ),
         read: opts.read,
-      }),
-    );
+      });
+    });
     const changes: IFileChange[] = [];
     const notes: string[] = [];
 
@@ -53,7 +53,11 @@ export class ConfigTypesCodemod {
 
       const suffix = result.text === text ? '' : CodemodConstants.LINE_BEFORE_RUN;
 
-      notes.push(...result.notes.map((note) => `${note}${suffix}`));
+      notes.push(
+        ...result.notes.map((note) => {
+          return `${note}${suffix}`;
+        }),
+      );
 
       if (result.text !== text) {
         changes.push({ path, text: result.text });

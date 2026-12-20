@@ -8,10 +8,11 @@ import type { TLayoutSettings } from '../config/sections/doctor/index.ts';
 import { HookConstants } from '../hooks/common/index.ts';
 import { GitQueries } from '../hooks/git-queries.ts';
 import { LayoutConstants, LayoutRules } from './common/index.ts';
-import type { ILayoutFinding, ILayoutFileText } from './common/index.ts';
+import type { ILayoutFileText, ILayoutFinding } from './common/index.ts';
 
-const isWithin = (opts: { path: string; folder: string }): boolean =>
-  opts.folder === '' || opts.path.startsWith(`${opts.folder}/`);
+const isWithin = (opts: { path: string; folder: string }): boolean => {
+  return opts.folder === '' || opts.path.startsWith(`${opts.folder}/`);
+};
 
 const parentOf = (opts: { path: string }): string => {
   const slash = opts.path.lastIndexOf('/');
@@ -19,14 +20,18 @@ const parentOf = (opts: { path: string }): string => {
   return slash === -1 ? '' : opts.path.slice(0, slash);
 };
 
-const nameOf = (opts: { path: string }): string => opts.path.slice(opts.path.lastIndexOf('/') + 1);
+const nameOf = (opts: { path: string }): string => {
+  return opts.path.slice(opts.path.lastIndexOf('/') + 1);
+};
 
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*|#!)/;
 
 /** The comment lines a file opens with: where a tool says it wrote the file. */
 const headerCommentOf = (opts: { head: string }): string => {
   const lines = opts.head.split('\n');
-  const end = lines.findIndex((line) => !COMMENT_LINE.test(line));
+  const end = lines.findIndex((line) => {
+    return !COMMENT_LINE.test(line);
+  });
 
   return lines.slice(0, end === -1 ? lines.length : end).join('\n');
 };
@@ -64,7 +69,9 @@ export class LayoutCheck {
   }): ILayoutFinding[] {
     const { settings } = opts;
     const allowed = new Set([...LayoutConstants.NOT_PLURAL, ...settings.pluralAllow]);
-    const generated = settings.generated.map((pattern) => new Glob(pattern));
+    const generated = settings.generated.map((pattern) => {
+      return new Glob(pattern);
+    });
     const findings: ILayoutFinding[] = [];
     const folders = new Map<string, { subfolders: Set<string>; loose: string[] }>();
 
@@ -77,7 +84,9 @@ export class LayoutCheck {
     };
 
     for (const file of opts.files) {
-      const root = opts.roots.find((folder) => isWithin({ path: file, folder }));
+      const root = opts.roots.find((folder) => {
+        return isWithin({ path: file, folder });
+      });
 
       if (root === undefined) {
         continue;
@@ -109,14 +118,39 @@ export class LayoutCheck {
 
       findings.push(...LayoutCheck.checkName({ file, name, allowed }));
 
+      const utility = LayoutCheck.utilityHit({ file, name, root });
+
+      if (utility !== undefined) {
+        findings.push({
+          rule: LayoutRules.UTILITY_NAME,
+          path: file,
+          message: `\`Utility\` says nothing about what the class holds (${utility}): name the class for what it is (V-C01-001)`,
+        });
+      }
+
       const text = opts.read({ file });
+      const acronyms = LayoutCheck.acronymNames({ names: text?.exported ?? [] });
+
+      if (acronyms.length > 0 && !LayoutConstants.TEST_FILE.test(file)) {
+        findings.push({
+          rule: LayoutRules.ACRONYM_NAME,
+          path: file,
+          message: `an acronym is upper case in a name (V-C08-001): ${acronyms
+            .map((entry) => {
+              return `${entry.name} -> ${entry.fixed}`;
+            })
+            .join(', ')}`,
+        });
+      }
 
       if (
         text !== undefined &&
         text.lines > settings.maxLines &&
         !LayoutConstants.TEST_FILE.test(file) &&
         !LayoutConstants.GENERATED_HEADER.test(headerCommentOf({ head: text.head })) &&
-        !generated.some((glob) => glob.match(file))
+        !generated.some((glob) => {
+          return glob.match(file);
+        })
       ) {
         findings.push({
           rule: LayoutRules.LONG_FILE,
@@ -136,9 +170,46 @@ export class LayoutCheck {
       }
     }
 
-    return findings.sort(
-      (left, right) => left.path.localeCompare(right.path) || left.rule.localeCompare(right.rule),
-    );
+    return findings.sort((left, right) => {
+      return left.path.localeCompare(right.path) || left.rule.localeCompare(right.rule);
+    });
+  }
+
+  /** Each of `names` that spells an acronym of the list in mixed case, with the spelling it should have; a lower-case start (`httpClient`) and a longer word (`Sqlite`) are not one. */
+  private static acronymNames(opts: { names: string[] }): { name: string; fixed: string }[] {
+    return opts.names.flatMap((name) => {
+      const fixed = LayoutConstants.ACRONYM_SPELLINGS.reduce((spelled, entry) => {
+        return spelled.replace(entry.mixed, `${entry.acronym}$1`);
+      }, name);
+
+      return fixed === name ? [] : [{ name, fixed }];
+    });
+  }
+
+  /** Where a Utility word is, in any case: the stem, a role part of the name, or a folder between the `root` and the file; `undefined` when nowhere. */
+  private static utilityHit(opts: {
+    file: string;
+    name: string;
+    root: string;
+  }): string | undefined {
+    const isWord = (word: string): boolean => {
+      return LayoutConstants.UTILITY_WORDS.includes(word.toLowerCase());
+    };
+
+    const parent = parentOf({ path: opts.file });
+    const folder = parent.slice(opts.root.length).split('/').findIndex(isWord);
+
+    if (folder >= 0) {
+      const parts = parent.slice(opts.root.length).split('/');
+
+      return `the folder ${parent.slice(0, opts.root.length)}${parts.slice(0, folder + 1).join('/')}`;
+    }
+
+    const parts = opts.name.split('.');
+
+    return isWord(parts[0] ?? '') || parts.slice(1, -1).some(isWord)
+      ? `the file name ${opts.file}`
+      : undefined;
   }
 
   /** A `plural-suffix` finding for each plural role part of a name `<stem>.<role>[.<role>].<extension>`. */
@@ -172,11 +243,15 @@ export class LayoutCheck {
   static roots(opts: { config: TVulcanConfigOutput; files: string[] }): string[] {
     const declared = [
       ...ProjectPackages.resolve({ config: opts.config })
-        .filter((entry) => !entry.retired)
-        .map((entry) => entry.path),
-      ...LayoutKeys.MANAGED.flatMap((key) =>
-        LayoutFolder.valid({ value: opts.config.layout?.[key] }),
-      ),
+        .filter((entry) => {
+          return !entry.retired;
+        })
+        .map((entry) => {
+          return entry.path;
+        }),
+      ...LayoutKeys.MANAGED.flatMap((key) => {
+        return LayoutFolder.valid({ value: opts.config.layout?.[key] });
+      }),
     ];
 
     if (declared.length > 0) {
@@ -218,7 +293,32 @@ export class LayoutCheck {
       ? {
           error: `git ls-files gave no listing in ${opts.root} (git failed, took over ${HookConstants.QUERY_TIMEOUT_MS / 1000} s, or listed over ${LayoutConstants.MAX_LISTING_BYTES / 1024 / 1024} MB)`,
         }
-      : { files: listed.split('\0').filter((file) => file !== '') };
+      : {
+          files: listed.split('\0').filter((file) => {
+            return file !== '';
+          }),
+        };
+  }
+
+  /** The names a source text exports: its declarations and the names of its export lists (`export { A as B }` gives `B`). */
+  static exportedNames(opts: { text: string }): string[] {
+    const declared = [...opts.text.matchAll(LayoutConstants.EXPORT_DECLARATION)].map((match) => {
+      return match[1] ?? '';
+    });
+    const listed = [...opts.text.matchAll(LayoutConstants.EXPORT_LIST)].flatMap((match) => {
+      return (match[1] ?? '').split(',').flatMap((entry) => {
+        const name =
+          entry
+            .trim()
+            .replace(/^type\s+/, '')
+            .split(/\s+as\s+/)
+            .pop() ?? '';
+
+        return name === '' ? [] : [name];
+      });
+    });
+
+    return [...declared, ...listed];
   }
 
   /** The line count and the first lines of a tracked regular file; `undefined` for a link, a folder or a missing file. */
@@ -229,7 +329,8 @@ export class LayoutCheck {
       return undefined;
     }
 
-    const lines = readFileSync(path, 'utf8').split('\n');
+    const text = readFileSync(path, 'utf8');
+    const lines = text.split('\n');
 
     if (lines[lines.length - 1] === '') {
       lines.pop();
@@ -238,6 +339,7 @@ export class LayoutCheck {
     return {
       lines: lines.length,
       head: lines.slice(0, LayoutConstants.HEADER_LINES).join('\n'),
+      exported: LayoutCheck.exportedNames({ text }),
     };
   }
 
@@ -259,7 +361,9 @@ export class LayoutCheck {
         files,
         roots: LayoutCheck.roots({ config: opts.config, files }),
         settings: opts.config.doctor.layout,
-        read: ({ file }) => LayoutCheck.readFile({ root: opts.root, file }),
+        read: ({ file }) => {
+          return LayoutCheck.readFile({ root: opts.root, file });
+        },
       }),
     };
   }

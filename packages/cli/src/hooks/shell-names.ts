@@ -1,11 +1,14 @@
-import { ShellPrograms } from './shell-programs.ts';
 import type { ISimpleCommand } from './common/index.ts';
+import { ShellPrograms } from './shell-programs.ts';
 
 /** A word that sets a variable by its text: `NAME=value`, `NAME+=value`. */
 const ASSIGNMENT = /^([A-Za-z_]\w*)\+?=/;
+
 const NAME = /^[A-Za-z_]\w*$/;
+
 /** A variable a word reads, with or without braces and a `!` or `#` in front of the name. */
 const READ = /\$(?:\{[!#]?)?([A-Za-z_]\w*)/g;
+
 /** Programs that set each variable named among their arguments. */
 const SETTERS = new Set(['getopts', 'mapfile', 'read', 'readarray']);
 
@@ -27,7 +30,9 @@ export class ShellNames {
         }
       }
 
-      for (const name of ShellNames.filledBy({ command })) {
+      const filledNames = ShellNames.filledBy({ command });
+
+      for (const name of filledNames) {
         if (NAME.test(name)) {
           names.add(name);
         }
@@ -47,13 +52,15 @@ export class ShellNames {
     held: Readonly<Record<string, unknown>>;
   }): boolean {
     const { word, setNames, held } = opts;
-    const read = [...word.matchAll(READ)].map((match) => match[1] ?? '');
+    const read = [...word.matchAll(READ)].map((match) => {
+      return match[1] ?? '';
+    });
     const names = word.startsWith('~+') ? ['PWD', ...read] : read;
 
     // `$PWD` is read from the folder of the call, whatever the line puts in it: a set `PWD` is never followed.
-    return names.some(
-      (name) => setNames.has(name) && (name === 'PWD' || !Object.hasOwn(held, name)),
-    );
+    return names.some((name) => {
+      return setNames.has(name) && (name === 'PWD' || !Object.hasOwn(held, name));
+    });
   }
 
   /** The names a command fills by naming them: its `for` header, or the arguments of a program that reads into them. */

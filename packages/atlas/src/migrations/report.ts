@@ -1,19 +1,26 @@
-import { MigrateDirections } from './directions';
-import { MigrateTargets } from './plan';
-import type { IMigrationPlan, IMigrationResult, IMigrationStep } from './plan';
-import { TouchReaches } from './scan';
-import type { IMigrationTouch, TTouchReach } from './scan';
-import type { TMigrationDirection } from './schema';
+import { MigrateDirections } from './directions.ts';
+import { MigrateTargets } from './plan.ts';
+import type { IMigrationPlan, IMigrationResult, IMigrationStep } from './plan.ts';
+import { TouchReaches } from './scan.ts';
+import type { IMigrationTouch, TTouchReach } from './scan.ts';
+import type { TMigrationDirection } from './schema.ts';
 
-const ofReach = (opts: { touches: IMigrationTouch[]; reach: TTouchReach }): IMigrationTouch[] =>
-  opts.touches.filter((touch) => touch.reach === opts.reach);
+const ofReach = (opts: { touches: IMigrationTouch[]; reach: TTouchReach }): IMigrationTouch[] => {
+  return opts.touches.filter((touch) => {
+    return touch.reach === opts.reach;
+  });
+};
 
 /** Places the app's own code reaches: a name used, or a module imported. A re-export is not one. */
-const isReached = (opts: { step: IMigrationStep }): boolean =>
-  opts.step.touches.some((touch) => touch.reach !== TouchReaches.REEXPORT);
+const isReached = (opts: { step: IMigrationStep }): boolean => {
+  return opts.step.touches.some((touch) => {
+    return touch.reach !== TouchReaches.REEXPORT;
+  });
+};
 
-const isReexportOnly = (opts: { step: IMigrationStep }): boolean =>
-  opts.step.touches.length > 0 && !isReached(opts);
+const isReexportOnly = (opts: { step: IMigrationStep }): boolean => {
+  return opts.step.touches.length > 0 && !isReached(opts);
+};
 
 /** Where the app passes a module on with `export *`: one line per export line, naming the symbols it carries. */
 const reexportLines = (opts: { touches: IMigrationTouch[] }): string[] => {
@@ -25,19 +32,34 @@ const reexportLines = (opts: { touches: IMigrationTouch[] }): string[] => {
     byPlace.set(place, [...(byPlace.get(place) ?? []), touch.symbol]);
   }
 
-  return [...byPlace.entries()].map(([place, symbols]) => `- ${place} (${symbols.join(', ')})`);
+  return [...byPlace.entries()].map(([place, symbols]) => {
+    return `- ${place} (${symbols.join(', ')})`;
+  });
 };
 
 /** A module symbol is imported by many files and the import is not what breaks: a count, and the files only on request. */
 const moduleLines = (opts: { touches: IMigrationTouch[]; verbose: boolean }): string[] => {
-  const symbols = [...new Set(opts.touches.map((touch) => touch.symbol))];
+  const symbols = [
+    ...new Set(
+      opts.touches.map((touch) => {
+        return touch.symbol;
+      }),
+    ),
+  ];
 
   return symbols.flatMap((symbol) => {
-    const files = opts.touches.filter((touch) => touch.symbol === symbol);
+    const files = opts.touches.filter((touch) => {
+      return touch.symbol === symbol;
+    });
     const count = `${files.length} ${files.length === 1 ? 'place imports' : 'places import'}`;
 
     return opts.verbose
-      ? [`${count} \`${symbol}\`:`, ...files.map((touch) => `- ${touch.file}:${touch.line}`)]
+      ? [
+          `${count} \`${symbol}\`:`,
+          ...files.map((touch) => {
+            return `- ${touch.file}:${touch.line}`;
+          }),
+        ]
       : [
           `${count} \`${symbol}\`. The import itself is not what breaks: act on the steps below. List the places with \`--verbose\`.`,
         ];
@@ -46,7 +68,12 @@ const moduleLines = (opts: { touches: IMigrationTouch[]; verbose: boolean }): st
 
 const changeOf = (opts: { change: TMigrationDirection }): string[] => {
   const { change } = opts;
-  const steps = 'steps' in change ? change.steps.map((step, index) => `${index + 1}. ${step}`) : [];
+  const steps =
+    'steps' in change
+      ? change.steps.map((step, index) => {
+          return `${index + 1}. ${step}`;
+        })
+      : [];
 
   if (!('before' in change)) {
     return steps;
@@ -78,7 +105,11 @@ const stepOf = (opts: { step: IMigrationStep; verbose: boolean; isMixed: boolean
   const lines = [
     `### ${step.id}${label === '' ? '' : ` (${step.direction})`}`,
     '',
-    `${label}From \`${step.entry}\` (${step.date}). Symbols: ${step.symbols.map((symbol) => `\`${symbol}\``).join(', ')}.`,
+    `${label}From \`${step.entry}\` (${step.date}). Symbols: ${step.symbols
+      .map((symbol) => {
+        return `\`${symbol}\``;
+      })
+      .join(', ')}.`,
     '',
   ];
 
@@ -93,7 +124,9 @@ const stepOf = (opts: { step: IMigrationStep; verbose: boolean; isMixed: boolean
   if (named.length > 0) {
     lines.push(
       'Mentions in your code (places that name a changed symbol; check each):',
-      ...named.map((touch) => `- ${touch.file}:${touch.line} (${touch.symbol})`),
+      ...named.map((touch) => {
+        return `- ${touch.file}:${touch.line} (${touch.symbol})`;
+      }),
     );
   }
 
@@ -131,11 +164,13 @@ const stepOf = (opts: { step: IMigrationStep; verbose: boolean; isMixed: boolean
   return lines;
 };
 
-const behindOf = (opts: { plan: IMigrationPlan }): string[] =>
-  opts.plan.behind === undefined ? [] : [`Warning: ${opts.plan.behind}`, ''];
+const behindOf = (opts: { plan: IMigrationPlan }): string[] => {
+  return opts.plan.behind === undefined ? [] : [`Warning: ${opts.plan.behind}`, ''];
+};
 
-const countOf = (opts: { count: number; one: string; many: string }): string =>
-  `${opts.count} ${opts.count === 1 ? opts.one : opts.many}`;
+const countOf = (opts: { count: number; one: string; many: string }): string => {
+  return `${opts.count} ${opts.count === 1 ? opts.one : opts.many}`;
+};
 
 const planOf = (opts: { plan: IMigrationPlan; verbose: boolean }): string[] => {
   const { plan } = opts;
@@ -151,10 +186,21 @@ const planOf = (opts: { plan: IMigrationPlan; verbose: boolean }): string[] => {
     ];
   }
 
-  const isMixed = new Set(plan.steps.map((step) => step.direction)).size > 1;
-  const touched = plan.steps.filter((step) => isReached({ step }));
-  const rest = plan.steps.filter((step) => !isReached({ step }));
-  const reexported = rest.filter((step) => isReexportOnly({ step })).length;
+  const isMixed =
+    new Set(
+      plan.steps.map((step) => {
+        return step.direction;
+      }),
+    ).size > 1;
+  const touched = plan.steps.filter((step) => {
+    return isReached({ step });
+  });
+  const rest = plan.steps.filter((step) => {
+    return !isReached({ step });
+  });
+  const reexported = rest.filter((step) => {
+    return isReexportOnly({ step });
+  }).length;
   const source =
     plan.target === MigrateTargets.RELEASE_TABLE
       ? ' The target version comes from the atlas release table, not the registry.'
@@ -200,7 +246,9 @@ const planOf = (opts: { plan: IMigrationPlan; verbose: boolean }): string[] => {
     lines.push(
       `${article} ${plan.direction}: ${countOf({ count: plan.entries, one: 'changelog entry', many: 'changelog entries' })} in the window; ${countOf({ count: plan.steps.length, one: 'structured step', many: 'structured steps' })}, ${touched.length} with mentions in your code (places that name a changed symbol; check each)${reexported === 0 ? '' : `, ${reexported} only re-exported`}${unchecked}.${source}`,
       '',
-      ...touched.flatMap((step) => stepOf({ step, verbose: opts.verbose, isMixed })),
+      ...touched.flatMap((step) => {
+        return stepOf({ step, verbose: opts.verbose, isMixed });
+      }),
     );
   }
 
@@ -208,7 +256,9 @@ const planOf = (opts: { plan: IMigrationPlan; verbose: boolean }): string[] => {
     lines.push(
       '### No mention found',
       '',
-      ...rest.flatMap((step) => stepOf({ step, verbose: opts.verbose, isMixed })),
+      ...rest.flatMap((step) => {
+        return stepOf({ step, verbose: opts.verbose, isMixed });
+      }),
     );
   }
 
@@ -218,7 +268,9 @@ const planOf = (opts: { plan: IMigrationPlan; verbose: boolean }): string[] => {
       '',
       'Read each with the atlas `get` tool:',
       '',
-      ...plan.unstructured.map((entry) => `- \`${entry.id}\` (${entry.date}): ${entry.title}`),
+      ...plan.unstructured.map((entry) => {
+        return `- \`${entry.id}\` (${entry.date}): ${entry.title}`;
+      }),
       '',
     );
   }
@@ -227,12 +279,19 @@ const planOf = (opts: { plan: IMigrationPlan; verbose: boolean }): string[] => {
     lines.push(`Not read (${plan.unreadable.length}): ${plan.unreadable.join(', ')}`, '');
   }
 
+  if (plan.scanNote !== undefined) {
+    lines.push(plan.scanNote, '');
+  }
+
   return lines;
 };
 
 /** What the server said about a source it could not serve: first, so a plan from the other sources never reads as complete. */
-const warningOf = (opts: { result: IMigrationResult }): string[] =>
-  opts.result.notServed === undefined ? [] : [`Warning: ${opts.result.notServed.message}`, ''];
+const warningOf = (opts: { result: IMigrationResult }): string[] => {
+  return opts.result.notServed === undefined
+    ? []
+    : [`Warning: ${opts.result.notServed.message}`, ''];
+};
 
 export class MigrateReport {
   /** One direction of an item as Markdown lines: numbered steps, or the before and after code. */
@@ -252,7 +311,9 @@ export class MigrateReport {
       ...warningOf({ result: opts.result }),
       'Mentions are places that name a changed symbol, found by static imports of the package in `.ts`, `.tsx`, `.js` and similar files; `require()` calls and destructured namespaces are not scanned.',
       '',
-      ...opts.result.plans.flatMap((plan) => planOf({ plan, verbose })),
+      ...opts.result.plans.flatMap((plan) => {
+        return planOf({ plan, verbose });
+      }),
     ];
 
     if (opts.result.unserved.length > 0) {

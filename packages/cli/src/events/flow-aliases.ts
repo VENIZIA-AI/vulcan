@@ -57,11 +57,11 @@ export class FlowAliases {
   static closesCycle(opts: { events: IEvent[]; from: string; to: string }): boolean {
     let next: string | undefined = opts.to;
     const direct = new Map(
-      opts.events.flatMap(({ type, flowId, ref }) =>
-        type === EventTypes.ALIAS && flowId !== undefined && ref !== undefined
+      opts.events.flatMap(({ type, flowId, ref }) => {
+        return type === EventTypes.ALIAS && flowId !== undefined && ref !== undefined
           ? [[flowId, ref]]
-          : [],
-      ),
+          : [];
+      }),
     );
     const seen = new Set<string>();
 
@@ -91,7 +91,9 @@ export class FlowAliases {
       EventConstants.FLOW_EXACT.test(from) &&
       FlowAliases.isNumber({ id: to }) &&
       (project === undefined ||
-        [from, to].every((id) => id.startsWith(`${EventConstants.FLOW_PREFIX}-${project}-`)))
+        [from, to].every((id) => {
+          return id.startsWith(`${EventConstants.FLOW_PREFIX}-${project}-`);
+        }))
     );
   }
 
@@ -113,7 +115,10 @@ export class FlowAliases {
       }
 
       const flowId = event.flowId === undefined ? undefined : aliases.get(event.flowId);
-      const isQueued = event.queue?.some((id) => aliases.has(id)) === true;
+      const isQueued =
+        event.queue?.some((id) => {
+          return aliases.has(id);
+        }) === true;
 
       if (flowId === undefined && !isQueued) {
         return event;
@@ -123,7 +128,15 @@ export class FlowAliases {
         ...event,
         ...(flowId === undefined ? {} : { flowId }),
         ...(isQueued
-          ? { queue: [...new Set(event.queue?.map((id) => aliases.get(id) ?? id))] }
+          ? {
+              queue: [
+                ...new Set(
+                  event.queue?.map((id) => {
+                    return aliases.get(id) ?? id;
+                  }),
+                ),
+              ],
+            }
           : {}),
       };
     });

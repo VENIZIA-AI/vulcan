@@ -11,8 +11,8 @@ import { removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
-const bash = (opts: { command: string; root: string }) =>
-  GuardInput.parse({
+const bash = (opts: { command: string; root: string }) => {
+  return GuardInput.parse({
     agent: 'claude',
     text: JSON.stringify(
       Object.fromEntries([
@@ -22,9 +22,10 @@ const bash = (opts: { command: string; root: string }) =>
       ]),
     ),
   });
+};
 
-const file = (opts: { path: string; root: string }) =>
-  GuardInput.parse({
+const file = (opts: { path: string; root: string }) => {
+  return GuardInput.parse({
     agent: 'claude',
     text: JSON.stringify(
       Object.fromEntries([
@@ -34,12 +35,15 @@ const file = (opts: { path: string; root: string }) =>
       ]),
     ),
   });
+};
 
 const run = (opts: {
   input: ReturnType<typeof GuardInput.parse>;
   root: string;
   env?: Record<string, string>;
-}) => GuardPipeline.run({ input: opts.input, root: opts.root, env: { ...opts.env } });
+}) => {
+  return GuardPipeline.run({ input: opts.input, root: opts.root, env: { ...opts.env } });
+};
 
 describe('GuardPipeline.run', () => {
   const root = corpusProject({ kind: 'plain' });
@@ -47,7 +51,9 @@ describe('GuardPipeline.run', () => {
   const spies: { mockRestore: () => void }[] = [];
 
   afterEach(() => {
-    for (const spy of spies.splice(0)) {
+    const pendingSpies = spies.splice(0);
+
+    for (const spy of pendingSpies) {
       spy.mockRestore();
     }
   });
@@ -71,10 +77,10 @@ describe('GuardPipeline.run', () => {
     });
 
     expect(deny?.decision).toBe('deny');
-    expect(deny?.reason).toContain('V-W-06');
+    expect(deny?.reason).toContain('V-W00-001');
     expect(asks?.decision).toBe('ask');
-    expect(asks?.reason).toContain('V-W-06');
-    expect(asks?.reason).toContain('V-B-08');
+    expect(asks?.reason).toContain('V-W00-001');
+    expect(asks?.reason).toContain('V-B01-001');
   });
 
   test('where every ask is held each ask is a deny, once', async () => {
@@ -120,7 +126,7 @@ describe('GuardPipeline.run', () => {
     expect(plain?.decision).toBe('deny');
     expect(plain?.reason).toContain('git: boom');
     expect(both?.decision).toBe('deny');
-    expect(both?.reason).toContain('V-W-0');
+    expect(both?.reason).toContain('V-W01-002');
   });
 
   test('a guard that throws on a write asks, and denies where every ask is held', async () => {
@@ -195,6 +201,6 @@ describe('GuardPipeline.run', () => {
       env,
     });
 
-    expect(deploy?.reason).toContain('V-W-03');
+    expect(deploy?.reason).toContain('V-W01-002');
   });
 });

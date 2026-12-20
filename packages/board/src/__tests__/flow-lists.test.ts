@@ -1,20 +1,24 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { FlowFold } from '../../../cli/src/events/fold/fold.ts';
+import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
 import { BoardSettings } from '../../../cli/src/board/settings.ts';
 import { VulcanConfigSchema } from '../../../cli/src/config/index.ts';
-import { EventLog } from '../../../cli/src/events/index.ts';
 import type { IEvent, IEventItem, TEventType } from '../../../cli/src/events/common/index.ts';
-import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
+import { FlowFold } from '../../../cli/src/events/fold/fold.ts';
+import { EventLog } from '../../../cli/src/events/index.ts';
 import { BoardTestPage } from './board-page.helper.ts';
 import { sampleData } from './sample-data.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
+
 /** A browser test loads the page, waits for it to start and for each click to land: more than the default five seconds. */
 const BROWSER_MS = 30_000;
 
-afterAll(() => BrowserPage.close());
+afterAll(() => {
+  return BrowserPage.close();
+});
 
 const BASE = Date.parse('2026-11-04T08:00:00Z');
+
 const make = (opts: {
   minute: number;
   kind: TEventType;
@@ -29,8 +33,8 @@ const make = (opts: {
   due?: string;
   ref?: string;
   next?: string;
-}): IEvent =>
-  EventLog.build({
+}): IEvent => {
+  return EventLog.build({
     type: opts.kind,
     summary: opts.summary,
     actor: opts.actor ?? 'agent-a-1',
@@ -45,6 +49,7 @@ const make = (opts: {
     ...(opts.next === undefined ? {} : { next: opts.next }),
     now: BASE + opts.minute * 60_000,
   });
+};
 
 const fold = (events: IEvent[]) => {
   const log = FlowFold.fromLog({ events });
@@ -125,7 +130,9 @@ describe('the lists of a flow line reach the flow', () => {
       make({ minute: 0, kind: 'commit', summary: 'code', flow }),
       make({ minute: 9, kind: 'deploy', summary: 'block 10', flow }),
     ]);
-    const release = flows[0].events.find((event) => event.action === 'release');
+    const release = flows[0].events.find((event) => {
+      return event.action === 'release';
+    });
 
     expect(release?.summary).toBe('block 10');
     expect(flows[0].events).toHaveLength(2);
@@ -163,13 +170,19 @@ describe('what an agent card knows of a session', () => {
 });
 
 describe('board.agents: the role of an agent', () => {
-  const parse = (agents: unknown) => VulcanConfigSchema.safeParse({ board: { agents } });
-  const resolve = (agents: unknown) =>
-    BoardSettings.resolve({
+  const parse = (agents: unknown) => {
+    return VulcanConfigSchema.safeParse({ board: { agents } });
+  };
+
+  const resolve = (agents: unknown) => {
+    return BoardSettings.resolve({
       manifest: { board: { agents } },
       gitUser: undefined,
-      readLogo: () => undefined,
+      readLogo: () => {
+        return undefined;
+      },
     });
+  };
 
   test('a role is free text with a shape or a lane, or alone; blank and over 60 characters are refused', () => {
     expect(parse({ lead: { role: 'Backend' }, a: { shape: 'bun', role: 'Reviews' } }).success).toBe(
@@ -193,7 +206,9 @@ describe.skipIf(!hasBrowser)("today's detail shows the lists", () => {
     'steps and checks as checklists with their count, the apps as chips, the due day and the tracker id',
     async () => {
       const data = sampleData({ base: Date.now() - 100 * 60_000 });
-      const target = data.flows.find((flow) => flow.id !== 'Unsorted');
+      const target = data.flows.find((flow) => {
+        return flow.id !== 'Unsorted';
+      });
 
       if (target === undefined) {
         throw new Error('the sample has no flow');

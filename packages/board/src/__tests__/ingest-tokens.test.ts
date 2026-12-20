@@ -13,8 +13,11 @@ const folder = join(createProject({ files: {} }), 'data');
 afterAll(removeProjects);
 
 const A = 'aaaaaaaaaaaaaaaa';
+
 const B = 'bbbbbbbbbbbbbbbb';
+
 const store = IngestDatabase.open({ folder });
+
 const db = store.database();
 
 describe('the tokens of a server', () => {
@@ -51,13 +54,19 @@ describe('the tokens of a server', () => {
     expect(IngestTokens.revoke({ db, id: 'nope' })).toBe(false);
     expect(IngestTokens.find({ db, token })).toBeUndefined();
     expect(IngestTokens.bind({ db, id, origin: A })).toBe(false);
-    expect(IngestTokens.list({ db }).find((one) => one.id === id)?.revoked).toMatch(/^\d{4}-/);
+    expect(
+      IngestTokens.list({ db }).find((one) => {
+        return one.id === id;
+      })?.revoked,
+    ).toMatch(/^\d{4}-/);
   });
 
   test.each([[[]], [['acme']], [['A']], [['ACME', 'ACME']]])(
     'the projects %j are refused',
     (projects) => {
-      expect(() => IngestTokens.add({ db, projects })).toThrow('project key');
+      expect(() => {
+        return IngestTokens.add({ db, projects });
+      }).toThrow('project key');
     },
   );
 });

@@ -26,6 +26,7 @@ export const TAB_STATES: Record<TBoardTab, string[]> = {
   todo: [BoardStates.TODO],
   done: [BoardStates.DONE, BoardStates.DROPPED],
 };
+
 export const TAB_LABELS: Record<TBoardTab, string> = {
   running: 'tab.running',
   paused: 'tab.paused',
@@ -77,6 +78,7 @@ export interface INeedRow {
 }
 
 const TICKER_ACTIONS = new Set(['merge', 'release', 'msg', 'commit', 'pr', 'decision']);
+
 const TICKER_LINES = 14;
 
 /** The lists the panes draw from the flows: the work rows, what waits on the owner, and the latest lines. */
@@ -86,20 +88,25 @@ export class BoardLists {
     const search = opts.search.trim().toLowerCase();
 
     return (
-      search === '' || opts.texts.some((text) => text?.toLowerCase().includes(search) === true)
+      search === '' ||
+      opts.texts.some((text) => {
+        return text?.toLowerCase().includes(search) === true;
+      })
     );
   }
 
   /** The flows of a tab, for an agent and a search: the work list without its order. */
   static viewsOf(opts: { views: IFlowView[]; query: IWorkQuery; now: number }): IFlowView[] {
     const { query, now } = opts;
-    const isInvolved = (view: IFlowView): boolean =>
-      query.agent === null || BoardView.involves({ view, name: query.agent });
+
+    const isInvolved = (view: IFlowView): boolean => {
+      return query.agent === null || BoardView.involves({ view, name: query.agent });
+    };
 
     // The work items: no Unsorted, done only for `DONE_DAYS`; the dropped flows come last.
     return opts.views
-      .filter(
-        (view) =>
+      .filter((view) => {
+        return (
           view.flow.id !== FlowFoldConstants.UNSORTED &&
           (view.flow.state !== BoardStates.DONE ||
             BoardTime.isWithin({
@@ -109,39 +116,50 @@ export class BoardLists {
               days: BoardUiConstants.DONE_DAYS,
             })) &&
           view.flow.state !== BoardStates.DROPPED &&
-          isInvolved(view),
-      )
+          isInvolved(view)
+        );
+      })
       .concat(
-        opts.views.filter((view) => view.flow.state === BoardStates.DROPPED && isInvolved(view)),
+        opts.views.filter((view) => {
+          return view.flow.state === BoardStates.DROPPED && isInvolved(view);
+        }),
       )
-      .filter(
-        (view) =>
+      .filter((view) => {
+        return (
           TAB_STATES[query.tab].includes(view.flow.state) &&
           BoardLists.isMatch({
             search: query.search,
             texts: [view.flow.id, view.flow.title, view.holder],
-          }),
-      );
+          })
+        );
+      });
   }
 
   /** The rows of a tab: a flow that asks first, then the newest update. */
   static rowsOf(opts: { views: IFlowView[]; query: IWorkQuery; now: number }): IWorkRow[] {
     return BoardLists.viewsOf(opts)
-      .map((view) => ({ view, updated: BoardWork.updatedAt({ view }) }))
-      .sort(
-        (left, right) =>
+      .map((view) => {
+        return { view, updated: BoardWork.updatedAt({ view }) };
+      })
+      .sort((left, right) => {
+        return (
           Number(right.view.flow.state === BoardStates.ASK) -
             Number(left.view.flow.state === BoardStates.ASK) ||
-          right.updated.localeCompare(left.updated),
-      )
-      .map(({ view, updated }) => BoardLists.rowOf({ view, updated, now: opts.now }));
+          right.updated.localeCompare(left.updated)
+        );
+      })
+      .map(({ view, updated }) => {
+        return BoardLists.rowOf({ view, updated, now: opts.now });
+      });
   }
 
   private static rowOf(opts: { view: IFlowView; updated: string; now: number }): IWorkRow {
     const { flow } = opts.view;
     const steps = flow.steps ?? [];
     const pr = BoardAgentInfo.prsOf({ events: opts.view.evs })
-      .filter((one) => !one.closed)
+      .filter((one) => {
+        return !one.closed;
+      })
       .at(-1);
     const tokens =
       flow.tokens === undefined
@@ -155,7 +173,14 @@ export class BoardLists {
       holder: opts.view.holder,
       ...(steps.length === 0
         ? {}
-        : { steps: { done: steps.filter((step) => step.done).length, total: steps.length } }),
+        : {
+            steps: {
+              done: steps.filter((step) => {
+                return step.done;
+              }).length,
+              total: steps.length,
+            },
+          }),
       ...(tokens === undefined ? {} : { tokens }),
       updated: opts.updated,
       stale: BoardWork.isStale({ flow, now: opts.now }),
@@ -182,49 +207,64 @@ export class BoardLists {
     search: string;
     now: number;
   }): INeedRow[] {
-    const views = opts.views.filter(
-      (view) =>
+    const views = opts.views.filter((view) => {
+      return (
         view.flow.id !== FlowFoldConstants.UNSORTED &&
         !view.flow.closed &&
-        (opts.agent === null || BoardView.involves({ view, name: opts.agent })),
-    );
+        (opts.agent === null || BoardView.involves({ view, name: opts.agent }))
+      );
+    });
     const asks = views
-      .filter((view) => view.flow.state === BoardStates.ASK)
-      .map((view) => ({
-        id: `ask:${view.flow.id}`,
-        flow: view.flow.id,
-        agent: view.flow.said?.by ?? view.lastAsk?.actor ?? view.holder,
-        text: BoardView.askOf({ view }) ?? view.flow.title,
-        since: view.lastAsk?.ts ?? view.last.ts,
-      }));
-    const merges = views.flatMap((view) =>
-      BoardAgentInfo.prsOf({ events: view.evs })
-        .filter((pr) => !pr.merged && !pr.closed && pr.ci === 'pass')
-        .map((pr) => ({
-          id: `merge:${view.flow.id}:${BoardAgentInfo.labelOf({ pr })}`,
+      .filter((view) => {
+        return view.flow.state === BoardStates.ASK;
+      })
+      .map((view) => {
+        return {
+          id: `ask:${view.flow.id}`,
           flow: view.flow.id,
-          agent: view.holder,
-          text: BoardAgentInfo.labelOf({ pr }),
-          since: view.last.ts,
-          pr: { n: pr.n, repo: pr.repo, merge: BoardAgentInfo.mergeOf({ pr }) },
-        })),
-    );
+          agent: view.flow.said?.by ?? view.lastAsk?.actor ?? view.holder,
+          text: BoardView.askOf({ view }) ?? view.flow.title,
+          since: view.lastAsk?.ts ?? view.last.ts,
+        };
+      });
+    const merges = views.flatMap((view) => {
+      return BoardAgentInfo.prsOf({ events: view.evs })
+        .filter((pr) => {
+          return !pr.merged && !pr.closed && pr.ci === 'pass';
+        })
+        .map((pr) => {
+          return {
+            id: `merge:${view.flow.id}:${BoardAgentInfo.labelOf({ pr })}`,
+            flow: view.flow.id,
+            agent: view.holder,
+            text: BoardAgentInfo.labelOf({ pr }),
+            since: view.last.ts,
+            pr: { n: pr.n, repo: pr.repo, merge: BoardAgentInfo.mergeOf({ pr }) },
+          };
+        });
+    });
 
-    const reds = views.flatMap((view) =>
-      BoardAgentInfo.prsOf({ events: view.evs })
-        .filter((pr) => !pr.merged && !pr.closed && pr.ci === 'fail')
-        .map((pr): INeedRow => ({
-          id: `red:${view.flow.id}:${BoardAgentInfo.labelOf({ pr })}`,
-          flow: view.flow.id,
-          agent: view.holder,
-          text: BoardAgentInfo.labelOf({ pr }),
-          since: view.last.ts,
-          pr: { n: pr.n, repo: pr.repo },
-          risk: NeedRisks.RED,
-        })),
-    );
+    const reds = views.flatMap((view) => {
+      return BoardAgentInfo.prsOf({ events: view.evs })
+        .filter((pr) => {
+          return !pr.merged && !pr.closed && pr.ci === 'fail';
+        })
+        .map((pr): INeedRow => {
+          return {
+            id: `red:${view.flow.id}:${BoardAgentInfo.labelOf({ pr })}`,
+            flow: view.flow.id,
+            agent: view.holder,
+            text: BoardAgentInfo.labelOf({ pr }),
+            since: view.last.ts,
+            pr: { n: pr.n, repo: pr.repo },
+            risk: NeedRisks.RED,
+          };
+        });
+    });
     const quiet = views
-      .filter((view) => view.flow.state !== BoardStates.ASK)
+      .filter((view) => {
+        return view.flow.state !== BoardStates.ASK;
+      })
       .flatMap((view): INeedRow[] => {
         const { flow } = view;
         const isBlocked =
@@ -249,9 +289,9 @@ export class BoardLists {
       ...merges.sort(BoardLists.oldestFirst),
       ...reds.sort(BoardLists.oldestFirst),
       ...quiet.sort(BoardLists.oldestFirst),
-    ].filter((need) =>
-      BoardLists.isMatch({ search: opts.search, texts: [need.flow, need.text, need.agent] }),
-    );
+    ].filter((need) => {
+      return BoardLists.isMatch({ search: opts.search, texts: [need.flow, need.text, need.agent] });
+    });
   }
 
   /** The newest lines of note across the flows (merges, releases, messages, commits, pull requests, decisions). */
@@ -261,11 +301,15 @@ export class BoardLists {
     agent: string | null;
     search: string;
   }): IFlowEvent[] {
-    const holders = new Map(opts.data.flows.map((flow) => [flow.id, flow.holder]));
+    const holders = new Map(
+      opts.data.flows.map((flow) => {
+        return [flow.id, flow.holder];
+      }),
+    );
 
     return opts.events
-      .filter(
-        (event) =>
+      .filter((event) => {
+        return (
           !event.plumbing &&
           TICKER_ACTIONS.has(event.action) &&
           (opts.agent === null ||
@@ -274,9 +318,12 @@ export class BoardLists {
           BoardLists.isMatch({
             search: opts.search,
             texts: [event.flowId, event.summary, event.actor],
-          }),
-      )
-      .sort((left, right) => BoardView.byTime(right, left))
+          })
+        );
+      })
+      .sort((left, right) => {
+        return BoardView.byTime(right, left);
+      })
       .slice(0, TICKER_LINES);
   }
 
