@@ -421,6 +421,29 @@ describe('AppScan.scan in a git work tree', () => {
   });
 });
 
+describe('AppScan.scan with a nested repository', () => {
+  test('an untracked repository inside the app is not scanned and the note names it', () => {
+    const root = repoWith({ files: { 'src/a.ts': IMPORTS }, stage: ['src/a.ts'] });
+    const nested = join(root, 'vendor/lib');
+
+    mkdirSync(nested, { recursive: true });
+    writeFileSync(join(nested, 'b.ts'), IMPORTS);
+    gitIn({ cwd: nested, args: ['init', '-q'] });
+
+    const scanned = AppScan.scan({
+      app: root,
+      targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
+    });
+
+    expect(
+      scanned.touches.t.map((touch) => {
+        return touch.file;
+      }),
+    ).toEqual(['src/a.ts', 'src/a.ts']);
+    expect(scanned.note).toBe('Not scanned, nested git repositories: vendor/lib/');
+  });
+});
+
 describe('AppScan.scan without git', () => {
   test('every folder is walked and the note says so', () => {
     const app = appWith({ files: { 'src/a.ts': IMPORTS, 'tmp/old/a.ts': IMPORTS } });
@@ -436,7 +459,7 @@ describe('AppScan.scan without git', () => {
         })
         .sort(),
     ).toEqual(['src/a.ts', 'src/a.ts', 'tmp/old/a.ts', 'tmp/old/a.ts']);
-    expect(scanned.note).toContain('Not a git work tree');
+    expect(scanned.note).toContain('Git could not list the files');
   });
 
   test('git missing on the machine gives the same walk and note', () => {
@@ -452,7 +475,7 @@ describe('AppScan.scan without git', () => {
       });
 
       expect(scanned.touches.t.length).toBe(2);
-      expect(scanned.note).toContain('git is not available');
+      expect(scanned.note).toContain('Git could not list the files');
     } finally {
       process.env.PATH = path;
     }

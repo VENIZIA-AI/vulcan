@@ -88,7 +88,11 @@ const filesOf = (opts: { directory: string; unreadable: string[]; root?: string 
 };
 
 const NO_GIT_NOTE =
-  'Not a git work tree, or git is not available: every source file under the app was scanned, git-ignored folders included.';
+  'Git could not list the files (not a git work tree, git not installed, or git failed or timed out): every source file under the app was scanned, git-ignored folders included.';
+
+const NESTED_REPOSITORIES_NOTE = 'Not scanned, nested git repositories:';
+
+const NESTED_REPOSITORIES_SHOWN = 10;
 
 const IGNORED_APP_NOTE =
   'The app folder is itself git-ignored: every source file under it was scanned, nested git-ignored folders included.';
@@ -124,7 +128,9 @@ const git = (opts: {
  * scanned and the old copies of a project in an ignored folder are not). `undefined` when git cannot say. Nested
  * repositories and submodules are not listed.
  */
-const gitFilesOf = (opts: { directory: string }): string[] | undefined => {
+const gitFilesOf = (opts: {
+  directory: string;
+}): { files: string[]; nested: string[] } | undefined => {
   const listed = git({
     directory: opts.directory,
     args: ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
@@ -135,17 +141,24 @@ const gitFilesOf = (opts: { directory: string }): string[] | undefined => {
   }
 
   const found = new Set<string>();
-
+  const nested: string[] = [];
   const names = listed.out.split('\0');
 
   for (const name of names) {
-    if (!SOURCE_FILE.test(name)) {
-      continue;
-    }
-
     const folders = name.split('/').slice(0, -1);
 
     if (folders.some(isSkippedDirectory)) {
+      continue;
+    }
+
+    // An untracked repository inside the app is listed as a folder and never entered.
+    if (name.endsWith('/')) {
+      nested.push(name);
+
+      continue;
+    }
+
+    if (!SOURCE_FILE.test(name)) {
       continue;
     }
 
@@ -156,10 +169,10 @@ const gitFilesOf = (opts: { directory: string }): string[] | undefined => {
     }
   }
 
-  return [...found];
+  return { files: [...found], nested };
 };
 
-/** The files to scan, and a note when git could not narrow them. */
+/** The files to scan, and a note when git could not narrow them or left nested repositories out. */
 const appFilesOf = (opts: {
   directory: string;
   unreadable: string[];
@@ -171,7 +184,7 @@ const appFilesOf = (opts: {
   }
 
   // A listing of nothing is also what an app inside an ignored folder gives.
-  if (listed.length === 0) {
+  if (listed.files.length === 0) {
     const ignored = git({
       directory: opts.directory,
       args: ['check-ignore', '-q', '--no-index', '--', '.'],
@@ -182,7 +195,17 @@ const appFilesOf = (opts: {
     }
   }
 
-  return { files: listed };
+  if (listed.nested.length === 0) {
+    return { files: listed.files };
+  }
+
+  const shown = listed.nested.slice(0, NESTED_REPOSITORIES_SHOWN).join(', ');
+  const more = listed.nested.length - NESTED_REPOSITORIES_SHOWN;
+
+  return {
+    files: listed.files,
+    note: `${NESTED_REPOSITORIES_NOTE} ${shown}${more > 0 ? ` and ${more} more` : ''}`,
+  };
 };
 
 /**
