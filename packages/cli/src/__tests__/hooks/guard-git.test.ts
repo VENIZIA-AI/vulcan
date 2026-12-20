@@ -179,6 +179,22 @@ describe('GitGuard.inspect passes', () => {
     expect(decisions({ command: 'cat <<EOF\ngit branch -D develop\nEOF' })).toEqual([]);
   });
 
+  test.each(['git add -A', 'git add --all', 'git add .', 'git add -u', 'git commit -a -m "x"'])(
+    '%s is never judged by the number of files: no answer, and git is not queried',
+    (command) => {
+      const queries: string[] = [];
+
+      const run: TGitRunner = (call) => {
+        queries.push([call.program, ...call.args].join(' '));
+
+        return undefined;
+      };
+
+      expect(decisions({ command, run })).toEqual([]);
+      expect(queries).toEqual([]);
+    },
+  );
+
   test('a command after a heredoc is still read', () => {
     expect(decisions({ command: 'cat <<EOF\nnote\nEOF\ngit push -f origin main' })).toContain(
       'deny',
@@ -350,23 +366,13 @@ describe('GitGuard.inspect and gh options before the group', () => {
 });
 
 describe('GitGuard.inspect and a repository configuration that names a program', () => {
-  /** A repository of 60 untracked files whose configuration makes git run a program that writes `ran` in `.git`. */
+  /** A repository whose configuration makes git run a program that writes `ran` in `.git`. */
   const repository = (): { root: string; ran: string } => {
-    const files: Record<string, string> = { 'a.txt': 'a' };
-
-    for (let index = 0; index < 60; index += 1) {
-      files[`new/file-${index}.txt`] = String(index);
-    }
-
-    const root = createProject({ files });
+    const root = createProject({ files: { 'a.txt': 'a' } });
     const ran = join(root, '.git', 'ran');
 
     initRepo({ cwd: root });
     runGit({ cwd: root, args: ['config', 'core.fsmonitor', `touch '${ran}'; false`] });
-
-    for (let index = 0; index < 60; index += 1) {
-      writeFileSync(join(root, `new/file-${index}.txt`), `changed ${index}`);
-    }
 
     return { root, ran };
   };
