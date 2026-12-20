@@ -42,7 +42,7 @@ The rules every VULCAN project follows are now one file each, in folders by grou
   - Existing projects keep their `bunfig.toml` untouched (no `kept bunfig.toml` line, no warning, no migration step).
   - `vulcan project doctor` keeps its legacy `[fmt]` check for projects that still configure formatting in `bunfig.toml`.
 - **`bun fmt` sorts imports in the `fmt.toml` template** `fmt-sort-imports` (`@venizia/vulcan`): the `.configs/formatters/fmt.toml` template written by `vulcan project init` now includes `[fmt.sortImports]`.
-  - Order: `react` and `react-dom` first, then `#src` and `@/`, then `node:` builtins and external packages, then relative imports (no blank lines between groups).
+  - Order: `react` and `react-dom` first, then `#src` and `@/`, then `node:` builtins and external packages, then relative imports (no blank lines between groups). An import with no names, such as `import 'reflect-metadata'`, keeps its place.
   - Leave one blank line between a file-header comment and the first import, or `bun fmt` treats it as that import's comment and moves it.
   - Reaches new projects created with `vulcan project init` only; existing projects are untouched and `doctor` does not require the section.
   - To enable it in an existing project, add the block below to `.configs/formatters/fmt.toml` and run your `fmt` script in a commit of its own. `bun fmt` rewrites `groups` to this expanded form, so paste it as it is or `bun fmt --check` fails on `fmt.toml`. To turn it off, delete the block: files already sorted stay as they are, and later runs of `fmt` no longer sort.
