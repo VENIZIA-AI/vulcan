@@ -35,7 +35,6 @@ $ bun node_modules/.bin/vulcan project init
   created  .configs/vulcan/check.mts
   created  .configs/vulcan/common.mts
   created  .dockerignore
-  created  bunfig.toml
   created  Makefile
   updated  .gitignore: + CLAUDE.md CLAUDE.*.md .claude/ .agents/plans .agents/local/ .agents/tmp/ **/.env **/.env.* !**/.env.example
 left to do:
@@ -48,7 +47,7 @@ The sample above is not the whole output. With no config yet and no `--key`, `in
 The config comes split: `.configs/vulcan.config.mts` holds no settings of its own; it only joins the seven groups and imports them from the modules of `.configs/vulcan/` (see [one file, or split into modules](/references/configuration/#one-file-or-split-into-modules)). With a config already there, none of them is written.
 
 Run `vulcan project init` in a directory that holds a `package.json` (`bun init` writes one).
-`init` keeps an existing `bunfig.toml` as it is.
+`init` writes no `bunfig.toml` and leaves any existing one untouched without printing a line.
 Without a `package.json`, `vulcan project init` writes nothing and exits with code 1, because `bun add` would otherwise install into the nearest parent project:
 
 ```text
@@ -70,8 +69,8 @@ The config file is `.configs/vulcan.config.mts`, a TypeScript module that uses `
 
 ## Generated files
 
-`vulcan project init` writes up to 17 files, and appends to `.gitignore`:
-three agent layer files (`AGENTS.md`, `.agents/rules/README.md`, `.agents/knowledge/index.md`), `.configs/formatters/fmt.toml`, `.configs/linters/lint.toml` (not in a workspaces project), `.configs/vulcan.config.mts` with its eight modules, `.dockerignore`, `bunfig.toml` and the `Makefile`.
+`vulcan project init` writes up to 16 files, and appends to `.gitignore`:
+three agent layer files (`AGENTS.md`, `.agents/rules/README.md`, `.agents/knowledge/index.md`), `.configs/formatters/fmt.toml`, `.configs/linters/lint.toml` (not in a workspaces project), `.configs/vulcan.config.mts` with its eight modules, `.dockerignore` and the `Makefile`.
 
 The project name in the generated files comes from `package.json` `name`, or from the directory name when there is none.
 
@@ -87,19 +86,18 @@ It fills the `{{name}}` token in `AGENTS.md`, `rules/README.md`, the knowledge i
 | `.agents/rules/README.md`          | The folder of the project's own rules, one file per rule                               | Add rule files under `.agents/rules/<group>/<topic>/` with bare IDs |
 | `.agents/knowledge/index.md`       | Entry point of the project knowledge bundle in okf v0.2 format                         | Describe the project                                                |
 | `.configs/linters/lint.toml`       | Lint settings that `bun lint` reads; `config` names a preset of `@venizia/dev-configs` | Add `[lint.rules]` and `[[lint.overrides]]` when the project needs them |
-| `.configs/formatters/fmt.toml`     | Format settings that `bun fmt` reads (`printWidth`, quotes, `flavor = "oxfmt"`)         | Nothing, unless the project formats differently                     |
+| `.configs/formatters/fmt.toml`     | Format settings that `bun fmt` reads (`printWidth`, quotes, `flavor = "oxfmt"`, `[fmt.sortImports]`) | Nothing, unless the project formats differently                     |
 | `.dockerignore`                    | Keeps dependencies, build output, `.git` and agent files out of a Docker build context | Edit it freely; `init` never overwrites it                          |
 | `.configs/vulcan.config.mts`       | Main VULCAN configuration file                                                         | Nothing in this file; see the group modules in the next row         |
 | `.configs/vulcan/*.mts`            | `index.mts`, which the main file imports, and the seven modules it re-exports          | See [After init](#after-init)                                       |
-| `bunfig.toml`                      | Bun's telemetry off; the format settings are in `.configs/formatters/fmt.toml`         | Edit it freely; `init` never overwrites it, `sync` never touches it |
-| `Makefile`                         | Root Makefile that includes shared VULCAN make targets from `vulcan.mk`                | Add project make targets                                            |
+| `Makefile`                         | Root Makefile with `export DO_NOT_TRACK := 1` and shared VULCAN make targets from `vulcan.mk` | Add project make targets                                            |
 
 VULCAN's settings live in seven group modules under `.configs/vulcan/`: `project`, `agent`, `guard`, `board`, `knowledge`, `check` and `common`. Edit agents and rules in `agent.mts`, and packages in `project.mts`.
 
 More on the rows:
 
 - `.dockerignore` is the same list `init --preset` writes.
-- `bunfig.toml` holds `telemetry = false` and nothing else: the format settings are in `.configs/formatters/fmt.toml`, so nothing is configured in two places. `fmt.toml` has `[fmt]` with `printWidth = 100`, `singleQuote = true`, `arrowParens = "always"`, the shared style, and `flavor = "oxfmt"`, which keeps oxfmt's output when oxfmt is not a dependency. `bun fmt` reads it only through `--config`, so a bare `bun fmt` in a folder without the `fmt` script formats with Bun's defaults: `init` lists the scripts to add, and doctor warns while they are missing. `bunfig.toml` sets no release-age gate: a gate of a few days fails a fresh install whose version floors are the latest releases.
+- `.configs/formatters/fmt.toml` has `[fmt]` with `printWidth = 100`, `singleQuote = true`, `arrowParens = "always"`, `flavor = "oxfmt"` (keeps oxfmt's output when oxfmt is not a dependency), and `[fmt.sortImports]`. `bun fmt` reads it only through `--config`, so a bare `bun fmt` in a folder without the `fmt` script formats with Bun's defaults: `init` lists the scripts to add, and doctor warns while they are missing. `init` writes no `bunfig.toml`; the generated `Makefile` exports `DO_NOT_TRACK := 1` (Bun's documentation gives it the same effect as `telemetry = false`).
 
 ## Report statuses
 
@@ -126,7 +124,6 @@ $ bun node_modules/.bin/vulcan project init
   kept     .configs/linters/lint.toml
   kept     .configs/vulcan.config.mts
   kept     .dockerignore
-  kept     bunfig.toml
 left to do:
   1. describe the project in .agents/knowledge/index.md, then delete the vulcan:scaffold line
   2. .gitignore has .env rules of its own and was left as it is: check that they ignore **/.env **/.env.* !**/.env.example the way you want
@@ -285,7 +282,6 @@ Fetching preset @venizia/ignis@latest ...
   created  .gitignore
   created  README.md
   created  .dockerignore
-  created  bunfig.toml
   created  libs/.gitkeep
   created  services/core-api/tsconfig.json
   created  services/core-api/.env.example
@@ -427,7 +423,6 @@ $ cd my-product && find . -type f -not -path '*/node_modules/*' -not -path './.g
 ./CLAUDE.md
 ./Makefile
 ./README.md
-./bunfig.toml
 ./libs/.gitkeep
 ./package.json
 ./services/core-api/.configs/builders/Dockerfile
@@ -448,9 +443,8 @@ The tree includes the files `sync` wrote: `.agents/local/profile.json`, `.agents
 | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `package.json`                                                                                           | A private root with `workspaces` (`services/*`, `libs/*`), a `catalog`, and a `dev` script           |
 | `<folder>/<app>/`                                                                                        | The preset's files, plus a `package.json` whose dependencies are `catalog:`                          |
-| `.gitignore`, `README.md`, `Makefile`                                                                    | The ignore list for agent files, a title, and the VULCAN targets plus `make dev`                     |
+| `.gitignore`, `README.md`, `Makefile`                                                                    | The ignore list for agent files, a title, and `export DO_NOT_TRACK := 1`, VULCAN targets and `make dev` |
 | `.dockerignore`                                                                                          | The build context of a Dockerfile built from the root                                                |
-| `bunfig.toml`                                                                                            | The same file the scaffold above writes: `telemetry = false`. Edit it freely |
 | `AGENTS.md`, `.agents/rules/README.md`                                                                   | The same layer as [the scaffold above](#generated-files)                                             |
 | `.agents/local/vulcan.manifest.json`, `.agents/local/profile.json`, `.mcp.json`, `CLAUDE.md`, `.claude/` | What the first `sync` writes (see below)                                                             |
 | `.configs/vulcan.config.mts`                                                                             | Joins the seven groups and holds no settings of its own                                              |

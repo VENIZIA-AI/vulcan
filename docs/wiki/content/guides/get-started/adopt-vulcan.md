@@ -109,7 +109,6 @@ $ cd my-product && find . -type f -not -path './.git/*' -not -path '*/node_modul
 ./CLAUDE.md
 ./Makefile
 ./README.md
-./bunfig.toml
 ./libs/.gitkeep
 ./package.json
 ./services/core-api/.configs/builders/Dockerfile
@@ -182,7 +181,7 @@ bun add -d --exact @venizia/vulcan@next @venizia/dev-configs@next
 bun node_modules/.bin/vulcan project init
 ```
 
-`init` writes `AGENTS.md`, `.agents/rules/README.md`, `.agents/knowledge/index.md`, `.configs/vulcan.config.mts` plus eight modules under `.configs/vulcan/`, `.dockerignore`, `bunfig.toml` and a `Makefile` (when yours lacks the VULCAN include line, it prints a hint instead).
+`init` writes `AGENTS.md`, `.agents/rules/README.md`, `.agents/knowledge/index.md`, `.configs/vulcan.config.mts` plus eight modules under `.configs/vulcan/`, `.dockerignore` and a `Makefile` (when yours lacks the VULCAN include line, it prints a hint instead).
 
 It writes `.configs/formatters/fmt.toml`, and `.configs/linters/lint.toml` unless `package.json` declares `workspaces`; then it skips the lint config with a note. It also appends the agent entries (including `.agents/local/`) to `.gitignore`, installs `@venizia/dev-configs` with `bun add -d --exact` when it is missing (Bun lints and formats itself, so no lint tool is installed), and ends with a numbered list of what is left to do.
 
