@@ -73,7 +73,7 @@ Without `--write`, codemods preview changes and write nothing. Run `bun node_mod
 
 `config-groups` refuses (exit `2`, writes nothing) on:
 
-- Spreads, computed keys, unknown keys, `check.layout`, or non-literal `project`.
+- Spreads, computed keys, unknown keys, `doctor` with a `layout` key (it is `check.layout` now), or non-literal `project`.
 - `knowledge` variable beside `okf`/`atlas`, one-line objects with comments, lost comments/imports, missing top-level references, or syntax errors.
 - With `--split`: unused imports, extra statements/exports, re-export chains over 3 deep, `export * as`, conflicting `export *`, modules outside `.configs/vulcan/`, missing `const apps`, or conflicting target files.
 

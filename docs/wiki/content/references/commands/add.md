@@ -33,7 +33,7 @@ Done. services/api2 is added. Next:
   open http://localhost:3001/api/doc/explorer
 ```
 
-The `created` lines and the `Done` lines were run on the current CLI; the `Fetching preset` line is the code's format. The install, sync, check, `doctor` and `okf` lines are left from an older real run, which also printed the install and preset-check lines between them.
+The install, sync and preset-check lines are left out of this sample.
 
 In a terminal, `add` asks interactively ([Interactive prompts](/references/prompts)). Without a terminal, pass the kind flag (`--app`, `--lib`, or `--shared`). The kind is never defaulted.
 

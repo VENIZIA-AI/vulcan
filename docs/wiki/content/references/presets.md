@@ -26,14 +26,12 @@ A preset is data only. VULCAN never executes code from it. Declare `vulcan.prese
 | `devPort` | yes | Positive integer; `add` picks the next free port |
 | `files` | yes | Folder to copy, relative to `preset.json` (must stay inside package; no `..`) |
 | `dependencies` / `devDependencies` | no | Ranges added to root `catalog`; app gets `catalog:` |
-| `peers` | no | Checked against packages already in root `catalog`; plain versions only. |
+| `peers` | no | Checked against packages in root `catalog`; a pin equal to the preset's own dependency passes. |
 | `scripts` | no | Use the standard seven: `server:dev`, `compile`, `typecheck`, `lint`, `lint:fix`, `test`, `clean` (`V-B02-001`) |
 | `checks` | no | Script names run after install (each must exist in `scripts`) |
 | `urls` | no | Paths starting with `/` printed after `init`/`add` and saved in `vulcan.urls` |
 | `imports` | no | Node subpath imports written verbatim; every key must start with `#` (tokens not replaced) |
 | `atlas` | no | `{ name, repo, ref }[]` added to `knowledge.atlas.sources` |
-
-A catalog pin equal to the preset's own `dependencies` or `devDependencies` entry passes the `peers` check.
 
 The generated app `package.json` sets `name`, `version: "0.0.0"`, adds the preset package as a dependency, overwrites any `package.json` in `files/`, and writes `imports` after `private`.
 
