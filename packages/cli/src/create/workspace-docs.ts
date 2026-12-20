@@ -20,16 +20,12 @@ const oneLine = (opts: { text: string }): string => {
 const yamlScalar = (opts: { text: string }): string => {
   const { text } = opts;
 
-  // A newline survives only as an escape, and JSON string syntax is valid YAML.
-  if (/[\r\n]/.test(text)) {
-    return JSON.stringify(text);
-  }
-
   const singles = text.split("'").length - 1;
   const doubles = text.split('"').length - 1;
 
-  return singles > doubles
-    ? `"${text.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`
+  // JSON string syntax is valid YAML: a newline survives only as an escape, and quotes and backslashes are escaped for us.
+  return /[\r\n]/.test(text) || singles > doubles
+    ? JSON.stringify(text)
     : `'${text.replaceAll("'", "''")}'`;
 };
 
