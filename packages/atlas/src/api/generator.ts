@@ -1,11 +1,12 @@
-import { DeclarationText } from '#src/symbols/declaration-text';
-import type { ISymbolRecord } from '#src/symbols/index';
 /**
  * The API reference of a project's packages: one markdown page for each `exports` entry, listing every
  * export with its kind, its TSDoc and its declaration, read from the same symbol records the `symbol`
  * tool serves. A long entry is split into numbered parts. The pages go under the wiki, are generated and are
  * never edited; `check` fails when one is stale. Usage: vulcan atlas api gen|check
  */
+
+import { DeclarationText } from '#src/symbols/declaration-text';
+import type { ISymbolRecord } from '#src/symbols/index';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 

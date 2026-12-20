@@ -1,9 +1,10 @@
-import { SiteURL } from '@venizia/vulcan-atlas';
-import { DurationUnits, SizeUnits } from '@venizia/vulcan-okf';
 /**
  * A frozen copy of the config schema as it stood before it was split into sections (issue #1112), with the doctor and
  * owner sections inlined: the pin that `schema-pin.test.ts` compares the live schema to.
  */
+
+import { SiteURL } from '@venizia/vulcan-atlas';
+import { DurationUnits, SizeUnits } from '@venizia/vulcan-okf';
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
 import { BoardConstants, BoardServe, ProviderTypes } from '../../board/common/constants.ts';
