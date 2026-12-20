@@ -1,9 +1,0 @@
-# Bun reads this file from the directory a command runs in. It holds telemetry and the test setup; the format
-# settings are in .configs/formatters/fmt.toml, passed to every bun fmt call with --config.
-telemetry = false
-
-[test]
-preload = [
-  "@venizia/dev-configs/testing/tmpdir-preload",
-  "./packages/cli/src/__tests__/helpers/guard-env.preload.ts",
-]
