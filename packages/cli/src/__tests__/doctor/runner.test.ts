@@ -3,7 +3,6 @@ import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LocalChoice } from '../../agents/index.ts';
 import { ProjectLayout, VULCAN_VERSION } from '../../common/index.ts';
-import { Bunfig } from '../../create/bunfig.ts';
 import { DoctorChecks, DoctorRunner, Makefile } from '../../doctor/index.ts';
 import { ProjectScaffold } from '../../init/index.ts';
 import { initRepo } from '../helpers/git-repo.helper.ts';
@@ -75,7 +74,6 @@ const CONFORMANT: Record<string, string> = {
   Makefile: `${MAKE_INCLUDE}\nbuild:\n\t@echo build\n`,
   '.mcp.json':
     '{ "mcpServers": { "atlas": { "command": "bun", "args": ["node_modules/.bin/vulcan", "atlas", "mcp", "--root", "."] } } }\n',
-  'bunfig.toml': Bunfig.render(),
   '.configs/formatters/fmt.toml': FMT_CONFIG,
   ...LINT_CONFIGS,
 };
@@ -1005,12 +1003,12 @@ describe('doctor: bun fmt (warnings)', () => {
   const FLAVOR_ADVICE =
     'without it bun fmt uses its default style when oxfmt is not a dependency, and the output changes';
 
-  test('the bunfig.toml that init writes passes', async () => {
+  test('the old layout passes: [fmt] in a bunfig.toml and no fmt.toml', async () => {
     const result = await formatWarnings({ root: project({ files: {} }) });
     expect(result).toEqual([]);
   });
 
-  test('no bunfig.toml: one warning', async () => {
+  test('no bunfig.toml and no fmt.toml: one warning', async () => {
     const root = project({ files: { 'bunfig.toml': null } });
 
     const result = await formatWarnings({ root });
@@ -1057,7 +1055,7 @@ describe('doctor: bun fmt (warnings)', () => {
   test('the files init writes pass: [fmt] lives in .configs/formatters/fmt.toml, not in bunfig.toml', async () => {
     const root = project({
       files: {
-        'bunfig.toml': Bunfig.render(),
+        'bunfig.toml': null,
         '.configs/formatters/fmt.toml': FMT_CONFIG,
         'package.json': SCRIPTED_PACKAGE,
       },
@@ -1071,7 +1069,7 @@ describe('doctor: bun fmt (warnings)', () => {
   test('a fmt.toml without [fmt]: one warning naming it', async () => {
     const root = project({
       files: {
-        'bunfig.toml': Bunfig.render(),
+        'bunfig.toml': null,
         '.configs/formatters/fmt.toml': 'printWidth = 100\n',
         'package.json': SCRIPTED_PACKAGE,
       },
@@ -1091,7 +1089,7 @@ describe('doctor: bun fmt (warnings)', () => {
   test('a fmt.toml [fmt] section without the oxfmt flavor: one warning naming it', async () => {
     const root = project({
       files: {
-        'bunfig.toml': Bunfig.render(),
+        'bunfig.toml': null,
         '.configs/formatters/fmt.toml': '[fmt]\nprintWidth = 100\n',
         'package.json': SCRIPTED_PACKAGE,
       },
@@ -1110,7 +1108,7 @@ describe('doctor: bun fmt (warnings)', () => {
 
   test('a fmt.toml and no fmt script: one warning, a bare bun fmt would use the defaults', async () => {
     const root = project({
-      files: { 'bunfig.toml': Bunfig.render(), '.configs/formatters/fmt.toml': FMT_CONFIG },
+      files: { 'bunfig.toml': null, '.configs/formatters/fmt.toml': FMT_CONFIG },
     });
     const result = await formatWarnings({ root });
 
@@ -1126,7 +1124,7 @@ describe('doctor: bun fmt (warnings)', () => {
   test('a fmt script with --no-script and no --config is not enough', async () => {
     const root = project({
       files: {
-        'bunfig.toml': Bunfig.render(),
+        'bunfig.toml': null,
         '.configs/formatters/fmt.toml': FMT_CONFIG,
         'package.json': JSON.stringify({
           name: 'demo',
@@ -1145,7 +1143,7 @@ describe('doctor: bun fmt (warnings)', () => {
   test('a package with its own fmt.toml needs its own fmt script', async () => {
     const root = project({
       files: {
-        'bunfig.toml': Bunfig.render(),
+        'bunfig.toml': null,
         '.configs/formatters/fmt.toml': FMT_CONFIG,
         'package.json': SCRIPTED_PACKAGE,
         'services/api/.configs/formatters/fmt.toml': FMT_CONFIG,
@@ -1184,7 +1182,7 @@ describe('doctor: bun fmt (warnings)', () => {
   test('the fmt script that passes the config and --no-script is the standard one', async () => {
     const root = project({
       files: {
-        'bunfig.toml': Bunfig.render(),
+        'bunfig.toml': null,
         '.configs/formatters/fmt.toml': FMT_CONFIG,
         'package.json': JSON.stringify({
           name: 'demo',

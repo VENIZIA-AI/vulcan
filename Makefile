@@ -1,3 +1,5 @@
+export DO_NOT_TRACK := 1
+
 # The VULCAN monorepo. Each file under make/ holds one job; `make help` lists every target.
 # make/project.mk is not included here: it is the per-package include, used by packages/*/Makefile.
 

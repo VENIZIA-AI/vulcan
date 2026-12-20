@@ -46,7 +46,7 @@ describe('vulcan project init', () => {
     );
   });
 
-  test('the format settings are .configs/formatters/fmt.toml, and bunfig.toml holds no [fmt]', () => {
+  test('the format settings are .configs/formatters/fmt.toml, and no bunfig.toml is written', () => {
     const root = createProject({ files: { 'package.json': STYLED_PACKAGE } });
 
     runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
@@ -58,7 +58,7 @@ describe('vulcan project init', () => {
     expect(fmt.join('\n')).toContain(
       '[fmt.sortImports]\nnewlinesBetween = false\ngroups = [\n  [\n    "subpath",\n    "internal",\n  ],\n  [\n    "builtin",\n    "external",\n  ],\n  [\n    "parent",\n    "sibling",\n    "index",\n  ],\n  "unknown",\n]\n',
     );
-    expect(readFileSync(join(root, 'bunfig.toml'), 'utf8')).not.toContain('[fmt]');
+    expect(existsSync(join(root, 'bunfig.toml'))).toBe(false);
   });
 
   test('the lint.toml names the preset of the shared style, and no ESLint or oxlint config is written', () => {
@@ -148,25 +148,13 @@ describe('vulcan project init', () => {
     );
   });
 
-  test('a root bunfig.toml with telemetry off is created when there is none, and reported', () => {
-    const root = createProject({ files: { 'package.json': STYLED_PACKAGE } });
-    const result = runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
-    const text = readFileSync(join(root, 'bunfig.toml'), 'utf8');
-
-    expect(result.stderr).toContain('created  bunfig.toml');
-    expect(text.split('\n')).toContain('telemetry = false');
-    expect(text).not.toContain('[fmt]');
-    // No release-age gate: it fails a fresh install whose floors are the latest versions.
-    expect(text).not.toContain('minimumReleaseAge');
-  });
-
   test('an existing bunfig.toml is kept byte for byte and reported, and sync leaves it alone', () => {
     const root = createProject({
       files: { 'package.json': STYLED_PACKAGE, 'bunfig.toml': '[install]\nexact = true\n' },
     });
     const result = runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
 
-    expect(result.stderr).toContain('kept     bunfig.toml');
+    expect(result.stderr).not.toContain('bunfig.toml');
     expect(readFileSync(join(root, 'bunfig.toml'), 'utf8')).toBe('[install]\nexact = true\n');
 
     runCli({ args: ['project', 'sync', '--agents', 'omp'], cwd: root, env: NO_INSTALL });

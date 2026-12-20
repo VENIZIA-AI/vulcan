@@ -5,13 +5,12 @@ import { join } from 'node:path';
 const ROOT = join(import.meta.dir, '..', '..', '..');
 const PACKAGES = ['okf', 'atlas', 'cli', 'board'];
 
-/** What the root of every package holds, and nothing else; the documented differences are below. `bunfig.toml` holds the `[test] preload` that keeps a bare `bun test` out of the system temp (`@venizia/dev-configs/testing/tmpdir-preload`). */
+/** What the root of every package holds, and nothing else; the documented differences are below. No `bunfig.toml`: the test preloads are in each package's `test` script. */
 const COMMON = [
   '.configs',
   'LICENSE.md',
   'Makefile',
   'README.md',
-  'bunfig.toml',
   'package.json',
   'src',
   'tsconfig.json',
@@ -70,6 +69,13 @@ describe.each(PACKAGES)('the layout of packages/%s', (name) => {
       [],
     );
     expect(paths.filter((path) => path.startsWith('scripts/'))).toEqual([]);
+    expect(paths.filter((path) => path.endsWith('bunfig.toml'))).toEqual([]);
+  });
+
+  test('the test script carries the preload that keeps a run out of the system temp', () => {
+    expect(manifestOf({ name }).scripts.test).toContain(
+      '--preload @venizia/dev-configs/testing/tmpdir-preload',
+    );
   });
 
   test('.configs holds the same folders as the other packages', () => {
@@ -115,7 +121,7 @@ describe.each(PACKAGES)('the layout of packages/%s', (name) => {
     expect(manifestOf({ name }).scripts['lint:fix']).toBe(
       'bun --config=.configs/linters/lint.toml lint --no-script --fix --rule=arrow-body-style:off',
     );
-    expect(manifestOf({ name }).scripts.test).toBe('bun test');
+    expect(manifestOf({ name }).scripts.test).toStartWith('bun test --preload ');
     expect(manifestOf({ name }).scripts['force-update']).toBe(
       'sh ../../scripts/build/force-update.sh',
     );

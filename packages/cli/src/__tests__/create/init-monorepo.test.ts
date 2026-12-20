@@ -287,19 +287,18 @@ describe('vulcan project init --preset', () => {
     expect(dockerfile).toBe('COPY be/api3/package.json ./be/api3/package.json\n');
   });
 
-  test('a root bunfig.toml is written with telemetry off and no release-age gate, and the format settings are in .configs/formatters/fmt.toml', () => {
+  test('no bunfig.toml is written, and the format settings are in .configs/formatters/fmt.toml', () => {
     const parent = createProject({ files: {} });
 
     runCli({ args: ['project', 'init', ...FLAGS], cwd: parent, env: ENV });
 
-    const text = readFileSync(join(parent, 'my-product', 'bunfig.toml'), 'utf8');
-
-    expect(text.split('\n')).toContain('telemetry = false');
-    expect(text).not.toContain('[fmt]');
-    expect(text).not.toContain('minimumReleaseAge');
+    expect(existsSync(join(parent, 'my-product', 'bunfig.toml'))).toBe(false);
     expect(
       readFileSync(join(parent, 'my-product', '.configs/formatters/fmt.toml'), 'utf8').split('\n'),
     ).toContain('[fmt]');
+    expect(readFileSync(join(parent, 'my-product', 'Makefile'), 'utf8')).toContain(
+      '\nexport DO_NOT_TRACK := 1\n',
+    );
   });
 
   test('a bare bun fmt at the root uses the settings of fmt.toml through the fmt script', () => {

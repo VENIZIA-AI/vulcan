@@ -42,10 +42,10 @@ const makePrivateTestTemp = (): string => {
 const systemTempLeaks = (): string[] =>
   existsSync(SYSTEM_TEMP) ? readdirSync(SYSTEM_TEMP).filter((name) => LEAK_PATTERN.test(name)) : [];
 
-/** Runs one test file with a bare `bun test` (no make) and the given TMPDIR; its exit code must be 0. */
+/** Runs one test file with the package's `test` script (no make) and the given TMPDIR; its exit code must be 0. */
 const runBare = (opts: { pkg: string; file: string; tmpdir: string }): void => {
   const result = Spawn.syncBounded({
-    cmd: [process.execPath, 'test', '--max-concurrency=6', opts.file],
+    cmd: [process.execPath, 'run', 'test', '--max-concurrency=6', opts.file],
     cwd: join(PACKAGES, opts.pkg),
     env: { ...process.env, TMPDIR: opts.tmpdir },
     stdout: 'pipe',
@@ -70,7 +70,7 @@ const TARGETS = [
 ];
 
 /**
- * A bare run is pointed at the test folder by its package's bunfig preload, so one file per package proves the redirect.
+ * A run of the package's `test` script is pointed at the test folder by its preload, so one file per package proves the redirect.
  */
 const REDIRECT_TARGETS = [
   { pkg: 'atlas', file: 'src/__tests__/common/project.test.ts' },
@@ -79,7 +79,7 @@ const REDIRECT_TARGETS = [
 ];
 
 // A test run must leave the system temp as it found it, make or no make: an agent that runs one file
-// with a bare `bun test` has no TMPDIR from make, and a killed run once left a folder per run in /tmp.
+// with `bun run test` has no TMPDIR from make, and a killed run once left a folder per run in /tmp.
 const newLeaksSince = (before: Set<string>): string[] =>
   systemTempLeaks().filter((name) => !before.has(name));
 

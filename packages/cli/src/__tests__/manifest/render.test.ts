@@ -4,7 +4,6 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ToolRunner } from '../../commands/x.command.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
-import { Bunfig } from '../../create/bunfig.ts';
 import { DoctorChecks, DoctorRunner } from '../../doctor/index.ts';
 import { ManifestConstants, ProjectManifest } from '../../manifest/index.ts';
 import { checkFiles } from '../helpers/format.helper.ts';
@@ -32,7 +31,7 @@ const render = (opts: { root: string; config: object }): string => {
 
 describe('ProjectManifest.render', () => {
   test('the text is already formatted for bun fmt: short arrays on one line, so lint stays green', () => {
-    const root = createProject({ files: { 'bunfig.toml': Bunfig.render() } });
+    const root = createProject({ files: {} });
     const text = render({ root, config: CONFIG });
 
     writeFileSync(join(root, 'vulcan.manifest.json'), text);
