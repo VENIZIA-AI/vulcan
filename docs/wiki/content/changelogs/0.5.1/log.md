@@ -7,6 +7,7 @@ highlights:
   - 'The shipped rules are one file per rule, and `vulcan rules search` finds the few an agent needs'
   - "`vulcan config codemod rules-tree` moves a project's `.agents/rules.md` into `.agents/rules/`"
   - '29 new rules: write boundaries, commit signatures, the reuse index, file layout, loops and arrow functions'
+released: 2026-12-20
 ---
 
 The rules every VULCAN project follows are now one file each, in folders by group and topic, and a project's own rules live in the same shape. An agent looks the rules up by a few words instead of reading all of them at session start. Prepare your `.agents/rules.md` first, then run `bun node_modules/.bin/vulcan migrate apply` to move it; `vulcan project doctor` fails the old file until you do. Three cases need a look before the run: a rule with an ID letter outside W, S, P, B, C (for example `D-05`) is refused, so map it to one of those or delete it; an empty file (no rule row) is deleted and the folder gets a README; a row of a base rule (`V-...`) in a table of IDs is refused, delete it.
