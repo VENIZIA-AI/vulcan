@@ -34,7 +34,7 @@ $ bun node_modules/.bin/vulcan project init --key MYPROD
 installing @venizia/dev-configs@next
 left to do:
   1. describe the project in .agents/knowledge/index.md, then delete the vulcan:scaffold line
-  2. add the scripts that hand the configs to Bun, so bun lint and bun fmt use them: "lint": "bun --config=.configs/linters/lint.toml lint --no-script", "lint:fix": "bun --config=.configs/linters/lint.toml lint --no-script --fix --rule=arrow-body-style:off", "fmt": "bun --config=.configs/formatters/fmt.toml fmt --no-script"
+  2. add the scripts that hand the configs to Bun, so bun lint and bun fmt use them: "lint": "bun --config=.configs/linters/lint.toml lint --no-script", "lint:fix": "bun --config=.configs/linters/lint.toml lint --no-script --fix", "fmt": "bun --config=.configs/formatters/fmt.toml fmt --no-script"
   3. bun node_modules/.bin/vulcan project sync && bun node_modules/.bin/vulcan project doctor
 tell VULCAN how you like to work (language, how to address you, tone): run 'bun node_modules/.bin/vulcan profile'
 ```
@@ -89,8 +89,7 @@ Up to 16 files are created. Existing files are kept unchanged.
 - **Existing `.env` rules:** if `.gitignore` already has a non-comment `.env` rule, the three `.env` lines are skipped so your negation rules stay intact.
 - **Dependencies:** runs `bun add -d --exact @venizia/dev-configs` if missing. On failure, exits `1` and tells you to run it yourself. `VULCAN_NO_INSTALL=1` skips it.
 - **Scripts:** `init` does not add scripts to an existing `package.json`. It lists `lint`, `lint:fix`, and `fmt` for you to add with `--config` and `--no-script`.
-- **Arrow-body fix:** `lint:fix` includes `--rule=arrow-body-style:off` because Bun 1.5.0's auto-fix drops `as X` and `satisfies X` on arrow bodies. `lint` still reports the rule.
-- **Older presets:** presets of `@venizia/ignis` up to `0.5.1-10` still carry plain `--fix`. Add `--rule=arrow-body-style:off` by hand there.
+- **Older `@venizia/dev-configs`:** the plain `lint:fix` needs `@venizia/dev-configs` 0.5.2 or later. With 0.5.1 or older, Bun's arrow-body fix drops `as X` and `satisfies X`: raise `@venizia/dev-configs` first, or together.
 
 ## After init
 

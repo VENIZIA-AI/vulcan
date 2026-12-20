@@ -119,7 +119,7 @@ describe.each(PACKAGES)('the layout of packages/%s', (name) => {
       'bun --config=.configs/linters/lint.toml lint --no-script --max-warnings=0',
     );
     expect(manifestOf({ name }).scripts['lint:fix']).toBe(
-      'bun --config=.configs/linters/lint.toml lint --no-script --fix --rule=arrow-body-style:off',
+      'bun --config=.configs/linters/lint.toml lint --no-script --fix',
     );
     expect(manifestOf({ name }).scripts.test).toStartWith('bun test --preload ');
     expect(manifestOf({ name }).scripts['force-update']).toBe(

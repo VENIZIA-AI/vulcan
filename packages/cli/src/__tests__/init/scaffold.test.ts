@@ -110,12 +110,12 @@ describe('vulcan project init', () => {
     expect(stderr).toContain('bun --config=.configs/formatters/fmt.toml fmt --no-script');
   });
 
-  test('the lint:fix script leaves arrow-body-style out: its fix drops type operators', () => {
+  test('the lint:fix script is the plain fix: the house arrow-body-style rule keeps type operators', () => {
     const root = createProject({ files: { 'package.json': STYLED_PACKAGE } });
     const { stderr } = runCli({ args: ['project', 'init'], cwd: root, env: NO_INSTALL });
 
     expect(stderr).toContain(
-      '"lint:fix": "bun --config=.configs/linters/lint.toml lint --no-script --fix --rule=arrow-body-style:off"',
+      '"lint:fix": "bun --config=.configs/linters/lint.toml lint --no-script --fix"',
     );
   });
 
