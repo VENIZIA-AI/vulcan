@@ -1,7 +1,7 @@
+import type { ReactNode } from 'react';
 import { FlowFoldConstants } from '@venizia/vulcan/board/shared';
 import type { IFlowEvent } from '@venizia/vulcan/board/shared';
 import { ListBase, useListContext } from 'ra-core';
-import type { ReactNode } from 'react';
 import { BOARD_LIST, BoardResources } from '../app/data.provider.ts';
 import { BoardTables } from '../common/constants.ts';
 import { useUi } from '../i18n/context.ts';
