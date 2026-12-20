@@ -28,6 +28,32 @@ const CONTENTS_START = '<!-- okf:generated:contents start -->';
 
 const CONTENTS_END = '<!-- okf:generated:contents end -->';
 
+const FENCE = /^\s{0,3}(`{3,}|~{3,})(.*)$/;
+
+const HEADING = /^\s*#{1,6}\s/;
+
+/** A link target that is not a path of the project: a URL or any scheme, an absolute path, a pure anchor, an angle-bracket target. A false hit in the list of links costs nothing. */
+const NOT_RELATIVE = /^(?:[a-z][a-z0-9+.-]*:|\/|#|<)/i;
+
+const LINK_TARGET = /\]\(([^)\s]+)|^\s{0,3}\[[^\]]+\]:\s*(\S+)/g;
+
+const CODE_SPAN = /`+[^`]*`+/g;
+
+/** The fence a line opens or closes: the open fence is its marker, empty when none. A closing line has the same character, at least as many, and nothing after. */
+const fenceAfter = (opts: { line: string; open: string }): string => {
+  const [, marker = '', rest = ''] = FENCE.exec(opts.line) ?? [];
+
+  if (opts.open === '') {
+    return marker.startsWith('`') && rest.includes('`') ? '' : marker;
+  }
+
+  return marker.startsWith(opts.open.slice(0, 1)) &&
+    marker.length >= opts.open.length &&
+    rest.trim() === ''
+    ? ''
+    : opts.open;
+};
+
 const ROW = new RegExp(`^\\|\\s*(?:\\*\\*)?(${RuleConstants.PROJECT_ID_SOURCE})(?:\\*\\*)?\\s*\\|`);
 
 const ANY_ROW = new RegExp(`^\\|\\s*(?:\\*\\*)?${RuleConstants.ID_SOURCE}(?:\\*\\*)?\\s*\\|`);
@@ -128,10 +154,17 @@ const tableKindsOf = (opts: { lines: string[] }): ('rules' | 'group' | 'other' |
 
   const indexedLines = opts.lines.entries();
 
+  let fence = '';
+
   for (const [index, line] of indexedLines) {
     const trimmed = line.trim();
+    const wasOpen = fence !== '';
 
-    if (!trimmed.startsWith('|')) {
+    fence = fenceAfter({ line, open: fence });
+
+    if (wasOpen || fence !== '') {
+      kind = 'none';
+    } else if (!trimmed.startsWith('|')) {
       kind = 'none';
     } else if (kind === 'none') {
       const first = (cellsOf({ line })[0] ?? '').replaceAll('**', '').toLowerCase();
@@ -146,40 +179,119 @@ const tableKindsOf = (opts: { lines: string[] }): ('rules' | 'group' | 'other' |
   return kinds;
 };
 
-/** The lines of the old file that are no rule row and not what the codemod drops: the prose it moves into README.md. */
-const proseOf = (opts: { lines: string[] }): { line: number; text: string }[] => {
-  let inContents = false;
-  const kinds = tableKindsOf({ lines: opts.lines });
+/** The relative targets of the inline and reference links of a line, as written: a false hit is a harmless line in a list. */
+const linksOf = (opts: { text: string }): string[] => {
+  return Array.from(opts.text.replaceAll(CODE_SPAN, '').matchAll(LINK_TARGET), (match) => {
+    return match[1] ?? match[2] ?? '';
+  }).filter((target) => {
+    return target !== '' && !NOT_RELATIVE.test(target);
+  });
+};
 
-  return opts.lines.flatMap((text, index) => {
+/**
+ * The lines of the old file that are no rule row and not what the codemod drops: the prose it moves into README.md. Dropped are the
+ * title, the headings above a rule table or the group index (they are generated: a heading is dropped when only headings, the
+ * template intro and blank lines lie between it and such a table), the template intro and the contents block; every other heading
+ * stays, one level deeper (a heading of level 6 stays), and so do the blank lines between blocks. A fenced block stays as written.
+ * The relative links of the prose come back as `links`, as written.
+ */
+const proseOf = (opts: {
+  lines: string[];
+}): { lines: string[]; count: number; links: string[] } => {
+  const kinds = tableKindsOf({ lines: opts.lines });
+  const first = opts.lines.findIndex((line) => {
+    return line.trim() !== '' && !/^<!--.*-->$/.test(line.trim());
+  });
+  const out: string[] = [];
+  const links: string[] = [];
+  let count = 0;
+  let inContents = false;
+  let fence = '';
+  let isBlankPending = false;
+
+  const isGeneratedAfter = (opts2: { index: number }): boolean => {
+    const next = opts.lines.findIndex((line, position) => {
+      const trimmed = line.trim();
+
+      return (
+        position > opts2.index &&
+        trimmed !== '' &&
+        !HEADING.test(line) &&
+        !TEMPLATE_INTRO.has(trimmed)
+      );
+    });
+
+    return (
+      next !== -1 &&
+      (opts.lines[next]?.trim() === CONTENTS_START ||
+        kinds[next] === 'rules' ||
+        kinds[next] === 'group')
+    );
+  };
+
+  const keep = (text: string): void => {
+    if (isBlankPending && out.length > 0) {
+      out.push('');
+    }
+
+    isBlankPending = false;
+    out.push(text);
+    count += 1;
+  };
+
+  const indexedLines = opts.lines.entries();
+
+  for (const [index, text] of indexedLines) {
     const trimmed = text.trim();
     const kind = kinds[index];
+    const wasOpen = fence !== '';
 
-    if (trimmed === CONTENTS_START) {
-      inContents = true;
+    fence = fenceAfter({ line: text, open: fence });
 
-      return [];
+    if (wasOpen) {
+      out.push(text);
+      count += trimmed === '' ? 0 : 1;
+
+      continue;
     }
 
-    if (trimmed === CONTENTS_END) {
-      inContents = false;
+    if (fence !== '') {
+      keep(text);
 
-      return [];
+      continue;
     }
 
+    if (inContents || trimmed === CONTENTS_START) {
+      inContents = trimmed !== CONTENTS_END;
+
+      continue;
+    }
+
+    if (trimmed === '') {
+      isBlankPending = true;
+
+      continue;
+    }
+
+    const isHeading = HEADING.test(text);
     const isDropped =
-      inContents ||
       kind === 'group' ||
       TEMPLATE_INTRO.has(trimmed) ||
-      trimmed === '' ||
-      trimmed.startsWith('#') ||
+      (isHeading && (index === first || isGeneratedAfter({ index }))) ||
       (kind === 'rules' &&
         (/^\|[\s:|-]+\|?$/.test(trimmed) ||
           /^\|\s*(?:ID|Rule)\s*\|/i.test(trimmed) ||
           ANY_ROW.test(trimmed)));
 
-    return isDropped ? [] : [{ line: index + 1, text }];
-  });
+    if (isDropped) {
+      continue;
+    }
+
+    links.push(...linksOf({ text }));
+    keep(isHeading ? text.replace(/^(\s*)(#{1,5})(?=\s)/, '$1$2#') : text);
+  }
+
+  return { lines: out, count, links };
 };
 
 /** The "Must read first" row of AGENTS.md that names the rules file, pointed at the other layout. */
@@ -243,6 +355,9 @@ export class RulesTreeCodemod {
 
     const rules: IProjectRule[] = [];
     const kinds = tableKindsOf({ lines });
+    const deeper = prose.links.map((target) => {
+      return `${README_FILE}: ${target}`;
+    });
 
     const indexedLines = lines.entries();
 
@@ -292,7 +407,17 @@ export class RulesTreeCodemod {
         };
       }
 
-      rules.push({ id, text: cells[1] ?? '', enforcement: cells.slice(2).join(' | ') });
+      const enforcement = cells.slice(2).join(' | ');
+      const targets = [cells[1] ?? '', enforcement].flatMap((cell) => {
+        return linksOf({ text: cell });
+      });
+
+      deeper.push(
+        ...targets.map((target) => {
+          return `${treePathOf({ id })}: ${target}`;
+        }),
+      );
+      rules.push({ id, text: cells[1] ?? '', enforcement });
     }
 
     const taken = rules.find((rule) => {
@@ -312,9 +437,7 @@ export class RulesTreeCodemod {
     const readme = RulesTreeCodemod.readmeOf({
       existing: opts.read(README_FILE),
       template: opts.readme,
-      prose: prose.map((entry) => {
-        return entry.text;
-      }),
+      prose: prose.lines,
     });
     const changes: IFileChange[] = [
       ...rules.map((rule) => {
@@ -332,9 +455,17 @@ export class RulesTreeCodemod {
         rules.length === 0
           ? `no rule in ${ProjectRules.FILE}: it is deleted`
           : `${rules.length} rule(s) from ${ProjectRules.FILE} into ${ProjectRules.FOLDER}/`,
-        ...(prose.length === 0
+        ...(prose.count === 0
           ? []
-          : [`${prose.length} line(s) of prose from ${ProjectRules.FILE} into ${README_FILE}`]),
+          : [`${prose.count} line(s) of prose from ${ProjectRules.FILE} into ${README_FILE}`]),
+        ...(deeper.length === 0
+          ? []
+          : [
+              `${deeper.length} relative link(s) now sit deeper, check by hand (${README_FILE} is one folder deeper than ${ProjectRules.FILE}, a rule file three):`,
+              ...deeper.map((line) => {
+                return `  ${line}`;
+              }),
+            ]),
       ],
     };
   }
