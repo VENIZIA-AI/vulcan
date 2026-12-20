@@ -13,6 +13,53 @@ const oneLine = (opts: { text: string }): string => {
   return opts.text.replace(/\s+/g, ' ').trim();
 };
 
+/**
+ * A YAML scalar the way `bun fmt` writes it with the `singleQuote` that init puts in fmt.toml: single quotes, unless the
+ * text holds more single quotes than double ones (then double quotes, as Prettier does).
+ */
+const yamlScalar = (opts: { text: string }): string => {
+  const { text } = opts;
+
+  const singles = text.split("'").length - 1;
+  const doubles = text.split('"').length - 1;
+
+  // JSON string syntax is valid YAML: a newline survives only as an escape, and quotes and backslashes are escaped for us.
+  return /[\r\n]/.test(text) || singles > doubles
+    ? JSON.stringify(text)
+    : `'${text.replaceAll("'", "''")}'`;
+};
+
+/** A Markdown table with every column padded to its widest cell and the separator row as dashes, as `bun fmt` lays it out. */
+const renderTable = (opts: { header: string[]; rows: string[][] }): string[] => {
+  const all = [opts.header, ...opts.rows];
+  const widths = opts.header.map((_, column) => {
+    return Math.max(
+      3,
+      ...all.map((row) => {
+        return (row[column] ?? '').length;
+      }),
+    );
+  });
+
+  const line = (cells: string[]): string => {
+    return `| ${cells
+      .map((cell, column) => {
+        return cell.padEnd(widths[column] ?? 0);
+      })
+      .join(' | ')} |`;
+  };
+
+  return [
+    line(opts.header),
+    line(
+      widths.map((width) => {
+        return '-'.repeat(width);
+      }),
+    ),
+    ...opts.rows.map(line),
+  ];
+};
+
 /** The atlas lookups a package of one kind depends on: what a summary page cannot hold. */
 const ATLAS_LOOKUPS: Record<TAppSide | typeof PackageTypes.LIB, [string, string][]> = {
   backend: [
@@ -37,13 +84,17 @@ const renderAtlasLookups = (opts: { kind: TAppSide | typeof PackageTypes.LIB }):
     '',
     '## How things are done here',
     '',
-    '| You need | Ask atlas |',
-    '|---|---|',
-    ...ATLAS_LOOKUPS[opts.kind].map(([need, call]) => {
-      return `| ${need} | ${call} |`;
+    ...renderTable({
+      header: ['You need', 'Ask atlas'],
+      rows: [
+        ...ATLAS_LOOKUPS[opts.kind],
+        [
+          'The signature and import path of an export, before you import it',
+          '`symbol` with its name',
+        ],
+        ['A new app or package', '`presets`, then the `vulcan package add` command it returns'],
+      ],
     }),
-    '| The signature and import path of an export, before you import it | `symbol` with its name |',
-    '| A new app or package | `presets`, then the `vulcan package add` command it returns |',
     '',
   ];
 };
@@ -272,7 +323,7 @@ export class WorkspaceDocs {
       '---',
       'type: Package',
       `title: ${opts.name}`,
-      `description: ${JSON.stringify(opts.summary)}`,
+      `description: ${yamlScalar({ text: opts.summary })}`,
       `resource: ${opts.path}`,
       'tags: [packages, library]',
       '---',
@@ -359,7 +410,7 @@ export class WorkspaceDocs {
   }): string {
     return [
       '---',
-      'okf_version: "0.2"',
+      "okf_version: '0.2'",
       '---',
       '',
       `# ${opts.project} knowledge`,
@@ -380,8 +431,7 @@ export class WorkspaceDocs {
       '---',
       'type: Package',
       `title: ${opts.app.name}`,
-      // JSON string syntax is valid YAML, so a colon, quote or newline in the summary stays one scalar.
-      `description: ${JSON.stringify(opts.summary)}`,
+      `description: ${yamlScalar({ text: opts.summary })}`,
       `resource: ${opts.app.folder}/${opts.app.name}`,
       `tags: [packages, ${opts.app.side}]`,
       '---',
