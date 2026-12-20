@@ -196,7 +196,7 @@ Existing lines are kept in order, and the new lines follow them.
 | Single package                       | `@venizia/dev-configs`                                        |
 | `package.json` declares `workspaces` | `@venizia/dev-configs`                                        |
 
-Bun lints and formats by itself, so no lint tool is installed. `init` never edits `package.json`: it lists the three scripts to add (`lint`, `lint:fix` and `fmt`, each passing its config to Bun with `--config` and `--no-script`) in what is left to do. A new workspaces root gets the `fmt` script itself.
+Bun lints and formats by itself, so no lint tool is installed. `init` never edits `package.json`: it lists the three scripts to add (`lint`, `lint:fix` and `fmt`, each passing its config to Bun with `--config` and `--no-script`) in what is left to do. `lint:fix` also passes `--rule=arrow-body-style:off`. With an `oxlint.config.ts`, Bun 1.5.0's auto-fix of that rule drops `as X` and `satisfies X` on an arrow body; `lint` still reports it. A new workspaces root gets the `fmt` script itself.
 When packages need installing, `installing <packages>` appears between the file lines and `left to do:`, followed by the output of `bun add -d --exact`.
 If `bun add` fails, `vulcan project init` prints `vulcan project init: 'bun add ...' failed - run it yourself`, still prints `left to do:`, and exits with code 1.
 

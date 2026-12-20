@@ -233,9 +233,9 @@ Checked 240 installs across 279 packages (no changes) [19.00ms]
   unchanged .git/info/exclude
 $ bun check
 ✓ No type errors in 3 files [106.20ms]
-$ devz lint
+$ bun --config=.configs/linters/lint.toml lint --no-script --max-warnings=0
 Found 0 warnings and 0 errors.
-$ bun test
+$ bun test --preload @venizia/dev-configs/testing/tmpdir-preload
  1 pass
  0 fail
 vulcan project doctor: OK
@@ -259,18 +259,16 @@ The `package.json` it wrote lists dependencies as `catalog:`; the ranges went in
   },
   "scripts": {
     "typecheck": "bun check",
-    "lint": "devz lint",
-    "lint:fix": "devz lint --fix",
-    "test": "bun test",
+    "lint": "bun --config=.configs/linters/lint.toml lint --no-script --max-warnings=0",
+    "lint:fix": "bun --config=.configs/linters/lint.toml lint --no-script --fix --rule=arrow-body-style:off",
+    "fmt": "bun --config=.configs/formatters/fmt.toml fmt --no-script",
+    "test": "bun test --preload @venizia/dev-configs/testing/tmpdir-preload",
     "clean": "devz clean"
   },
   "devDependencies": {
     "@types/bun": "catalog:",
     "@venizia/dev-configs": "catalog:",
     "@venizia/ignis": "catalog:",
-    "eslint": "catalog:",
-    "oxlint": "catalog:",
-    "oxlint-tsgolint": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {
