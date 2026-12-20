@@ -112,6 +112,9 @@ describe.each(PACKAGES)('the layout of packages/%s', (name) => {
     expect(manifestOf({ name }).scripts.lint).toBe(
       'bun --config=.configs/linters/lint.toml lint --no-script --max-warnings=0',
     );
+    expect(manifestOf({ name }).scripts['lint:fix']).toBe(
+      'bun --config=.configs/linters/lint.toml lint --no-script --fix --rule=arrow-body-style:off',
+    );
     expect(manifestOf({ name }).scripts.test).toBe('bun test');
     expect(manifestOf({ name }).scripts['force-update']).toBe(
       'sh ../../scripts/build/force-update.sh',
