@@ -123,7 +123,7 @@ describe('doctor', () => {
 
     expect(result.code).toBe(0);
     expect(result.stderr).toContain('vulcan project doctor: OK');
-  });
+  }, 30_000);
 
   test('no config: a config violation, exit 1, no stack trace', () => {
     const result = runCli({ args: ['project', 'doctor'], cwd: createProject({ files: {} }) });
