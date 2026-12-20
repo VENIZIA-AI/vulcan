@@ -1,7 +1,7 @@
-import type { IBoardData } from '../../../cli/src/board/common/index.ts';
-import { FlowFold } from '../../../cli/src/events/fold/fold.ts';
-import type { IEvent } from '../../../cli/src/events/common/index.ts';
 import { line } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
+import type { IBoardData } from '../../../cli/src/board/common/index.ts';
+import type { IEvent } from '../../../cli/src/events/common/index.ts';
+import { FlowFold } from '../../../cli/src/events/fold/fold.ts';
 
 type TLine = Parameters<typeof line>[0];
 

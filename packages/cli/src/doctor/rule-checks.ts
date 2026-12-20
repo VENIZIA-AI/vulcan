@@ -1,25 +1,25 @@
+import { SkillCatalog, VersionFolders } from '@venizia/vulcan-atlas';
 import { Glob } from 'bun';
 import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { ProjectFileReader, BASE_DIRECTORY, ProjectLayout } from '../common/index.ts';
+import { Fallback } from '../common/fallback.ts';
 import { GitFiles } from '../common/git-files.ts';
+import { BASE_DIRECTORY, ProjectFileReader, ProjectLayout } from '../common/index.ts';
+import { ManifestConstants, ProjectManifest } from '../manifest/index.ts';
 import {
   ProjectRules,
   RuleLayout,
-  RuleStore,
   RulePacks,
   RuleParser,
   RuleSlots,
+  RuleStore,
 } from '../rules/index.ts';
 import type { IRuleFile } from '../rules/index.ts';
-import { ManifestConstants, ProjectManifest } from '../manifest/index.ts';
 import { SyncConstants, SyncPlanner, SyncStatuses } from '../sync/index.ts';
-import { SkillCatalog, VersionFolders } from '@venizia/vulcan-atlas';
 import { DoctorChecks, DoctorConstants } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
 import { Makefile } from './makefile.ts';
 import { Violations } from './violations.ts';
-import { Fallback } from '../common/fallback.ts';
 
 /**
  * The project's Makefile and every file it includes, recursively, relative to the root. Includes

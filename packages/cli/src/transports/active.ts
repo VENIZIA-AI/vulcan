@@ -5,8 +5,8 @@ import { RecordValue } from '../common/record.ts';
 import { EventConstants } from '../events/common/constants.ts';
 import { TransportLimits, TransportTypes } from './constants.ts';
 import { TransportHosts } from './hosts.ts';
-import type { TTransportType } from './types.ts';
 import { ServerKey } from './server-key.ts';
+import type { TTransportType } from './types.ts';
 
 const PROFILE = '.agents/local/profile.json';
 

@@ -2,11 +2,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE_DIRECTORY } from '../common/paths.ts';
 import { RecordValue } from '../common/record.ts';
+import { TextValue } from '../common/text.ts';
 import { RulePacks } from '../rules/packs.ts';
 import { ConfigConstants } from './common/index.ts';
 import { ConfigGroups } from './groups.ts';
 import { VulcanConfigSchema } from './schema.ts';
-import { TextValue } from '../common/text.ts';
 
 /** One layer of the config: the shipped defaults, a pack's config, or the project's own file. */
 export interface IConfigLayer {

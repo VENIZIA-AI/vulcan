@@ -1,16 +1,16 @@
 import { existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ConfigConstants } from './common/index.ts';
-import { VulcanConfigSchema } from './schema.ts';
-import type { TVulcanConfigOutput } from './schema.ts';
 import { ProjectLayout } from '../common/constants.ts';
 import { RecordValue } from '../common/record.ts';
-import { ConfigLayers } from './layers.ts';
-import { WorkspacePackages } from './workspaces.ts';
-import { ConfigGroups } from './groups.ts';
-import type { IConfigLayer, IConfigMerge, IShippedProblem } from './layers.ts';
 import { TextValue } from '../common/text.ts';
+import { ConfigConstants } from './common/index.ts';
+import { ConfigGroups } from './groups.ts';
+import { ConfigLayers } from './layers.ts';
+import type { IConfigLayer, IConfigMerge, IShippedProblem } from './layers.ts';
+import { VulcanConfigSchema } from './schema.ts';
+import type { TVulcanConfigOutput } from './schema.ts';
+import { WorkspacePackages } from './workspaces.ts';
 
 type TLoadResult =
   | {

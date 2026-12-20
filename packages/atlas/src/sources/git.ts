@@ -1,10 +1,9 @@
+import { AtlasGit, AtlasTimeouts } from '#src/common/constants';
+import { GitArgument } from '#src/common/git-argument';
+import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, rmSync } from 'node:fs';
-import { AtlasGit, AtlasTimeouts } from '#src/common/constants';
-import { GitArgument } from '#src/common/git-argument';
-import { StderrLogger } from '@venizia/vulcan-okf';
-import { VulcanError } from '@venizia/vulcan-okf';
 import type { IRemoteRef } from './common/index.ts';
 
 const GIT_BUFFER = 64 * 1024 * 1024;

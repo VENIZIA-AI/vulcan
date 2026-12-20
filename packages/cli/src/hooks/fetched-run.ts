@@ -1,5 +1,5 @@
-import type { ISimpleCommand, IWriteHit } from './common/index.ts';
 import { CommandForms } from './command-forms.ts';
+import type { ISimpleCommand, IWriteHit } from './common/index.ts';
 import { LineReader } from './line-reading.ts';
 import { ShellPrograms } from './shell-programs.ts';
 

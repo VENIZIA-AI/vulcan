@@ -1,4 +1,4 @@
-import type { ISimpleCommand, IShellLayout, TCommandsOf } from './common/index.ts';
+import type { IShellLayout, ISimpleCommand, TCommandsOf } from './common/index.ts';
 import { ShellModes } from './common/index.ts';
 import { ShellFeeds } from './shell-feeds.ts';
 import { ShellPrograms } from './shell-programs.ts';

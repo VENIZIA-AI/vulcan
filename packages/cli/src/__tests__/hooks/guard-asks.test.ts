@@ -1,6 +1,6 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { Spawn } from '@venizia/dev-configs/testing';
 import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
 import { fileToolEvent } from '../helpers/hook-event.helper.ts';

@@ -1,7 +1,7 @@
 import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test';
+import { generateKeyPairSync } from 'node:crypto';
 import { chmodSync, existsSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { generateKeyPairSync } from 'node:crypto';
 import {
   createProject,
   removeProjects,

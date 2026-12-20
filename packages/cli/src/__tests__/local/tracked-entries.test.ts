@@ -1,7 +1,7 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { chmodSync, existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
-import { Spawn } from '@venizia/dev-configs/testing';
 import { GitQueries } from '../../hooks/git-queries.ts';
 import { AutoCleanRun } from '../../local/auto-clean-run.ts';
 import { TrackedEntries as Check } from '../../local/tracked-entries.ts';

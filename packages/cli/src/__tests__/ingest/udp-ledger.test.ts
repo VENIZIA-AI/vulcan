@@ -1,9 +1,9 @@
-import { describe, expect, test } from 'bun:test';
 import { DurationUnits } from '@venizia/vulcan-okf';
+import { describe, expect, test } from 'bun:test';
+import { Fallback } from '../../common/fallback.ts';
 import { UdpBatchLedger, UdpEventsPayload, UdpReassembly } from '../../ingest/index.ts';
 import type { IUdpEntry, TUdpStore } from '../../ingest/index.ts';
 import type { IUdpPart } from '../../transports/types.ts';
-import { Fallback } from '../../common/fallback.ts';
 
 const events = (...seqs: number[]) => {
   return {

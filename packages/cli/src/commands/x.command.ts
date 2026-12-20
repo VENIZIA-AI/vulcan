@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { ExitCodes, PACKAGE_ROOT, ProjectLayout, VulcanTools, TextValue } from '../common/index.ts';
+import { ExitCodes, PACKAGE_ROOT, ProjectLayout, TextValue, VulcanTools } from '../common/index.ts';
+import type { ICommandContext, IToolPackage } from '../common/index.ts';
 import { ConfigLoader, ProjectPackages } from '../config/index.ts';
 import { ManifestConstants, ProjectManifest } from '../manifest/index.ts';
-import type { ICommandContext, IToolPackage } from '../common/index.ts';
 
 const TOOL_PACKAGES: Record<string, IToolPackage> = {
   [VulcanTools.OKF]: { packageName: '@venizia/vulcan-okf', binName: 'vulcan-okf' },

@@ -1,9 +1,9 @@
-import { describe, expect, test, afterEach, beforeEach } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { closeSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ProjectNames } from '../../create/names.ts';
 import type { INameField, TAsk } from '../../create/index.ts';
+import { ProjectNames } from '../../create/names.ts';
 import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;

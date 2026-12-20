@@ -1,19 +1,19 @@
-import { afterAll, describe, expect, test } from 'bun:test';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { Database } from 'bun:sqlite';
+import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Spawn } from '@venizia/dev-configs/testing';
 import {
   EventActor,
   EventActorNames,
   EventConstants,
   EventFlow,
-  EventTypes,
   EventLog,
   EventSecrets,
   EventSettings,
   EventStore,
   EventText,
+  EventTypes,
   VulzLogger,
 } from '../../events/index.ts';
 import { git } from '../helpers/git-repo.helper.ts';

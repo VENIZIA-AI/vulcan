@@ -1,16 +1,16 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { LOCAL_AGENTS_FILE, LocalChoice } from '../agents/index.ts';
 import { AgentConstants } from '../agents/common/constants.ts';
+import { LOCAL_AGENTS_FILE, LocalChoice } from '../agents/index.ts';
 import { ProfileKeys } from '../agents/profile-keys.ts';
-import { RecordValue } from '../common/record.ts';
-import { OwnerProfile } from '../owner/profile.ts';
+import { Fallback } from '../common/fallback.ts';
 import { ProjectLayout } from '../common/index.ts';
+import { RecordValue } from '../common/record.ts';
 import { ProjectTmp } from '../hooks/project-tmp.ts';
+import { OwnerProfile } from '../owner/profile.ts';
 import { AgentFiles } from './agent-files.ts';
 import { SyncActions, SyncStatuses } from './common/index.ts';
 import type { ISyncAction } from './common/index.ts';
-import { Fallback } from '../common/fallback.ts';
 
 /** The file an earlier release wrote for `claude --settings`; nothing writes or reads it now. */
 const LEGACY_LAUNCH_FILE = `${ProjectLayout.LOCAL_DIRECTORY}/claude.launch.settings.json`;

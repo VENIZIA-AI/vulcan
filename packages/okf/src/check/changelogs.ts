@@ -2,8 +2,8 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { RecordValue } from '../common/record.ts';
-import { OkfProject } from '../project/index.ts';
 import { TextValue } from '../common/text.ts';
+import { OkfProject } from '../project/index.ts';
 import { OkfFrontmatter } from '../spec/frontmatter.ts';
 
 const DATED_ENTRY = /^\d{4}-\d{2}-\d{2}-.*\.md$/;

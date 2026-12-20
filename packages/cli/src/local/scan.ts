@@ -1,17 +1,17 @@
-import { ProjectTmp } from '../hooks/project-tmp.ts';
 import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
+import { Fallback } from '../common/fallback.ts';
 import { ProjectLayout } from '../common/index.ts';
 import { EventConstants, EventStoreConstants } from '../events/common/index.ts';
 import { EventRetention } from '../events/retention.ts';
 import { EventSettings } from '../events/settings.ts';
 import { EventStore } from '../events/store.ts';
+import { ProjectTmp } from '../hooks/project-tmp.ts';
 import type { ILocalEntry } from './common/index.ts';
 import { CleanScopes, LocalConstants, LocalProtected, LocalStates } from './constants.ts';
-import { GitReader } from './git-reader.ts';
 import { Directories } from './directories.ts';
+import { GitReader } from './git-reader.ts';
 import { WorktreeReader } from './worktree-reader.ts';
-import { Fallback } from '../common/fallback.ts';
 
 /** Whether a release version has a tag in the repository: `v<version>` or `<version>`. */
 class ReleaseTags {

@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LocalChecks } from '../../doctor/local-checks.ts';
 import { DoctorRunner } from '../../doctor/index.ts';
+import { LocalChecks } from '../../doctor/local-checks.ts';
 import { BrowserSocket } from '../../local/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 

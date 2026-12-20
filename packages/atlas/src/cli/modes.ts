@@ -1,6 +1,6 @@
+import { VulcanError } from '@venizia/vulcan-okf';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, parse } from 'node:path';
-import { VulcanError } from '@venizia/vulcan-okf';
 
 // The npm package name, not `AtlasConstants.SERVER_NAME` (`vulcan-atlas`, the bin/MCP server name) -
 // this is what identifies the package directory itself, from its own `package.json`.

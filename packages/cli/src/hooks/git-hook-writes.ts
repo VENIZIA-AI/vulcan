@@ -1,6 +1,6 @@
 import { posix } from 'node:path';
-import type { ISimpleCommand, IWriteHit } from './common/index.ts';
 import { CommandForms } from './command-forms.ts';
+import type { ISimpleCommand, IWriteHit } from './common/index.ts';
 import { HookInstallers } from './hook-installers.ts';
 import { ScriptVariables } from './script-variables.ts';
 import { ShellPrograms } from './shell-programs.ts';

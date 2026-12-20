@@ -1,8 +1,8 @@
-import type { ISourceNotice } from '#src/server/notice';
 import type { TConstValue } from '#src/common/types';
+import type { ISourceNotice } from '#src/server/notice';
+import type { TMigrateDirection, TStepDirection } from './directions.ts';
 import type { IMigrationTouch } from './scan.ts';
 import type { TMigrationDirection } from './schema.ts';
-import type { TMigrateDirection, TStepDirection } from './directions.ts';
 
 export class MigrateTargets {
   /** `to` was `latest` or `next`: read from the release table; npm is asked only to say whether the table is behind it. */

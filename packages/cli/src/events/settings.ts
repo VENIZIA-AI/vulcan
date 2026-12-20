@@ -1,10 +1,10 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
+import { Fallback } from '../common/fallback.ts';
 import { RecordValue } from '../common/record.ts';
-import { ProjectKey } from './project-key.ts';
 import { EventConstants } from './common/index.ts';
 import type { IEventSettings } from './common/index.ts';
-import { Fallback } from '../common/fallback.ts';
+import { ProjectKey } from './project-key.ts';
 
 /** A folder at or under a checkout the project itself keeps under `.agents/local`: its `.git` is not a project of its own. */
 const OWN_CHECKOUT = /[\\/]\.agents[\\/]local[\\/](?:worktrees|clones)(?:[\\/]|$)/;

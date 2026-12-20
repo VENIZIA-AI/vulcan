@@ -1,8 +1,8 @@
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { Fallback } from '../common/fallback.ts';
 import { PresetPath } from '../create/common/preset-path.ts';
 import { BoardConstants } from './common/index.ts';
-import { Fallback } from '../common/fallback.ts';
 
 /** The `board.logo` file: which paths the config accepts and the one place that reads the file. */
 export class BoardLogo {

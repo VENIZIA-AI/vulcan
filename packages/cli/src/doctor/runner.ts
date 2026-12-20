@@ -1,21 +1,21 @@
 import { relative } from 'node:path';
-import { LocalSettings } from '../common/local-settings.ts';
 import { GitHooks } from '../commit/index.ts';
+import { LocalSettings } from '../common/local-settings.ts';
 import { ConfigLoader } from '../config/index.ts';
-import { RuleChecks } from './rule-checks.ts';
 import { CloneChecks } from './clone-checks.ts';
-import { WorkspaceChecks } from './workspace-checks.ts';
-import { LocalChecks } from './local-checks.ts';
-import { SettingsChecks } from './settings-checks.ts';
-import { OwnerChecks } from './owner-checks.ts';
-import { TransportChecks } from './transport-checks.ts';
-import { McpChecks } from './mcp-checks.ts';
-import { ConfigOrderCheck } from './config-order.ts';
-import { FileLayoutCheck } from './file-layout.ts';
-import { SkillLint } from './skills.ts';
-import { TagCheck } from './tags.ts';
 import { DoctorChecks } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
+import { ConfigOrderCheck } from './config-order.ts';
+import { FileLayoutCheck } from './file-layout.ts';
+import { LocalChecks } from './local-checks.ts';
+import { McpChecks } from './mcp-checks.ts';
+import { OwnerChecks } from './owner-checks.ts';
+import { RuleChecks } from './rule-checks.ts';
+import { SettingsChecks } from './settings-checks.ts';
+import { SkillLint } from './skills.ts';
+import { TagCheck } from './tags.ts';
+import { TransportChecks } from './transport-checks.ts';
+import { WorkspaceChecks } from './workspace-checks.ts';
 
 /** Runs the doctor checks and sorts their findings into violations, notes and warnings; used by `vulcan project doctor`. */
 export class DoctorRunner {

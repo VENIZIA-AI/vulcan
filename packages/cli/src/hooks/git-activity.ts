@@ -2,14 +2,14 @@ import { existsSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { Fallback } from '../common/fallback.ts';
 import { GitActivities } from '../events/common/index.ts';
-import type { ISimpleCommand } from './common/index.ts';
-import type { IShellFolder } from './shell-folders.ts';
-import { OutsidePaths } from './outside-paths.ts';
-import { ShellFolders } from './shell-folders.ts';
 import type { TGitActivity } from '../events/common/index.ts';
+import type { ISimpleCommand } from './common/index.ts';
 import { ghCall, gitCall } from './guard-git.ts';
-import { ShellParser } from './shell.ts';
+import { OutsidePaths } from './outside-paths.ts';
+import type { IShellFolder } from './shell-folders.ts';
+import { ShellFolders } from './shell-folders.ts';
 import { ShellPrograms } from './shell-programs.ts';
+import { ShellParser } from './shell.ts';
 
 /** Words after a subcommand that mean the line only reads or tries: nothing was committed, opened or merged. */
 const READS = new Set(['--help', '-h', '--dry-run']);

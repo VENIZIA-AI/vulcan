@@ -1,13 +1,13 @@
+import type { Database } from 'bun:sqlite';
 import { spawn } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
 import { join, sep } from 'node:path';
-import type { Database } from 'bun:sqlite';
 import { Fallback } from '../common/fallback.ts';
 import { EventFlags, EventSubcommands } from '../events/common/constants.ts';
+import type { ITransportSet } from './active.ts';
 import { ShipperConstants } from './constants.ts';
 import { HaltFingerprint } from './fingerprint.ts';
 import { ShipperLock } from './lock.ts';
-import type { ITransportSet } from './active.ts';
 
 /** Starts the shippers. Reads a few indexed rows and may spawn one process: a hook runs it, so it loads no package and never throws. */
 export class ShipperSpawner {

@@ -4,10 +4,11 @@
  * tool serves. A long entry is split into numbered parts. The pages go under the wiki, are generated and are
  * never edited; `check` fails when one is stale. Usage: vulcan atlas api gen|check
  */
-import { readdirSync, existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import type { ISymbolRecord } from '#src/symbols/index';
+
 import { DeclarationText } from '#src/symbols/declaration-text';
+import type { ISymbolRecord } from '#src/symbols/index';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 /** A further page of a long entry. */
 export interface IAPIPart {

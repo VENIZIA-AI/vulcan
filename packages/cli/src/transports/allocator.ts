@@ -1,20 +1,20 @@
 import { randomBytes } from 'node:crypto';
 import { RecordValue } from '../common/record.ts';
+import { AliasStore } from '../events/alias-store.ts';
 import {
+  AliasOutcomes,
   EventSources,
   EventStoreConstants,
   EventTypes,
-  AliasOutcomes,
 } from '../events/common/index.ts';
-import { AliasStore } from '../events/alias-store.ts';
-import { StoreOrigin } from '../events/store-origin.ts';
 import { FlowId } from '../events/flow-id.ts';
 import { EventLog } from '../events/log.ts';
+import { StoreOrigin } from '../events/store-origin.ts';
 import { EventStore } from '../events/store.ts';
 import { ActiveTransports } from './active.ts';
 import { AllocatorAnswers } from './allocator-answers.ts';
 import type { IMovedNumber } from './allocator-answers.ts';
-import { AllocatorConstants, TransportTypes, TransportLimits } from './constants.ts';
+import { AllocatorConstants, TransportLimits, TransportTypes } from './constants.ts';
 import { HTTPSender } from './http-sender.ts';
 import type { IHTTPSenderOptions } from './http-sender.ts';
 import { ShipOutbox } from './outbox.ts';

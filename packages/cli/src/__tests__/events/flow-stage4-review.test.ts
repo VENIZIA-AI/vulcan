@@ -1,10 +1,10 @@
-import { afterAll, describe, expect, setDefaultTimeout, spyOn, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { StatedLines } from '../../events/fold/stated-lines.ts';
+import { afterAll, describe, expect, setDefaultTimeout, spyOn, test } from 'bun:test';
 import { EventCommand } from '../../events/command.ts';
+import type { TFlowOrder } from '../../events/flow-order.ts';
+import { StatedLines } from '../../events/fold/stated-lines.ts';
 import { EventLog, EventStore, FlowOrder, VulzLogger } from '../../events/index.ts';
 import type { IEvent } from '../../events/index.ts';
-import type { TFlowOrder } from '../../events/flow-order.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';

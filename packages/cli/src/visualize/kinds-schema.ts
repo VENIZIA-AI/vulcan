@@ -1,7 +1,7 @@
 import { z } from 'zod';
+import { ConstClass } from '../common/types.ts';
 import { NodeStates, VisualizeLimits } from './constants.ts';
 import { SpecPrimitives } from './primitives.ts';
-import { ConstClass } from '../common/types.ts';
 
 /** How a message in a sequence is drawn: a call, the reply to it, or a call that does not wait. */
 export class MessageKinds extends ConstClass {

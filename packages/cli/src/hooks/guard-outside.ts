@@ -1,14 +1,8 @@
 import { readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
-import { ShellParser, ShellUnread } from './shell.ts';
-import { ShellFolders, loopCombinations } from './shell-folders.ts';
-import { ShellNames } from './shell-names.ts';
-import { ShellPaths } from './shell-paths.ts';
-import { ShellWrites } from './shell-writes.ts';
+import { Fallback } from '../common/fallback.ts';
 import { HookConstants } from './common/index.ts';
-import { OutsidePaths } from './outside-paths.ts';
-import { ProjectTmp } from './project-tmp.ts';
 import type {
   IManifestHookInput,
   IOutsideHit,
@@ -16,7 +10,13 @@ import type {
   TEnvironment,
   TProtectedMode,
 } from './common/index.ts';
-import { Fallback } from '../common/fallback.ts';
+import { OutsidePaths } from './outside-paths.ts';
+import { ProjectTmp } from './project-tmp.ts';
+import { loopCombinations, ShellFolders } from './shell-folders.ts';
+import { ShellNames } from './shell-names.ts';
+import { ShellPaths } from './shell-paths.ts';
+import { ShellWrites } from './shell-writes.ts';
+import { ShellParser, ShellUnread } from './shell.ts';
 
 const FILE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 

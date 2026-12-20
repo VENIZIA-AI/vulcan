@@ -1,9 +1,9 @@
-import { Corpora } from '#src/common/index';
+import { VersionFolders } from '#src/changelogs/version-folder';
 import { FenceTracker } from '#src/common/fence-tracker';
+import { BaseHelper } from '#src/common/helper';
+import { Corpora } from '#src/common/index';
 import type { TCorpus } from '#src/common/index';
 import { Authorities, Stopwords } from '#src/search/common/index';
-import { VersionFolders } from '#src/changelogs/version-folder';
-import { BaseHelper } from '#src/common/helper';
 import { VulcanError } from '@venizia/vulcan-okf';
 import type { IChunk, IDocument } from './common/index.ts';
 

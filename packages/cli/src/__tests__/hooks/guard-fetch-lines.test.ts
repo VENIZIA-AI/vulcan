@@ -1,5 +1,5 @@
-import { afterAll, describe, expect, test } from 'bun:test';
 import { Spawn } from '@venizia/dev-configs/testing';
+import { afterAll, describe, expect, test } from 'bun:test';
 import { WriteGuard } from '../../hooks/index.ts';
 import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 import { toolEvent } from '../helpers/hook-event.helper.ts';

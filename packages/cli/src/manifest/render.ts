@@ -1,20 +1,20 @@
+import { BunFormatter } from '@venizia/vulcan-okf';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { ProviderTypes } from '../board/common/constants.ts';
-import { EventLimitsConfig } from '../config/sections/events/limits.ts';
-import { BunFormatter } from '@venizia/vulcan-okf';
-import { EnvVariables } from '../common/index.ts';
 import { AgentSignaturePolicies } from '../commit/common/index.ts';
-import { ProjectPackages } from '../config/index.ts';
+import { EnvVariables } from '../common/index.ts';
 import { ConfigImports } from '../config/imports.ts';
-import { GuardDecisions } from '../hooks/common/index.ts';
-import { AgentFiles } from '../sync/agent-files.ts';
-import { TransportCursor } from '../config/sections/events/transports.ts';
-import { TransportHosts } from '../transports/hosts.ts';
+import { ProjectPackages } from '../config/index.ts';
 import type { TVulcanConfigOutput } from '../config/index.ts';
+import { EventLimitsConfig } from '../config/sections/events/limits.ts';
+import { TransportCursor } from '../config/sections/events/transports.ts';
+import { GuardDecisions } from '../hooks/common/index.ts';
 import { ProjectRules, RuleStore } from '../rules/index.ts';
+import { AgentFiles } from '../sync/agent-files.ts';
 import { ThemeTokens } from '../theme/index.ts';
+import { TransportHosts } from '../transports/hosts.ts';
 
 export class ManifestConstants {
   /** Local, not committed: the whole manifest, which every hook, the board and the doctor read. Each clone writes its own with `vulcan project sync`. */

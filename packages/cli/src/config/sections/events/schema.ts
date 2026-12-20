@@ -1,7 +1,7 @@
-import { z } from 'zod';
 import { DurationUnits, SizeUnits } from '@venizia/vulcan-okf';
-import { QuantitySchemas, RemovedKeySchema } from '../../common/schema.ts';
+import { z } from 'zod';
 import { EventConstants } from '../../../events/common/constants.ts';
+import { QuantitySchemas, RemovedKeySchema } from '../../common/schema.ts';
 import { TransportsSchema } from './transports.ts';
 
 export const EVENTS_SECTION = {

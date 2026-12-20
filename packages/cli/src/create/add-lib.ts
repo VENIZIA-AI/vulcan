@@ -12,12 +12,12 @@ import type { IAppsBlock, ILocatedPreset, IPresetSpec } from './common/index.ts'
 import { ProjectFile } from './files.ts';
 import { LibPreset } from './lib-preset.ts';
 import type { TLibPreset } from './lib-preset.ts';
-import { ABORTED, WritePlan } from './plan.ts';
 import { askInTerminal, ProjectNames, SCOPE_PATTERN } from './names.ts';
+import { ABORTED, WritePlan } from './plan.ts';
 import { Preset } from './preset.ts';
 import { SubProcess } from './process.ts';
-import { WorkspaceManifest } from './workspace.ts';
 import { AppsBlock, WorkspaceDocs } from './workspace-docs.ts';
+import { WorkspaceManifest } from './workspace.ts';
 
 const DIRECTORY_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 

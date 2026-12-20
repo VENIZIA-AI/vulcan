@@ -1,5 +1,5 @@
-import { ShellPrograms } from './shell-programs.ts';
 import type { ISimpleCommand } from './common/index.ts';
+import { ShellPrograms } from './shell-programs.ts';
 
 /** A word that sets a variable by its text: `NAME=value`, `NAME+=value`. */
 const ASSIGNMENT = /^([A-Za-z_]\w*)\+?=/;

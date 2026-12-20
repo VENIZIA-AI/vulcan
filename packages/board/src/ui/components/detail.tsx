@@ -1,17 +1,17 @@
-import { useState } from 'react';
 import type { IBoardData } from '@venizia/vulcan/board/shared';
+import { useState } from 'react';
+import { BoardURL } from '../app/url.ts';
 import { BoardTables } from '../common/constants.ts';
 import type { IFlowView, TAgentStatus } from '../common/types.ts';
 import { useUi } from '../i18n/context.ts';
 import { BoardAgentInfo } from '../state/agent-info.ts';
 import { BoardCards } from '../state/cards.ts';
+import { BoardFlowChanges } from '../state/flow-changes.ts';
 import { BoardTime } from '../state/time.ts';
 import { BoardWork } from '../state/work.ts';
-import { BoardURL } from '../app/url.ts';
 import { BoardFace, Mascot } from './face.tsx';
-import { CI_WORDS } from './work.tsx';
-import { BoardFlowChanges } from '../state/flow-changes.ts';
 import { Block, Checklist, EventLine, KeyValue, Milestones, Tokens } from './flow-parts.tsx';
+import { CI_WORDS } from './work.tsx';
 
 /** The due day and how far off it is, as a person counts days; inside two days, or past, it is an alert. */
 const Due = (props: { due: string | undefined }) => {

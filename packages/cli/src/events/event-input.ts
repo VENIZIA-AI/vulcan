@@ -1,8 +1,8 @@
 import { basename, dirname } from 'node:path';
 import { Fallback } from '../common/fallback.ts';
 import { RecordValue } from '../common/record.ts';
-import { AntigravityTools } from '../hooks/guard-tools.ts';
 import { GuardAgents } from '../hooks/guard-pipeline/common/constants.ts';
+import { AntigravityTools } from '../hooks/guard-tools.ts';
 import { ClaudeHookEvents, EventSources } from './common/index.ts';
 import type { TEventSource } from './common/index.ts';
 

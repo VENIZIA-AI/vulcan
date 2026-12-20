@@ -1,12 +1,12 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { realpathSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
+import { WireRecord } from '../../events/event-input.ts';
 import { EventLog, EventSettings, EventStore, VulzLogger } from '../../events/index.ts';
 import { GuardRoot } from '../../hooks/guard-pipeline/index.ts';
 import { GUARD_MANIFEST_FILE } from '../helpers/guard-manifest.helper.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
-import { WireRecord } from '../../events/event-input.ts';
 
 afterAll(removeProjects);
 

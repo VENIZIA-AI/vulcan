@@ -3,8 +3,8 @@ import { ProjectLayout } from '../common/constants.ts';
 import { RecordValue } from '../common/record.ts';
 import { ProjectScaffold } from '../init/index.ts';
 import { CreateConstants } from './common/index.ts';
-import { ManifestJSON } from './manifest-json.ts';
 import type { IAppsBlock, IPreset, IRecordedPreset } from './common/index.ts';
+import { ManifestJSON } from './manifest-json.ts';
 
 const ENV_PORT = /^[A-Z0-9_]*PORT=(\d+)\s*$/m;
 

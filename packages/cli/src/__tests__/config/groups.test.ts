@@ -1,6 +1,6 @@
+import { SizeUnits } from '@venizia/vulcan-okf';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { SizeUnits } from '@venizia/vulcan-okf';
 import { ConfigGroups, ConfigLoader } from '../../config/index.ts';
 import type { VulcanConfig } from '../../index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';

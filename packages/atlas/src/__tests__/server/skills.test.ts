@@ -1,8 +1,8 @@
+import { SkillCatalog } from '#src/skills/index';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildRepositoryServer } from '../helpers/server.helper.ts';
-import { SkillCatalog } from '#src/skills/index';
 import { makeTempDirectory, TEMP_DIRECTORIES } from '../sources/source-repo.helper.ts';
 
 afterAll(() => {

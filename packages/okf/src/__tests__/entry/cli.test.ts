@@ -1,7 +1,7 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { clearProjectConfig, useProjectConfig } from '../helpers/project.helper.ts';
-import { Spawn } from '@venizia/dev-configs/testing';
 
 afterEach(clearProjectConfig);
 

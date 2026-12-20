@@ -1,9 +1,9 @@
+import { PackageMap } from '#src/common/package-map';
+import { ProjectConfig } from '#src/common/project-config';
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ProjectConfig } from '#src/common/project-config';
-import { PackageMap } from '#src/common/package-map';
 import { clearAtlasProject, useAtlasProject } from '../helpers/project.helper.ts';
 
 const roots: string[] = [];

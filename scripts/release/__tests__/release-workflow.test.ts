@@ -1,3 +1,4 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import {
   chmodSync,
@@ -10,7 +11,6 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { Spawn } from '@venizia/dev-configs/testing';
 import { PublishCondition } from '../../checks/publish-condition.ts';
 
 const WORKFLOW = join(

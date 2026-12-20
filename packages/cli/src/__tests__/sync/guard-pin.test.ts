@@ -1,10 +1,10 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { HooksGuardStates } from '../../agents/common/constants.ts';
 import { GuardWrapper } from '../../agents/guard-wrapper.ts';
 import { HooksFolder } from '../../agents/hooks-folder.ts';
 import { LegacyGuards } from '../../sync/legacy-guards.ts';
-import { HooksGuardStates } from '../../agents/common/constants.ts';
 import oldGuards from '../fixtures/claude-guards-0.5.0-18.json';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';

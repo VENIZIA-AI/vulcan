@@ -1,12 +1,12 @@
 import { ProjectLayout } from '../common/constants.ts';
+import { Fallback } from '../common/fallback.ts';
 import { RecordValue } from '../common/record.ts';
 import { EventConstants, EventTypes, FlowStates } from './common/index.ts';
 import type { TIsOver } from './common/index.ts';
-import { EventText } from './text.ts';
 import { SessionFlow } from './session-flow.ts';
 import type { ISessionFlow } from './session-flow.ts';
 import { SessionMark } from './session-mark.ts';
-import { Fallback } from '../common/fallback.ts';
+import { EventText } from './text.ts';
 
 /**
  * The `Stop` hook's one reminder. It holds the end of a turn once when the session edited a file with a tool and its

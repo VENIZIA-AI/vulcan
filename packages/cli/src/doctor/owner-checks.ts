@@ -1,12 +1,12 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { ProjectFileReader } from '../common/index.ts';
+import { OwnerConstants, OwnerProfile, OwnerReplySwitch, ReplySwitch } from '../owner/index.ts';
 import { AgentFiles } from '../sync/index.ts';
-import { PrivateValues } from './private-values.ts';
-import { ReplySwitch, OwnerConstants, OwnerReplySwitch, OwnerProfile } from '../owner/index.ts';
 import { DoctorChecks, PrivateValueKinds } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
+import { PrivateValues } from './private-values.ts';
 import { Violations } from './violations.ts';
-import { ProjectFileReader } from '../common/index.ts';
 
 /** The checks of what is personal or private: the owner profile, the owner reply switch and private values in committed files. */
 export class OwnerChecks {

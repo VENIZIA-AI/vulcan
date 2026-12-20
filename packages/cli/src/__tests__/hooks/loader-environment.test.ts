@@ -1,9 +1,9 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { Spawn } from '@venizia/dev-configs/testing';
 import vulcanGuards from '../../../base/extensions/vulcan-guards.ts';
-import { CodexHooks, GuardHook, GUARD_HOOK_NAME } from '../../agents/index.ts';
+import { CodexHooks, GUARD_HOOK_NAME, GuardHook } from '../../agents/index.ts';
 import { LoaderEnvironment } from '../../hooks/loader-environment.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 

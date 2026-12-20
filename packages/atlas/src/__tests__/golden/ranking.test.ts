@@ -1,9 +1,9 @@
-import { ignisProjectAt } from '../fixtures/ignis-packages.ts';
 import { Chunker, CorpusLoader, RepositoryRoots } from '#src/corpus/index';
 import { ChunkStore } from '#src/search/index';
 import { describe, expect, test } from 'bun:test';
-import golden from './queries.json';
+import { ignisProjectAt } from '../fixtures/ignis-packages.ts';
 import { IGNIS_IS_PRESENT, IGNIS_ROOT } from '../helpers/ignis-root.helper.ts';
+import golden from './queries.json';
 
 interface IGoldenQuery {
   query: string;

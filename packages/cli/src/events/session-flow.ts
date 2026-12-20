@@ -1,10 +1,10 @@
 import { RecordValue } from '../common/record.ts';
+import { EventActor } from './actor.ts';
 import { EventConstants } from './common/index.ts';
 import type { IEvent, TIsOver } from './common/index.ts';
-import { EventActor } from './actor.ts';
 import { FlowSteps } from './flow-steps.ts';
-import { EventStore } from './store.ts';
 import { EventSettings } from './settings.ts';
+import { EventStore } from './store.ts';
 
 /** What a hook knows of its session: who it is, the log it reads, and the flow it works on. */
 export interface ISessionFlow {

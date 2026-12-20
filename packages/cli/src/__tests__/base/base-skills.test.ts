@@ -1,9 +1,9 @@
+import { SkillCatalog } from '@venizia/vulcan-atlas';
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE_DIRECTORY } from '../../common/index.ts';
 import { SkillLint } from '../../doctor/index.ts';
-import { SkillCatalog } from '@venizia/vulcan-atlas';
 import { RuleStore } from '../../rules/index.ts';
 import { SkillFrontmatter } from '../../skills/index.ts';
 import { VisualizeLimits } from '../../visualize/index.ts';

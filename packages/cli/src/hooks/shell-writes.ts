@@ -1,9 +1,9 @@
+import type { IOptionValues, ISimpleCommand, IWriteTarget } from './common/index.ts';
 import { IngestOwnerCommands } from './ingest-owner.ts';
 import { LinkMakers } from './link-makers.ts';
 import { ProtectedNames } from './protected-names.ts';
-import { ShellPrograms } from './shell-programs.ts';
-import type { IOptionValues, ISimpleCommand, IWriteTarget } from './common/index.ts';
 import { ShellArguments } from './shell-arguments.ts';
+import { ShellPrograms } from './shell-programs.ts';
 import { VulcanOwnerCommands } from './vulcan-owner.ts';
 import { WriteCommands } from './write-commands.ts';
 import { WriteTargets } from './write-targets.ts';

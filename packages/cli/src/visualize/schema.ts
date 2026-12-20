@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CompareSchema } from './compare-schema.ts';
 import {
   ChangeKinds,
   DEFAULT_CHROME,
@@ -11,7 +12,6 @@ import {
   VisualizeLimits,
 } from './constants.ts';
 import type { TChangeKind } from './constants.ts';
-import { CompareSchema } from './compare-schema.ts';
 import {
   GradesSchema,
   LifecycleSchema,

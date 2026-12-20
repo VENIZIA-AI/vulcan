@@ -1,13 +1,13 @@
 import { ProjectLayout } from '../common/constants.ts';
+import type { IListFlag } from './command-args.ts';
 import { EventConstants, EventFlags, EventTypes, FlowFields, FlowStates } from './common/index.ts';
 import type { IEvent, IEventItem, TFlowState } from './common/index.ts';
-import { EventFlow } from './flow.ts';
 import { FlowId } from './flow-id.ts';
 import { FlowItems } from './flow-items.ts';
 import type { IFlowItems } from './flow-items.ts';
 import { FlowSteps } from './flow-steps.ts';
+import { EventFlow } from './flow.ts';
 import { EventLog } from './log.ts';
-import type { IListFlag } from './command-args.ts';
 import { EventText } from './text.ts';
 
 export type TFlowChange =

@@ -1,6 +1,6 @@
-import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { RecordValue } from '@venizia/vulcan/board';
 import { UdpSessionTable } from '@venizia/vulcan/ingest';
+import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { removeProjects } from '../../../cli/src/__tests__/helpers/project.helper.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
 import { B, bound, byHand, cleanUp, listen, row } from './ingest-udp.helper.ts';

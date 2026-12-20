@@ -1,13 +1,13 @@
-import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
-import { WorkspaceManifest, PortRegistry, PresetRecord } from '../../create/workspace.ts';
-import { AppsBlock, WorkspaceDocs } from '../../create/workspace-docs.ts';
 import { OkfFrontmatter } from '@venizia/vulcan-okf';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { ProjectLayout } from '../../common/constants.ts';
+import { AppsBlockProblems } from '../../create/common/index.ts';
+import type { IAppsBlock, IPreset } from '../../create/index.ts';
+import { AppsBlock, WorkspaceDocs } from '../../create/workspace-docs.ts';
+import { PortRegistry, PresetRecord, WorkspaceManifest } from '../../create/workspace.ts';
 import { ProjectScaffold } from '../../init/index.ts';
 import { checkManifests } from '../helpers/format.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
-import { AppsBlockProblems } from '../../create/common/index.ts';
-import type { IAppsBlock, IPreset } from '../../create/index.ts';
 import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;

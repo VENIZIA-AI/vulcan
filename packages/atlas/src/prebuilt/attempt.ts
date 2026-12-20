@@ -1,7 +1,7 @@
-import { StderrLogger } from '@venizia/vulcan-okf';
+import type { IAtlasSource } from '#src/sources/common/index';
 import { GithubCredentials } from '#src/sources/credentials';
 import { GithubTarball } from '#src/sources/tarball';
-import type { IAtlasSource } from '#src/sources/common/index';
+import { StderrLogger } from '@venizia/vulcan-okf';
 import { PrebuiltFetch } from './fetch.ts';
 import type { IPrebuiltHit } from './fetch.ts';
 

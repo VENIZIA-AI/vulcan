@@ -1,9 +1,9 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { GROUPS, MEASURE } from './alignment.group.ts';
 import { alignmentSpec } from './alignment.fixture.ts';
+import { GROUPS, MEASURE } from './alignment.group.ts';
 import { architectureSpec } from './architecture.fixture.ts';
-import { figuresSpec } from './figures.fixture.ts';
 import { BrowserPage } from './browser.helper.ts';
+import { figuresSpec } from './figures.fixture.ts';
 import { renderSpec } from './render.helper.ts';
 
 /**

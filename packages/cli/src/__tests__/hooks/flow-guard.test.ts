@@ -1,12 +1,12 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Spawn } from '@venizia/dev-configs/testing';
 import { EventLog, EventStore, FlowState, VulzLogger } from '../../events/index.ts';
 import { FlowGuard } from '../../hooks/flow-guard.ts';
 import { wire } from '../events/wire.helper.ts';
-import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 

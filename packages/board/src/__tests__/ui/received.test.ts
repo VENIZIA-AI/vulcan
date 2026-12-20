@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+import { line } from '../../../../cli/src/__tests__/helpers/log-lines.helper.ts';
 import { FlowFold } from '../../../../cli/src/events/fold/fold.ts';
 import { BoardView } from '../../ui/state/view.ts';
-import { line } from '../../../../cli/src/__tests__/helpers/log-lines.helper.ts';
 
 const NOW = Date.now();
 

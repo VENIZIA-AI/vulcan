@@ -1,15 +1,15 @@
+import { AtlasTimeouts } from '#src/common/constants';
+import { SourceCache, SourceResolver } from '#src/sources/index';
 import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test';
 import { mkdirSync, renameSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { AtlasTimeouts } from '#src/common/constants';
-import { SourceCache, SourceResolver } from '#src/sources/index';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import {
   makeSourceRepository,
   makeTempDirectory,
   NO_REGISTRY,
   TEMP_DIRECTORIES,
 } from './source-repo.helper.ts';
-import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import { SymbolFetches } from './symbol-fetches.helper.ts';
 
 let stderr: CapturedStderr;

@@ -1,19 +1,19 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { REGENERATE_HINT } from '../common/config.ts';
-import { StderrLogger } from '../common/stderr-logger.ts';
-import { OkfProject } from '../project/index.ts';
 import { ConceptLoader, MarkdownText } from '../bundle/lib.ts';
 import type { TConcept } from '../bundle/lib.ts';
-import type { IBundleFile } from '../spec/index.ts';
+import { REGENERATE_HINT } from '../common/config.ts';
+import { StderrLogger } from '../common/stderr-logger.ts';
+import { TextValue } from '../common/text.ts';
 import { CoverageAxes } from '../coverage-report/axes.ts';
 import { ContentsFiles } from '../generate/contents-files.ts';
-import { ChangelogCheck } from './changelogs.ts';
-import { DocsCodeCheck } from './docs-code.ts';
 import { GeneratedPages, ManagedRegion } from '../generate/index.ts';
 import type { ILoadedRegion, ILoadedRenderer } from '../generate/index.ts';
+import { OkfProject } from '../project/index.ts';
 import { SourceCollector, SourceScanner } from '../source/index.ts';
-import { TextValue } from '../common/text.ts';
+import type { IBundleFile } from '../spec/index.ts';
+import { ChangelogCheck } from './changelogs.ts';
+import { DocsCodeCheck } from './docs-code.ts';
 
 // --- docs style ---
 

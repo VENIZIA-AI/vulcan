@@ -1,9 +1,9 @@
-import type { Database } from 'bun:sqlite';
-import { IngestStatuses } from './constants.ts';
-import { IngestDatabase } from './database.ts';
 import { HTTP } from '@venizia/ignis-helpers';
 import { getError } from '@venizia/ignis-helpers/core';
 import { EventConstants } from '@venizia/vulcan/board';
+import type { Database } from 'bun:sqlite';
+import { IngestStatuses } from './constants.ts';
+import { IngestDatabase } from './database.ts';
 import type { IIngestRegistered } from './types.ts';
 
 /**

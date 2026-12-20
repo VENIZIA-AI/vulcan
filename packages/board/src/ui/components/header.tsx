@@ -1,8 +1,8 @@
 import type { RefObject } from 'react';
+import { BoardURL } from '../app/url.ts';
 import { BoardLanguages } from '../common/constants.ts';
 import type { TLiveState } from '../common/types.ts';
 import { useUi } from '../i18n/context.ts';
-import { BoardURL } from '../app/url.ts';
 
 /** One line, as a terminal would print it: the name, the counts, the search and the switches, each in brackets. */
 export const Header = (props: {

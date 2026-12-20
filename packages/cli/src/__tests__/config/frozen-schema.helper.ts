@@ -2,30 +2,19 @@
  * A frozen copy of the config schema as it stood before it was split into sections (issue #1112), with the doctor and
  * owner sections inlined: the pin that `schema-pin.test.ts` compares the live schema to.
  */
-import { isAbsolute } from 'node:path';
-import { z } from 'zod';
+
 import { SiteURL } from '@venizia/vulcan-atlas';
 import { DurationUnits, SizeUnits } from '@venizia/vulcan-okf';
-import { QuantitySchemas, RemovedKeySchema } from '../../config/common/schema.ts';
-import { LayoutFolder } from '../../common/layout-folder.ts';
-import { PrivateValueKinds } from '../../doctor/common/constants.ts';
-import type { TPrivateValueKind } from '../../doctor/common/types.ts';
-import { GuardDecisions } from '../../hooks/common/constants.ts';
-import { LoaderEnvironment } from '../../hooks/loader-environment.ts';
-import { LayoutConstants } from '../../layout/common/constants.ts';
-import { OwnerConstants, OwnerEnforcement, OwnerSections } from '../../owner/constants.ts';
-import { OwnerLabelSetSchema } from '../../owner/schema.ts';
-import { RulePacks } from '../../rules/packs.ts';
+import { isAbsolute } from 'node:path';
+import { z } from 'zod';
+import { BoardConstants, BoardServe, ProviderTypes } from '../../board/common/constants.ts';
+import { BoardLogo } from '../../board/logo.ts';
+import { BoardAgentsSchema } from '../../board/schema.ts';
 import { AgentSignaturePolicies } from '../../commit/common/index.ts';
 import type { TAgentSignaturePolicy } from '../../commit/common/index.ts';
 import { SubjectShape } from '../../commit/subject.ts';
-import { BoardConstants, BoardServe, ProviderTypes } from '../../board/common/constants.ts';
-import { ProjectKey } from '../../events/project-key.ts';
-import { ThemeTokens } from '../../theme/index.ts';
-import { ProjectTheme } from '../../visualize/theme.ts';
-import { BoardLogo } from '../../board/logo.ts';
-import { BoardAgentsSchema } from '../../board/schema.ts';
-import { TransportsSchema } from '../../config/sections/events/transports.ts';
+import { Fallback } from '../../common/fallback.ts';
+import { LayoutFolder } from '../../common/layout-folder.ts';
 import {
   CodingAgents,
   ConfigConstants,
@@ -33,7 +22,19 @@ import {
   PackageTypes,
   TemplatePlaceholders,
 } from '../../config/common/index.ts';
-import { Fallback } from '../../common/fallback.ts';
+import { QuantitySchemas, RemovedKeySchema } from '../../config/common/schema.ts';
+import { TransportsSchema } from '../../config/sections/events/transports.ts';
+import { PrivateValueKinds } from '../../doctor/common/constants.ts';
+import type { TPrivateValueKind } from '../../doctor/common/types.ts';
+import { ProjectKey } from '../../events/project-key.ts';
+import { GuardDecisions } from '../../hooks/common/constants.ts';
+import { LoaderEnvironment } from '../../hooks/loader-environment.ts';
+import { LayoutConstants } from '../../layout/common/constants.ts';
+import { OwnerConstants, OwnerEnforcement, OwnerSections } from '../../owner/constants.ts';
+import { OwnerLabelSetSchema } from '../../owner/schema.ts';
+import { RulePacks } from '../../rules/packs.ts';
+import { ThemeTokens } from '../../theme/index.ts';
+import { ProjectTheme } from '../../visualize/theme.ts';
 
 const KIND = z.custom<TPrivateValueKind>(
   (value) => {

@@ -7,11 +7,11 @@ import { LocalScan } from '../local/index.ts';
 import { VisualizeLimits } from './constants.ts';
 import { PageGate } from './gate.ts';
 import { PageShell } from './page.ts';
+import { PlainWriting } from './plain.ts';
 import { VisualizeSpecSchema } from './schema.ts';
 import { PageTerms } from './sources.ts';
 import { ProjectTheme } from './theme.ts';
 import type { IThemeInput } from './theme.ts';
-import { PlainWriting } from './plain.ts';
 import { SpecValidation } from './validate.ts';
 
 /** What the page takes from the project it is made in: the owner's language and the project's colour. */

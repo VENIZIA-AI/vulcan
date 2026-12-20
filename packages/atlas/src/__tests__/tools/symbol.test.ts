@@ -1,4 +1,3 @@
-import { IGNIS_PACKAGE_MAP } from '../fixtures/ignis-packages.ts';
 import { AtlasConstants, Corpora } from '#src/common/index';
 import { Chunker, CorpusLoader } from '#src/corpus/index';
 import { Transport } from '#src/protocol/index';
@@ -6,8 +5,9 @@ import { ChunkStore } from '#src/search/store';
 import { SymbolStore } from '#src/symbols/index';
 import type { ISymbolRecord } from '#src/symbols/index';
 import { SymbolTool } from '#src/tools/symbol.tool';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { describe, expect, test, afterEach, beforeEach } from 'bun:test';
+import { IGNIS_PACKAGE_MAP } from '../fixtures/ignis-packages.ts';
 import { BrokenPage } from '../helpers/broken-page.helper.ts';
 import { CapturedStderr } from '../helpers/stderr.helper.ts';
 

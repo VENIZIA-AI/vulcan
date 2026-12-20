@@ -1,10 +1,10 @@
 import { existsSync, readFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { EventStore } from '../../packages/cli/src/events/store.ts';
-import { ParityScratch } from './scratch.ts';
-import type { IParityProject } from './scratch.ts';
 import { ParityAgents, ParityStatuses } from './rows.ts';
 import type { IParityResult } from './rows.ts';
+import { ParityScratch } from './scratch.ts';
+import type { IParityProject } from './scratch.ts';
 
 /** A folder no package is installed above: omp walks up from its `cwd`, so the scratch project inside this repository would find the repository's own. */
 const NO_PACKAGE_CWD = '/vulcan-parity-no-package';

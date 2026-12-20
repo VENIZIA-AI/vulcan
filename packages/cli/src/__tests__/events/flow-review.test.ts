@@ -1,12 +1,12 @@
-import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { Spawn } from '@venizia/dev-configs/testing';
+import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { EventLog, EventStore, FlowState, FlowSteps, VulzLogger } from '../../events/index.ts';
 import type { IEvent, TFlowState } from '../../events/index.ts';
 import { FlowGuard } from '../../hooks/flow-guard.ts';
+import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
-import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 import { wire } from './wire.helper.ts';
 
 afterAll(removeProjects);

@@ -1,6 +1,5 @@
-import { afterAll, describe, expect, setDefaultTimeout, spyOn, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { statedFlows } from '../helpers/stated-flows.helper.ts';
+import { afterAll, describe, expect, setDefaultTimeout, spyOn, test } from 'bun:test';
 import {
   BoardStop,
   EventConstants,
@@ -17,6 +16,7 @@ import { FlowGuard } from '../../hooks/flow-guard.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
+import { statedFlows } from '../helpers/stated-flows.helper.ts';
 import { wire } from './wire.helper.ts';
 
 afterAll(removeProjects);

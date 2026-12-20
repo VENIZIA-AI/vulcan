@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'bun:test';
 import type { TNullable } from '@venizia/vulcan-okf';
+import { describe, expect, test } from 'bun:test';
 import { OwnerSurvey, ProfileSchema } from '../../owner/index.ts';
 import type { ISurveyIo } from '../../owner/index.ts';
 

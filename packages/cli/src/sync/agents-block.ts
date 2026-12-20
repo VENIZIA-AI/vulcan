@@ -1,15 +1,15 @@
+import { BunFormatter, ContentsList } from '@venizia/vulcan-okf';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BunFormatter, ContentsList } from '@venizia/vulcan-okf';
 import { AtlasBlock, RulesBlock } from '../agents/index.ts';
-import { SkillsBlock } from './skills-block.ts';
 import { ProjectLayout } from '../common/index.ts';
 import type { TVulcanConfigOutput } from '../config/index.ts';
 import { ProjectTmp } from '../hooks/project-tmp.ts';
 import { ProjectManifest } from '../manifest/index.ts';
-import { ProjectRules, RuleLayout, RuleStore, RulePacks, RuleSlots } from '../rules/index.ts';
+import { ProjectRules, RuleLayout, RulePacks, RuleSlots, RuleStore } from '../rules/index.ts';
 import { SyncActions, SyncStatuses } from './common/index.ts';
 import type { ISyncAction } from './common/index.ts';
+import { SkillsBlock } from './skills-block.ts';
 
 const AGENTS_FILE = 'AGENTS.md';
 

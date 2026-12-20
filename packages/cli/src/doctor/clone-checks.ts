@@ -1,5 +1,5 @@
+import { AtlasStatus } from '@venizia/vulcan-atlas';
 import { join, relative } from 'node:path';
-import { ProjectFileReader, ProjectLayout, RecordValue } from '../common/index.ts';
 import { AgentConstants, AgentGuardKinds } from '../agents/common/index.ts';
 import {
   AgentSelection,
@@ -11,6 +11,8 @@ import {
 } from '../agents/index.ts';
 import { CommitHook, CommitHookStates, GitHooks } from '../commit/index.ts';
 import type { TGitHook } from '../commit/index.ts';
+import { ProjectFileReader, ProjectLayout, RecordValue } from '../common/index.ts';
+import { ProjectGuards } from '../hooks/index.ts';
 import {
   AgentFiles,
   AgentsBlockPlan,
@@ -18,8 +20,6 @@ import {
   SyncPlanner,
   SyncStatuses,
 } from '../sync/index.ts';
-import { ProjectGuards } from '../hooks/index.ts';
-import { AtlasStatus } from '@venizia/vulcan-atlas';
 import { DoctorChecks } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
 import { Makefile } from './makefile.ts';

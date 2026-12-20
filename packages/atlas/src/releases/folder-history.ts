@@ -1,9 +1,9 @@
-import { relative } from 'node:path';
 import { VersionFolders } from '#src/changelogs/version-folder';
 import type { IVersionFolder } from '#src/changelogs/version-folder';
 import { GitLocal } from '#src/common/git-local';
 import type { IAtlasProject } from '#src/common/project-config';
 import type { TConstValue } from '#src/common/types';
+import { relative } from 'node:path';
 import { FolderAtStatuses } from './common/index.ts';
 import type { IFolderHistory, TFolderAt } from './common/index.ts';
 

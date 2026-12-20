@@ -1,31 +1,31 @@
+import type { IOfficialPreset } from '@venizia/vulcan-atlas';
 import { existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { ExitCodes, ProjectFileReader } from '../common/index.ts';
 import { LayoutFolder, LayoutKeys } from '../common/layout-folder.ts';
-import type { IOfficialPreset } from '@venizia/vulcan-atlas';
 import { ConfigLoader, LibraryTypes, PackageTypes, ProjectPackages } from '../config/index.ts';
 import type { IProjectPackage, TVulcanConfigOutput } from '../config/index.ts';
 import { ProjectScaffold } from '../init/index.ts';
+import { TerminalCapability } from '../ui/index.ts';
 import { AddFlagGuard } from './add-flag-guard.ts';
 import { AddKindRegistry } from './add-kind.ts';
 import { LibraryScaffold } from './add-lib.ts';
 import { APIProxyResolver } from './api-proxy.ts';
 import { AppChecks } from './checks.ts';
 import { ClosingWrites } from './closing-writes.ts';
-import { AddFailure, AddKinds, AppSides, AppsBlockProblems, CreateFlags } from './common/index.ts';
+import { AddFailure, AddKinds, AppsBlockProblems, AppSides, CreateFlags } from './common/index.ts';
 import type { IAppsBlock, ILocatedPreset, IPresetSpec, TAddKind } from './common/index.ts';
 import { ProjectFile } from './files.ts';
 import { LibPreset } from './lib-preset.ts';
-import { TerminalCapability } from '../ui/index.ts';
-import { PresetMenu } from './preset-menu.ts';
-import { ABORTED, WritePlan } from './plan.ts';
 import { askInTerminal, ProjectNames, SIDE_FIELDS } from './names.ts';
 import { NextStep } from './next.ts';
+import { ABORTED, WritePlan } from './plan.ts';
+import { PresetMenu } from './preset-menu.ts';
 import { Preset } from './preset.ts';
 import { SubProcess } from './process.ts';
 import { PresetScratch } from './scratch.ts';
-import { PortRegistry, PresetRecord, WorkspaceManifest } from './workspace.ts';
 import { AppsBlock, WorkspaceDocs } from './workspace-docs.ts';
+import { PortRegistry, PresetRecord, WorkspaceManifest } from './workspace.ts';
 
 const ROOT_HINT =
   'run it at the root of a monorepo vulcan project init created (no layout in .configs/vulcan.config.*)';

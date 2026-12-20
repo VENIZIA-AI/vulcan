@@ -55,6 +55,9 @@ describe('vulcan project init', () => {
 
     expect(fmt).toContain('[fmt]');
     expect(fmt).toContain('flavor = "oxfmt"');
+    expect(fmt.join('\n')).toContain(
+      '[fmt.sortImports]\nnewlinesBetween = false\ngroups = [\n  [\n    "subpath",\n    "internal",\n  ],\n  [\n    "builtin",\n    "external",\n  ],\n  [\n    "parent",\n    "sibling",\n    "index",\n  ],\n  "unknown",\n]\n',
+    );
     expect(readFileSync(join(root, 'bunfig.toml'), 'utf8')).not.toContain('[fmt]');
   });
 

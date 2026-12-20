@@ -1,11 +1,11 @@
 import { RulesCorpus } from '@venizia/vulcan-atlas';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { ConfigConstants } from '../../config/common/constants.ts';
-import { RuleConstants, RuleFiles, RuleParser, RuleStore } from '../../rules/index.ts';
 import { RuleChecks } from '../../doctor/rule-checks.ts';
+import { RuleConstants, RuleFiles, RuleParser, RuleStore } from '../../rules/index.ts';
 import type { IRuleFile } from '../../rules/index.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 const BASE_ID = new RegExp(`^${RuleConstants.BASE_ID_SOURCE}$`);
 

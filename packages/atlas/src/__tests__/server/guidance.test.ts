@@ -1,9 +1,9 @@
+import type { IAtlasProject } from '#src/common/project-config';
+import { ServerGuidance } from '#src/server/guidance';
+import type { IResolvedSource } from '#src/sources/common/index';
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { buildRepositoryServer } from '../helpers/server.helper.ts';
-import { ServerGuidance } from '#src/server/guidance';
-import type { IAtlasProject } from '#src/common/project-config';
-import type { IResolvedSource } from '#src/sources/common/index';
 
 const ACME = join(__dirname, '..', 'fixtures', 'acme');
 

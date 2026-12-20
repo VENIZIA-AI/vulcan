@@ -1,14 +1,14 @@
+import { DEFAULT_CACHE_DIRECTORY, SourceCache, SourceResolver } from '#src/sources/index';
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { DEFAULT_CACHE_DIRECTORY, SourceCache, SourceResolver } from '#src/sources/index';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import {
   makeSourceRepository,
   makeTempDirectory,
   NO_REGISTRY,
   TEMP_DIRECTORIES,
 } from './source-repo.helper.ts';
-import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import { SymbolFetches } from './symbol-fetches.helper.ts';
 
 let stderr: CapturedStderr;

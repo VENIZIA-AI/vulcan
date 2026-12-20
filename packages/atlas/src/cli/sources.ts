@@ -1,5 +1,5 @@
-import { basename } from 'node:path';
 import type { IAtlasSource } from '#src/sources/common/index';
+import { basename } from 'node:path';
 
 const DEFAULT_REF = 'develop';
 

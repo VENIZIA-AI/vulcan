@@ -1,10 +1,10 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { AgentTable } from '../../agents/index.ts';
-import { EventActorNames, EventStore } from '../../events/index.ts';
-import { EventInput, WireRecord } from '../../events/event-input.ts';
 import vulcanEvents from '../../../base/extensions/vulcan-events.ts';
+import { AgentTable } from '../../agents/index.ts';
+import { EventInput, WireRecord } from '../../events/event-input.ts';
+import { EventActorNames, EventStore } from '../../events/index.ts';
 import fixture from '../fixtures/omp-events-19.0.1.json';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 

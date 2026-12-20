@@ -1,12 +1,11 @@
-import { FigureSvgConstants } from './constants.ts';
-import type { IKindDrawing } from './common/index.ts';
 import { SpecCharts } from './charts.ts';
+import type { IKindDrawing } from './common/index.ts';
+import { FigureSvgConstants } from './constants.ts';
 import type { TChrome } from './constants.ts';
-import { FigureLayout } from './layout.ts';
-import type { ITreeNode } from './kinds-schema.ts';
-import type { TTree } from './kinds-schema.ts';
-import { SpecSections } from './sections.ts';
 import { FigureSvg } from './figure-svg.ts';
+import type { ITreeNode, TTree } from './kinds-schema.ts';
+import { FigureLayout } from './layout.ts';
+import { SpecSections } from './sections.ts';
 
 // -----------------------------------------------------------------------------------------------------------------
 // Tree

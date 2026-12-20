@@ -1,6 +1,11 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { AgentSelection, LOCAL_AGENTS_FILE, LocalChoice, NO_TTY_HINT } from '../../agents/index.ts';
-import { AgentsPrompt } from '../../agents/index.ts';
+import {
+  AgentSelection,
+  AgentsPrompt,
+  LOCAL_AGENTS_FILE,
+  LocalChoice,
+  NO_TTY_HINT,
+} from '../../agents/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);

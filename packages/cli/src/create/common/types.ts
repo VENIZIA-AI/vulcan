@@ -1,7 +1,7 @@
-import type { ILayout } from '../../common/layout-folder.ts';
-import type { TConstValue } from '../../common/index.ts';
-import type { PackageTypes, TLibraryType } from '../../config/common/index.ts';
 import type { TAppSide } from '@venizia/vulcan-atlas';
+import type { TConstValue } from '../../common/index.ts';
+import type { ILayout } from '../../common/layout-folder.ts';
+import type { PackageTypes, TLibraryType } from '../../config/common/index.ts';
 import type { AppsBlockProblems } from './constants.ts';
 
 export type { TAppSide };

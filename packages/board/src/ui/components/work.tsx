@@ -1,11 +1,11 @@
-import type { KeyboardEvent, SyntheticEvent } from 'react';
 import { ListBase, useListContext } from 'ra-core';
+import type { KeyboardEvent, SyntheticEvent } from 'react';
+import { BOARD_LIST, BoardResources } from '../app/data.provider.ts';
+import { BoardURL } from '../app/url.ts';
 import { useUi } from '../i18n/context.ts';
 import { BoardTabs, TAB_LABELS } from '../state/lists.ts';
 import type { IWorkRow, TBoardTab } from '../state/lists.ts';
 import { BoardTime } from '../state/time.ts';
-import { BoardURL } from '../app/url.ts';
-import { BOARD_LIST, BoardResources } from '../app/data.provider.ts';
 import { toShortCount } from './agents.tsx';
 
 /** The CI word of a pull request; a merged one says so. */

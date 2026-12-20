@@ -1,10 +1,11 @@
+import { AtlasTimeouts } from '#src/common/constants';
+import { SourcesServer } from '#src/server/index';
+import { SourceResolver } from '#src/sources/index';
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import { existsSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { AtlasTimeouts } from '#src/common/constants';
-import { SourcesServer } from '#src/server/index';
-import { SourceResolver } from '#src/sources/index';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import {
   commitAll,
   git,
@@ -15,7 +16,6 @@ import {
   TEMP_DIRECTORIES,
   writeSourceFile,
 } from './source-repo.helper.ts';
-import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 

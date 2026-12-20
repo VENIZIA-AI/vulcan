@@ -1,8 +1,8 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, expect, test } from 'bun:test';
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Spawn } from '@venizia/dev-configs/testing';
 
 const PROJECT_MODULE = join(__dirname, '..', '..', 'common', 'project.ts');
 

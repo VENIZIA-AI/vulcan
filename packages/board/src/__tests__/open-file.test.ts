@@ -3,19 +3,19 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   statSync,
   symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { BoardOpenFile } from '../server/open-file.ts';
 import {
   createProject,
   removeProjects,
 } from '../../../cli/src/__tests__/helpers/project.helper.ts';
+import { BoardOpenFile } from '../server/open-file.ts';
 
 afterAll(removeProjects);
 

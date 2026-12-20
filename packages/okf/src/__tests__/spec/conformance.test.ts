@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { BundleConformance } from '../../spec/conformance.ts';
 import { IssueSeverities } from '../../spec/common/index.ts';
+import { BundleConformance } from '../../spec/conformance.ts';
 
 const issuesOf = (opts: { files: Record<string, string> }) => {
   return BundleConformance.check({

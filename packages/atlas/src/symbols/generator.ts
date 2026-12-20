@@ -7,16 +7,16 @@
  */
 import { TypeScriptCompiler } from '#src/common/compiler';
 import { DeclarationProgram } from '#src/common/declaration-program';
-import { TextValue } from '#src/common/text';
-import { BunFormatter, StderrLogger } from '@venizia/vulcan-okf';
 import { PackageEntries } from '#src/common/package-entries';
-import type { IPackageEntries } from '#src/common/types';
-import { ProjectConfig } from '#src/common/project-config';
 import { PROJECT_ROOT } from '#src/common/project';
+import { ProjectConfig } from '#src/common/project-config';
+import { TextValue } from '#src/common/text';
+import type { IPackageEntries } from '#src/common/types';
+import { PublicSurface } from '#src/surface/index';
+import { BunFormatter, StderrLogger } from '@venizia/vulcan-okf';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import type TypeScript from 'typescript';
-import { PublicSurface } from '#src/surface/index';
 import type { ISymbolRecord, ISymbolTable } from './common/index.ts';
 import { DeclarationText } from './declaration-text.ts';
 import { NamespaceText } from './namespace-text.ts';

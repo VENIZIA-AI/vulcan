@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
 import { describe, expect, test } from 'bun:test';
+import { createHash } from 'node:crypto';
 import { CodexHooks, GuardHook } from '../../agents/index.ts';
 
 const sha = (text: string): string => {

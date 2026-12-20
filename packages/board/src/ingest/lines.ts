@@ -1,4 +1,3 @@
-import type { Database } from 'bun:sqlite';
 import { EventConstants, EventStoreConstants, RecordValue } from '@venizia/vulcan/board';
 import {
   AliasChecks,
@@ -8,6 +7,7 @@ import {
   ShipRejectReasons,
 } from '@venizia/vulcan/ingest';
 import type { IEvent } from '@venizia/vulcan/ingest';
+import type { Database } from 'bun:sqlite';
 import { IngestConstants, IngestStatuses } from './constants.ts';
 import { IngestDatabase } from './database.ts';
 import { IngestNumbers } from './numbers.ts';

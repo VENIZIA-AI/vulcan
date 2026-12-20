@@ -1,10 +1,10 @@
 import { afterAll, describe, expect, test } from 'bun:test';
+import { line } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
+import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
+import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { FlowFold } from '../../../cli/src/events/fold/fold.ts';
 import { FlowTokens } from '../../../cli/src/events/fold/tokens.ts';
-import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { EventLog } from '../../../cli/src/events/index.ts';
-import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
-import { line } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
 import { BoardTestPage } from './board-page.helper.ts';
 
 const hasBrowser = await BrowserPage.available();

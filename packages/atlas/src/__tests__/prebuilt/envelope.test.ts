@@ -1,8 +1,8 @@
-import { describe, expect, test } from 'bun:test';
-import { gzipSync } from 'node:zlib';
 import { AtlasConstants } from '#src/common/index';
 import { Envelope, PrebuiltKeys } from '#src/prebuilt/index';
 import type { IIndexPayload } from '#src/prebuilt/index';
+import { describe, expect, test } from 'bun:test';
+import { gzipSync } from 'node:zlib';
 
 const INDEX = new TextEncoder().encode('an index, as bytes');
 

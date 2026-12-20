@@ -1,21 +1,21 @@
-import { HookConstants } from './common/index.ts';
-import type { ISimpleCommand, IWriteCheck, IWriteHit } from './common/index.ts';
 import { CommandView } from './command-view.ts';
 import type { ICommandView } from './command-view.ts';
+import { HookConstants } from './common/index.ts';
+import type { ISimpleCommand, IWriteCheck, IWriteHit } from './common/index.ts';
+import { HookDecision } from './decision.ts';
 import { FetchedRun } from './fetched-run.ts';
 import { GitHookWrites } from './git-hook-writes.ts';
-import { HookDecision } from './decision.ts';
 import type { IProjectCommandCheck } from './project-guards.ts';
 import { ScriptRunners } from './script-runners.ts';
 import { ScriptVariables } from './script-variables.ts';
 import { ShellAliases } from './shell-aliases.ts';
 import { ShellFeeds } from './shell-feeds.ts';
-import { UnseenWords } from './unseen-words.ts';
-import { WrittenRuns } from './written-runs.ts';
-import { ShellStartup } from './shell-startup.ts';
-import { WriteCommands } from './write-commands.ts';
 import { ShellPrograms } from './shell-programs.ts';
+import { ShellStartup } from './shell-startup.ts';
 import { ShellParser } from './shell.ts';
+import { UnseenWords } from './unseen-words.ts';
+import { WriteCommands } from './write-commands.ts';
+import { WrittenRuns } from './written-runs.ts';
 
 interface IInspectOptions {
   command: string;

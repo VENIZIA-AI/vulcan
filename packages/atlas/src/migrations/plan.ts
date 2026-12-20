@@ -1,12 +1,10 @@
-import { existsSync, statSync } from 'node:fs';
-import { RpcError } from '#src/protocol/common/index';
-import { InstalledVersions, ToolErrors } from '#src/tools/common/index';
-import type { IChangelogRecord, IFolderHistory, IReleaseIndex } from '#src/releases/index';
 import { VersionFolders } from '#src/changelogs/version-folder';
-import { AppScan } from './scan.ts';
 import { CodemodRunner } from '#src/common/codemod-runner';
+import { RpcError } from '#src/protocol/common/index';
+import type { IChangelogRecord, IFolderHistory, IReleaseIndex } from '#src/releases/index';
+import { InstalledVersions, ToolErrors } from '#src/tools/common/index';
+import { existsSync, statSync } from 'node:fs';
 import { BreakingBadge } from './badges.ts';
-import type { TMigrationItem } from './schema.ts';
 import { MigrateDirections } from './directions.ts';
 import type { TStepDirection } from './directions.ts';
 import { MigrateTargets } from './plan-result.ts';
@@ -16,6 +14,8 @@ import type {
   IMigrationStep,
   TMigrateTarget,
 } from './plan-result.ts';
+import { AppScan } from './scan.ts';
+import type { TMigrationItem } from './schema.ts';
 import { FolderStates } from './states.ts';
 import type { IStateMove } from './states.ts';
 

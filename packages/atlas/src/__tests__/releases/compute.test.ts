@@ -1,10 +1,10 @@
+import { ProjectConfig } from '#src/common/project-config';
+import { ReleaseCompute, ReleaseStore } from '#src/releases/index';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ProjectConfig } from '#src/common/project-config';
-import { ReleaseCompute, ReleaseStore } from '#src/releases/index';
 
 const roots: string[] = [];
 

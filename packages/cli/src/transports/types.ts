@@ -7,8 +7,8 @@ import type {
   TransportLevels,
   TransportTypes,
   UdpCurves,
-  UdpSealRefusals,
   UdpFamilies,
+  UdpSealRefusals,
 } from './constants.ts';
 
 export type TTransportType = TConstValue<typeof TransportTypes>;

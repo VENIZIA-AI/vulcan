@@ -1,5 +1,5 @@
-import { EventActorNames } from './actor-names.ts';
 import { ConstClass } from '../../common/types.ts';
+import { EventActorNames } from './actor-names.ts';
 import type { IFlowStateRule, IFlowText, TFlowState } from './types.ts';
 
 /** What giving a flow a numbered id came to. */

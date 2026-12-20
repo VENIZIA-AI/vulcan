@@ -1,14 +1,14 @@
-import { EventConstants, EventSources, EventStoreConstants, EventTypes } from './common/index.ts';
-import type { IEventLimits, IEventSettings, IKeepRow } from './common/index.ts';
 import type { Database } from 'bun:sqlite';
 import { Fallback } from '../common/fallback.ts';
-import { EventStore } from './store.ts';
-import { EventSettings } from './settings.ts';
-import { EventLog } from './log.ts';
 import { ActiveTransports } from '../transports/active.ts';
 import type { ITransportSet } from '../transports/active.ts';
 import { TransportCursors } from '../transports/cursors.ts';
+import { EventConstants, EventSources, EventStoreConstants, EventTypes } from './common/index.ts';
+import type { IEventLimits, IEventSettings, IKeepRow } from './common/index.ts';
+import { EventLog } from './log.ts';
 import { RetentionKeeps } from './retention-keeps.ts';
+import { EventSettings } from './settings.ts';
+import { EventStore } from './store.ts';
 
 /** What a retention run would remove, or removed. */
 export interface IRetentionPlan {

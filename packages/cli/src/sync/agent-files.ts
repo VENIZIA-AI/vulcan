@@ -1,6 +1,5 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE_DIRECTORY } from '../common/index.ts';
 import {
   AgentConstants,
   AgentGuardKinds,
@@ -14,9 +13,10 @@ import {
   McpConfig,
 } from '../agents/index.ts';
 import type { TAgentEntry } from '../agents/index.ts';
+import { Fallback } from '../common/fallback.ts';
+import { BASE_DIRECTORY } from '../common/index.ts';
 import { SyncActions, SyncStatuses } from './common/index.ts';
 import type { ISyncAction, TGitTrackState } from './common/index.ts';
-import { Fallback } from '../common/fallback.ts';
 
 const merge = (opts: { entry: TAgentEntry; root: string; text: string | undefined }) => {
   const server = McpConfig.atlasServerEntry({ root: opts.root });

@@ -4,9 +4,10 @@
  * git (Project Contract v1, D1). No project commits `releases.json` any more - atlas computes the
  * table when it reads a source, so it is never one release behind.
  */
-import { BunFormatter } from '@venizia/vulcan-okf';
+
 import { ProjectConfig } from '#src/common/project-config';
 import type { IAtlasProject } from '#src/common/project-config';
+import { BunFormatter } from '@venizia/vulcan-okf';
 import { ReleaseCompute } from './compute.ts';
 
 export class AtlasReleases {

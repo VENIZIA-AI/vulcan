@@ -1,11 +1,11 @@
 import type { Database } from 'bun:sqlite';
 import { randomBytes } from 'node:crypto';
 import { ExitCodes } from '../common/index.ts';
-import { EventFlags } from '../events/common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
+import { EventFlags } from '../events/common/index.ts';
 import { EventSettings } from '../events/settings.ts';
-import { EventStore } from '../events/store.ts';
 import { StoreOrigin } from '../events/store-origin.ts';
+import { EventStore } from '../events/store.ts';
 import { ActiveTransports } from './active.ts';
 import { TransportTypes } from './constants.ts';
 import { ShipperLock } from './lock.ts';

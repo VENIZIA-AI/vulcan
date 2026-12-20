@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { RuleStore, RuleParser, RuleSlots } from '../../rules/index.ts';
+import { RuleParser, RuleSlots, RuleStore } from '../../rules/index.ts';
 import { bodyOf } from '../helpers/rule-body.helper.ts';
 
 describe('RuleParser.parseIds', () => {

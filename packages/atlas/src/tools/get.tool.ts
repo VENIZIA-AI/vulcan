@@ -1,6 +1,6 @@
+import { VersionFolders } from '#src/changelogs/version-folder';
 import { AtlasConstants, Corpora } from '#src/common/index';
 import type { TCorpus } from '#src/common/index';
-import { VersionFolders } from '#src/changelogs/version-folder';
 import type { IChunk } from '#src/corpus/index';
 import { RpcError, RpcErrorCodes } from '#src/protocol/common/index';
 import type { IToolHandler } from '#src/protocol/common/index';

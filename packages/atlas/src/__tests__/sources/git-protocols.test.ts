@@ -1,17 +1,17 @@
-import { afterAll, afterEach, describe, expect, test, beforeEach } from 'bun:test';
-import { existsSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { AtlasGit } from '#src/common/constants';
 import { GitRepository } from '#src/sources/git';
 import { SourceResolver } from '#src/sources/index';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { spawnSync } from 'node:child_process';
+import { existsSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import {
   makeSourceRepository,
   makeTempDirectory,
   NO_REGISTRY,
   TEMP_DIRECTORIES,
 } from './source-repo.helper.ts';
-import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 

@@ -3,9 +3,9 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
-import { EVENTS_HOOK_NAME, GUARD_HOOK_NAME, GuardHook } from '../../agents/index.ts';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { EVENTS_HOOK_NAME, GUARD_HOOK_NAME, GuardHook } from '../../agents/index.ts';
 import { AntigravityTools } from '../../hooks/guard-tools.ts';
 
 const entriesOf = (text: string): Record<string, Record<string, unknown>> => {

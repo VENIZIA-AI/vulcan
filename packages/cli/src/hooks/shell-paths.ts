@@ -1,8 +1,8 @@
 import { existsSync, lstatSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join } from 'node:path';
+import { Fallback } from '../common/fallback.ts';
 import type { TEnvironment, TLinkPassage } from './common/index.ts';
 import { ShellConstants } from './common/index.ts';
-import { Fallback } from '../common/fallback.ts';
 
 /** The links one path may pass through before it is taken for a loop, as the system counts them. */
 const MAX_LINK_HOPS = 40;

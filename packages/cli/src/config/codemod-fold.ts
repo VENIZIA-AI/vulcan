@@ -1,8 +1,8 @@
 import { posix } from 'node:path';
 import { CodemodConstants } from './common/index.ts';
+import { ConfigTypeRewriter } from './config-types-rewrite.ts';
 import { ConfigFormat } from './format.ts';
 import type { TExportDeclaration, TSourceFile, TTypeScript } from './format.ts';
-import { ConfigTypeRewriter } from './config-types-rewrite.ts';
 
 type TStatement = TSourceFile['statements'][number];
 

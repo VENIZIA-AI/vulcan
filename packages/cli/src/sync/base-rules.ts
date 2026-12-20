@@ -1,11 +1,11 @@
 import { StderrLogger } from '@venizia/vulcan-okf';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { TextValue } from '../common/text.ts';
 import { ManifestConstants, ProjectManifest } from '../manifest/index.ts';
 import { RuleStore } from '../rules/index.ts';
 import { BaseRuleChanges } from './common/index.ts';
 import type { IBaseRuleChange } from './common/index.ts';
-import { TextValue } from '../common/text.ts';
 
 /**
  * The hashes the last sync recorded: those of the local manifest, else of the manifest of an earlier release (the first sync

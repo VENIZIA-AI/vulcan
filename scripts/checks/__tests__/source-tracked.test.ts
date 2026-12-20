@@ -1,7 +1,7 @@
-import { expect, test } from 'bun:test';
-import { Glob } from 'bun';
-import { join } from 'node:path';
 import { Spawn } from '@venizia/dev-configs/testing';
+import { Glob } from 'bun';
+import { expect, test } from 'bun:test';
+import { join } from 'node:path';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
 

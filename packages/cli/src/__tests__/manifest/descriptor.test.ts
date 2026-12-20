@@ -1,10 +1,10 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { git, initRepo } from '../helpers/git-repo.helper.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
 import { RuleChecks } from '../../doctor/rule-checks.ts';
 import { ManifestConstants, ProjectManifest } from '../../manifest/index.ts';
+import { git, initRepo } from '../helpers/git-repo.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 

@@ -1,4 +1,3 @@
-import { Fallback } from '../common/fallback.ts';
 import {
   existsSync,
   readdirSync,
@@ -15,14 +14,15 @@ import {
   AgentRenderers,
   AgentScopes,
   AgentTable,
-  RemoveOutcomes,
-  McpConfig,
   CodexHooks,
   GuardHook,
+  McpConfig,
+  RemoveOutcomes,
 } from '../agents/index.ts';
 import type { TAgentEntry } from '../agents/index.ts';
-import { AgentFiles } from './agent-files.ts';
+import { Fallback } from '../common/fallback.ts';
 import { BASE_DIRECTORY, BaseDirectory, ProjectFileReader } from '../common/index.ts';
+import { AgentFiles } from './agent-files.ts';
 import { SyncActions, SyncConstants, SyncLinks, SyncStatuses } from './common/index.ts';
 import type { ISyncAction } from './common/index.ts';
 import { ProjectSettings } from './settings.ts';

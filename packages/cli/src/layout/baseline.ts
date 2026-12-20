@@ -1,10 +1,10 @@
+import { BunFormatter } from '@venizia/vulcan-okf';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { BunFormatter } from '@venizia/vulcan-okf';
 import { z } from 'zod';
+import { TextValue } from '../common/text.ts';
 import { LayoutConstants, LayoutRules } from './common/index.ts';
 import type { ILayoutFinding, TLayoutRule } from './common/index.ts';
-import { TextValue } from '../common/text.ts';
 
 const LayoutBaselineEntrySchema = z.strictObject({
   rule: z.custom<TLayoutRule>(

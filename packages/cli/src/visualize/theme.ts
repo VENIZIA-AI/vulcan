@@ -1,7 +1,7 @@
 import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { TThemeSource } from './constants.ts';
 import { Fallback } from '../common/fallback.ts';
+import type { TThemeSource } from './constants.ts';
 
 /** What a project (or one spec) says about its colour: the colour it is known by, and two optional helpers. */
 export interface IThemeInput {

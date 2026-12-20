@@ -1,9 +1,11 @@
 import { RecordValue } from '../common/record.ts';
+import type { TRulesLookup } from '../rules/index.ts';
+import { EventActor } from './actor.ts';
 import {
   ClaudeHookEvents,
   EventConstants,
-  EventTypes,
   EventSources,
+  EventTypes,
   GitActivities,
 } from './common/index.ts';
 import type {
@@ -14,16 +16,14 @@ import type {
   TGitActivity,
   TIsOver,
 } from './common/index.ts';
-import { EventActor } from './actor.ts';
-import { EventFlow } from './flow.ts';
 import { FlowSteps } from './flow-steps.ts';
+import { EventFlow } from './flow.ts';
 import { EventLog } from './log.ts';
 import { SessionMark } from './session-mark.ts';
 import { EventSettings } from './settings.ts';
 import { EventStore } from './store.ts';
-import { VulzLogger } from './vulz-logger.ts';
 import { EventText } from './text.ts';
-import type { TRulesLookup } from '../rules/index.ts';
+import { VulzLogger } from './vulz-logger.ts';
 
 const text = (opts: { value: unknown }): string => {
   return typeof opts.value === 'string' ? opts.value : '';

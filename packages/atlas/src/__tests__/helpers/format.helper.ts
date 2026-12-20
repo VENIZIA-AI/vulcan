@@ -1,7 +1,7 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Spawn } from '@venizia/dev-configs/testing';
 
 /** The `[fmt]` section `vulcan project init` writes to the project root. */
 const BUNFIG =

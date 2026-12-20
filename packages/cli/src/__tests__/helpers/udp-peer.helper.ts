@@ -1,8 +1,8 @@
+import type { IDuration } from '@venizia/vulcan-okf';
+import { generateKeyPairSync } from 'node:crypto';
 import { createSocket } from 'node:dgram';
 import type { RemoteInfo, Socket } from 'node:dgram';
-import { generateKeyPairSync } from 'node:crypto';
 import { z } from 'zod';
-import type { IDuration } from '@venizia/vulcan-okf';
 import { Fallback } from '../../common/fallback.ts';
 import { UdpAdmission, UdpEventsPayload, UdpSessionTable, UdpWire } from '../../ingest/index.ts';
 import type { TUdpStore } from '../../ingest/index.ts';

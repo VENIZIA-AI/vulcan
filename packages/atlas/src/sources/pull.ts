@@ -1,3 +1,11 @@
+import { AtlasConstants } from '#src/common/constants';
+import type { IAtlasProject } from '#src/common/project-config';
+import { TextValue } from '#src/common/text';
+import { PrebuiltAttempt } from '#src/prebuilt/attempt';
+import type { IReleaseTable } from '#src/releases/common/index';
+import { ReleaseCompute } from '#src/releases/compute';
+import { SymbolCompute } from '#src/symbols/compute';
+import { StderrLogger } from '@venizia/vulcan-okf';
 import {
   existsSync,
   mkdirSync,
@@ -8,16 +16,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join, relative } from 'node:path';
-import { AtlasConstants } from '#src/common/constants';
-import { TextValue } from '#src/common/text';
-import type { IAtlasProject } from '#src/common/project-config';
-import type { IReleaseTable } from '#src/releases/common/index';
-import { ReleaseCompute } from '#src/releases/compute';
-import { StderrLogger } from '@venizia/vulcan-okf';
-import { PrebuiltAttempt } from '#src/prebuilt/attempt';
-import { SymbolCompute } from '#src/symbols/compute';
-import { SourceCache } from './cache.ts';
 import { CacheSets } from './cache-sets.ts';
+import { SourceCache } from './cache.ts';
 import { ChangelogGuard } from './changelog-guard.ts';
 import type { IAtlasSource } from './common/index.ts';
 import { SourceSetFiles } from './common/index.ts';

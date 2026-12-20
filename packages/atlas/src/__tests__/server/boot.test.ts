@@ -1,8 +1,9 @@
-import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { rmSync } from 'node:fs';
 import { SourceBoot, SourceNotice, SourcesServer } from '#src/server/index';
 import { SourceResolver } from '#src/sources/index';
 import type { IAtlasSource, IResolvedSource } from '#src/sources/index';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { rmSync } from 'node:fs';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import {
   makeSourceRepository,
   makeTempDirectory,
@@ -11,7 +12,6 @@ import {
   TEMP_DIRECTORIES,
   writeSourceFile,
 } from '../sources/source-repo.helper.ts';
-import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import { SymbolFetches } from '../sources/symbol-fetches.helper.ts';
 
 let stderr: CapturedStderr;

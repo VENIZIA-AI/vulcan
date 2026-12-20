@@ -1,9 +1,9 @@
+import { VulcanError } from '@venizia/vulcan-okf';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { VulcanError } from '@venizia/vulcan-okf';
+import { Fallback } from '../common/fallback.ts';
 import { ProjectGuards } from '../hooks/project-guards.ts';
 import { RunnerScan } from '../hooks/runner-scan.ts';
-import { Fallback } from '../common/fallback.ts';
 
 /** One command in a tracked file that runs a package fetched by name. */
 export interface IRunnerFinding {

@@ -2,13 +2,13 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { VulcanConfigSchema } from '../../config/index.ts';
-import { DoctorRunner } from '../../doctor/index.ts';
 import { PrivateValueScan } from '../../doctor/common/index.ts';
+import { DoctorRunner } from '../../doctor/index.ts';
 import { PrivateValues } from '../../doctor/private-values.ts';
 import { git, initRepo } from '../helpers/git-repo.helper.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
-import { runCli } from '../helpers/run.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 

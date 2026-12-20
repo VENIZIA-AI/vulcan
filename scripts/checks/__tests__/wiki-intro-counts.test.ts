@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { RuleStore } from '../../../packages/cli/src/rules/index.ts';
 import { COUNTS, HOME } from '../../../docs/wiki/site/.vitepress/theme/home-content.ts';
+import { RuleStore } from '../../../packages/cli/src/rules/index.ts';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
 const CLI_BASE = join(ROOT, 'packages', 'cli', 'base');

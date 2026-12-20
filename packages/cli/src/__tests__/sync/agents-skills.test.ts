@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, lstatSync, mkdirSync, readlinkSync, rmSync } from 'node:fs';
-import { AgentTable } from '../../agents/index.ts';
 import { join } from 'node:path';
+import { AgentTable } from '../../agents/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 

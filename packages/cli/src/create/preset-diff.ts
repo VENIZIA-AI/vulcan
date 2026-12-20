@@ -9,7 +9,7 @@ import type { IProjectPackage, TLibraryType } from '../config/index.ts';
 import { AppScaffold } from './add-app.ts';
 import { APIProxyResolver } from './api-proxy.ts';
 import { AppSides, CreateConstants, CreateFlags, PresetDiffStatuses } from './common/index.ts';
-import type { ILocatedPreset, IRecordedPreset, IPresetSpec, TAppSide } from './common/index.ts';
+import type { ILocatedPreset, IPresetSpec, IRecordedPreset, TAppSide } from './common/index.ts';
 import { LineDiff } from './diff.ts';
 import type { ILineDiff } from './diff.ts';
 import { LibPreset } from './lib-preset.ts';

@@ -1,7 +1,7 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { LocalConstants, LocalStates } from './constants.ts';
-import { GitReader } from './git-reader.ts';
 import { Directories } from './directories.ts';
+import { GitReader } from './git-reader.ts';
 
 interface IRegistered {
   /** `undefined` for a detached HEAD. */

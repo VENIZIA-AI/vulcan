@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import {
   existsSync,
   mkdirSync,

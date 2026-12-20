@@ -1,15 +1,15 @@
 import { ProjectLayout } from '../common/constants.ts';
+import { Fallback } from '../common/fallback.ts';
 import { EventActor } from '../events/actor.ts';
 import { EventConstants, FlowStateRules, GitActivities } from '../events/common/index.ts';
 import type { IEvent, TIsOver } from '../events/common/index.ts';
-import { EventFlow } from '../events/flow.ts';
 import { FlowSteps } from '../events/flow-steps.ts';
-import { EventStore } from '../events/store.ts';
+import { EventFlow } from '../events/flow.ts';
 import { EventSettings } from '../events/settings.ts';
+import { EventStore } from '../events/store.ts';
 import { GuardDecisions } from './common/index.ts';
 import type { IGitHit } from './common/index.ts';
 import { GitActivity } from './git-activity.ts';
-import { Fallback } from '../common/fallback.ts';
 
 /**
  * V-P02-002, held by the git guard: in a project that logs events, `git commit`, `gh pr create` and `glab mr create` are

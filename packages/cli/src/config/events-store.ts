@@ -1,7 +1,7 @@
 import { TypeScriptCompiler } from '@venizia/vulcan-atlas';
+import { EventConstants } from '../events/common/constants.ts';
 import { CodemodConstants } from './common/index.ts';
 import type { IFileChange, TCodemodResult } from './common/index.ts';
-import { EventConstants } from '../events/common/constants.ts';
 import { ConfigEventsUse } from './events-use.ts';
 
 /**

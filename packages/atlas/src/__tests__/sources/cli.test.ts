@@ -1,8 +1,8 @@
+import { SourceArguments } from '#src/cli/sources';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { SourceArguments } from '#src/cli/sources';
-import { Spawn } from '@venizia/dev-configs/testing';
 import {
   git,
   makeSourceRepository,

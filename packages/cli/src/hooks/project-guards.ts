@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { Fallback } from '../common/fallback.ts';
 import { GuardDecisions, HookConstants } from './common/index.ts';
 import type { TWriteRule } from './common/index.ts';
-import { Fallback } from '../common/fallback.ts';
 
 /** A command the project says is a database write or a deploy: guard-writes asks on a match. */
 export interface IProjectCommandCheck {

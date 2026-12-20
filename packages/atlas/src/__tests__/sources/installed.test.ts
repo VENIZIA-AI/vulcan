@@ -1,7 +1,7 @@
+import { InstalledPackages } from '#src/sources/installed';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { InstalledPackages } from '#src/sources/installed';
 import {
   install,
   makeTempDirectory,

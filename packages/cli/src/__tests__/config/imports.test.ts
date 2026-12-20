@@ -3,9 +3,9 @@ import { chmodSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { ConfigImports } from '../../config/imports.ts';
 import { ConfigLoader } from '../../config/index.ts';
-import { ProjectManifest } from '../../manifest/index.ts';
-import { ProjectGuards } from '../../hooks/project-guards.ts';
 import { DoctorRunner } from '../../doctor/index.ts';
+import { ProjectGuards } from '../../hooks/project-guards.ts';
+import { ProjectManifest } from '../../manifest/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 

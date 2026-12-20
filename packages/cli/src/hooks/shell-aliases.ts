@@ -1,6 +1,6 @@
 import type { ISimpleCommand, IWriteHit } from './common/index.ts';
-import { ShellParser } from './shell.ts';
 import { ShellPrograms } from './shell-programs.ts';
+import { ShellParser } from './shell.ts';
 
 /** The programs that only read, whatever words follow them where the alias is used. */
 const READERS = new Set([

@@ -1,10 +1,10 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { FlowFold } from '../../../cli/src/events/fold/fold.ts';
+import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
 import { BoardSettings } from '../../../cli/src/board/settings.ts';
 import { VulcanConfigSchema } from '../../../cli/src/config/index.ts';
-import { EventLog } from '../../../cli/src/events/index.ts';
 import type { IEvent, IEventItem, TEventType } from '../../../cli/src/events/common/index.ts';
-import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
+import { FlowFold } from '../../../cli/src/events/fold/fold.ts';
+import { EventLog } from '../../../cli/src/events/index.ts';
 import { BoardTestPage } from './board-page.helper.ts';
 import { sampleData } from './sample-data.helper.ts';
 

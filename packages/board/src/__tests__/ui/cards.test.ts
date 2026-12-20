@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+import type { IFlowEvent } from '../../../../cli/src/events/fold/types.ts';
 import { BoardAgentInfo } from '../../ui/state/agent-info.ts';
 import { BoardCards } from '../../ui/state/cards.ts';
-import type { IFlowEvent } from '../../../../cli/src/events/fold/types.ts';
 import { BoardView } from '../../ui/state/view.ts';
 import { sampleData } from '../sample-data.helper.ts';
 

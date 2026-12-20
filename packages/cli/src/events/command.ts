@@ -1,32 +1,32 @@
 import { ExitCodes, ProjectLayout, TextValue } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
+import { EventActor } from './actor.ts';
+import { EventCommandArgs } from './command-args.ts';
+import type { IListFlag, TFlagValues } from './command-args.ts';
 import {
   EventConstants,
   EventFlags,
-  EventTypes,
   EventSources,
   EventStatuses,
   EventSubcommands,
+  EventTypes,
   FlowFields,
   FlowStates,
 } from './common/index.ts';
 import type { IEvent } from './common/index.ts';
-import { EventActor } from './actor.ts';
-import { EventCommandArgs } from './command-args.ts';
-import type { IListFlag, TFlagValues } from './command-args.ts';
-import { EventFlow } from './flow.ts';
 import { FlowId } from './flow-id.ts';
 import { FlowItems } from './flow-items.ts';
 import { FlowOrder } from './flow-order.ts';
 import { FlowPlacement } from './flow-placement.ts';
-import { FlowSteps } from './flow-steps.ts';
 import { FlowSet } from './flow-set.ts';
 import { FlowShow } from './flow-show.ts';
+import { FlowSteps } from './flow-steps.ts';
+import { EventFlow } from './flow.ts';
 import { EventLog } from './log.ts';
-import { EventStore } from './store.ts';
-import { VulzLogger } from './vulz-logger.ts';
 import { PostCommitEvent } from './post-commit.ts';
 import { EventSettings } from './settings.ts';
+import { EventStore } from './store.ts';
+import { VulzLogger } from './vulz-logger.ts';
 
 /** Where the usage is: the command table holds it, and this module is kept free of what the table loads. */
 const USAGE = 'usage: bun node_modules/.bin/vulcan help flow (add, set), or help event (add, tail)';

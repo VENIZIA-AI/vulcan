@@ -1,10 +1,10 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runAnchorsCommand, runSourceLinksCommand } from '../../wiki/index.ts';
 import { git } from '../helpers/git-repo.helper.ts';
-import { Spawn } from '@venizia/dev-configs/testing';
 
 const roots: string[] = [];
 

@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { CloneChecks } from '../../doctor/clone-checks.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
+import { CloneChecks } from '../../doctor/clone-checks.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);

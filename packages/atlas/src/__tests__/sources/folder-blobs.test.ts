@@ -1,13 +1,13 @@
-import { afterAll, describe, expect, spyOn, test, afterEach, beforeEach } from 'bun:test';
 import { GitLocal } from '#src/common/git-local';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { MigrateApply, MigratePlan } from '#src/migrations/index';
 import { ProjectConfig } from '#src/common/project-config';
+import { MigrateApply, MigratePlan } from '#src/migrations/index';
 import { FolderHistory, ReleaseCompute, ReleaseStore } from '#src/releases/index';
 import { FolderBlobs } from '#src/sources/folder-blobs';
 import { GitRepository } from '#src/sources/git';
-import { rmSync } from 'node:fs';
+import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
+import { readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import {
   commitAll,
   git,
@@ -15,7 +15,6 @@ import {
   TEMP_DIRECTORIES,
   writeSourceFile,
 } from './source-repo.helper.ts';
-import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 

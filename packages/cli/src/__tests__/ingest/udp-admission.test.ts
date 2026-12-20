@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { UdpAdmission, UdpCookies, UdpSessionTable } from '../../ingest/index.ts';
+import { UdpHandshake } from '../../transports/udp-handshake.ts';
 import { UdpKeys } from '../../transports/udp-keys.ts';
 import { UdpWire } from '../../transports/udp-wire.ts';
-import { UdpHandshake } from '../../transports/udp-handshake.ts';
 import {
   cookieOf,
   ephemeralOf,

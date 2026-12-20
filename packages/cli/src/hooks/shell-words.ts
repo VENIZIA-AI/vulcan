@@ -1,4 +1,4 @@
-import type { ISimpleCommand, IShellLayout } from './common/index.ts';
+import type { IShellLayout, ISimpleCommand } from './common/index.ts';
 import { ShellConstants } from './common/index.ts';
 
 interface IWordRead {

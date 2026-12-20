@@ -1,13 +1,13 @@
 import { TypeScriptCompiler } from '@venizia/vulcan-atlas';
-import { builtinModules } from 'node:module';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { builtinModules } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { ProjectFileReader } from '../common/file-reader.ts';
 import { RecordValue } from '../common/record.ts';
+import { TextValue } from '../common/text.ts';
 import { ConfigConstants } from './common/index.ts';
 import { ImportSpecifiers } from './import-specifiers.ts';
 import { ConfigLoader } from './loader.ts';
-import { TextValue } from '../common/text.ts';
 
 /** What an import may name without its extension, in the order a runtime tries them. */
 const EXTENSIONS = ['.mts', '.ts', '.mjs', '.js', '.cts', '.cjs', '.json'];

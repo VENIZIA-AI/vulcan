@@ -5,8 +5,8 @@ import { Transport } from '#src/protocol/index';
 import { Authorities } from '#src/search/common/index';
 import { ChunkStore } from '#src/search/store';
 import { GetTool } from '#src/tools/get.tool';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { describe, expect, test, afterEach, beforeEach } from 'bun:test';
 import { BrokenPage } from '../helpers/broken-page.helper.ts';
 import { CapturedStderr } from '../helpers/stderr.helper.ts';
 

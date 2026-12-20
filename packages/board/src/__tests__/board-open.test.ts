@@ -1,12 +1,12 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { BoardCommand } from '../commands/board.command.ts';
-import { BoardServe } from '../../../cli/src/board/common/index.ts';
 import {
   createProject,
   removeProjects,
 } from '../../../cli/src/__tests__/helpers/project.helper.ts';
+import { BoardServe } from '../../../cli/src/board/common/index.ts';
+import { BoardCommand } from '../commands/board.command.ts';
 
 afterAll(removeProjects);
 

@@ -1,11 +1,11 @@
-import { afterAll, describe, expect, test } from 'bun:test';
+import { Spawn } from '@venizia/dev-configs/testing';
 import { Database } from 'bun:sqlite';
+import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { Spawn } from '@venizia/dev-configs/testing';
 import { EventHook, EventLog, EventStore, VulzLogger } from '../../events/index.ts';
-import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { RulesLookups } from '../../rules/common/index.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { wire } from './wire.helper.ts';
 
 afterAll(removeProjects);

@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { OkfProject } from '../project/index.ts';
-import { IssueSeverities, OkfVersions, BundleConformance, ReservedFiles } from '../spec/index.ts';
-import type { IBundleFile, IConformanceIssue } from '../spec/index.ts';
 import { GenerationRegistry } from '../generate/index.ts';
+import { OkfProject } from '../project/index.ts';
+import { SourceScanner } from '../source/index.ts';
+import { BundleConformance, IssueSeverities, OkfVersions, ReservedFiles } from '../spec/index.ts';
+import type { IBundleFile, IConformanceIssue } from '../spec/index.ts';
 import { DocsCodeCheck } from './docs-code.ts';
 import { HouseCheck } from './house.ts';
-import { SourceScanner } from '../source/index.ts';
 
 const readBundleFiles = (): IBundleFile[] => {
   return SourceScanner.walkFiles({ dir: OkfProject.read().bundle })

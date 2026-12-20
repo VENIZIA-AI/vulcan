@@ -1,7 +1,7 @@
 import { GuardDecisions, HookConstants } from '../common/index.ts';
-import { GuardRepair } from './guard-repair.ts';
 import { GuardTools } from './common/index.ts';
 import type { IGuardOutcome, TGuardCall } from './common/index.ts';
+import { GuardRepair } from './guard-repair.ts';
 
 /** What a call is when a guard started and did not finish (tier 2 of the failure rule): the call was not checked. */
 export class GuardFailure {

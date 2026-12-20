@@ -4,10 +4,10 @@ import { Chunker, CorpusFrontmatter, CorpusLoader } from '#src/corpus/index';
 import type { IDocument } from '#src/corpus/index';
 import { Authorities } from '#src/search/common/index';
 import { ChunkStore } from '#src/search/index';
+import { describe, expect, spyOn, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, spyOn, test } from 'bun:test';
 
 const FIXTURES_ROOT = join(__dirname, '../fixtures/corpus');
 

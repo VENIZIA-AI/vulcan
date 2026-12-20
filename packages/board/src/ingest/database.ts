@@ -1,9 +1,9 @@
-import { existsSync, mkdirSync, realpathSync, statSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
 import { HTTP } from '@venizia/ignis-helpers';
 import { getError } from '@venizia/ignis-helpers/core';
-import type { Database } from 'bun:sqlite';
 import { EventStore } from '@venizia/vulcan/ingest';
+import type { Database } from 'bun:sqlite';
+import { existsSync, mkdirSync, realpathSync, statSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { IngestConstants } from './constants.ts';
 
 /** The database of one server, in the data folder of its config. */

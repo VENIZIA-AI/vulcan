@@ -1,5 +1,5 @@
-import type { Database } from 'bun:sqlite';
 import { DurationUnits } from '@venizia/vulcan-okf';
+import type { Database } from 'bun:sqlite';
 import { IngestConstants, IngestStatuses } from './constants.ts';
 import { IngestLines } from './lines.ts';
 import { IngestTokens } from './tokens.ts';

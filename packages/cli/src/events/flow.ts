@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { EventConstants } from './common/index.ts';
 import { Fallback } from '../common/fallback.ts';
+import { EventConstants } from './common/index.ts';
 import { EventText } from './text.ts';
 
 const GITDIR_LINE = /^gitdir:\s*(.+)$/m;

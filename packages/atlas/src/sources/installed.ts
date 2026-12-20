@@ -1,6 +1,6 @@
+import { ProjectConfig } from '#src/common/project-config';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ProjectConfig } from '#src/common/project-config';
 
 /** One installed copy of a package: its folder, and its version when its package.json gives one. */
 export interface IInstalledCopy {

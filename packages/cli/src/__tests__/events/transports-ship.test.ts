@@ -6,9 +6,10 @@ import { EventStore } from '../../events/index.ts';
 import { ActiveTransports } from '../../transports/active.ts';
 import { ShipStatuses } from '../../transports/constants.ts';
 import { ParentSender } from '../../transports/parent-sender.ts';
-import { Shipper } from '../../transports/shipper.ts';
 import { ShipCommand } from '../../transports/ship-command.ts';
+import { Shipper } from '../../transports/shipper.ts';
 import { ShipperSpawner } from '../../transports/spawner.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import {
   all,
   child,
@@ -23,7 +24,6 @@ import {
   sent,
   write,
 } from '../helpers/ship-fixtures.helper.ts';
-import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 

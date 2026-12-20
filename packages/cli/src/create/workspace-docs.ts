@@ -2,11 +2,11 @@ import { StderrLogger } from '@venizia/vulcan-okf';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { RecordValue } from '../common/record.ts';
+import { TextValue } from '../common/text.ts';
 import { LibraryTypes, PackageTypes } from '../config/index.ts';
 import type { TLibraryType } from '../config/index.ts';
 import { AppsBlockProblems, CreateConstants } from './common/index.ts';
-import type { IApp, IAppsBlock, IPresetSpec, TAppSide, TAppsBlockProblem } from './common/index.ts';
-import { TextValue } from '../common/text.ts';
+import type { IApp, IAppsBlock, IPresetSpec, TAppsBlockProblem, TAppSide } from './common/index.ts';
 
 /** A newline inside a list item or a paragraph would split it. */
 const oneLine = (opts: { text: string }): string => {

@@ -3,8 +3,8 @@ import { EventSettings } from '../events/settings.ts';
 import { LocalAutoClean } from './auto-clean.ts';
 import { LocalClean } from './clean.ts';
 import { CleanScopes, LocalStates } from './constants.ts';
-import { LocalScan } from './scan.ts';
 import { Directories } from './directories.ts';
+import { LocalScan } from './scan.ts';
 import { TrackedEntries } from './tracked-entries.ts';
 
 /**

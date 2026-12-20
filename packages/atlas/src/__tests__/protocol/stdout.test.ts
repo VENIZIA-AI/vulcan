@@ -1,6 +1,6 @@
-import { join } from 'node:path';
-import { describe, expect, test } from 'bun:test';
 import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
+import { describe, expect, test } from 'bun:test';
+import { join } from 'node:path';
 
 const PACKAGE_ROOT = join(__dirname, '../../..');
 

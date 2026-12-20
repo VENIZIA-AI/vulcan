@@ -1,11 +1,11 @@
 import { Database } from 'bun:sqlite';
-import { RecordValue } from '../../common/record.ts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { EventLog } from '../../events/log.ts';
+import { RecordValue } from '../../common/record.ts';
 import { EventConstants, EventStoreConstants } from '../../events/common/index.ts';
-import { EventStore } from '../../events/store.ts';
 import type { IEvent, TEventType } from '../../events/common/index.ts';
+import { EventLog } from '../../events/log.ts';
+import { EventStore } from '../../events/store.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 

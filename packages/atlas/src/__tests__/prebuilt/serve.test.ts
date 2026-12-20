@@ -1,11 +1,12 @@
-import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { gunzipSync } from 'node:zlib';
 import { PrebuiltKeys } from '#src/prebuilt/index';
 import { SourcesServer } from '#src/server/index';
 import { SourceResolver } from '#src/sources/index';
 import type { IResolvedSource } from '#src/sources/index';
+import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import {
   git,
   makeSourceRepository,
@@ -13,12 +14,11 @@ import {
   NO_REGISTRY,
   TEMP_DIRECTORIES,
 } from '../sources/source-repo.helper.ts';
+import { SymbolFetches } from '../sources/symbol-fetches.helper.ts';
 import { startFakeGithub } from './fake-github.helper.ts';
 import type { IFakeGithub } from './fake-github.helper.ts';
 import { makePrebuiltSource, resigned, rowsOf } from './pair.helper.ts';
 import type { IFixturePair } from './pair.helper.ts';
-import { CapturedStderr } from '../helpers/stderr.helper.ts';
-import { SymbolFetches } from '../sources/symbol-fetches.helper.ts';
 
 let stderr: CapturedStderr;
 

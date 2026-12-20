@@ -1,3 +1,4 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { RulesBlock } from '../../agents/index.ts';
@@ -5,7 +6,6 @@ import { SessionDigest, SubagentCard } from '../../hooks/index.ts';
 import { RuleStore } from '../../rules/index.ts';
 import { isolateOwnerReplySwitch } from '../helpers/owner-reply-env.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
-import { Spawn } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
 

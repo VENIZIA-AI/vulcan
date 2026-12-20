@@ -1,5 +1,5 @@
-import { isIPv4 } from 'node:net';
 import { UdpHandshakeLimiter } from '@venizia/vulcan/ingest';
+import { isIPv4 } from 'node:net';
 
 /** The addresses a listener hears from. */
 export class IngestAddress {

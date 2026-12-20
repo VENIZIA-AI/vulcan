@@ -1,8 +1,9 @@
+import { SourcesServer } from '#src/server/index';
+import { SourceResolver } from '#src/sources/index';
 import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { SourcesServer } from '#src/server/index';
-import { SourceResolver } from '#src/sources/index';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import {
   commitAll,
   git,
@@ -13,7 +14,6 @@ import {
   TEMP_DIRECTORIES,
   writeSourceFile,
 } from './source-repo.helper.ts';
-import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import { SymbolFetches } from './symbol-fetches.helper.ts';
 
 let stderr: CapturedStderr;

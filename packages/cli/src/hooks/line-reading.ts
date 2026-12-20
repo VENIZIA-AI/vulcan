@@ -1,6 +1,6 @@
-import { ShellPrograms } from './shell-programs.ts';
 import { CommandForms } from './command-forms.ts';
 import type { ILineReading, ISimpleCommand } from './common/index.ts';
+import { ShellPrograms } from './shell-programs.ts';
 
 /**
  * A line that is one command and nothing else: no operator, redirect, parenthesis, brace, comment, expansion or second line

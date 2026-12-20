@@ -2,11 +2,11 @@ import { Database } from 'bun:sqlite';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { chmodSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { EventStore, EventStoreConstants } from '../../events/index.ts';
 import { StatedLines } from '../../events/fold/stated-lines.ts';
+import { EventStore, EventStoreConstants } from '../../events/index.ts';
 import { ShipDeadReasons } from '../../transports/constants.ts';
-import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);

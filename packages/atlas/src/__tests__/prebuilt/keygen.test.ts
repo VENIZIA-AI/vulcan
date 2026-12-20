@@ -1,8 +1,8 @@
+import { Envelope, IndexKeygen } from '#src/prebuilt/index';
+import type { IIndexPayload } from '#src/prebuilt/index';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Envelope, IndexKeygen } from '#src/prebuilt/index';
-import type { IIndexPayload } from '#src/prebuilt/index';
 import { gzipSync } from 'node:zlib';
 import { git, makeTempDirectory, TEMP_DIRECTORIES } from '../sources/source-repo.helper.ts';
 

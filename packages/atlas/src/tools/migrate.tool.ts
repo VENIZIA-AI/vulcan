@@ -1,8 +1,8 @@
-import type { IToolHandler } from '#src/protocol/common/index';
-import type { IReleaseIndex } from '#src/releases/index';
 import { MigratePlan } from '#src/migrations/plan';
 import { MigrateRegistry } from '#src/migrations/registry';
 import type { TPublishedLookup } from '#src/migrations/registry';
+import type { IToolHandler } from '#src/protocol/common/index';
+import type { IReleaseIndex } from '#src/releases/index';
 import { z } from 'zod';
 import { MigrateInputSchema, ToolInput, ToolTriggers } from './common/index.ts';
 

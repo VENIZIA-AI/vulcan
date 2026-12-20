@@ -9,8 +9,8 @@ import { IngestHTTP } from './http.ts';
 import { IngestRetention } from './retention.ts';
 import { IngestSweeper } from './sweeper.ts';
 import { IngestTcp } from './tcp.ts';
-import { IngestUdp } from './udp.ts';
 import type { IIngestConfig } from './types.ts';
+import { IngestUdp } from './udp.ts';
 
 const logger = LoggerFactory.getLogger(['ingest']);
 

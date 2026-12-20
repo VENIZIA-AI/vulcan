@@ -1,11 +1,11 @@
 import { posix } from 'node:path';
+import { CodemodFoldReader } from './codemod-fold.ts';
 import { CodemodItemReader } from './codemod-items.ts';
-import { ConfigConstants, ConfigKeyOrder, CodemodConstants } from './common/index.ts';
+import { CodemodConstants, ConfigConstants, ConfigKeyOrder } from './common/index.ts';
 import type { ICodemodItem, IFileChange, TCodemodResult } from './common/index.ts';
+import { ConfigTypeRewriter } from './config-types-rewrite.ts';
 import { ConfigFormat } from './format.ts';
 import type { TSourceFile, TTypeScript } from './format.ts';
-import { CodemodFoldReader } from './codemod-fold.ts';
-import { ConfigTypeRewriter } from './config-types-rewrite.ts';
 
 /** The markers of the block `vulcan package add` rewrites (`CreateConstants.APPS_BLOCK_START` begins with the first; the create layer imports this one, so it is not imported here). */
 const APPS_BLOCK_START = '// vulcan:apps:start';

@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'bun:test';
 import { SiteURL } from '#src/common/site-url';
+import { describe, expect, test } from 'bun:test';
 
 const ESC = String.fromCharCode(0x1b);
 
