@@ -148,7 +148,7 @@ describe('vulcan project init', () => {
     );
   });
 
-  test('an existing bunfig.toml is kept byte for byte and reported, and sync leaves it alone', () => {
+  test('an existing bunfig.toml is kept byte for byte and not mentioned, and sync leaves it alone', () => {
     const root = createProject({
       files: { 'package.json': STYLED_PACKAGE, 'bunfig.toml': '[install]\nexact = true\n' },
     });

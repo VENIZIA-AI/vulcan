@@ -128,6 +128,28 @@ describe.each(PACKAGES)('the layout of packages/%s', (name) => {
   });
 });
 
+describe('the repository', () => {
+  test('no bunfig.toml is tracked anywhere: the test preloads are in the test scripts, the format is in fmt.toml', () => {
+    const result = Bun.spawnSync(['git', 'ls-files', '--', '*bunfig.toml'], {
+      cwd: ROOT,
+      stdout: 'pipe',
+    });
+
+    expect(result.stdout.toString().trim()).toBe('');
+  });
+
+  test('fmt.toml holds the format settings and sorts the imports', () => {
+    const text = readFileSync(join(ROOT, '.configs', 'formatters', 'fmt.toml'), 'utf8');
+
+    expect(text).toContain(
+      '[fmt]\nprintWidth = 100\nsingleQuote = true\narrowParens = "always"\nflavor = "oxfmt"\n',
+    );
+    expect(text).toContain(
+      '[fmt.sortImports]\nnewlinesBetween = false\ngroups = [\n  [\n    "subpath",\n    "internal",\n  ],\n  [\n    "builtin",\n    "external",\n  ],\n  [\n    "parent",\n    "sibling",\n    "index",\n  ],\n  "unknown",\n]\n',
+    );
+  });
+});
+
 describe('the test environment', () => {
   test('lives in make/test.mk, not in a committed file', () => {
     const text = readFileSync(join(ROOT, 'make', 'test.mk'), 'utf8');
