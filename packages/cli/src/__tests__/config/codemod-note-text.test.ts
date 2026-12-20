@@ -150,9 +150,9 @@ const joined = (result: { ok: boolean; notes?: string[]; reason?: string }): str
 
 describe('config-types notes give the place and the kind, never the words', () => {
   for (const entry of CASES) {
-    test(entry.name, () => {
+    test(entry.name, async () => {
       const { root, read } = project({ [CONFIG]: entry.text });
-      const result = ConfigTypesCodemod.run({ root, read });
+      const result = await ConfigTypesCodemod.run({ root, read });
       const text = joined(result);
 
       expect(text).toContain(`${CONFIG} line ${entry.line}: `);
@@ -165,7 +165,7 @@ describe('config-types notes give the place and the kind, never the words', () =
 
 describe('config-groups prints the same notes, for a module it keeps', () => {
   for (const entry of CASES) {
-    test(entry.name, () => {
+    test(entry.name, async () => {
       const { root, read } = project({
         [CONFIG]: lines(
           "import { rules } from './vulcan/rules.mts';",
@@ -176,7 +176,7 @@ describe('config-groups prints the same notes, for a module it keeps', () => {
         ),
         [MODULE]: `${entry.text}export const rules = {};\n`,
       });
-      const result = ConfigCodemod.run({ root, read });
+      const result = await ConfigCodemod.run({ root, read });
       const text = joined(result);
 
       expect(text).toContain(`${MODULE} line ${entry.line}: `);
@@ -193,7 +193,7 @@ describe('config-groups prints the same notes, for a module it keeps', () => {
 });
 
 describe('a note says which text its line belongs to', () => {
-  test('a file config-groups writes: the planned text, before its type names change', () => {
+  test('a file config-groups writes: the planned text, before its type names change', async () => {
     const { root, read } = project({
       [CONFIG]: lines(
         `export type A = import(${PACKAGE}).TFlatConfig;`,
@@ -202,14 +202,14 @@ describe('a note says which text its line belongs to', () => {
         '};',
       ),
     });
-    const result = ConfigCodemod.run({ root, read });
+    const result = await ConfigCodemod.run({ root, read });
 
     expect(joined(result)).toContain(
       `${CONFIG} line 1: it reads a type through import(): check its name by hand (a line of the planned file, before its type names change)`,
     );
   });
 
-  test('a line that moved in the planned text is the planned one, not the one on disk', () => {
+  test('a line that moved in the planned text is the planned one, not the one on disk', async () => {
     const { root, read } = project({
       [CONFIG]: lines(
         `import type { VulcanConfig } from ${PACKAGE};`,
@@ -219,14 +219,14 @@ describe('a note says which text its line belongs to', () => {
         '};',
       ),
     });
-    const result = ConfigCodemod.run({ root, read });
+    const result = await ConfigCodemod.run({ root, read });
 
     expect(joined(result)).toContain(
       `${CONFIG} line 5: a member that is not a group type this codemod knows: check it by hand (a line of the planned file, before its type names change)`,
     );
   });
 
-  test('a module config-groups keeps and changes: the file as it was read', () => {
+  test('a module config-groups keeps and changes: the file as it was read', async () => {
     const { root, read } = project({
       [CONFIG]: lines(
         "import { rules } from './vulcan/rules.mts';",
@@ -241,14 +241,14 @@ describe('a note says which text its line belongs to', () => {
         "export const rules: TFlatConfig['rules'] = {};",
       ),
     });
-    const result = ConfigCodemod.run({ root, read });
+    const result = await ConfigCodemod.run({ root, read });
 
     expect(joined(result)).toContain(
       `${MODULE} line 2: it reads a type through import(): check its name by hand (a line of the file before this run)`,
     );
   });
 
-  test('a file config-types changes, where a removed import moves the lines', () => {
+  test('a file config-types changes, where a removed import moves the lines', async () => {
     const { root, read } = project({
       [CONFIG]: lines(
         `import type { TFlatConfig } from ${PACKAGE};`,
@@ -257,7 +257,7 @@ describe('a note says which text its line belongs to', () => {
         `export type B = import(${PACKAGE}).Other;`,
       ),
     });
-    const result = ConfigTypesCodemod.run({ root, read });
+    const result = await ConfigTypesCodemod.run({ root, read });
 
     expect(joined(result)).toContain(
       `${CONFIG} line 4: it reads a type through import(): check its name by hand (a line of the file before this run)`,
@@ -287,7 +287,7 @@ describe('the codemod commands: exit 0, the file as it was, and no value on scre
     });
   }
 
-  test('type-names renames a key without printing the entry', () => {
+  test('type-names renames a key without printing the entry', async () => {
     const { root, read } = project({
       [CONFIG]: lines(
         'export default {',
@@ -295,7 +295,7 @@ describe('the codemod commands: exit 0, the file as it was, and no value on scre
         '};',
       ),
     });
-    const result = ConfigTypeNames.run({ root, read });
+    const result = await ConfigTypeNames.run({ root, read });
 
     expect(joined(result)).toContain(`${CONFIG}: 1 key(s) renamed`);
     expect(joined(result)).not.toContain(FAKE);

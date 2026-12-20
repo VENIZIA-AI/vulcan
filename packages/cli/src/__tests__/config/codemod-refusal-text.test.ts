@@ -12,14 +12,17 @@ const FAKE = 'fake9137';
 
 afterAll(removeProjects);
 
-const reasonOf = (opts: { files: Record<string, string>; split?: boolean }): string => {
+const reasonOf = async (opts: {
+  files: Record<string, string>;
+  split?: boolean;
+}): Promise<string> => {
   const root = createProject({ files: opts.files });
 
   const read = (path: string): string | undefined => {
     return existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : undefined;
   };
 
-  const result = ConfigCodemod.run({ root, read, split: opts.split });
+  const result = await ConfigCodemod.run({ root, read, split: opts.split });
 
   return result.ok ? '' : result.reason;
 };
@@ -336,8 +339,8 @@ const CASES: ICase[] = [
 
 describe('config-groups refusals give the place and the kind, never the words', () => {
   for (const entry of CASES) {
-    test(entry.name, () => {
-      const reason = reasonOf({ files: entry.files, split: entry.split });
+    test(entry.name, async () => {
+      const reason = await reasonOf({ files: entry.files, split: entry.split });
 
       expect(reason).toContain(entry.kind);
 
@@ -352,8 +355,8 @@ describe('config-groups refusals give the place and the kind, never the words', 
 });
 
 describe('a fold refusal says which key of the config failed', () => {
-  test('the place of the key comes before the reason', () => {
-    const reason = reasonOf({
+  test('the place of the key comes before the reason', async () => {
+    const reason = await reasonOf({
       split: true,
       files: {
         [CONFIG]: FOLDING,
@@ -375,9 +378,9 @@ describe('config format shares those refusals', () => {
   ];
 
   for (const [name, text] of refusalCases) {
-    test(name, () => {
+    test(name, async () => {
       const root = createProject({ files: {} });
-      const result = ConfigFormat.format({ text, root });
+      const result = await ConfigFormat.format({ text, root });
 
       expect(result.ok ? '' : result.reason).toContain(`${CONFIG} line 2`);
       expect(result.ok ? '' : result.reason).not.toContain(FAKE);

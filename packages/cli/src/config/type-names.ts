@@ -1,6 +1,13 @@
-import { TypeScriptCompiler } from '@venizia/vulcan-atlas';
+import {
+  isIdentifier,
+  isObjectLiteralExpression,
+  isPropertyAssignment,
+  isStringLiteral,
+} from 'typescript/ast';
+import type { Node, SourceFile } from 'typescript/ast';
 import { CodemodConstants } from './common/index.ts';
 import type { IFileChange, TCodemodResult } from './common/index.ts';
+import { ConfigFormat } from './format.ts';
 
 /** The keys of a package entry (an object with a `dir` and a `name`) that are renamed. */
 const PACKAGE_RENAMES: Readonly<Record<string, string>> = {
@@ -19,12 +26,11 @@ const ACKNOWLEDGEMENT_RENAMES: Readonly<Record<string, string>> = { kinds: 'type
 export class ConfigTypeNames {
   static readonly NAME = 'type-names';
 
-  static run(opts: {
+  static async run(opts: {
     root: string;
     /** The text of a file by path relative to `root`, or `undefined` when it is not there. */
     read: (path: string) => string | undefined;
-  }): TCodemodResult {
-    const typescript = TypeScriptCompiler.load({ from: opts.root });
+  }): Promise<TCodemodResult> {
     const paths = [CodemodConstants.CONFIG_PATH, ...CodemodConstants.STANDARD_MODULE_PATHS];
     const changes: IFileChange[] = [];
     const notes: string[] = [];
@@ -36,60 +42,13 @@ export class ConfigTypeNames {
         continue;
       }
 
-      const source = typescript.createSourceFile(
+      const edits = await ConfigFormat.parse({
         path,
         text,
-        typescript.ScriptTarget.Latest,
-        true,
-        typescript.ScriptKind.TS,
-      );
-      const edits: { start: number; end: number; text: string }[] = [];
-
-      const visit = (node: Parameters<typeof typescript.forEachChild>[0]): void => {
-        if (typescript.isObjectLiteralExpression(node)) {
-          const keys = node.properties.flatMap((property) => {
-            return typescript.isPropertyAssignment(property) &&
-              (typescript.isIdentifier(property.name) || typescript.isStringLiteral(property.name))
-              ? [{ property, key: property.name.text }]
-              : [];
-          });
-
-          const has = (name: string): boolean => {
-            return keys.some(({ key }) => {
-              return key === name;
-            });
-          };
-
-          const renames =
-            has('dir') && has('name')
-              ? PACKAGE_RENAMES
-              : has('path') && has('reason')
-                ? ACKNOWLEDGEMENT_RENAMES
-                : {};
-
-          for (const { property, key } of keys) {
-            const renamed = renames[key];
-
-            if (renamed === undefined) {
-              continue;
-            }
-
-            const quote = typescript.isStringLiteral(property.name)
-              ? property.name.getText(source).slice(0, 1)
-              : '';
-
-            edits.push({
-              start: property.name.getStart(source),
-              end: property.name.getEnd(),
-              text: `${quote}${renamed}${quote}`,
-            });
-          }
-        }
-
-        typescript.forEachChild(node, visit);
-      };
-
-      visit(source);
+        use: (source) => {
+          return ConfigTypeNames.editsOf({ source });
+        },
+      });
 
       if (edits.length === 0) {
         continue;
@@ -117,5 +76,60 @@ export class ConfigTypeNames {
           ? ['no kind, presetKind or kinds key to rename: nothing to do']
           : notes,
     };
+  }
+
+  private static editsOf(opts: {
+    source: SourceFile;
+  }): { start: number; end: number; text: string }[] {
+    const { source } = opts;
+    const edits: { start: number; end: number; text: string }[] = [];
+
+    const visit = (node: Node): void => {
+      if (isObjectLiteralExpression(node)) {
+        const keys = node.properties.flatMap((property) => {
+          return isPropertyAssignment(property) &&
+            (isIdentifier(property.name) || isStringLiteral(property.name))
+            ? [{ property, key: property.name.text }]
+            : [];
+        });
+
+        const has = (name: string): boolean => {
+          return keys.some(({ key }) => {
+            return key === name;
+          });
+        };
+
+        const renames =
+          has('dir') && has('name')
+            ? PACKAGE_RENAMES
+            : has('path') && has('reason')
+              ? ACKNOWLEDGEMENT_RENAMES
+              : {};
+
+        for (const { property, key } of keys) {
+          const renamed = renames[key];
+
+          if (renamed === undefined) {
+            continue;
+          }
+
+          const quote = isStringLiteral(property.name)
+            ? property.name.getText(source).slice(0, 1)
+            : '';
+
+          edits.push({
+            start: property.name.getStart(source),
+            end: property.name.getEnd(),
+            text: `${quote}${renamed}${quote}`,
+          });
+        }
+      }
+
+      node.forEachChild(visit);
+    };
+
+    visit(source);
+
+    return edits;
   }
 }

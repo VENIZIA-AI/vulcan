@@ -1,10 +1,33 @@
 import { posix } from 'node:path';
+import {
+  isAsExpression,
+  isExportDeclaration,
+  isIdentifier,
+  isImportDeclaration,
+  isNamedExports,
+  isParenthesizedExpression,
+  isSatisfiesExpression,
+  isStringLiteral,
+  isVariableStatement,
+} from 'typescript/ast';
+import type { ExportDeclaration, SourceFile, Statement } from 'typescript/ast';
 import { CodemodConstants } from './common/index.ts';
 import { ConfigTypeRewriter } from './config-types-rewrite.ts';
 import { ConfigFormat } from './format.ts';
-import type { TExportDeclaration, TSourceFile, TTypeScript } from './format.ts';
 
-type TStatement = TSourceFile['statements'][number];
+type TModuleValue = { text: string; comment: string } | { reason: string };
+
+interface IModuleValueOptions {
+  read: (path: string) => string | undefined;
+  path: string;
+  name: string;
+  /** The place of the statement that names `path`. */
+  from: string;
+  folded: Set<string>;
+  /** The files followed only for what they re-export. */
+  barrels: Set<string>;
+  depth: number;
+}
 
 /** The modules of an old split the codemod folds into the groups, and why one cannot be folded or replaced. */
 export class CodemodFoldReader {
@@ -28,20 +51,7 @@ export class CodemodFoldReader {
    * Only a file of `.configs/vulcan/` that holds nothing but the type import and that one exported const is folded: a module with
    * another export, a local name or a statement would lose it, so it is refused with its line.
    */
-  static moduleValue(opts: {
-    typescript: TTypeScript;
-    read: (path: string) => string | undefined;
-    path: string;
-    name: string;
-    /** The place of the statement that names `path`. */
-    from: string;
-    folded: Set<string>;
-    /** The files followed only for what they re-export. */
-    barrels: Set<string>;
-    depth: number;
-  }): { text: string; comment: string } | { reason: string } {
-    const { typescript } = opts;
-
+  static async moduleValue(opts: IModuleValueOptions): Promise<TModuleValue> {
     if (!CodemodFoldReader.isContained({ path: opts.path })) {
       return { reason: CodemodFoldReader.outsideReason({ from: opts.from }) };
     }
@@ -54,39 +64,42 @@ export class CodemodFoldReader {
       };
     }
 
-    const source = typescript.createSourceFile(
-      opts.path,
+    return ConfigFormat.parse({
+      path: opts.path,
       text,
-      typescript.ScriptTarget.Latest,
-      true,
-      typescript.ScriptKind.TS,
-    );
+      use: (source) => {
+        return CodemodFoldReader.valueIn({ ...opts, source });
+      },
+    });
+  }
+
+  private static async valueIn(
+    opts: IModuleValueOptions & { source: SourceFile },
+  ): Promise<TModuleValue> {
+    const { source } = opts;
 
     const isTypeImport = (statement: (typeof source.statements)[number]): boolean => {
-      return ConfigTypeRewriter.isTypeImport({ typescript, statement });
+      return ConfigTypeRewriter.isTypeImport({ statement });
     };
 
     const exporting = source.statements.find((statement) => {
       return (
-        typescript.isExportDeclaration(statement) &&
+        isExportDeclaration(statement) &&
         statement.moduleSpecifier !== undefined &&
         statement.exportClause !== undefined &&
-        typescript.isNamedExports(statement.exportClause) &&
+        isNamedExports(statement.exportClause) &&
         statement.exportClause.elements.some((element) => {
           return element.name.text === opts.name;
         })
       );
     });
 
-    const follow = (next: {
-      path: string;
-      statement: TStatement;
-    }): { text: string; comment: string } | { reason: string } => {
+    const follow = async (next: { path: string; statement: Statement }): Promise<TModuleValue> => {
       // A file that only re-exports (an index): nothing else may live in it.
       const stray = source.statements.find((statement) => {
         return (
           !isTypeImport(statement) &&
-          !(typescript.isExportDeclaration(statement) && statement.moduleSpecifier !== undefined)
+          !(isExportDeclaration(statement) && statement.moduleSpecifier !== undefined)
         );
       });
 
@@ -99,28 +112,32 @@ export class CodemodFoldReader {
       opts.folded.add(opts.path);
       opts.barrels.add(opts.path);
 
-      return CodemodFoldReader.moduleValue({
+      const followed = await CodemodFoldReader.moduleValue({
         ...opts,
         path: next.path,
         from: ConfigFormat.placeOf({ source, node: next.statement }),
         depth: opts.depth + 1,
       });
+
+      return followed;
     };
 
-    if (exporting !== undefined && typescript.isExportDeclaration(exporting)) {
-      return follow({
-        path: CodemodFoldReader.targetOf({ typescript, path: opts.path, statement: exporting }),
+    if (exporting !== undefined && isExportDeclaration(exporting)) {
+      const followed = await follow({
+        path: CodemodFoldReader.targetOf({ path: opts.path, statement: exporting }),
         statement: exporting,
       });
+
+      return followed;
     }
 
     for (const statement of source.statements) {
-      if (!typescript.isVariableStatement(statement)) {
+      if (!isVariableStatement(statement)) {
         continue;
       }
 
       const declaration = statement.declarationList.declarations.find((entry) => {
-        return typescript.isIdentifier(entry.name) && entry.name.text === opts.name;
+        return isIdentifier(entry.name) && entry.name.text === opts.name;
       });
 
       if (declaration === undefined || declaration.initializer === undefined) {
@@ -140,9 +157,9 @@ export class CodemodFoldReader {
       let init = declaration.initializer;
 
       while (
-        typescript.isSatisfiesExpression(init) ||
-        typescript.isAsExpression(init) ||
-        typescript.isParenthesizedExpression(init)
+        isSatisfiesExpression(init) ||
+        isAsExpression(init) ||
+        isParenthesizedExpression(init)
       ) {
         init = init.expression;
       }
@@ -155,7 +172,7 @@ export class CodemodFoldReader {
       };
     }
 
-    const stars = CodemodFoldReader.starTargets({ typescript, source, path: opts.path });
+    const stars = CodemodFoldReader.starTargets({ source, path: opts.path });
     const outside = stars.find(({ path }) => {
       return !CodemodFoldReader.isContained({ path });
     });
@@ -168,12 +185,17 @@ export class CodemodFoldReader {
       };
     }
 
-    const providers = stars.flatMap((star) => {
-      const origins = CodemodFoldReader.originsOf({
-        ...opts,
-        path: star.path,
-        seen: new Set([opts.path]),
-      });
+    const reached = await Promise.all(
+      stars.map((star) => {
+        return CodemodFoldReader.originsOf({
+          ...opts,
+          path: star.path,
+          seen: new Set([opts.path]),
+        });
+      }),
+    );
+    const providers = stars.flatMap((star, index) => {
+      const origins = reached[index];
 
       return origins.length === 0 ? [] : [{ ...star, origins }];
     });
@@ -195,9 +217,11 @@ export class CodemodFoldReader {
     }
 
     // Several indexes may reach the one module that declares the name: each is followed, so each is folded.
-    const [value] = providers.map((provider) => {
-      return follow(provider);
-    });
+    const [value] = await Promise.all(
+      providers.map((provider) => {
+        return follow(provider);
+      }),
+    );
 
     if (value !== undefined) {
       return value;
@@ -209,36 +233,27 @@ export class CodemodFoldReader {
   }
 
   /** The file an `export ... from` of the module at `path` names. */
-  private static targetOf(opts: {
-    typescript: TTypeScript;
-    path: string;
-    statement: TExportDeclaration;
-  }): string {
+  private static targetOf(opts: { path: string; statement: ExportDeclaration }): string {
     const { moduleSpecifier } = opts.statement;
 
     return posix.join(
       posix.dirname(opts.path),
-      moduleSpecifier !== undefined && opts.typescript.isStringLiteral(moduleSpecifier)
-        ? moduleSpecifier.text
-        : '',
+      moduleSpecifier !== undefined && isStringLiteral(moduleSpecifier) ? moduleSpecifier.text : '',
     );
   }
 
   /** The files the `export * from` statements of a module name, each with its statement. */
   private static starTargets(opts: {
-    typescript: TTypeScript;
-    source: TSourceFile;
+    source: SourceFile;
     path: string;
-  }): { path: string; statement: TStatement }[] {
-    const { typescript } = opts;
-
+  }): { path: string; statement: Statement }[] {
     return opts.source.statements.flatMap((statement) => {
-      return typescript.isExportDeclaration(statement) &&
+      return isExportDeclaration(statement) &&
         statement.moduleSpecifier !== undefined &&
         statement.exportClause === undefined
         ? [
             {
-              path: CodemodFoldReader.targetOf({ typescript, path: opts.path, statement }),
+              path: CodemodFoldReader.targetOf({ path: opts.path, statement }),
               statement,
             },
           ]
@@ -250,14 +265,13 @@ export class CodemodFoldReader {
    * The files that declare what the module at `path` exports as `name`, through named re-exports and `export *`; `seen` holds
    * the files on the way here, so a loop ends.
    */
-  private static originsOf(opts: {
-    typescript: TTypeScript;
+  private static async originsOf(opts: {
     read: (path: string) => string | undefined;
     path: string;
     name: string;
     seen: Set<string>;
-  }): string[] {
-    const { typescript, path, name } = opts;
+  }): Promise<string[]> {
+    const { path } = opts;
 
     if (opts.seen.has(path) || !CodemodFoldReader.isContained({ path })) {
       return [];
@@ -270,85 +284,112 @@ export class CodemodFoldReader {
     }
 
     const seen = new Set([...opts.seen, path]);
-    const source = typescript.createSourceFile(
+
+    return ConfigFormat.parse({
       path,
       text,
-      typescript.ScriptTarget.Latest,
-      true,
-      typescript.ScriptKind.TS,
-    );
+      use: (source) => {
+        return CodemodFoldReader.originsIn({ ...opts, source, seen });
+      },
+    });
+  }
+
+  private static async originsIn(opts: {
+    read: (path: string) => string | undefined;
+    path: string;
+    name: string;
+    seen: Set<string>;
+    source: SourceFile;
+  }): Promise<string[]> {
+    const { path, name, source, seen } = opts;
 
     for (const statement of source.statements) {
       if (
-        typescript.isVariableStatement(statement) &&
+        isVariableStatement(statement) &&
         statement.declarationList.declarations.some((entry) => {
-          return typescript.isIdentifier(entry.name) && entry.name.text === name;
+          return isIdentifier(entry.name) && entry.name.text === name;
         })
       ) {
         return [path];
       }
 
       if (
-        typescript.isExportDeclaration(statement) &&
+        isExportDeclaration(statement) &&
         statement.exportClause !== undefined &&
-        typescript.isNamedExports(statement.exportClause) &&
+        isNamedExports(statement.exportClause) &&
         statement.exportClause.elements.some((element) => {
           return element.name.text === name;
         })
       ) {
-        return statement.moduleSpecifier === undefined
-          ? [path]
-          : CodemodFoldReader.originsOf({
-              ...opts,
-              path: CodemodFoldReader.targetOf({ typescript, path, statement }),
-              seen,
-            });
+        if (statement.moduleSpecifier === undefined) {
+          return [path];
+        }
+
+        const origins = await CodemodFoldReader.originsOf({
+          ...opts,
+          path: CodemodFoldReader.targetOf({ path, statement }),
+          seen,
+        });
+
+        return origins;
       }
     }
 
-    return CodemodFoldReader.starTargets({ typescript, source, path }).flatMap((target) => {
-      return CodemodFoldReader.originsOf({ ...opts, path: target.path, seen });
-    });
+    const found = await Promise.all(
+      CodemodFoldReader.starTargets({ source, path }).map((target) => {
+        return CodemodFoldReader.originsOf({ ...opts, path: target.path, seen });
+      }),
+    );
+
+    return found.flat();
   }
 
   /**
    * Why a file that only re-exports cannot be replaced or deleted, or `undefined`: every file it re-exports from is one this run
    * folds, so none of its exports is lost.
    */
-  static barrelRefusal(opts: {
-    typescript: TTypeScript;
+  static async barrelRefusal(opts: {
     read: (path: string) => string | undefined;
     barrels: Set<string>;
     folded: Set<string>;
-  }): string | undefined {
-    const { typescript } = opts;
-
+  }): Promise<string | undefined> {
     for (const path of opts.barrels) {
-      const source = typescript.createSourceFile(
+      const refusal = await ConfigFormat.parse({
         path,
-        opts.read(path) ?? '',
-        typescript.ScriptTarget.Latest,
-        true,
-        typescript.ScriptKind.TS,
-      );
+        text: opts.read(path) ?? '',
+        use: (source) => {
+          return CodemodFoldReader.barrelReasonIn({ source, path, folded: opts.folded });
+        },
+      });
 
-      for (const statement of source.statements) {
-        if (!typescript.isExportDeclaration(statement) || statement.moduleSpecifier === undefined) {
-          continue;
-        }
+      if (refusal !== undefined) {
+        return refusal;
+      }
+    }
 
-        if (
-          statement.exportClause !== undefined &&
-          !typescript.isNamedExports(statement.exportClause)
-        ) {
-          return `${ConfigFormat.placeOf({ source, node: statement })}: an \`export * as\`: the name would be lost, so nothing is written`;
-        }
+    return undefined;
+  }
 
-        const target = CodemodFoldReader.targetOf({ typescript, path, statement });
+  private static barrelReasonIn(opts: {
+    source: SourceFile;
+    path: string;
+    folded: Set<string>;
+  }): string | undefined {
+    const { source, path } = opts;
 
-        if (!opts.folded.has(target)) {
-          return `${ConfigFormat.placeOf({ source, node: statement })}: a re-export of a file this run does not fold: its exports would be lost, so nothing is written`;
-        }
+    for (const statement of source.statements) {
+      if (!isExportDeclaration(statement) || statement.moduleSpecifier === undefined) {
+        continue;
+      }
+
+      if (statement.exportClause !== undefined && !isNamedExports(statement.exportClause)) {
+        return `${ConfigFormat.placeOf({ source, node: statement })}: an \`export * as\`: the name would be lost, so nothing is written`;
+      }
+
+      const target = CodemodFoldReader.targetOf({ path, statement });
+
+      if (!opts.folded.has(target)) {
+        return `${ConfigFormat.placeOf({ source, node: statement })}: a re-export of a file this run does not fold: its exports would be lost, so nothing is written`;
       }
     }
 
@@ -360,33 +401,35 @@ export class CodemodFoldReader {
    * each name it lists is one this run folded (`barrelRefusal` checks the files behind them).
    */
   static indexRefusal(opts: {
-    typescript: TTypeScript;
     text: string | undefined;
     folded: Set<string>;
-  }): string | undefined {
+  }): Promise<string | undefined> {
     if (opts.text === undefined) {
-      return undefined;
+      return Promise.resolve(undefined);
     }
 
-    const { typescript } = opts;
-    const source = typescript.createSourceFile(
-      `${CodemodConstants.MODULES_DIRECTORY}/index.mts`,
-      opts.text,
-      typescript.ScriptTarget.Latest,
-      true,
-      typescript.ScriptKind.TS,
-    );
+    return ConfigFormat.parse({
+      path: `${CodemodConstants.MODULES_DIRECTORY}/index.mts`,
+      text: opts.text,
+      use: (source) => {
+        return CodemodFoldReader.indexReasonIn({ source, folded: opts.folded });
+      },
+    });
+  }
+
+  private static indexReasonIn(opts: {
+    source: SourceFile;
+    folded: Set<string>;
+  }): string | undefined {
+    const { source } = opts;
 
     for (const statement of source.statements) {
-      if (
-        typescript.isImportDeclaration(statement) &&
-        /^import type/.test(statement.getText(source))
-      ) {
+      if (isImportDeclaration(statement) && /^import type/.test(statement.getText(source))) {
         continue;
       }
 
       if (
-        typescript.isExportDeclaration(statement) &&
+        isExportDeclaration(statement) &&
         statement.moduleSpecifier !== undefined &&
         statement.exportClause === undefined
       ) {
@@ -394,9 +437,9 @@ export class CodemodFoldReader {
       }
 
       if (
-        !typescript.isExportDeclaration(statement) ||
+        !isExportDeclaration(statement) ||
         statement.exportClause === undefined ||
-        !typescript.isNamedExports(statement.exportClause)
+        !isNamedExports(statement.exportClause)
       ) {
         return `${ConfigFormat.placeOf({ source, node: statement })}: a statement besides re-exports: the file would be replaced, so it is left: merge it by hand`;
       }

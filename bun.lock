@@ -76,6 +76,7 @@
         "@clack/prompts": "catalog:",
         "@venizia/vulcan-atlas": "workspace:*",
         "@venizia/vulcan-okf": "workspace:*",
+        "typescript": "catalog:",
         "winston": "catalog:",
         "zod": "catalog:",
       },

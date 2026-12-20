@@ -1,12 +1,25 @@
 import { posix } from 'node:path';
+import {
+  getLeadingCommentRanges,
+  getTrailingCommentRanges,
+  isExportDeclaration,
+  isIdentifier,
+  isImportDeclaration,
+  isMethodDeclaration,
+  isNamedImports,
+  isPropertyAccessExpression,
+  isPropertyAssignment,
+  isPropertySignatureDeclaration,
+  isQualifiedName,
+  isStringLiteral,
+  isVariableDeclaration,
+  isVariableStatement,
+  SyntaxKind,
+} from 'typescript/ast';
+import type { Node, SourceFile, Statement } from 'typescript/ast';
 import { CodemodConstants } from './common/index.ts';
 import type { IFileChange } from './common/index.ts';
 import { ConfigFormat } from './format.ts';
-import type { TSourceFile, TTypeScript } from './format.ts';
-
-type TNode = Parameters<TTypeScript['isIdentifier']>[0];
-
-type TStatement = TSourceFile['statements'][number];
 
 /** One name a file imports, or the file's side-effect import (no name), with the module it names resolved from that file. */
 interface IImported {
@@ -23,9 +36,22 @@ interface IComment {
   text: string;
 }
 
+/** A file while its tree is open. */
 interface IParsed {
   path: string;
-  source: TSourceFile;
+  source: SourceFile;
+}
+
+/** What is read from one file, taken while its tree is open so that no tree outlives it. */
+interface IFacts {
+  path: string;
+  comments: IComment[];
+  imports: IImported[];
+  variables: [string, string][];
+  /** The names the file declares: its imports and every variable declaration. */
+  declared: Set<string>;
+  /** The identifiers that read a binding, outside imports and exports. */
+  used: string[];
 }
 
 /** What a planned output of `config-groups` would lose of the files it replaces or deletes. */
@@ -38,27 +64,11 @@ export class CodemodLossReader {
    * fewer times in the output, a written file uses a name the config imports or declares at the top level without importing or
    * declaring it, or an import of the config is in no written file.
    */
-  static reasonOf(opts: {
-    typescript: TTypeScript;
+  static async reasonOf(opts: {
     read: (path: string) => string | undefined;
     changes: IFileChange[];
-  }): string | undefined {
-    const { typescript } = opts;
-
-    const parse = (path: string, text: string): IParsed => {
-      return {
-        path,
-        source: typescript.createSourceFile(
-          path,
-          text,
-          typescript.ScriptTarget.Latest,
-          true,
-          typescript.ScriptKind.TS,
-        ),
-      };
-    };
-
-    const before = [
+  }): Promise<string | undefined> {
+    const beforeFiles = [
       ...new Set([
         CodemodConstants.CONFIG_PATH,
         ...opts.changes.map((change) => {
@@ -68,20 +78,25 @@ export class CodemodLossReader {
     ].flatMap((path) => {
       const text = opts.read(path);
 
-      return text === undefined ? [] : [parse(path, text)];
+      return text === undefined ? [] : [{ path, text }];
     });
-    const after = opts.changes.flatMap((change) => {
-      return change.text === undefined ? [] : [parse(change.path, change.text)];
+    const afterFiles = opts.changes.flatMap((change) => {
+      return change.text === undefined ? [] : [{ path: change.path, text: change.text }];
     });
+    const [before, after] = await Promise.all([
+      Promise.all(beforeFiles.map(CodemodLossReader.factsOf)),
+      Promise.all(afterFiles.map(CodemodLossReader.factsOf)),
+    ]);
+
     const config = before.filter((file) => {
       return file.path === CodemodConstants.CONFIG_PATH;
     });
     const imported = config.flatMap((file) => {
-      return CodemodLossReader.importsOf({ typescript, file });
+      return file.imports;
     });
     const wanted = new Map([
       ...config.flatMap((file) => {
-        return CodemodLossReader.variablesOf({ typescript, file });
+        return file.variables;
       }),
       ...imported.flatMap(({ name, path, line }): [string, string][] => {
         return name === undefined ? [] : [[name, `${path} line ${line}`]];
@@ -89,10 +104,9 @@ export class CodemodLossReader {
     ]);
 
     return (
-      CodemodLossReader.lostComment({ typescript, before, after }) ??
-      CodemodLossReader.undeclaredName({ typescript, wanted, after }) ??
+      CodemodLossReader.lostComment({ before, after }) ??
+      CodemodLossReader.undeclaredName({ wanted, after }) ??
       CodemodLossReader.lostImport({
-        typescript,
         imported,
         after,
         replaced: new Set(
@@ -104,23 +118,35 @@ export class CodemodLossReader {
     );
   }
 
-  private static lostComment(opts: {
-    typescript: TTypeScript;
-    before: IParsed[];
-    after: IParsed[];
-  }): string | undefined {
+  private static factsOf(opts: { path: string; text: string }): Promise<IFacts> {
+    return ConfigFormat.parse({
+      path: opts.path,
+      text: opts.text,
+      use: (source) => {
+        const file = { path: opts.path, source };
+
+        return {
+          path: opts.path,
+          comments: CodemodLossReader.commentsOf({ file }),
+          imports: CodemodLossReader.importsOf({ file }),
+          variables: CodemodLossReader.variablesOf({ file }),
+          ...CodemodLossReader.namesOf({ file }),
+        };
+      },
+    });
+  }
+
+  private static lostComment(opts: { before: IFacts[]; after: IFacts[] }): string | undefined {
     const left = new Map<string, number>();
 
     for (const file of opts.after) {
-      const fileComments = CodemodLossReader.commentsOf({ typescript: opts.typescript, file });
-
-      for (const { text } of fileComments) {
+      for (const { text } of file.comments) {
         left.set(text, (left.get(text) ?? 0) + 1);
       }
     }
 
     const wanted = opts.before.flatMap((file) => {
-      return CodemodLossReader.commentsOf({ typescript: opts.typescript, file });
+      return file.comments;
     });
     const lost = wanted.find((comment) => {
       const count = left.get(comment.text) ?? 0;
@@ -147,23 +173,19 @@ export class CodemodLossReader {
   }
 
   /** The comments of a file, each line trimmed: the codemod moves a comment to another column, never changes its words. */
-  private static commentsOf(opts: { typescript: TTypeScript; file: IParsed }): IComment[] {
-    const { typescript } = opts;
+  private static commentsOf(opts: { file: IParsed }): IComment[] {
     const { source, path } = opts.file;
     const ranges = new Map<number, number>();
 
-    const visit = (node: TNode): void => {
+    const visit = (node: Node): void => {
       // The inside of a doc comment is its text, not code that can hold a comment.
-      if (
-        node.kind >= typescript.SyntaxKind.FirstJSDocNode &&
-        node.kind <= typescript.SyntaxKind.LastJSDocNode
-      ) {
+      if (node.kind >= SyntaxKind.FirstJSDocNode && node.kind <= SyntaxKind.LastJSDocNode) {
         return;
       }
 
       const commentRanges = [
-        ...(typescript.getLeadingCommentRanges(source.text, node.pos) ?? []),
-        ...(typescript.getTrailingCommentRanges(source.text, node.end) ?? []),
+        ...(getLeadingCommentRanges(source.text, node.pos) ?? []),
+        ...(getTrailingCommentRanges(source.text, node.end) ?? []),
       ];
 
       for (const range of commentRanges) {
@@ -194,15 +216,11 @@ export class CodemodLossReader {
       });
   }
 
-  private static importsOf(opts: { typescript: TTypeScript; file: IParsed }): IImported[] {
-    const { typescript } = opts;
+  private static importsOf(opts: { file: IParsed }): IImported[] {
     const { source, path } = opts.file;
 
-    return source.statements.flatMap((statement: TStatement): IImported[] => {
-      if (
-        !typescript.isImportDeclaration(statement) ||
-        !typescript.isStringLiteral(statement.moduleSpecifier)
-      ) {
+    return source.statements.flatMap((statement: Statement): IImported[] => {
+      if (!isImportDeclaration(statement) || !isStringLiteral(statement.moduleSpecifier)) {
         return [];
       }
 
@@ -218,7 +236,7 @@ export class CodemodLossReader {
         ...(clause?.name === undefined ? [] : [clause.name.text]),
         ...(named === undefined
           ? []
-          : typescript.isNamedImports(named)
+          : isNamedImports(named)
             ? named.elements.map((element) => {
                 return element.name.text;
               })
@@ -234,59 +252,62 @@ export class CodemodLossReader {
   }
 
   /** The names a file's top-level variables declare, each with the place of its statement. */
-  private static variablesOf(opts: { typescript: TTypeScript; file: IParsed }): [string, string][] {
-    const { typescript } = opts;
+  private static variablesOf(opts: { file: IParsed }): [string, string][] {
     const { source } = opts.file;
 
-    return source.statements.flatMap((statement: TStatement): [string, string][] => {
-      if (!typescript.isVariableStatement(statement)) {
+    return source.statements.flatMap((statement: Statement): [string, string][] => {
+      if (!isVariableStatement(statement)) {
         return [];
       }
 
       const place = ConfigFormat.placeOf({ source, node: statement });
 
       return statement.declarationList.declarations.flatMap((declaration): [string, string][] => {
-        return typescript.isIdentifier(declaration.name) ? [[declaration.name.text, place]] : [];
+        return isIdentifier(declaration.name) ? [[declaration.name.text, place]] : [];
       });
     });
   }
 
+  /** The names a file declares and the ones it reads, in one walk of its tree. */
+  private static namesOf(opts: { file: IParsed }): { declared: Set<string>; used: string[] } {
+    const declared = new Set(
+      CodemodLossReader.importsOf(opts).flatMap((entry) => {
+        return entry.name ?? [];
+      }),
+    );
+    const used: string[] = [];
+
+    const visit = (node: Node): void => {
+      if (isImportDeclaration(node) || isExportDeclaration(node)) {
+        return;
+      }
+
+      if (isVariableDeclaration(node) && isIdentifier(node.name)) {
+        declared.add(node.name.text);
+      }
+
+      if (isIdentifier(node) && CodemodLossReader.isReference({ node })) {
+        used.push(node.text);
+      }
+
+      node.forEachChild(visit);
+    };
+
+    visit(opts.file.source);
+
+    return { declared, used };
+  }
+
   private static undeclaredName(opts: {
-    typescript: TTypeScript;
     /** Each name the config imports or declares, with the place that does. */
     wanted: Map<string, string>;
-    after: IParsed[];
+    after: IFacts[];
   }): string | undefined {
-    const { typescript, wanted } = opts;
+    const { wanted } = opts;
 
     for (const file of opts.after) {
-      const declared = new Set(
-        CodemodLossReader.importsOf({ typescript, file }).flatMap((entry) => {
-          return entry.name ?? [];
-        }),
-      );
-      const used: string[] = [];
-
-      const visit = (node: TNode): void => {
-        if (typescript.isImportDeclaration(node) || typescript.isExportDeclaration(node)) {
-          return;
-        }
-
-        if (typescript.isVariableDeclaration(node) && typescript.isIdentifier(node.name)) {
-          declared.add(node.name.text);
-        }
-
-        if (typescript.isIdentifier(node) && CodemodLossReader.isReference({ typescript, node })) {
-          used.push(node.text);
-        }
-
-        typescript.forEachChild(node, visit);
-      };
-
-      visit(file.source);
-
-      const missing = used.find((name) => {
-        return wanted.has(name) && !declared.has(name);
+      const missing = file.used.find((name) => {
+        return wanted.has(name) && !file.declared.has(name);
       });
 
       if (missing !== undefined) {
@@ -298,22 +319,22 @@ export class CodemodLossReader {
   }
 
   /** Whether an identifier reads a binding: not the name of a key, of a member or of a property type. */
-  private static isReference(opts: { typescript: TTypeScript; node: TNode }): boolean {
-    const { typescript, node } = opts;
+  private static isReference(opts: { node: Node }): boolean {
+    const { node } = opts;
     const parent = node.parent;
 
-    if (typescript.isPropertyAccessExpression(parent)) {
+    if (isPropertyAccessExpression(parent)) {
       return parent.name !== node;
     }
 
-    if (typescript.isQualifiedName(parent)) {
+    if (isQualifiedName(parent)) {
       return parent.right !== node;
     }
 
     if (
-      typescript.isPropertyAssignment(parent) ||
-      typescript.isPropertySignature(parent) ||
-      typescript.isMethodDeclaration(parent)
+      isPropertyAssignment(parent) ||
+      isPropertySignatureDeclaration(parent) ||
+      isMethodDeclaration(parent)
     ) {
       return parent.name !== node;
     }
@@ -322,13 +343,12 @@ export class CodemodLossReader {
   }
 
   private static lostImport(opts: {
-    typescript: TTypeScript;
     imported: IImported[];
-    after: IParsed[];
+    after: IFacts[];
     replaced: Set<string>;
   }): string | undefined {
     const kept = opts.after.flatMap((file) => {
-      return CodemodLossReader.importsOf({ typescript: opts.typescript, file });
+      return file.imports;
     });
     const lost = opts.imported.find((entry) => {
       return (

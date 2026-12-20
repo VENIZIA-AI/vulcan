@@ -31,15 +31,18 @@ const resultOf = (opts: { files: Record<string, string>; split?: boolean }) => {
 };
 
 /** The reason of a refusal; empty when the codemod did not refuse. */
-const reasonOf = (opts: { files: Record<string, string>; split?: boolean }): string => {
-  const result = resultOf(opts);
+const reasonOf = async (opts: {
+  files: Record<string, string>;
+  split?: boolean;
+}): Promise<string> => {
+  const result = await resultOf(opts);
 
   return result.ok ? '' : result.reason;
 };
 
 describe('config-groups refuses what it would lose', () => {
-  test('a comment on the opening line of a multi-line project object', () => {
-    const reason = reasonOf({
+  test('a comment on the opening line of a multi-line project object', async () => {
+    const reason = await reasonOf({
       files: {
         [CONFIG]: [
           'export default {',
@@ -57,8 +60,8 @@ describe('config-groups refuses what it would lose', () => {
     expect(reason).not.toContain('The opening line comment');
   });
 
-  test('a comment after the last key of a multi-line knowledge object', () => {
-    const reason = reasonOf({
+  test('a comment after the last key of a multi-line knowledge object', async () => {
+    const reason = await reasonOf({
       files: {
         [CONFIG]: [
           'export default {',
@@ -77,8 +80,8 @@ describe('config-groups refuses what it would lose', () => {
     expect(reason).not.toContain('The comment after the last key');
   });
 
-  test('a ./vulcan/ import used inside a larger expression, with --split', () => {
-    const reason = reasonOf({
+  test('a ./vulcan/ import used inside a larger expression, with --split', async () => {
+    const reason = await reasonOf({
       split: true,
       files: {
         [CONFIG]: [
@@ -99,8 +102,8 @@ describe('config-groups refuses what it would lose', () => {
     expect(reason).not.toContain('extraAgents');
   });
 
-  test('an imported name used in shorthand form, with --split', () => {
-    const reason = reasonOf({
+  test('an imported name used in shorthand form, with --split', async () => {
+    const reason = await reasonOf({
       split: true,
       files: {
         [CONFIG]: [
@@ -132,8 +135,8 @@ const answer = (opts: { line: string; value: string; split?: boolean }) => {
 };
 
 describe('config-groups refuses to lose an import', () => {
-  test('a side-effect import, with --split', () => {
-    const result = answer({
+  test('a side-effect import, with --split', async () => {
+    const result = await answer({
       line: "import './setup.mts';",
       value: "agents: ['claude']",
       split: true,
@@ -145,8 +148,8 @@ describe('config-groups refuses to lose an import', () => {
     expect(result.ok ? '' : result.reason).not.toContain('setup.mts');
   });
 
-  test('a side-effect import of an earlier split module, with --split', () => {
-    const result = answer({
+  test('a side-effect import of an earlier split module, with --split', async () => {
+    const result = await answer({
       line: "import './vulcan/setup.mts';",
       value: "agents: ['claude']",
       split: true,
@@ -158,8 +161,8 @@ describe('config-groups refuses to lose an import', () => {
     expect(result.ok ? '' : result.reason).not.toContain('setup.mts');
   });
 
-  test('a type-only import no value reads, with --split', () => {
-    const result = answer({
+  test('a type-only import no value reads, with --split', async () => {
+    const result = await answer({
       line: "import type { Agents } from './types.mts';",
       value: "agents: ['claude']",
       split: true,
@@ -173,8 +176,8 @@ describe('config-groups refuses to lose an import', () => {
 });
 
 describe('config-groups still moves a config that loses nothing', () => {
-  test('an import used only in a value is carried into the module, with --split', () => {
-    const result = answer({
+  test('an import used only in a value is carried into the module, with --split', async () => {
+    const result = await answer({
       line: "import { list } from './lists.mts';",
       value: 'agents: [...list]',
       split: true,
@@ -190,8 +193,8 @@ describe('config-groups still moves a config that loses nothing', () => {
     ).toContain("import { list } from '../lists.mts';");
   });
 
-  test('a type-only import a value reads is carried, with --split', () => {
-    const result = answer({
+  test('a type-only import a value reads is carried, with --split', async () => {
+    const result = await answer({
       line: "import type { Agents } from './types.mts';",
       value: "agents: ['claude'] as Agents",
       split: true,
@@ -200,13 +203,13 @@ describe('config-groups still moves a config that loses nothing', () => {
     expect(result.ok).toBe(true);
   });
 
-  test('the same imports stay in a config kept in one file', () => {
-    const result = answer({ line: "import './setup.mts';", value: "agents: ['claude']" });
+  test('the same imports stay in a config kept in one file', async () => {
+    const result = await answer({ line: "import './setup.mts';", value: "agents: ['claude']" });
 
     expect(result.ok).toBe(true);
   });
 
-  test('comments above and after keys, with and without --split', () => {
+  test('comments above and after keys, with and without --split', async () => {
     const before = project({
       [CONFIG]: [
         '// The header.',
@@ -219,7 +222,9 @@ describe('config-groups still moves a config that loses nothing', () => {
     });
 
     for (const split of [false, true]) {
-      expect(ConfigCodemod.run({ root: before.root, read: before.read, split }).ok).toBe(true);
+      await expect(
+        ConfigCodemod.run({ root: before.root, read: before.read, split }),
+      ).resolves.toMatchObject({ ok: true });
     }
   });
 });
@@ -228,8 +233,8 @@ describe('config-groups and the imports of its own package', () => {
   for (const split of [false, true]) {
     const form = split ? 'with --split' : 'in one file';
 
-    test(`a config wrapped in defineConfig moves, ${form}`, () => {
-      const result = resultOf({
+    test(`a config wrapped in defineConfig moves, ${form}`, async () => {
+      const result = await resultOf({
         split,
         files: {
           [CONFIG]:
@@ -241,8 +246,8 @@ describe('config-groups and the imports of its own package', () => {
       expect(result.ok ? result.changes : []).not.toEqual([]);
     });
 
-    test(`a type modifier import of the config type moves, ${form}`, () => {
-      const result = resultOf({
+    test(`a type modifier import of the config type moves, ${form}`, async () => {
+      const result = await resultOf({
         split,
         files: {
           [CONFIG]:
@@ -258,8 +263,8 @@ describe('config-groups and the imports of its own package', () => {
   const typed =
     "import type { VulcanConfigType } from '@venizia/vulcan';\n\nexport default {\n  agents: ['claude'] as VulcanConfigType['project'],\n} satisfies VulcanConfigType;\n";
 
-  test('a package type a value reads, which no module would import, is refused with --split', () => {
-    const reason = reasonOf({ split: true, files: { [CONFIG]: typed } });
+  test('a package type a value reads, which no module would import, is refused with --split', async () => {
+    const reason = await reasonOf({ split: true, files: { [CONFIG]: typed } });
 
     expect(reason).toContain(
       `.configs/vulcan/agent.mts would use a name of ${CONFIG} line 1 without importing it`,
@@ -267,14 +272,14 @@ describe('config-groups and the imports of its own package', () => {
     expect(reason).not.toContain('VulcanConfigType');
   });
 
-  test('the same package type stays imported in a config kept in one file', () => {
-    expect(reasonOf({ files: { [CONFIG]: typed } })).toBe('');
+  test('the same package type stays imported in a config kept in one file', async () => {
+    await expect(reasonOf({ files: { [CONFIG]: typed } })).resolves.toBe('');
   });
 });
 
 describe('config-groups --split: the apps of the block', () => {
-  test('apps read only inside a template string, in another group, is refused', () => {
-    const reason = reasonOf({
+  test('apps read only inside a template string, in another group, is refused', async () => {
+    const reason = await reasonOf({
       split: true,
       files: {
         [CONFIG]: [
@@ -304,8 +309,8 @@ describe('config-groups writes no file with a syntax error', () => {
   for (const split of [false, true]) {
     const form = split ? 'with --split' : 'in one file';
 
-    test(`a comment before a comma, ${form}`, () => {
-      const reason = reasonOf({
+    test(`a comment before a comma, ${form}`, async () => {
+      const reason = await reasonOf({
         split,
         files: {
           [CONFIG]:
@@ -318,8 +323,8 @@ describe('config-groups writes no file with a syntax error', () => {
       expect(reason).not.toContain('token-1234');
     });
 
-    test(`a config that has a syntax error already, ${form}`, () => {
-      const reason = reasonOf({
+    test(`a config that has a syntax error already, ${form}`, async () => {
+      const reason = await reasonOf({
         split,
         files: { [CONFIG]: "export default {\n  agents: ['claude',\n  name: 'demo',\n};\n" },
       });
@@ -330,7 +335,7 @@ describe('config-groups writes no file with a syntax error', () => {
 });
 
 describe('config-groups: the reason names the place, never the words', () => {
-  test('one of two identical comments is lost: both places are named', () => {
+  test('one of two identical comments is lost: both places are named', async () => {
     const before = project({
       [CONFIG]: [
         'export default {',
@@ -343,7 +348,7 @@ describe('config-groups: the reason names the place, never the words', () => {
         '',
       ].join('\n'),
     });
-    const result = ConfigCodemod.run({ root: before.root, read: before.read });
+    const result = await ConfigCodemod.run({ root: before.root, read: before.read });
     const reason = result.ok ? '' : result.reason;
 
     expect(reason).toContain(`${CONFIG} line 2, ${CONFIG} line 5`);
@@ -351,7 +356,7 @@ describe('config-groups: the reason names the place, never the words', () => {
     expect(reason).not.toContain('DEMO');
   });
 
-  test('text in a string or a template that looks like a comment is no comment', () => {
+  test('text in a string or a template that looks like a comment is no comment', async () => {
     const before = project({
       [CONFIG]: [
         'export default {',
@@ -366,7 +371,9 @@ describe('config-groups: the reason names the place, never the words', () => {
     });
 
     for (const split of [false, true]) {
-      expect(ConfigCodemod.run({ root: before.root, read: before.read, split }).ok).toBe(true);
+      await expect(
+        ConfigCodemod.run({ root: before.root, read: before.read, split }),
+      ).resolves.toMatchObject({ ok: true });
     }
   });
 });

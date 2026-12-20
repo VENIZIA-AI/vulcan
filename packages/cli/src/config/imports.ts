@@ -1,4 +1,3 @@
-import { TypeScriptCompiler } from '@venizia/vulcan-atlas';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -150,7 +149,6 @@ export class ConfigImports {
       return { modules: [], problems: [] };
     }
 
-    const typescript = TypeScriptCompiler.load({ from: root });
     const configs = join(root, ConfigConstants.DIRECTORY);
     const aliases = ConfigImports.aliasesOf({ root });
 
@@ -194,7 +192,7 @@ export class ConfigImports {
       let specifiers: string[];
 
       try {
-        specifiers = ImportSpecifiers.of({ typescript, text: readFileSync(current, 'utf8') });
+        specifiers = ImportSpecifiers.of({ text: readFileSync(current, 'utf8') });
       } catch (error) {
         problems.push({
           file: shown(current),

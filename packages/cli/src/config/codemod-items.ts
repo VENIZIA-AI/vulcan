@@ -1,13 +1,15 @@
+import {
+  isIdentifier,
+  isObjectLiteralExpression,
+  isPropertyAssignment,
+  isShorthandPropertyAssignment,
+  isStringLiteral,
+} from 'typescript/ast';
+import type { ObjectLiteralElementLike, ObjectLiteralExpression, SourceFile } from 'typescript/ast';
 import { CodemodConstants } from './common/index.ts';
 import type { ICodemodItem } from './common/index.ts';
 import { ConfigFormat } from './format.ts';
-import type {
-  IPropertySegment,
-  TObjectElement,
-  TObjectLiteral,
-  TSourceFile,
-  TTypeScript,
-} from './format.ts';
+import type { IPropertySegment } from './format.ts';
 import { ConfigGroups } from './groups.ts';
 
 /** What the old flat keys become: the group and the key inside it. `project`, `doctor`, `knowledge`, `guard` and `remove` are handled apart. */
@@ -56,13 +58,12 @@ export class CodemodItemReader {
   }
 
   static itemsOfFlat(opts: {
-    typescript: TTypeScript;
-    source: TSourceFile;
-    object: TObjectLiteral;
+    source: SourceFile;
+    object: ObjectLiteralExpression;
     keys: string[];
     segments: IPropertySegment[];
   }): { items: ICodemodItem[] } | { reason: string } {
-    const { typescript, source } = opts;
+    const { source } = opts;
     const items: ICodemodItem[] = [];
 
     const has = (key: string): boolean => {
@@ -76,7 +77,7 @@ export class CodemodItemReader {
       const segment = opts.segments[index];
       const column = CodemodConstants.TOP_COLUMN;
       const base = { leading: segment.leading, trailing: segment.trailing, column };
-      const literal = CodemodItemReader.literalOf({ typescript, property });
+      const literal = CodemodItemReader.literalOf({ property });
 
       if (key === 'guard') {
         items.push({
@@ -84,16 +85,14 @@ export class CodemodItemReader {
           key,
           ...base,
           body: segment.body,
-          value: CodemodItemReader.valueOf({ typescript, source, property }),
+          value: CodemodItemReader.valueOf({ source, property }),
         });
         continue;
       }
 
       if (key === 'project') {
         const inner =
-          literal === undefined
-            ? undefined
-            : CodemodItemReader.innerItems({ typescript, source, literal });
+          literal === undefined ? undefined : CodemodItemReader.innerItems({ source, literal });
 
         if (inner === undefined || 'reason' in inner) {
           return {
@@ -119,7 +118,7 @@ export class CodemodItemReader {
           continue;
         }
 
-        const inner = CodemodItemReader.innerItems({ typescript, source, literal });
+        const inner = CodemodItemReader.innerItems({ source, literal });
 
         if ('reason' in inner) {
           return { reason: inner.reason };
@@ -133,7 +132,7 @@ export class CodemodItemReader {
 
       if (key === 'doctor') {
         const layout = literal?.properties.some((entry) => {
-          return ConfigFormat.keyOf({ typescript, property: entry }) === 'layout';
+          return ConfigFormat.keyOf({ property: entry }) === 'layout';
         });
 
         if (layout === true) {
@@ -146,7 +145,7 @@ export class CodemodItemReader {
           group: 'check',
           key,
           ...base,
-          ...CodemodItemReader.bodyOf({ typescript, source, property }),
+          ...CodemodItemReader.bodyOf({ source, property }),
         });
         continue;
       }
@@ -156,7 +155,7 @@ export class CodemodItemReader {
           group: 'common',
           key,
           ...base,
-          body: CodemodItemReader.removeBody({ typescript, source, property }),
+          body: CodemodItemReader.removeBody({ source, property }),
         });
         continue;
       }
@@ -173,7 +172,6 @@ export class CodemodItemReader {
         ...place,
         ...base,
         ...CodemodItemReader.bodyOf({
-          typescript,
           source,
           property,
           rename: place.key === key ? undefined : place.key,
@@ -185,13 +183,12 @@ export class CodemodItemReader {
   }
 
   static itemsOfGrouped(opts: {
-    typescript: TTypeScript;
-    source: TSourceFile;
-    object: TObjectLiteral;
+    source: SourceFile;
+    object: ObjectLiteralExpression;
     keys: string[];
     segments: IPropertySegment[];
   }): { items: ICodemodItem[] } | { reason: string } {
-    const { typescript, source } = opts;
+    const { source } = opts;
     const items: ICodemodItem[] = [];
 
     const indexedProperties = opts.object.properties.entries();
@@ -208,12 +205,12 @@ export class CodemodItemReader {
           body: segment.body,
           trailing: segment.trailing,
           column: CodemodConstants.TOP_COLUMN,
-          value: CodemodItemReader.valueOf({ typescript, source, property }),
+          value: CodemodItemReader.valueOf({ source, property }),
         });
         continue;
       }
 
-      const literal = CodemodItemReader.literalOf({ typescript, property });
+      const literal = CodemodItemReader.literalOf({ property });
 
       if (literal === undefined) {
         return {
@@ -221,7 +218,7 @@ export class CodemodItemReader {
         };
       }
 
-      const inner = CodemodItemReader.innerItems({ typescript, source, literal });
+      const inner = CodemodItemReader.innerItems({ source, literal });
 
       if ('reason' in inner) {
         return { reason: inner.reason };
@@ -272,14 +269,13 @@ export class CodemodItemReader {
 
   /** The properties of an object literal as items without a group: each with its comments. */
   private static innerItems(opts: {
-    typescript: TTypeScript;
-    source: TSourceFile;
-    literal: TObjectLiteral;
+    source: SourceFile;
+    literal: ObjectLiteralExpression;
   }): { items: Omit<ICodemodItem, 'group'>[] } | { reason: string } {
     const keys: string[] = [];
 
     for (const property of opts.literal.properties) {
-      const key = ConfigFormat.keyOf({ typescript: opts.typescript, property });
+      const key = ConfigFormat.keyOf({ property });
 
       if (typeof key !== 'string') {
         return { reason: key.reason };
@@ -306,7 +302,6 @@ export class CodemodItemReader {
             trailing: '\n',
             column: CodemodConstants.GROUP_COLUMN,
             ...CodemodItemReader.bodyOf({
-              typescript: opts.typescript,
               source: opts.source,
               property,
             }),
@@ -316,7 +311,6 @@ export class CodemodItemReader {
     }
 
     const cut = ConfigFormat.cut({
-      typescript: opts.typescript,
       source: opts.source,
       object: opts.literal,
       keys,
@@ -334,7 +328,6 @@ export class CodemodItemReader {
           trailing: segment.trailing,
           column: CodemodConstants.GROUP_COLUMN,
           ...CodemodItemReader.bodyOf({
-            typescript: opts.typescript,
             source: opts.source,
             property: opts.literal.properties[index],
           }),
@@ -344,29 +337,23 @@ export class CodemodItemReader {
   }
 
   private static literalOf(opts: {
-    typescript: TTypeScript;
-    property: TObjectElement;
-  }): TObjectLiteral | undefined {
-    const { typescript, property } = opts;
+    property: ObjectLiteralElementLike;
+  }): ObjectLiteralExpression | undefined {
+    const { property } = opts;
 
-    return typescript.isPropertyAssignment(property) &&
-      typescript.isObjectLiteralExpression(property.initializer)
+    return isPropertyAssignment(property) && isObjectLiteralExpression(property.initializer)
       ? property.initializer
       : undefined;
   }
 
   /** The text of the value of a property: what follows `key:`, or the name of a shorthand. */
-  private static valueOf(opts: {
-    typescript: TTypeScript;
-    source: TSourceFile;
-    property: TObjectElement;
-  }): string {
-    const { typescript, source, property } = opts;
+  private static valueOf(opts: { source: SourceFile; property: ObjectLiteralElementLike }): string {
+    const { source, property } = opts;
 
-    return typescript.isPropertyAssignment(property)
+    return isPropertyAssignment(property)
       ? property.initializer.getText(source)
-      : typescript.isShorthandPropertyAssignment(property)
-        ? property.name.text
+      : isShorthandPropertyAssignment(property)
+        ? ConfigFormat.shorthandNameOf({ property })
         : property.getText(source);
   }
 
@@ -375,16 +362,15 @@ export class CodemodItemReader {
    * key (`agents: [...]` is `list: [...]`; a shorthand `agents,` is `list: agents`).
    */
   private static bodyOf(opts: {
-    typescript: TTypeScript;
-    source: TSourceFile;
-    property: TObjectElement;
+    source: SourceFile;
+    property: ObjectLiteralElementLike;
     rename?: string;
   }): { body: string; identifier?: string; place?: string } {
-    const { typescript, source, property } = opts;
+    const { source, property } = opts;
     const text = source.text.slice(property.getStart(source), property.end);
-    const identifier = typescript.isShorthandPropertyAssignment(property)
-      ? property.name.text
-      : typescript.isPropertyAssignment(property) && typescript.isIdentifier(property.initializer)
+    const identifier = isShorthandPropertyAssignment(property)
+      ? ConfigFormat.shorthandNameOf({ property })
+      : isPropertyAssignment(property) && isIdentifier(property.initializer)
         ? property.initializer.text
         : undefined;
     const idPart =
@@ -396,11 +382,11 @@ export class CodemodItemReader {
       return { body: text, ...idPart };
     }
 
-    if (typescript.isShorthandPropertyAssignment(property)) {
-      return { body: `${opts.rename}: ${property.name.text}`, ...idPart };
+    if (isShorthandPropertyAssignment(property)) {
+      return { body: `${opts.rename}: ${ConfigFormat.shorthandNameOf({ property })}`, ...idPart };
     }
 
-    const name = property.name;
+    const name = ConfigFormat.nameNodeOf({ property });
 
     if (name === undefined) {
       return { body: text, ...idPart };
@@ -414,25 +400,21 @@ export class CodemodItemReader {
 
   /** `remove`'s property with each key (a flat path) written as its group path. */
   private static removeBody(opts: {
-    typescript: TTypeScript;
-    source: TSourceFile;
-    property: TObjectElement;
+    source: SourceFile;
+    property: ObjectLiteralElementLike;
   }): string {
-    const { typescript, source, property } = opts;
+    const { source, property } = opts;
     const text = source.text.slice(property.getStart(source), property.end);
 
-    if (
-      !typescript.isPropertyAssignment(property) ||
-      !typescript.isObjectLiteralExpression(property.initializer)
-    ) {
+    if (!isPropertyAssignment(property) || !isObjectLiteralExpression(property.initializer)) {
       return text;
     }
 
     const base = property.getStart(source);
     const edits = property.initializer.properties.flatMap((entry) => {
-      const name = entry.name;
+      const name = ConfigFormat.nameNodeOf({ property: entry });
 
-      return name !== undefined && typescript.isStringLiteral(name)
+      return name !== undefined && isStringLiteral(name)
         ? [{ start: name.getStart(source) - base, end: name.end - base, path: name.text }]
         : [];
     });

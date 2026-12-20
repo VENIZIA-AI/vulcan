@@ -13,7 +13,10 @@ const CONFIG = '.configs/vulcan.config.mts';
 
 const PACKAGE = "'@venizia/vulcan'";
 
-const run = (opts: { files: Record<string, string>; isReverse?: boolean }): TCodemodResult => {
+const run = (opts: {
+  files: Record<string, string>;
+  isReverse?: boolean;
+}): Promise<TCodemodResult> => {
   return ConfigTypesCodemod.run({
     root: process.cwd(),
     read: (path) => {
@@ -23,7 +26,9 @@ const run = (opts: { files: Record<string, string>; isReverse?: boolean }): TCod
   });
 };
 
-const ok = (result: TCodemodResult) => {
+const ok = async (answer: TCodemodResult | Promise<TCodemodResult>) => {
+  const result = await answer;
+
   if (!result.ok) {
     throw new Error(result.reason);
   }
@@ -32,14 +37,16 @@ const ok = (result: TCodemodResult) => {
 };
 
 /** The files after the run: the input with every change applied. */
-const after = (opts: {
+const after = async (opts: {
   files: Record<string, string>;
   isReverse?: boolean;
-}): Record<string, string> => {
+}): Promise<Record<string, string>> => {
+  const result = await ok(run(opts));
+
   return {
     ...opts.files,
     ...Object.fromEntries(
-      ok(run(opts)).changes.map((change) => {
+      result.changes.map((change) => {
         return [change.path, change.text ?? ''];
       }),
     ),
@@ -47,8 +54,10 @@ const after = (opts: {
 };
 
 /** One file in, one file out. */
-const rewrite = (opts: { text: string; isReverse?: boolean }): string => {
-  return after({ files: { [CONFIG]: opts.text }, isReverse: opts.isReverse })[CONFIG] ?? '';
+const rewrite = async (opts: { text: string; isReverse?: boolean }): Promise<string> => {
+  const files = await after({ files: { [CONFIG]: opts.text }, isReverse: opts.isReverse });
+
+  return files[CONFIG] ?? '';
 };
 
 const SINGLE = `import type { VulcanConfig } from ${PACKAGE};
@@ -101,8 +110,8 @@ export const a = (config: TFlatConfig): Flat => config;
 ];
 
 describe('a name imported twice', () => {
-  test.each(TWICE)('leaves the file whole, with a note', (text) => {
-    const result = ok(run({ files: { [CONFIG]: text } }));
+  test.each(TWICE)('leaves the file whole, with a note', async (text) => {
+    const result = await ok(run({ files: { [CONFIG]: text } }));
 
     expect(result.changes).toEqual([]);
     expect(result.notes.join('\n')).toContain('imports');
@@ -117,11 +126,11 @@ describe('a long export line is written as the formatter writes it', () => {
     return `import type { VulcanConfig } from ${PACKAGE};\n\n${line}\n`;
   };
 
-  test('over 100 characters after the rename: one property a line', () => {
+  test('over 100 characters after the rename: one property a line', async () => {
     const line = `export default { ${groups.join(', ')} } satisfies VulcanConfig;`;
 
     expect(line.length).toBeLessThanOrEqual(100);
-    expect(rewrite({ text: file(line) })).toContain(
+    await expect(rewrite({ text: file(line) })).resolves.toContain(
       `export default {\n${groups
         .map((group) => {
           return `  ${group},\n`;
@@ -130,10 +139,10 @@ describe('a long export line is written as the formatter writes it', () => {
     );
   });
 
-  test('a short line stays on one line', () => {
-    expect(rewrite({ text: file('export default { project } satisfies VulcanConfig;') })).toContain(
-      'export default { project } satisfies VulcanConfigType;',
-    );
+  test('a short line stays on one line', async () => {
+    await expect(
+      rewrite({ text: file('export default { project } satisfies VulcanConfig;') }),
+    ).resolves.toContain('export default { project } satisfies VulcanConfigType;');
   });
 });
 
@@ -152,12 +161,14 @@ export type TDoctor = NonNullable<TFlatConfig['doctor']>;
 `;
 
 describe('the config-types codemod', () => {
-  test('a single file: the whole-file type is VulcanConfigType, comments kept', () => {
-    expect(rewrite({ text: SINGLE })).toBe(SINGLE.replaceAll('VulcanConfig', 'VulcanConfigType'));
+  test('a single file: the whole-file type is VulcanConfigType, comments kept', async () => {
+    await expect(rewrite({ text: SINGLE })).resolves.toBe(
+      SINGLE.replaceAll('VulcanConfig', 'VulcanConfigType'),
+    );
   });
 
-  test('a split config: the group types get Type, in every module the config reaches', () => {
-    const result = after({ files: SPLIT });
+  test('a split config: the group types get Type, in every module the config reaches', async () => {
+    const result = await after({ files: SPLIT });
 
     expect(result[CONFIG]).toContain(`import type { VulcanConfigType } from ${PACKAGE};`);
     expect(result[CONFIG]).toContain('satisfies VulcanConfigType;');
@@ -172,7 +183,7 @@ describe('the config-types codemod', () => {
     expect(result['.configs/vulcan/index.mts']).toBe(SPLIT['.configs/vulcan/index.mts']);
   });
 
-  test('every group name is renamed', () => {
+  test('every group name is renamed', async () => {
     const names = ['Project', 'Agent', 'Guard', 'Board', 'Knowledge', 'Check', 'Common', 'Groups'];
     const text = `import type { VulcanConfig } from ${PACKAGE};
 ${names
@@ -181,7 +192,7 @@ ${names
   })
   .join('\n')}
 `;
-    const result = rewrite({ text });
+    const result = await rewrite({ text });
 
     for (const name of names) {
       expect(result).toContain(`export type T${name} = VulcanConfig.${name}Type;`);
@@ -190,8 +201,8 @@ ${names
     expect(result).not.toContain('VulcanConfigType');
   });
 
-  test('both names in one file: the namespace stays imported and VulcanConfigType is added', () => {
-    expect(rewrite({ text: BOTH })).toBe(
+  test('both names in one file: the namespace stays imported and VulcanConfigType is added', async () => {
+    await expect(rewrite({ text: BOTH })).resolves.toBe(
       `import { defineConfig, type VulcanConfig, type VulcanConfigType } from ${PACKAGE};
 
 const agent: VulcanConfig.AgentType = {};
@@ -202,8 +213,8 @@ export default defineConfig({ agent, knowledge } satisfies VulcanConfigType);
     );
   });
 
-  test('TFlatConfig and TResolvedConfig are renamed, an alias keeps its name', () => {
-    expect(rewrite({ text: FLAT_NAMES })).toBe(
+  test('TFlatConfig and TResolvedConfig are renamed, an alias keeps its name', async () => {
+    await expect(rewrite({ text: FLAT_NAMES })).resolves.toBe(
       `import type { TVulcanConfigInput, TVulcanConfigOutput as Resolved } from ${PACKAGE};
 
 export const read = (config: Resolved): TVulcanConfigInput => config;
@@ -212,32 +223,34 @@ export type TDoctor = NonNullable<TVulcanConfigInput['doctor']>;
     );
   });
 
-  test('an aliased whole-file type keeps its alias', () => {
+  test('an aliased whole-file type keeps its alias', async () => {
     const text = `import type { VulcanConfig as C } from ${PACKAGE};
 
 export default {} satisfies C;
 `;
 
-    expect(rewrite({ text })).toBe(text.replace('VulcanConfig as', 'VulcanConfigType as'));
+    await expect(rewrite({ text })).resolves.toBe(
+      text.replace('VulcanConfig as', 'VulcanConfigType as'),
+    );
   });
 
-  test('an aliased namespace keeps its alias and gets the group names', () => {
+  test('an aliased namespace keeps its alias and gets the group names', async () => {
     const text = `import type { VulcanConfig as C } from ${PACKAGE};
 
 export const board = {} satisfies C.Board;
 `;
 
-    expect(rewrite({ text })).toBe(text.replace('C.Board', 'C.BoardType'));
+    await expect(rewrite({ text })).resolves.toBe(text.replace('C.Board', 'C.BoardType'));
   });
 
-  test('an alias used both ways: the alias stays for the namespace, VulcanConfigType is added', () => {
+  test('an alias used both ways: the alias stays for the namespace, VulcanConfigType is added', async () => {
     const text = `import type { VulcanConfig as C } from ${PACKAGE};
 
 export const board = {} satisfies C.Board;
 export default { board } satisfies C;
 `;
 
-    expect(rewrite({ text })).toBe(
+    await expect(rewrite({ text })).resolves.toBe(
       `import type { VulcanConfig as C, VulcanConfigType } from ${PACKAGE};
 
 export const board = {} satisfies C.BoardType;
@@ -246,13 +259,16 @@ export default { board } satisfies VulcanConfigType;
     );
   });
 
-  test('a second run changes nothing', () => {
+  test('a second run changes nothing', async () => {
     for (const files of [SPLIT, { [CONFIG]: BOTH }, { [CONFIG]: FLAT_NAMES }]) {
-      expect(ok(run({ files: after({ files }) })).changes).toEqual([]);
+      const next = await after({ files });
+      const result = await ok(run({ files: next }));
+
+      expect(result.changes).toEqual([]);
     }
   });
 
-  test('--reverse gives back the input, byte for byte', () => {
+  test('--reverse gives back the input, byte for byte', async () => {
     const aliased = `import type { VulcanConfig as C } from ${PACKAGE};
 
 export const board = {} satisfies C.Board;
@@ -266,13 +282,13 @@ export default { board } satisfies C;
       { [CONFIG]: FLAT_NAMES },
       { [CONFIG]: aliased },
     ]) {
-      const forward = after({ files });
+      const forward = await after({ files });
 
-      expect(after({ files: forward, isReverse: true })).toEqual(files);
+      await expect(after({ files: forward, isReverse: true })).resolves.toEqual(files);
     }
   });
 
-  test('a file with neither name, or the names of another package, is left alone', () => {
+  test('a file with neither name, or the names of another package, is left alone', async () => {
     const files = {
       [CONFIG]: `import { defineConfig } from ${PACKAGE};
 import type { VulcanConfig } from './own.mts';
@@ -281,15 +297,17 @@ export default defineConfig({} satisfies VulcanConfig);
 `,
     };
 
-    expect(run({ files })).toEqual({
+    await expect(run({ files })).resolves.toEqual({
       ok: true,
       changes: [],
       notes: ['no config type name to rename: nothing to do'],
     });
-    expect(ok(run({ files: {} })).changes).toEqual([]);
+    const empty = await ok(run({ files: {} }));
+
+    expect(empty.changes).toEqual([]);
   });
 
-  test('a key of the flat shape read from VulcanConfig is left for config-groups, which retypes it', () => {
+  test('a key of the flat shape read from VulcanConfig is left for config-groups, which retypes it', async () => {
     const files = {
       [CONFIG]: `import type { VulcanConfig } from ${PACKAGE};
 import { claude } from './vulcan/claude.mts';
@@ -303,7 +321,7 @@ export default {
 export const claude = {} satisfies NonNullable<VulcanConfig['claude']>;
 `,
     };
-    const renamed = ok(run({ files }));
+    const renamed = await ok(run({ files }));
 
     expect(
       renamed.changes.map((change) => {
@@ -312,8 +330,8 @@ export const claude = {} satisfies NonNullable<VulcanConfig['claude']>;
     ).toEqual([CONFIG]);
     expect(renamed.notes.join('\n')).toContain('run `config-groups` first');
 
-    const first = after({ files });
-    const grouped = ok(
+    const first = await after({ files });
+    const grouped = await ok(
       ConfigCodemod.run({
         root: process.cwd(),
         read: (path) => {
@@ -329,7 +347,7 @@ export const claude = {} satisfies NonNullable<VulcanConfig['claude']>;
     ).toContain("VulcanConfig.AgentType['claude']");
   });
 
-  test('what it cannot rewrite is named in a note, and left as written', () => {
+  test('what it cannot rewrite is named in a note, and left as written', async () => {
     const cases: [string, string][] = [
       [`export type { VulcanConfig } from ${PACKAGE};\n`, 're-export'],
       [`export type T = import(${PACKAGE}).TFlatConfig;\n`, 'import('],
@@ -349,7 +367,7 @@ export const claude = {} satisfies NonNullable<VulcanConfig['claude']>;
     ];
 
     for (const [text, expected] of cases) {
-      const result = ok(run({ files: { [CONFIG]: text } }));
+      const result = await ok(run({ files: { [CONFIG]: text } }));
 
       expect(result.changes, text).toEqual([]);
       expect(result.notes.join('\n'), text).toContain(expected);

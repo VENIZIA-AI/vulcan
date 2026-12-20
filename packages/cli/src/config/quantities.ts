@@ -1,16 +1,24 @@
-import { TypeScriptCompiler } from '@venizia/vulcan-atlas';
 import { DurationUnits, SizeUnits } from '@venizia/vulcan-okf';
+import {
+  isArrayLiteralExpression,
+  isIdentifier,
+  isNumericLiteral,
+  isObjectLiteralExpression,
+  isPropertyAssignment,
+  isShorthandPropertyAssignment,
+  isSpreadAssignment,
+  isStringLiteral,
+  isStringLiteralLikeNode,
+} from 'typescript/ast';
+import type { Node, SourceFile } from 'typescript/ast';
 import { CodemodConstants } from './common/index.ts';
 import type { IFileChange, TCodemodResult } from './common/index.ts';
 import { ConfigEventsUse } from './events-use.ts';
-import type { TSourceFile, TTypeScript } from './format.ts';
+import { ConfigFormat } from './format.ts';
 
-type TNode = Parameters<TTypeScript['forEachChild']>[0];
-
-/** What one file's pass needs: the compiler, the parsed file, where it is, and what it has collected. */
+/** What one file's pass needs: the parsed file, where it is, and what it has collected. */
 interface IPass {
-  typescript: TTypeScript;
-  source: TSourceFile;
+  source: SourceFile;
   path: string;
   edits: { start: number; end: number; text: string }[];
   notes: string[];
@@ -36,12 +44,14 @@ const SIZE_TEXT = /^(\d+(?:\.\d+)?)\s?(KB|MB|GB)$/i;
 export class ConfigQuantities {
   static readonly NAME = 'quantities';
 
-  static run(opts: { root: string; read: (path: string) => string | undefined }): TCodemodResult {
-    const typescript = TypeScriptCompiler.load({ from: opts.root });
+  static async run(opts: {
+    root: string;
+    read: (path: string) => string | undefined;
+  }): Promise<TCodemodResult> {
     const changes: IFileChange[] = [];
     const notes: string[] = [];
 
-    const paths = ConfigEventsUse.configPaths({ typescript, read: opts.read });
+    const paths = await ConfigEventsUse.configPaths({ read: opts.read });
 
     for (const path of paths) {
       const text = opts.read(path);
@@ -50,31 +60,22 @@ export class ConfigQuantities {
         continue;
       }
 
-      const source = typescript.createSourceFile(
+      const found = await ConfigFormat.parse({
         path,
         text,
-        typescript.ScriptTarget.Latest,
-        true,
-        typescript.ScriptKind.TS,
-      );
-      const found = ConfigEventsUse.eventObjectsOf({
-        typescript,
-        source,
-        path,
-        isConfig: path === CodemodConstants.CONFIG_PATH,
-        read: opts.read,
+        use: (source) => {
+          return ConfigQuantities.passOf({ source, path, text, read: opts.read });
+        },
       });
 
       if ('reason' in found) {
         return { ok: false, reason: found.reason };
       }
 
-      const pass: IPass = { typescript, source, path, edits: [], notes: [] };
-      ConfigQuantities.eventsOf({ pass, events: found.events });
-      notes.push(...pass.notes);
+      notes.push(...found.notes);
 
-      if (pass.edits.length > 0) {
-        changes.push({ path, text: ConfigQuantities.apply({ text, edits: pass.edits }) });
+      if (found.text !== undefined) {
+        changes.push({ path, text: found.text });
       }
     }
 
@@ -82,6 +83,38 @@ export class ConfigQuantities {
       ok: true,
       changes,
       notes: notes.length === 0 ? ['no quantity to rewrite: nothing to do'] : notes,
+    };
+  }
+
+  /** The notes of one file and its rewritten text (`undefined` when nothing changes), or the refusal of a file it cannot read. */
+  private static passOf(opts: {
+    source: SourceFile;
+    path: string;
+    text: string;
+    read: (path: string) => string | undefined;
+  }): { notes: string[]; text: string | undefined } | { reason: string } {
+    const { source, path } = opts;
+    const found = ConfigEventsUse.eventObjectsOf({
+      source,
+      path,
+      isConfig: path === CodemodConstants.CONFIG_PATH,
+      read: opts.read,
+    });
+
+    if ('reason' in found) {
+      return found;
+    }
+
+    const pass: IPass = { source, path, edits: [], notes: [] };
+
+    ConfigQuantities.eventsOf({ pass, events: found.events });
+
+    return {
+      notes: pass.notes,
+      text:
+        pass.edits.length > 0
+          ? ConfigQuantities.apply({ text: opts.text, edits: pass.edits })
+          : undefined,
     };
   }
 
@@ -95,40 +128,35 @@ export class ConfigQuantities {
       }, opts.text);
   }
 
-  private static nameOf(opts: { pass: IPass; property: TNode }): string | undefined {
-    const { typescript } = opts.pass;
+  private static nameOf(opts: { pass: IPass; property: Node }): string | undefined {
     const { property } = opts;
 
-    return typescript.isPropertyAssignment(property) &&
-      (typescript.isIdentifier(property.name) || typescript.isStringLiteral(property.name))
+    return isPropertyAssignment(property) &&
+      (isIdentifier(property.name) || isStringLiteral(property.name))
       ? property.name.text
       : undefined;
   }
 
-  private static numberOf(opts: { pass: IPass; property: TNode }): number | undefined {
-    const { typescript } = opts.pass;
+  private static numberOf(opts: { pass: IPass; property: Node }): number | undefined {
     const { property } = opts;
 
-    return typescript.isPropertyAssignment(property) &&
-      typescript.isNumericLiteral(property.initializer)
+    return isPropertyAssignment(property) && isNumericLiteral(property.initializer)
       ? Number(property.initializer.text)
       : undefined;
   }
 
-  private static valueOf(opts: { pass: IPass; property: TNode }): TNode | undefined {
-    return opts.pass.typescript.isPropertyAssignment(opts.property)
-      ? opts.property.initializer
-      : undefined;
+  private static valueOf(opts: { pass: IPass; property: Node }): Node | undefined {
+    return isPropertyAssignment(opts.property) ? opts.property.initializer : undefined;
   }
 
-  private static lineOf(opts: { pass: IPass; node: TNode }): number {
+  private static lineOf(opts: { pass: IPass; node: Node }): number {
     const { source } = opts.pass;
 
     return source.getLineAndCharacterOfPosition(opts.node.getStart(source)).line + 1;
   }
 
   /** A form the codemod cannot rewrite: said with its line, never skipped in silence; the rest of the file is still rewritten. */
-  private static skip(opts: { pass: IPass; node: TNode; why: string }): void {
+  private static skip(opts: { pass: IPass; node: Node; why: string }): void {
     const { pass, node } = opts;
 
     pass.notes.push(
@@ -138,7 +166,7 @@ export class ConfigQuantities {
 
   private static replace(opts: {
     pass: IPass;
-    property: TNode;
+    property: Node;
     written: string;
     note: string;
   }): void {
@@ -161,23 +189,21 @@ export class ConfigQuantities {
   }
 
   /** The key of a property written as a name, whatever its form: `a: 1`, a shorthand `a`, a spread `...a` has none. */
-  private static anyNameOf(opts: { pass: IPass; property: TNode }): string | undefined {
-    const { typescript } = opts.pass;
+  private static anyNameOf(opts: { pass: IPass; property: Node }): string | undefined {
     const { property } = opts;
 
-    return (typescript.isPropertyAssignment(property) ||
-      typescript.isShorthandPropertyAssignment(property)) &&
-      (typescript.isIdentifier(property.name) || typescript.isStringLiteral(property.name))
+    return (isPropertyAssignment(property) || isShorthandPropertyAssignment(property)) &&
+      (isIdentifier(property.name) || isStringLiteral(property.name))
       ? property.name.text
       : undefined;
   }
 
   /** True for a key of `names` whose value is not written out (a shorthand), said once with its line. */
-  private static isUnreadable(opts: { pass: IPass; property: TNode; names: string[] }): boolean {
+  private static isUnreadable(opts: { pass: IPass; property: Node; names: string[] }): boolean {
     const { pass, property } = opts;
     const name = ConfigQuantities.anyNameOf({ pass, property });
 
-    if (pass.typescript.isSpreadAssignment(property)) {
+    if (isSpreadAssignment(property)) {
       ConfigQuantities.skip({
         pass,
         node: property,
@@ -190,7 +216,7 @@ export class ConfigQuantities {
     if (
       name !== undefined &&
       opts.names.includes(name) &&
-      pass.typescript.isShorthandPropertyAssignment(property)
+      isShorthandPropertyAssignment(property)
     ) {
       ConfigQuantities.skip({
         pass,
@@ -204,20 +230,20 @@ export class ConfigQuantities {
     return false;
   }
 
-  private static eventsOf(opts: { pass: IPass; events: TNode[] }): void {
+  private static eventsOf(opts: { pass: IPass; events: Node[] }): void {
     const { pass } = opts;
 
     for (const events of opts.events) {
-      if (pass.typescript.isObjectLiteralExpression(events)) {
+      if (isObjectLiteralExpression(events)) {
         ConfigQuantities.propertiesOf({ pass, events });
       }
     }
   }
 
-  private static propertiesOf(opts: { pass: IPass; events: TNode }): void {
+  private static propertiesOf(opts: { pass: IPass; events: Node }): void {
     const { pass, events } = opts;
 
-    if (!pass.typescript.isObjectLiteralExpression(events)) {
+    if (!isObjectLiteralExpression(events)) {
       return;
     }
 
@@ -244,17 +270,15 @@ export class ConfigQuantities {
     }
   }
 
-  private static sizeOf(opts: { pass: IPass; property: TNode }): void {
+  private static sizeOf(opts: { pass: IPass; property: Node }): void {
     const { pass, property } = opts;
     const value = ConfigQuantities.valueOf({ pass, property });
 
-    if (value === undefined || pass.typescript.isObjectLiteralExpression(value)) {
+    if (value === undefined || isObjectLiteralExpression(value)) {
       return;
     }
 
-    const match = pass.typescript.isStringLiteralLike(value)
-      ? SIZE_TEXT.exec(value.text.trim())
-      : null;
+    const match = isStringLiteralLikeNode(value) ? SIZE_TEXT.exec(value.text.trim()) : null;
 
     if (match === null) {
       ConfigQuantities.skip({
@@ -276,7 +300,7 @@ export class ConfigQuantities {
     });
   }
 
-  private static ageOf(opts: { pass: IPass; property: TNode }): void {
+  private static ageOf(opts: { pass: IPass; property: Node }): void {
     const { pass, property } = opts;
     const days = ConfigQuantities.numberOf({ pass, property });
 
@@ -300,11 +324,11 @@ export class ConfigQuantities {
     });
   }
 
-  private static transportsOf(opts: { pass: IPass; property: TNode }): void {
+  private static transportsOf(opts: { pass: IPass; property: Node }): void {
     const { pass, property } = opts;
     const list = ConfigQuantities.valueOf({ pass, property });
 
-    if (list === undefined || !pass.typescript.isArrayLiteralExpression(list)) {
+    if (list === undefined || !isArrayLiteralExpression(list)) {
       ConfigQuantities.skip({
         pass,
         node: property,
@@ -315,7 +339,7 @@ export class ConfigQuantities {
     }
 
     for (const entry of list.elements) {
-      if (pass.typescript.isObjectLiteralExpression(entry)) {
+      if (isObjectLiteralExpression(entry)) {
         ConfigQuantities.entryOf({ pass, entry });
       } else {
         ConfigQuantities.skip({
@@ -327,10 +351,10 @@ export class ConfigQuantities {
     }
   }
 
-  private static entryOf(opts: { pass: IPass; entry: TNode }): void {
+  private static entryOf(opts: { pass: IPass; entry: Node }): void {
     const { pass, entry } = opts;
 
-    if (!pass.typescript.isObjectLiteralExpression(entry)) {
+    if (!isObjectLiteralExpression(entry)) {
       return;
     }
 
@@ -349,7 +373,7 @@ export class ConfigQuantities {
     }
   }
 
-  private static timeoutOf(opts: { pass: IPass; property: TNode }): void {
+  private static timeoutOf(opts: { pass: IPass; property: Node }): void {
     const { pass, property } = opts;
     const milliseconds = ConfigQuantities.numberOf({ pass, property });
 
@@ -367,11 +391,11 @@ export class ConfigQuantities {
     });
   }
 
-  private static rotateOf(opts: { pass: IPass; property: TNode }): void {
+  private static rotateOf(opts: { pass: IPass; property: Node }): void {
     const { pass, property } = opts;
     const value = ConfigQuantities.valueOf({ pass, property });
 
-    if (value === undefined || !pass.typescript.isObjectLiteralExpression(value)) {
+    if (value === undefined || !isObjectLiteralExpression(value)) {
       ConfigQuantities.skip({
         pass,
         node: property,
@@ -392,7 +416,7 @@ export class ConfigQuantities {
     }
   }
 
-  private static rotateMsOf(opts: { pass: IPass; property: TNode }): void {
+  private static rotateMsOf(opts: { pass: IPass; property: Node }): void {
     const { pass, property } = opts;
     const milliseconds = ConfigQuantities.numberOf({ pass, property });
 

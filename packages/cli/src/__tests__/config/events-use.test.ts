@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import type { TCodemodResult } from '../../config/common/index.ts';
 import { ConfigTypesCodemod } from '../../config/config-types.ts';
 import { ConfigEventsStore } from '../../config/events-store.ts';
 import { ConfigEventsUse } from '../../config/events-use.ts';
@@ -18,16 +19,21 @@ const run = (opts: { files: Record<string, string>; isReverse?: boolean }) => {
   });
 };
 
-const textOf = (opts: { result: ReturnType<typeof run>; path: string }): string | undefined => {
-  return opts.result.ok
-    ? opts.result.changes.find((change) => {
+const textOf = async (opts: {
+  result: TCodemodResult | ReturnType<typeof run>;
+  path: string;
+}): Promise<string | undefined> => {
+  const result = await opts.result;
+
+  return result.ok
+    ? result.changes.find((change) => {
         return change.path === opts.path;
       })?.text
     : undefined;
 };
 
 describe('the events-use codemod', () => {
-  test('log of board.events becomes hooks: { use }, with the rest of the file as written', () => {
+  test('log of board.events becomes hooks: { use }, with the rest of the file as written', async () => {
     const files = {
       [CONFIG]: `export default {
   board: {
@@ -37,9 +43,9 @@ describe('the events-use codemod', () => {
 };
 `,
     };
-    const result = run({ files });
+    const result = await run({ files });
 
-    expect(textOf({ result, path: CONFIG })).toBe(`export default {
+    await expect(textOf({ result, path: CONFIG })).resolves.toBe(`export default {
   board: {
     // the log
     events: { hooks: { use: true }, dir: '/x', postCommit: { use: false } },
@@ -48,20 +54,20 @@ describe('the events-use codemod', () => {
 `);
   });
 
-  test('a module of a split config is read, a quoted key keeps its quotes, an as-const board is read', () => {
+  test('a module of a split config is read, a quoted key keeps its quotes, an as-const board is read', async () => {
     const files = {
       [BOARD]: `export const board = {
   events: { "log": false },
 } as const;
 `,
     };
-    const result = run({ files });
+    const result = await run({ files });
 
-    expect(textOf({ result, path: BOARD })).toContain('"hooks": { "use": false }');
+    await expect(textOf({ result, path: BOARD })).resolves.toContain('"hooks": { "use": false }');
   });
 
-  test('--reverse puts log back, and a second run in either direction changes nothing', () => {
-    const forward = textOf({
+  test('--reverse puts log back, and a second run in either direction changes nothing', async () => {
+    const forward = await textOf({
       result: run({
         files: { [CONFIG]: 'export default { board: { events: { log: true } } };\n' },
       }),
@@ -70,20 +76,23 @@ describe('the events-use codemod', () => {
 
     expect(forward).toContain('hooks: { use: true }');
 
-    const back = run({ files: { [CONFIG]: forward ?? '' }, isReverse: true });
+    const back = await run({ files: { [CONFIG]: forward ?? '' }, isReverse: true });
 
-    expect(textOf({ result: back, path: CONFIG })).toBe(
+    await expect(textOf({ result: back, path: CONFIG })).resolves.toBe(
       'export default { board: { events: { log: true } } };\n',
     );
-    expect(run({ files: { [CONFIG]: forward ?? '' } })).toMatchObject({ ok: true, changes: [] });
+    await expect(run({ files: { [CONFIG]: forward ?? '' } })).resolves.toMatchObject({
+      ok: true,
+      changes: [],
+    });
   });
 
-  test('a config with no events, or with other keys named log, is left alone', () => {
+  test('a config with no events, or with other keys named log, is left alone', async () => {
     const files = {
       [CONFIG]: 'export default { board: { serve: { log: true } }, agent: { log: true } };\n',
     };
 
-    expect(run({ files })).toMatchObject({ ok: true, changes: [] });
+    await expect(run({ files })).resolves.toMatchObject({ ok: true, changes: [] });
   });
 
   test.each([
@@ -99,8 +108,8 @@ describe('the events-use codemod', () => {
     ['a board shorthand', 'board', 'board is a shorthand'],
     ['a computed log key', "board: { events: { ['log']: true } }", 'computed key'],
     ['a computed events key', "board: { ['events']: { log: true } }", 'computed key'],
-  ])('%s is refused with its line, and nothing is written', (_, body, reason) => {
-    const result = run({ files: { [CONFIG]: `export default {\n  ${body},\n};\n` } });
+  ])('%s is refused with its line, and nothing is written', async (_, body, reason) => {
+    const result = await run({ files: { [CONFIG]: `export default {\n  ${body},\n};\n` } });
 
     expect(result.ok).toBe(false);
     expect(!result.ok && result.reason).toContain(`${CONFIG}:2:`);
@@ -108,8 +117,8 @@ describe('the events-use codemod', () => {
     expect(!result.ok && result.reason).toContain('nothing of the file is changed');
   });
 
-  test('--reverse refuses a hooks that is not { use: boolean }', () => {
-    const result = run({
+  test('--reverse refuses a hooks that is not { use: boolean }', async () => {
+    const result = await run({
       files: { [CONFIG]: 'export default { board: { events: { hooks: { use: flag } } } };\n' },
       isReverse: true,
     });
@@ -117,8 +126,8 @@ describe('the events-use codemod', () => {
     expect(result.ok).toBe(false);
   });
 
-  test('a refusal does not print the value it refused', () => {
-    const result = run({
+  test('a refusal does not print the value it refused', async () => {
+    const result = await run({
       files: { [CONFIG]: "export default { board: { events: { log: 'SECRET-VALUE' } } };\n" },
     });
 
@@ -151,8 +160,8 @@ export const board = {
     };
   };
 
-  test('events-use changes the board module and leaves the others', () => {
-    const result = run({ files });
+  test('events-use changes the board module and leaves the others', async () => {
+    const result = await run({ files });
 
     expect(
       result.ok &&
@@ -160,23 +169,23 @@ export const board = {
           return change.path;
         }),
     ).toEqual([BOARD]);
-    expect(textOf({ result, path: BOARD })).toContain('hooks: { use: true }');
+    await expect(textOf({ result, path: BOARD })).resolves.toContain('hooks: { use: true }');
   });
 
-  test('events-use reads a module of another name that the config imports, and a board: board', () => {
+  test('events-use reads a module of another name that the config imports, and a board: board', async () => {
     const other = '.configs/vulcan/mine.mts';
-    const result = run({
+    const result = await run({
       files: {
         [CONFIG]: "import { board } from './vulcan/mine.mts';\nexport default { board: board };\n",
         [other]: 'export const board = { events: { log: false } };\n',
       },
     });
 
-    expect(textOf({ result, path: other })).toContain('hooks: { use: false }');
+    await expect(textOf({ result, path: other })).resolves.toContain('hooks: { use: false }');
   });
 
-  test('events-store reads the same layout', () => {
-    const result = ConfigEventsStore.run({ root: process.cwd(), read: read(files) });
+  test('events-store reads the same layout', async () => {
+    const result = await ConfigEventsStore.run({ root: process.cwd(), read: read(files) });
 
     expect(
       result.ok &&
@@ -186,8 +195,8 @@ export const board = {
     ).toEqual([BOARD]);
   });
 
-  test('config-types renames the type names in the same layout', () => {
-    const result = ConfigTypesCodemod.run({ root: process.cwd(), read: read(files) });
+  test('config-types renames the type names in the same layout', async () => {
+    const result = await ConfigTypesCodemod.run({ root: process.cwd(), read: read(files) });
 
     expect(
       result.ok &&
@@ -199,7 +208,7 @@ export const board = {
     ).toEqual([CONFIG, BOARD]);
   });
 
-  test('the config of a new project is read, with nothing to change', () => {
+  test('the config of a new project is read, with nothing to change', async () => {
     const rendered = Object.fromEntries(
       WorkspaceDocs.renderSplitConfig({
         project: 'x',
@@ -210,7 +219,7 @@ export const board = {
       }),
     );
 
-    expect(run({ files: rendered })).toMatchObject({ ok: true, changes: [] });
+    await expect(run({ files: rendered })).resolves.toMatchObject({ ok: true, changes: [] });
   });
 
   test.each([
@@ -220,8 +229,8 @@ export const board = {
       "export { shared as board } from './shared.mts';\n",
       'another name',
     ],
-  ])('a board module whose board %s is refused', (_, text, reason) => {
-    const result = run({ files: { ...files, [BOARD]: text } });
+  ])('a board module whose board %s is refused', async (_, text, reason) => {
+    const result = await run({ files: { ...files, [BOARD]: text } });
 
     expect(!result.ok && result.reason).toContain(reason);
     expect(!result.ok && result.reason).toContain(BOARD);

@@ -1,8 +1,16 @@
-import { TypeScriptCompiler } from '@venizia/vulcan-atlas';
+import {
+  isIdentifier,
+  isObjectLiteralExpression,
+  isPropertyAssignment,
+  isShorthandPropertyAssignment,
+  isStringLiteral,
+} from 'typescript/ast';
+import type { SourceFile } from 'typescript/ast';
 import { EventConstants } from '../events/common/constants.ts';
 import { CodemodConstants } from './common/index.ts';
 import type { IFileChange, TCodemodResult } from './common/index.ts';
 import { ConfigEventsUse } from './events-use.ts';
+import { ConfigFormat } from './format.ts';
 
 /**
  * The codemod `events-store`: `board.events.maxFiles` is gone, because the event log is one database whose rows go by age
@@ -13,15 +21,14 @@ import { ConfigEventsUse } from './events-use.ts';
 export class ConfigEventsStore {
   static readonly NAME = 'events-store';
 
-  static run(opts: {
+  static async run(opts: {
     root: string;
     /** The text of a file by path relative to `root`, or `undefined` when it is not there. */
     read: (path: string) => string | undefined;
-  }): TCodemodResult {
-    const typescript = TypeScriptCompiler.load({ from: opts.root });
+  }): Promise<TCodemodResult> {
     const changes: IFileChange[] = [];
 
-    const configPaths = ConfigEventsUse.configPaths({ typescript, read: opts.read });
+    const configPaths = await ConfigEventsUse.configPaths({ read: opts.read });
 
     for (const path of configPaths) {
       const text = opts.read(path);
@@ -30,82 +37,19 @@ export class ConfigEventsStore {
         continue;
       }
 
-      const source = typescript.createSourceFile(
+      const found = await ConfigFormat.parse({
         path,
         text,
-        typescript.ScriptTarget.Latest,
-        true,
-        typescript.ScriptKind.TS,
-      );
-      const found = ConfigEventsUse.eventObjectsOf({
-        typescript,
-        source,
-        path,
-        isConfig: path === CodemodConstants.CONFIG_PATH,
-        read: opts.read,
+        use: (source) => {
+          return ConfigEventsStore.rangesOf({ source, path, text, read: opts.read });
+        },
       });
 
       if ('reason' in found) {
         return { ok: false, reason: found.reason };
       }
 
-      for (const events of found.events) {
-        const named = (name: string) => {
-          return typescript.isObjectLiteralExpression(events)
-            ? events.properties.find((property) => {
-                return (
-                  (typescript.isPropertyAssignment(property) ||
-                    typescript.isShorthandPropertyAssignment(property)) &&
-                  (typescript.isIdentifier(property.name) ||
-                    typescript.isStringLiteral(property.name)) &&
-                  property.name.text === name
-                );
-              })
-            : undefined;
-        };
-
-        const dir = named('dir');
-        const shorthand = named('maxFiles');
-
-        const line = (position: number): number => {
-          return source.getLineAndCharacterOfPosition(position).line + 1;
-        };
-
-        if (dir !== undefined) {
-          return {
-            ok: false,
-            reason: `${path}:${line(dir.getStart(source))}: board.events.dir is gone (${EventConstants.DIR_GONE}): copy \`<dir>/.flow-ids\` into .agents/local/events/ so the flow numbers go on, delete the key by hand, then run this again; the events of that folder are not moved, so nothing of the file is changed`,
-          };
-        }
-
-        if (shorthand !== undefined && typescript.isShorthandPropertyAssignment(shorthand)) {
-          return {
-            ok: false,
-            reason: `${path}:${line(shorthand.getStart(source))}: maxFiles is a shorthand for a value written elsewhere: delete it by hand, then run this again, so nothing of the file is changed`,
-          };
-        }
-      }
-
-      const ranges = found.events.flatMap((events) => {
-        return typescript.isObjectLiteralExpression(events)
-          ? events.properties
-              .filter((property) => {
-                return (
-                  typescript.isPropertyAssignment(property) &&
-                  (typescript.isIdentifier(property.name) ||
-                    typescript.isStringLiteral(property.name)) &&
-                  property.name.text === 'maxFiles'
-                );
-              })
-              .map((property) => {
-                return ConfigEventsStore.rangeOf({
-                  text,
-                  start: property.getStart(source),
-                  end: property.getEnd(),
-                });
-              })
-          : [];
-      });
+      const { ranges } = found;
 
       if (ranges.length === 0) {
         continue;
@@ -133,6 +77,81 @@ export class ConfigEventsStore {
               return `${path}: board.events.maxFiles is deleted`;
             }),
     };
+  }
+
+  /** The ranges of the `maxFiles` keys of a file, or the refusal of a file it cannot change. */
+  private static rangesOf(opts: {
+    source: SourceFile;
+    path: string;
+    text: string;
+    read: (path: string) => string | undefined;
+  }): { ranges: { start: number; end: number }[] } | { reason: string } {
+    const { source, path, text } = opts;
+    const found = ConfigEventsUse.eventObjectsOf({
+      source,
+      path,
+      isConfig: path === CodemodConstants.CONFIG_PATH,
+      read: opts.read,
+    });
+
+    if ('reason' in found) {
+      return { reason: found.reason };
+    }
+
+    for (const events of found.events) {
+      const named = (name: string) => {
+        return isObjectLiteralExpression(events)
+          ? events.properties.find((property) => {
+              return (
+                (isPropertyAssignment(property) || isShorthandPropertyAssignment(property)) &&
+                (isIdentifier(property.name) || isStringLiteral(property.name)) &&
+                property.name.text === name
+              );
+            })
+          : undefined;
+      };
+
+      const dir = named('dir');
+      const shorthand = named('maxFiles');
+
+      const line = (position: number): number => {
+        return source.getLineAndCharacterOfPosition(position).line + 1;
+      };
+
+      if (dir !== undefined) {
+        return {
+          reason: `${path}:${line(dir.getStart(source))}: board.events.dir is gone (${EventConstants.DIR_GONE}): copy \`<dir>/.flow-ids\` into .agents/local/events/ so the flow numbers go on, delete the key by hand, then run this again; the events of that folder are not moved, so nothing of the file is changed`,
+        };
+      }
+
+      if (shorthand !== undefined && isShorthandPropertyAssignment(shorthand)) {
+        return {
+          reason: `${path}:${line(shorthand.getStart(source))}: maxFiles is a shorthand for a value written elsewhere: delete it by hand, then run this again, so nothing of the file is changed`,
+        };
+      }
+    }
+
+    const ranges = found.events.flatMap((events) => {
+      return isObjectLiteralExpression(events)
+        ? events.properties
+            .filter((property) => {
+              return (
+                isPropertyAssignment(property) &&
+                (isIdentifier(property.name) || isStringLiteral(property.name)) &&
+                property.name.text === 'maxFiles'
+              );
+            })
+            .map((property) => {
+              return ConfigEventsStore.rangeOf({
+                text,
+                start: property.getStart(source),
+                end: property.getEnd(),
+              });
+            })
+        : [];
+    });
+
+    return { ranges };
   }
 
   /** The key, its comma and, when it stands alone on its line, the line. */
