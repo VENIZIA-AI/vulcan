@@ -42,13 +42,13 @@ The generated app `package.json` sets `name`, `version: "0.0.0"`, adds the prese
   "summary": "A small HTTP API on Bun with one route.",
   "devPort": 3000,
   "dependencies": { "hono": "^5.0.2" },
-  "devDependencies": { "@types/bun": "^1.5.0", "@venizia/dev-configs": "^0.5.1", "typescript": "^6.0.3" },
+  "devDependencies": { "@types/bun": "^1.5.0", "@venizia/dev-configs": "^0.5.2-0", "typescript": "^7.1.2" },
   "scripts": {
     "server:dev": "NODE_ENV=development bun run src/index.ts",
     "compile": "bun .configs/builders/compile.ts",
     "typecheck": "bun check",
     "lint": "bun --config=.configs/linters/lint.toml lint --no-script --max-warnings=0",
-    "lint:fix": "bun --config=.configs/linters/lint.toml lint --no-script --fix --rule=arrow-body-style:off",
+    "lint:fix": "bun --config=.configs/linters/lint.toml lint --no-script --fix",
     "test": "bun test",
     "clean": "devz clean"
   },

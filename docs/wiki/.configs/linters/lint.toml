@@ -14,6 +14,7 @@ files = ["site/**"]
 [lint.overrides.rules]
 "typescript/naming-convention" = "off"
 "arrow-body-style" = "off"
+"@venizia/arrow-body-style" = "off"
 "max-depth" = "off"
 "@venizia/blank-line-between-declarations" = "off"
 "@venizia/padding-line-between-statements" = "off"
