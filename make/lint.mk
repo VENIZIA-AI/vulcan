@@ -51,7 +51,7 @@ lint-wiki:
 	@$(WIKI_LINT) --max-warnings=0 .
 
 lint-fix-wiki:
-	@$(WIKI_LINT) --fix .
+	@$(WIKI_LINT) --fix --rule=arrow-body-style:off .
 
 # The root scripts/ is not a workspace member: it type-checks with its own tsconfig.
 lint-scripts:

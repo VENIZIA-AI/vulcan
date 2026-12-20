@@ -68,5 +68,5 @@ lint:
 
 # The library target set is build, typecheck, lint, lint-fix, test, clean.
 lint-fix:
-	@$(BUN_LINT) --fix .
+	@$(BUN_LINT) --fix --rule=arrow-body-style:off .
 	@$(BUN_FMT)
