@@ -504,7 +504,7 @@ describe('workspace planners', () => {
       apps: [{ name: 'core-api', summary: 'A fixture backend.' }],
     });
 
-    expect(index).toContain('okf_version: "0.2"');
+    expect(index).toContain("okf_version: '0.2'");
     expect(index).toContain('[core-api](packages/core-api.md)');
     expect(index).not.toContain('vulcan:scaffold');
   });
@@ -555,6 +555,22 @@ describe('workspace planners', () => {
     expect(lib).toContain('a summary, not a spec');
     expect(lib).toContain('`search` "library exports"');
     expect(lib).toContain('`symbol`');
+  });
+
+  test.each([
+    ["A fixture: it's one line", 'single quote'],
+    ["Don't say 'no' to it's", 'more single than double'],
+    ['A "quoted" word: and a \\ backslash', 'double quotes'],
+  ])('a one-line summary (%s) is written as the formatter writes it and parses back', (summary) => {
+    const concept = WorkspaceDocs.renderAppConcept({
+      app: { name: 'core-api', side: 'backend', folder: 'services' },
+      summary,
+      presetPackage: '@venizia/widget',
+    });
+    const { yaml } = OkfFrontmatter.split({ text: concept });
+    const parsed = OkfFrontmatter.parseMapping({ yaml: yaml ?? '' });
+
+    expect(parsed.ok && parsed.data.description).toBe(summary);
   });
 
   test('a summary with a newline, a colon and quotes still gives frontmatter that parses', () => {

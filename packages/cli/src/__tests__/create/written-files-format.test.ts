@@ -9,6 +9,9 @@ afterAll(removeProjects);
 
 const ENV = { VULCAN_NO_INSTALL: '1' };
 
+/** The knowledge pages init and package add write: the Markdown the lint scope leaves out. */
+const KNOWLEDGE_GLOB = '.agents/knowledge/**/*.md';
+
 const FIXTURE = join(import.meta.dir, '..', 'fixtures', 'preset-with-lib');
 
 /** A copy of the preset fixture whose lib and shared presets carry every package field a preset may pass through. */
@@ -80,5 +83,48 @@ describe('what init and package add write', () => {
     const result = checkFiles({ root, glob: FORMATTED_GLOB });
 
     expect(result.code, result.output).toBe(0);
+  });
+
+  test('writes the knowledge pages the way bun fmt writes Markdown, and sync leaves them as they are', () => {
+    const preset = `file:${presetWithEveryField()}`;
+    const parent = createProject({ files: { 'bunfig.toml': '[fmt]\nprintWidth = 100\n' } });
+
+    const run = (args: string[], cwd: string) => {
+      return runCli({ args, cwd, env: ENV });
+    };
+
+    run(
+      [
+        'project',
+        'init',
+        '--preset',
+        preset,
+        '--project',
+        'p',
+        '--key',
+        'TEST',
+        '--backend-dir',
+        'services',
+        '--app',
+        'core-api',
+        '--shared-dir',
+        'libs',
+      ],
+      parent,
+    );
+
+    const root = join(parent, 'p');
+
+    run(['package', 'add', '--preset', preset, '--lib', 'billing'], root);
+
+    const written = checkFiles({ root, glob: KNOWLEDGE_GLOB });
+
+    expect(written.code, written.output).toBe(0);
+
+    const synced = run(['project', 'sync', '--agents', 'claude'], root);
+    const after = checkFiles({ root, glob: KNOWLEDGE_GLOB });
+
+    expect(synced.code, synced.stderr).toBe(0);
+    expect(after.code, after.output).toBe(0);
   });
 });
