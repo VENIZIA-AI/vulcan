@@ -44,14 +44,13 @@ export class RemoteSymbols {
     return inside.startsWith('..') || isAbsolute(inside) ? opts.directory : inside;
   }
 
-  static symbolsOf(opts: IRemoteSymbolsOptions): ISymbolRecord[] {
+  static async symbolsOf(opts: IRemoteSymbolsOptions): Promise<ISymbolRecord[]> {
     const roots = InstalledPackages.installRootsOf({ cwd: opts.cwd });
-
-    return opts.project.packages
-      .filter((entry) => {
-        return !entry.retired;
-      })
-      .flatMap((entry) => {
+    const live = opts.project.packages.filter((entry) => {
+      return !entry.retired;
+    });
+    const perPackage = await Promise.all(
+      live.map(async (entry): Promise<ISymbolRecord[]> => {
         const installed = RemoteSymbols.installedOf({ roots, name: entry.name });
 
         if (installed !== undefined) {
@@ -59,11 +58,12 @@ export class RemoteSymbols {
             version: installed.version,
             installedAt: RemoteSymbols.pathOf({ cwd: opts.cwd, directory: installed.directory }),
           };
-
-          return SymbolCompute.symbolsOfInstalled({
+          const symbols = await SymbolCompute.symbolsOfInstalled({
             directory: installed.directory,
             cacheBase: opts.cacheBase,
-          }).map((record) => {
+          });
+
+          return symbols.map((record) => {
             return { ...record, origin };
           });
         }
@@ -77,7 +77,10 @@ export class RemoteSymbols {
             ).map((record) => {
               return { ...record, origin: { version } };
             });
-      });
+      }),
+    );
+
+    return perPackage.flat();
   }
 
   /** What the symbols were read from: the copy and version each package resolves to now. A new value loads them again. */
@@ -100,8 +103,10 @@ export class RemoteSymbols {
 
   static storeOf(opts: IRemoteSymbolsOptions & { packageMap: IPackageMapEntry[] }): SymbolStore {
     return new SymbolStore({
-      load: () => {
-        return { symbols: RemoteSymbols.symbolsOf(opts), packageMap: opts.packageMap };
+      load: async () => {
+        const symbols = await RemoteSymbols.symbolsOf(opts);
+
+        return { symbols, packageMap: opts.packageMap };
       },
       fingerprint: () => {
         return RemoteSymbols.fingerprintOf(opts);

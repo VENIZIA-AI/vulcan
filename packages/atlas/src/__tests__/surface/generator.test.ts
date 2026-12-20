@@ -43,7 +43,7 @@ afterAll(() => {
 });
 
 describe('PublicSurface.render', () => {
-  test('a css export next to the typed entry is skipped, never parsed as a declaration file', () => {
+  test('a css export next to the typed entry is skipped, never parsed as a declaration file', async () => {
     const repoRoot = makeRepoRoot();
 
     writeSurface({ repoRoot });
@@ -58,30 +58,30 @@ describe('PublicSurface.render', () => {
     );
     writeFileSync(join(packageDir, 'styles.css'), '.a { color: red; }\n');
 
-    const rendered = PublicSurface.render({ repoRoot, packages: ['testpkg'] });
+    const rendered = await PublicSurface.render({ repoRoot, packages: ['testpkg'] });
 
     expect(rendered).toContain('`@test/testpkg` (3)');
     expect(rendered).not.toContain('styles.css');
   });
 
-  test('lists an exported class, interface and const with their kinds', () => {
+  test('lists an exported class, interface and const with their kinds', async () => {
     const repoRoot = makeRepoRoot();
 
     writeSurface({ repoRoot });
 
-    const rendered = PublicSurface.render({ repoRoot, packages: ['testpkg'] });
+    const rendered = await PublicSurface.render({ repoRoot, packages: ['testpkg'] });
 
     expect(rendered).toContain('- `A` class');
     expect(rendered).toContain('- `B` interface');
     expect(rendered).toContain('- `c` const');
   });
 
-  test('the page says it is generated, so okf gen leaves it whole - no contents list written into it', () => {
+  test('the page says it is generated, so okf gen leaves it whole - no contents list written into it', async () => {
     const repoRoot = makeRepoRoot();
 
     writeSurface({ repoRoot });
 
-    const rendered = PublicSurface.render({ repoRoot, packages: ['testpkg'] });
+    const rendered = await PublicSurface.render({ repoRoot, packages: ['testpkg'] });
     const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(rendered)?.[1] ?? '';
 
     expect(frontmatter).toContain('generated:\n  by: process:atlas-surface');
@@ -92,14 +92,14 @@ describe('the package list', () => {
   afterEach(clearAtlasProject);
 
   test('no manifest, render stops with what to do', () => {
-    expect(() => {
+    expect(async () => {
       return PublicSurface.render({ repoRoot: makeRepoRoot() });
     }).toThrow(
       'atlas: no project manifest (.agents/atlas.manifest.json) - run `vulcan project sync`',
     );
   });
 
-  test('render walks the live packages; a retired one with no directory is skipped, not read', () => {
+  test('render walks the live packages; a retired one with no directory is skipped, not read', async () => {
     const repoRoot = makeRepoRoot();
 
     writeSurface({ repoRoot });
@@ -113,10 +113,11 @@ describe('the package list', () => {
       },
     });
 
-    expect(PublicSurface.render({})).toContain('`@test/testpkg` (3)');
+    const actual1 = await PublicSurface.render({});
+    expect(actual1).toContain('`@test/testpkg` (3)');
   });
 
-  test('a package outside packages/ is read where the manifest says it lives', () => {
+  test('a package outside packages/ is read where the manifest says it lives', async () => {
     const repoRoot = mkdtempSync(join(tmpdir(), 'ignis-public-surface-'));
     const packageDir = join(repoRoot, 'backends', 'kit');
 
@@ -136,7 +137,8 @@ describe('the package list', () => {
       },
     });
 
-    expect(PublicSurface.render({})).toContain('- `kit` const');
+    const actual2 = await PublicSurface.render({});
+    expect(actual2).toContain('- `kit` const');
   });
 
   test('only retired packages: nothing to walk, and it says what to add', () => {
@@ -145,30 +147,35 @@ describe('the package list', () => {
       manifest: { packages: [{ dir: 'ui-kit', name: '@test/ui-kit', aliases: [], retired: true }] },
     });
 
-    expect(() => {
+    expect(async () => {
       return PublicSurface.render({});
     }).toThrow('atlas: add packages to .configs/vulcan.config.*');
   });
 });
 
 describe('PublicSurface.check', () => {
-  test('is fresh right after a snapshot, and stale once an export is added', () => {
+  test('is fresh right after a snapshot, and stale once an export is added', async () => {
     const repoRoot = makeRepoRoot();
     const outputPath = join(repoRoot, 'public-surface.md');
 
     writeSurface({ repoRoot });
-    writeFileSync(outputPath, PublicSurface.render({ repoRoot, packages: ['testpkg'] }));
+    const actual3 = await PublicSurface.render({ repoRoot, packages: ['testpkg'] });
+    writeFileSync(outputPath, actual3);
 
-    expect(PublicSurface.check({ repoRoot, packages: ['testpkg'], outputPath })).toBe(true);
+    const actual4 = await PublicSurface.check({ repoRoot, packages: ['testpkg'], outputPath });
+    expect(actual4).toBe(true);
 
     writeSurface({ repoRoot, extraLines: ['export declare const d: number;'] });
 
-    expect(PublicSurface.check({ repoRoot, packages: ['testpkg'], outputPath })).toBe(false);
+    const actual5 = await PublicSurface.check({ repoRoot, packages: ['testpkg'], outputPath });
+    expect(actual5).toBe(false);
   });
 });
 
 describe('SurfaceCommand.run check', () => {
-  const run = (opts: { outputPath: string }): { code: number; stdout: string; stderr: string } => {
+  const run = async (opts: {
+    outputPath: string;
+  }): Promise<{ code: number; stdout: string; stderr: string }> => {
     const log = console.log;
     const error = console.error;
     const out: string[] = [];
@@ -183,7 +190,7 @@ describe('SurfaceCommand.run check', () => {
     };
 
     try {
-      const code = SurfaceCommand.run({ command: 'check', outputPath: opts.outputPath });
+      const code = await SurfaceCommand.run({ command: 'check', outputPath: opts.outputPath });
 
       return { code, stdout: out.join('\n'), stderr: err.join('\n') };
     } finally {
@@ -192,9 +199,9 @@ describe('SurfaceCommand.run check', () => {
     }
   };
 
-  test('a surface that was never committed is not set up, never stale, and says what to run', () => {
+  test('a surface that was never committed is not set up, never stale, and says what to run', async () => {
     const repoRoot = makeRepoRoot();
-    const result = run({ outputPath: join(repoRoot, 'public-surface.md') });
+    const result = await run({ outputPath: join(repoRoot, 'public-surface.md') });
 
     expect(result.code).toBe(1);
     expect(result.stderr).toContain('not set up');
@@ -203,18 +210,22 @@ describe('SurfaceCommand.run check', () => {
     expect(result.stderr).not.toContain('stale');
   });
 
-  test('PublicSurface.verdict tells the three apart', () => {
+  test('PublicSurface.verdict tells the three apart', async () => {
     const repoRoot = makeRepoRoot();
     const outputPath = join(repoRoot, 'public-surface.md');
     const opts = { repoRoot, packages: ['testpkg'], outputPath };
 
     writeSurface({ repoRoot });
-    expect(PublicSurface.verdict(opts)).toBe(SurfaceVerdicts.MISSING);
+    const actual6 = await PublicSurface.verdict(opts);
+    expect(actual6).toBe(SurfaceVerdicts.MISSING);
 
-    writeFileSync(outputPath, PublicSurface.render({ repoRoot, packages: ['testpkg'] }));
-    expect(PublicSurface.verdict(opts)).toBe(SurfaceVerdicts.FRESH);
+    const actual7 = await PublicSurface.render({ repoRoot, packages: ['testpkg'] });
+    writeFileSync(outputPath, actual7);
+    const actual8 = await PublicSurface.verdict(opts);
+    expect(actual8).toBe(SurfaceVerdicts.FRESH);
 
     writeSurface({ repoRoot, extraLines: ['export declare const d: number;'] });
-    expect(PublicSurface.verdict(opts)).toBe(SurfaceVerdicts.STALE);
+    const actual9 = await PublicSurface.verdict(opts);
+    expect(actual9).toBe(SurfaceVerdicts.STALE);
   });
 });

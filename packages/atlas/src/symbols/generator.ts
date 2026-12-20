@@ -1,11 +1,5 @@
 #!/usr/bin/env bun
-/**
- * Symbol table for the Atlas `symbol` tool: every exported symbol of every package `exports`
- * entry, with the kind the public surface records plus a one-line signature and the `file:line`
- * of the declaration in `src/`. Read from the built `.d.ts`, so the packages must be built first.
- * Usage: vulcan atlas symbols
- */
-import { TypeScriptCompiler } from '#src/common/compiler';
+import { TypeScriptApi } from '#src/common/compiler';
 import { DeclarationProgram } from '#src/common/declaration-program';
 import { PackageEntries } from '#src/common/package-entries';
 import { PROJECT_ROOT } from '#src/common/project';
@@ -16,7 +10,36 @@ import { PublicSurface } from '#src/surface/index';
 import { BunFormatter, StderrLogger } from '@venizia/vulcan-okf';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
-import type TypeScript from 'typescript';
+/**
+ * Symbol table for the Atlas `symbol` tool: every exported symbol of every package `exports`
+ * entry, with the kind the public surface records plus a one-line signature and the `file:line`
+ * of the declaration in `src/`. Read from the built `.d.ts`, so the packages must be built first.
+ * Usage: vulcan atlas symbols
+ */
+import {
+  getNameOfDeclaration,
+  isClassDeclaration,
+  isEnumDeclaration,
+  isExportSpecifier,
+  isFunctionDeclaration,
+  isIdentifier,
+  isInterfaceDeclaration,
+  isModuleDeclaration,
+  isNamespaceExport,
+  isSourceFile,
+  isTypeAliasDeclaration,
+  isVariableStatement,
+} from 'typescript/ast';
+import type {
+  Declaration,
+  Node,
+  NodeArray,
+  SourceFile,
+  SyntaxKind,
+  TypeParameterDeclaration,
+} from 'typescript/ast';
+import { SymbolFlags } from 'typescript/async';
+import type { RetainedSourceFile, Symbol as TsSymbol } from 'typescript/async';
 import type { ISymbolRecord, ISymbolTable } from './common/index.ts';
 import { DeclarationText } from './declaration-text.ts';
 import { NamespaceText } from './namespace-text.ts';
@@ -132,17 +155,17 @@ const repoRelative = (opts: { repoRoot: string; path: string }): string => {
 };
 
 /** The declaration node whose name the record is filed under; a node with no name locates itself. */
-const namedNodeOf = (declaration: TypeScript.Declaration): TypeScript.Node => {
-  return TypeScriptCompiler.get().getNameOfDeclaration(declaration) ?? declaration;
+const namedNodeOf = (declaration: Declaration): Node => {
+  return getNameOfDeclaration(declaration) ?? declaration;
 };
 
 export class AtlasSymbols {
   private static readonly maps = new Map<string, IDeclarationMap | undefined>();
-  private static readonly parsedSources = new Map<string, TypeScript.SourceFile>();
+  private static readonly parsedSources = new Map<string, Promise<RetainedSourceFile>>();
   /** Every missing entry already named: an unbuilt package is read again on every question. */
   private static readonly warnedMissing = new Set<string>();
 
-  static render(opts: { repoRoot?: string; packages?: string[] } = {}): string {
+  static async render(opts: { repoRoot?: string; packages?: string[] } = {}): Promise<string> {
     const project = ProjectConfig.hasAtlasProject() ? ProjectConfig.readAtlasProject() : undefined;
     const repoRoot = opts.repoRoot ?? project?.root ?? PROJECT_ROOT;
     const packages =
@@ -154,10 +177,11 @@ export class AtlasSymbols {
         name: dir,
       });
     });
+    const symbols = await AtlasSymbols.recordsOf({ repoRoot, packages: read });
     const table: ISymbolTable = {
       generatedFrom: 'dist',
       packages,
-      symbols: AtlasSymbols.recordsOf({ repoRoot, packages: read }),
+      symbols,
       // The names a tool may be asked by: each package's npm name, from its manifest, and its aliases.
       packageMap: packages.map((dir, index) => {
         return {
@@ -182,7 +206,21 @@ export class AtlasSymbols {
    * Every exported symbol of the given packages' `exports` entries, sorted - read from their
    * declaration files, wherever the packages live. Paths are relative to `repoRoot`.
    */
-  static recordsOf(opts: { repoRoot: string; packages: IPackageEntries[] }): ISymbolRecord[] {
+  static recordsOf(opts: {
+    repoRoot: string;
+    packages: IPackageEntries[];
+  }): Promise<ISymbolRecord[]> {
+    return TypeScriptApi.scoped({
+      task: () => {
+        return AtlasSymbols.readRecords(opts);
+      },
+    });
+  }
+
+  private static async readRecords(opts: {
+    repoRoot: string;
+    packages: IPackageEntries[];
+  }): Promise<ISymbolRecord[]> {
     const packages = opts.packages.map((item) => {
       return {
         ...item,
@@ -195,7 +233,7 @@ export class AtlasSymbols {
         }),
       };
     });
-    const program = DeclarationProgram.create({
+    const program = await DeclarationProgram.create({
       files: packages.flatMap((item) => {
         return item.entries.map((entry) => {
           return entry.file;
@@ -205,32 +243,23 @@ export class AtlasSymbols {
     });
 
     try {
-      return packages
-        .flatMap((item) => {
-          return item.entries.flatMap((entry) => {
-            // One entry the compiler cannot read as a module (a script .d.ts, say) is skipped like a
-            // missing one: it never takes the package's other entries, or the store, down with it.
-            try {
-              return AtlasSymbols.entrySymbolsOf({
-                program,
-                repoRoot: opts.repoRoot,
-                packageName: item.manifest.name,
-                subpath: entry.subpath,
-                file: entry.file,
-              });
-            } catch (error) {
-              AtlasSymbols.warnOnce({
-                message: `skipped an export whose declaration file could not be read | package: ${item.manifest.name} | subpath: ${entry.subpath} | path: ${repoRelative({ repoRoot: opts.repoRoot, path: entry.file })} | error: ${TextValue.messageOf({ error })}`,
-              });
+      const records = await AtlasSymbols.symbolsOfPackages({
+        program,
+        repoRoot: opts.repoRoot,
+        packages,
+      });
 
-              return [];
-            }
-          });
-        })
-        .sort(AtlasSymbols.compare);
+      return records.sort(AtlasSymbols.compare);
     } finally {
       // What is read here is read for this call: a rebuilt map or an edited source must show on the next one.
       AtlasSymbols.maps.clear();
+      await Promise.all(
+        [...AtlasSymbols.parsedSources.values()].map((lease) => {
+          return lease.then((retained) => {
+            return retained.dispose();
+          });
+        }),
+      );
       AtlasSymbols.parsedSources.clear();
     }
   }
@@ -308,79 +337,124 @@ export class AtlasSymbols {
     return leftKey < rightKey ? -1 : 1;
   }
 
-  private static entrySymbolsOf(opts: {
+  /** Every entry in order; one the compiler cannot read as a module (a script .d.ts, say) is skipped like a missing one: it never takes the package's other entries, or the store, down with it. */
+  private static async symbolsOfPackages(opts: {
+    program: DeclarationProgram;
+    repoRoot: string;
+    packages: IPackageEntries[];
+  }): Promise<ISymbolRecord[]> {
+    const records: ISymbolRecord[] = [];
+
+    for (const item of opts.packages) {
+      for (const entry of item.entries) {
+        try {
+          const entryRecords = await AtlasSymbols.entrySymbolsOf({
+            program: opts.program,
+            repoRoot: opts.repoRoot,
+            packageName: item.manifest.name,
+            subpath: entry.subpath,
+            file: entry.file,
+          });
+
+          records.push(...entryRecords);
+        } catch (error) {
+          AtlasSymbols.warnOnce({
+            message: `skipped an export whose declaration file could not be read | package: ${item.manifest.name} | subpath: ${entry.subpath} | path: ${repoRelative({ repoRoot: opts.repoRoot, path: entry.file })} | error: ${TextValue.messageOf({ error })}`,
+          });
+        }
+      }
+    }
+
+    return records;
+  }
+
+  /** Where an export is declared; an export with no declaration is filed at the start of its entry. */
+  private static async locationOrEntry(opts: {
+    repoRoot: string;
+    declaration: Declaration | undefined;
+    file: string;
+  }): Promise<ILocation> {
+    if (opts.declaration === undefined) {
+      return { file: repoRelative({ repoRoot: opts.repoRoot, path: opts.file }), line: 1 };
+    }
+
+    return AtlasSymbols.locationOf({ repoRoot: opts.repoRoot, declaration: opts.declaration });
+  }
+
+  private static async entrySymbolsOf(opts: {
     program: DeclarationProgram;
     repoRoot: string;
     packageName: string;
     subpath: string;
     file: string;
-  }): ISymbolRecord[] {
-    const { repoRoot, packageName, subpath, file } = opts;
-    const { checker, moduleSymbol } = opts.program.moduleOf({ file });
+  }): Promise<ISymbolRecord[]> {
+    const { repoRoot, packageName, subpath, file, program } = opts;
+    const { checker, moduleSymbol } = await program.moduleOf({ file });
 
     const specifier = subpath === '.' ? packageName : `${packageName}${subpath.slice(1)}`;
-    const exported = checker.getExportsOfModule(moduleSymbol);
+    const exported = await checker.getExportsOfModule(moduleSymbol);
 
-    return exported.map((symbol) => {
-      const resolved =
-        symbol.flags & TypeScriptCompiler.get().SymbolFlags.Alias
-          ? checker.getAliasedSymbol(symbol)
-          : symbol;
-      const declaration = resolved.getDeclarations()?.[0];
-      const location = declaration
-        ? AtlasSymbols.locationOf({ repoRoot, declaration })
-        : { file: repoRelative({ repoRoot, path: file }), line: 1 };
+    return Promise.all(
+      exported.map(async (symbol) => {
+        const { symbol: resolved, declaration } = await program.targetOf({ symbol });
+        const location = await AtlasSymbols.locationOrEntry({ repoRoot, declaration, file });
 
-      const isExternal = ThirdParty.isThirdParty({ repoRoot, path: location.file });
-      const text =
-        declaration !== undefined &&
-        !isExternal &&
-        !TypeScriptCompiler.get().isSourceFile(declaration)
-          ? AtlasSymbols.textOf({ declaration, checker, name: symbol.getName() })
-          : undefined;
-      const exportDoc = AtlasSymbols.exportDocOf({ symbol });
-      const doc =
-        exportDoc !== '' && (text === undefined || text.doc === '') ? exportDoc : text?.doc;
-      const record: ISymbolRecord = {
-        name: symbol.getName(),
-        package: packageName,
-        subpath,
-        specifier,
-        category: PublicSurface.categoryOf({ checker, symbol }),
-        file: location.file,
-        line: location.line,
-        signature: declaration
-          ? AtlasSymbols.collapseSignature({
-              text: AtlasSymbols.isValueBearing({ declaration })
-                ? SourceSignature.of({ declaration, name: symbol.getName() })
-                : AtlasSymbols.signatureOf({ declaration }),
-            })
-          : '',
-        ...(declaration ? { shape: SymbolShape.of({ declaration }) } : {}),
-        ...(text === undefined ? {} : { declaration: text.declaration, uses: text.uses }),
-        ...(doc === undefined ? {} : { doc }),
-      };
+        const isExternal = ThirdParty.isThirdParty({ repoRoot, path: location.file });
+        const isQuoted = declaration !== undefined && !isExternal && !isSourceFile(declaration);
+        const [text, exportDoc, category] = await Promise.all([
+          isQuoted
+            ? AtlasSymbols.textOf({ declaration, program, name: symbol.name })
+            : Promise.resolve(undefined),
+          AtlasSymbols.exportDocOf({ symbol, program }),
+          PublicSurface.categoryOf({ program, symbol }),
+        ]);
+        const doc =
+          exportDoc !== '' && (text === undefined || text.doc === '') ? exportDoc : text?.doc;
+        const record: ISymbolRecord = {
+          name: symbol.name,
+          package: packageName,
+          subpath,
+          specifier,
+          category,
+          file: location.file,
+          line: location.line,
+          signature: declaration
+            ? AtlasSymbols.collapseSignature({
+                text: AtlasSymbols.isValueBearing({ declaration })
+                  ? SourceSignature.of({ declaration, name: symbol.name })
+                  : AtlasSymbols.signatureOf({ declaration }),
+              })
+            : '',
+          ...(declaration ? { shape: SymbolShape.of({ declaration }) } : {}),
+          ...(text === undefined ? {} : { declaration: text.declaration, uses: text.uses }),
+          ...(doc === undefined ? {} : { doc }),
+        };
 
-      if (isExternal) {
-        return { ...record, external: true };
-      }
+        if (isExternal) {
+          return { ...record, external: true };
+        }
 
-      return { ...record, ...NamespaceText.fieldsOf({ repoRoot, checker, symbol, resolved }) };
-    });
+        const namespace = await NamespaceText.fieldsOf({ repoRoot, program, symbol, resolved });
+
+        return { ...record, ...namespace };
+      }),
+    );
   }
 
   /**
    * The TSDoc written on the export statement itself (`export * as X from`, `export { X } from`); empty for a
    * symbol declared where it is exported. It is the doc of a namespace export, and of a re-export whose target has none.
    */
-  private static exportDocOf(opts: { symbol: TypeScript.Symbol }): string {
-    const compiler = TypeScriptCompiler.get();
-    const own = opts.symbol.getDeclarations()?.[0];
+  private static async exportDocOf(opts: {
+    symbol: TsSymbol;
+    program: DeclarationProgram;
+  }): Promise<string> {
+    const [own] = await opts.program.declarationsOf({ symbol: opts.symbol });
 
     if (
       own === undefined ||
-      !(opts.symbol.flags & compiler.SymbolFlags.Alias) ||
-      !(compiler.isNamespaceExport(own) || compiler.isExportSpecifier(own))
+      !(opts.symbol.flags & SymbolFlags.Alias) ||
+      !(isNamespaceExport(own) || isExportSpecifier(own))
     ) {
       return '';
     }
@@ -392,11 +466,11 @@ export class AtlasSymbols {
    * The text a record keeps of its declaration. In a `.d.ts` it is the declaration itself; in a source file the
    * statement holds bodies, so a record keeps its signature and the TSDoc above it.
    */
-  private static textOf(opts: {
-    declaration: TypeScript.Declaration;
-    checker: TypeScript.TypeChecker;
+  private static async textOf(opts: {
+    declaration: Declaration;
+    program: DeclarationProgram;
     name: string;
-  }): { declaration: string; doc: string; uses: string[] } {
+  }): Promise<{ declaration: string; doc: string; uses: string[] }> {
     if (opts.declaration.getSourceFile().isDeclarationFile) {
       return DeclarationText.of(opts);
     }
@@ -414,11 +488,8 @@ export class AtlasSymbols {
    * Whether the declaration can hold a value that must not be quoted: it is written in a source file, or it is a
    * whole module (`export * as ns`), whose text is the file.
    */
-  private static isValueBearing(opts: { declaration: TypeScript.Declaration }): boolean {
-    return (
-      TypeScriptCompiler.get().isSourceFile(opts.declaration) ||
-      !opts.declaration.getSourceFile().isDeclarationFile
-    );
+  private static isValueBearing(opts: { declaration: Declaration }): boolean {
+    return isSourceFile(opts.declaration) || !opts.declaration.getSourceFile().isDeclarationFile;
   }
 
   /**
@@ -426,10 +497,10 @@ export class AtlasSymbols {
    * from. Without one, path arithmetic maps `dist` onto `src` and keeps the `.d.ts` line; when
    * even that source file is missing, the `dist`-relative path stays, never a guessed source.
    */
-  private static locationOf(opts: {
+  private static async locationOf(opts: {
     repoRoot: string;
-    declaration: TypeScript.Declaration;
-  }): ILocation {
+    declaration: Declaration;
+  }): Promise<ILocation> {
     const { repoRoot, declaration } = opts;
     const sourceFile = declaration.getSourceFile();
     const start = namedNodeOf(declaration).getStart(sourceFile);
@@ -450,10 +521,12 @@ export class AtlasSymbols {
     const sourcePath = AtlasSymbols.existingSourceOf({ repoRoot, distPath });
 
     if (sourcePath) {
+      const declared = await AtlasSymbols.declaredLineOf({ repoRoot, sourcePath, declaration });
+
       return {
         file: sourcePath,
         // A line of the `.d.ts` is no line of the source: a name the source does not declare by itself starts the file.
-        line: AtlasSymbols.declaredLineOf({ repoRoot, sourcePath, declaration }) ?? 1,
+        line: declared ?? 1,
       };
     }
 
@@ -484,15 +557,14 @@ export class AtlasSymbols {
    * of one name, or overloads of one function, are told apart by form and rank). `undefined` when the name is not a
    * top-level declaration of both files; the caller then starts the source file, it never keeps a line of the `.d.ts`.
    */
-  private static declaredLineOf(opts: {
+  private static async declaredLineOf(opts: {
     repoRoot: string;
     sourcePath: string;
-    declaration: TypeScript.Declaration;
-  }): number | undefined {
-    const compiler = TypeScriptCompiler.get();
-    const name = compiler.getNameOfDeclaration(opts.declaration);
+    declaration: Declaration;
+  }): Promise<number | undefined> {
+    const name = getNameOfDeclaration(opts.declaration);
 
-    if (name === undefined || !compiler.isIdentifier(name)) {
+    if (name === undefined || !isIdentifier(name)) {
       return undefined;
     }
 
@@ -506,7 +578,9 @@ export class AtlasSymbols {
       return undefined;
     }
 
-    const source = AtlasSymbols.parsedSourceOf({ path: resolve(opts.repoRoot, opts.sourcePath) });
+    const source = await AtlasSymbols.parsedSourceOf({
+      path: resolve(opts.repoRoot, opts.sourcePath),
+    });
     const found = AtlasSymbols.declarationsNamed({
       file: source,
       name: name.text,
@@ -522,55 +596,53 @@ export class AtlasSymbols {
 
   /** The top-level declarations of `file` that are `name` of `kind`, in source order. */
   private static declarationsNamed(opts: {
-    file: TypeScript.SourceFile;
+    file: SourceFile;
     name: string;
-    kind: TypeScript.SyntaxKind;
-  }): TypeScript.Declaration[] {
-    const compiler = TypeScriptCompiler.get();
-    const topLevel = opts.file.statements.flatMap((statement): TypeScript.Declaration[] => {
-      return compiler.isVariableStatement(statement)
+    kind: SyntaxKind;
+  }): Declaration[] {
+    const topLevel = opts.file.statements.flatMap((statement): Declaration[] => {
+      return isVariableStatement(statement)
         ? [...statement.declarationList.declarations]
-        : compiler.isClassDeclaration(statement) ||
-            compiler.isInterfaceDeclaration(statement) ||
-            compiler.isFunctionDeclaration(statement) ||
-            compiler.isTypeAliasDeclaration(statement) ||
-            compiler.isEnumDeclaration(statement) ||
-            compiler.isModuleDeclaration(statement)
+        : isClassDeclaration(statement) ||
+            isInterfaceDeclaration(statement) ||
+            isFunctionDeclaration(statement) ||
+            isTypeAliasDeclaration(statement) ||
+            isEnumDeclaration(statement) ||
+            isModuleDeclaration(statement)
           ? [statement]
           : [];
     });
 
     return topLevel.filter((declaration) => {
-      const declaredName = compiler.getNameOfDeclaration(declaration);
+      const declaredName = getNameOfDeclaration(declaration);
 
       return (
         declaration.kind === opts.kind &&
         declaredName !== undefined &&
-        compiler.isIdentifier(declaredName) &&
+        isIdentifier(declaredName) &&
         declaredName.text === opts.name
       );
     });
   }
 
-  /** A source file parsed once: a package's entry asks it for hundreds of names. */
-  private static parsedSourceOf(opts: { path: string }): TypeScript.SourceFile {
+  /** A source file parsed once: a package's entry asks it for hundreds of names. Released with the maps, after the run. */
+  private static async parsedSourceOf(opts: { path: string }): Promise<SourceFile> {
     const cached = AtlasSymbols.parsedSources.get(opts.path);
 
     if (cached) {
-      return cached;
+      const retained = await cached;
+
+      return retained.sourceFile;
     }
 
-    const compiler = TypeScriptCompiler.get();
-    const parsed = compiler.createSourceFile(
-      opts.path,
-      readFileSync(opts.path, 'utf8'),
-      compiler.ScriptTarget.Latest,
-      true,
-    );
+    const api = await TypeScriptApi.open();
+    const parsed = api.createSourceFile(opts.path, readFileSync(opts.path, 'utf8'), {});
 
     AtlasSymbols.parsedSources.set(opts.path, parsed);
 
-    return parsed;
+    const retained = await parsed;
+
+    return retained.sourceFile;
   }
 
   private static mappedLocationOf(opts: {
@@ -609,7 +681,7 @@ export class AtlasSymbols {
     };
   }
 
-  /** Decoded once per `.d.TypeScriptCompiler.get().map`: one package's entry re-reads the same map for hundreds of symbols. */
+  /** Decoded once per `.d.map`: one package's entry re-reads the same map for hundreds of symbols. */
   private static declarationMapOf(opts: { path: string }): IDeclarationMap | undefined {
     if (AtlasSymbols.maps.has(opts.path)) {
       return AtlasSymbols.maps.get(opts.path);
@@ -640,45 +712,38 @@ export class AtlasSymbols {
    * The declaration without its body: a class or interface keeps its heritage clause, a type alias
    * and an enum keep their head, everything else is already bodiless in a `.d.ts`.
    */
-  private static signatureOf(opts: { declaration: TypeScript.Declaration }): string {
+  private static signatureOf(opts: { declaration: Declaration }): string {
     const { declaration } = opts;
     const sourceFile = declaration.getSourceFile();
 
-    const textOf = (node?: TypeScript.Node): string => {
+    const textOf = (node?: Node): string => {
       return node ? node.getText(sourceFile) : '';
     };
 
-    const parametersOf = (
-      parameters?: TypeScript.NodeArray<TypeScript.TypeParameterDeclaration>,
-    ): string => {
+    const parametersOf = (parameters?: NodeArray<TypeParameterDeclaration>): string => {
       return parameters && parameters.length > 0 ? `<${parameters.map(textOf).join(', ')}>` : '';
     };
 
-    if (
-      TypeScriptCompiler.get().isClassDeclaration(declaration) ||
-      TypeScriptCompiler.get().isInterfaceDeclaration(declaration)
-    ) {
-      const keyword = TypeScriptCompiler.get().isClassDeclaration(declaration)
-        ? 'class'
-        : 'interface';
+    if (isClassDeclaration(declaration) || isInterfaceDeclaration(declaration)) {
+      const keyword = isClassDeclaration(declaration) ? 'class' : 'interface';
       const heritage = (declaration.heritageClauses ?? []).map(textOf).join(' ');
       const head = `${keyword} ${textOf(declaration.name)}${parametersOf(declaration.typeParameters)}`;
 
       return heritage.length > 0 ? `${head} ${heritage}` : head;
     }
 
-    if (TypeScriptCompiler.get().isTypeAliasDeclaration(declaration)) {
+    if (isTypeAliasDeclaration(declaration)) {
       // The right-hand side IS the alias; without it a record says nothing `kind` did not.
       const head = `type ${textOf(declaration.name)}${parametersOf(declaration.typeParameters)}`;
 
       return `${head} = ${textOf(declaration.type)}`;
     }
 
-    if (TypeScriptCompiler.get().isEnumDeclaration(declaration)) {
+    if (isEnumDeclaration(declaration)) {
       return `enum ${textOf(declaration.name)}`;
     }
 
-    if (TypeScriptCompiler.get().isModuleDeclaration(declaration)) {
+    if (isModuleDeclaration(declaration)) {
       return `namespace ${textOf(declaration.name)}`;
     }
 

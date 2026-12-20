@@ -167,28 +167,32 @@ const repo = () => {
   return { app, releases, project };
 };
 
-const planOf = (opts: {
+const planOf = async (opts: {
   made: { app: string; releases: ReleaseStore };
   package?: string;
   from: string;
   to: string;
 }) => {
-  return MigratePlan.plans({
+  const result = await MigratePlan.plans({
     releases: opts.made.releases,
     app: opts.made.app,
     package: opts.package ?? '@a/kernel',
     from: opts.from,
     to: opts.to,
-  }).plans[0];
+  });
+
+  return result.plans[0];
 };
 
-const stepsOf = (opts: {
+const stepsOf = async (opts: {
   made: { app: string; releases: ReleaseStore };
   package?: string;
   from: string;
   to: string;
 }) => {
-  return planOf(opts).steps.map((step) => {
+  const plan = await planOf(opts);
+
+  return plan.steps.map((step) => {
     return `${step.direction}:${step.id}`;
   });
 };
@@ -196,8 +200,8 @@ const stepsOf = (opts: {
 describe('migrate reads the folder state at each end (A2)', () => {
   const made = repo();
 
-  test('C5: an item added in -15 and removed in -16 shows nothing for -14 to -16', () => {
-    const steps = stepsOf({ made, from: '0.4.5-14', to: '0.4.5-16' });
+  test('C5: an item added in -15 and removed in -16 shows nothing for -14 to -16', async () => {
+    const steps = await stepsOf({ made, from: '0.4.5-14', to: '0.4.5-16' });
 
     expect(
       steps.some((step) => {
@@ -206,8 +210,8 @@ describe('migrate reads the folder state at each end (A2)', () => {
     ).toBe(false);
   });
 
-  test('C6: -15 to -16 undoes the item -16 removed, as a downgrade step of its -15 block', () => {
-    const plan = planOf({ made, from: '0.4.5-15', to: '0.4.5-16' });
+  test('C6: -15 to -16 undoes the item -16 removed, as a downgrade step of its -15 block', async () => {
+    const plan = await planOf({ made, from: '0.4.5-15', to: '0.4.5-16' });
     const temp = plan.steps.find((step) => {
       return step.id === 'temp-item';
     });
@@ -217,8 +221,8 @@ describe('migrate reads the folder state at each end (A2)', () => {
     expect(temp?.change).toEqual({ steps: ['Down4'] });
   });
 
-  test('C8: a section or block change lists the item; a prose edit and a reordered key list nothing', () => {
-    const steps = stepsOf({ made, from: '0.4.5-14', to: '0.4.5-16' });
+  test('C8: a section or block change lists the item; a prose edit and a reordered key list nothing', async () => {
+    const steps = await stepsOf({ made, from: '0.4.5-14', to: '0.4.5-16' });
 
     expect(steps).toContain('downgrade:old-flag');
     expect(steps).toContain('upgrade:old-flag');
@@ -229,8 +233,8 @@ describe('migrate reads the folder state at each end (A2)', () => {
     ).toBe(false);
   });
 
-  test('every downgrade comes before every upgrade, in file order for what is applied', () => {
-    const steps = stepsOf({ made, from: '0.4.5-14', to: '0.4.5-16' });
+  test('every downgrade comes before every upgrade, in file order for what is applied', async () => {
+    const steps = await stepsOf({ made, from: '0.4.5-14', to: '0.4.5-16' });
 
     expect(steps).toEqual([
       'downgrade:old-flag',
@@ -240,8 +244,8 @@ describe('migrate reads the folder state at each end (A2)', () => {
     ]);
   });
 
-  test('the other way: what -16 holds is undone newest first, then -14 is applied', () => {
-    const steps = stepsOf({ made, from: '0.4.5-16', to: '0.4.5-14' });
+  test('the other way: what -16 holds is undone newest first, then -14 is applied', async () => {
+    const steps = await stepsOf({ made, from: '0.4.5-16', to: '0.4.5-14' });
 
     expect(steps).toEqual([
       'downgrade:new-api',
@@ -251,8 +255,8 @@ describe('migrate reads the folder state at each end (A2)', () => {
     ]);
   });
 
-  test('a changed item is flagged and appears twice, once per direction', () => {
-    const plan = planOf({ made, from: '0.4.5-14', to: '0.4.5-16' });
+  test('a changed item is flagged and appears twice, once per direction', async () => {
+    const plan = await planOf({ made, from: '0.4.5-14', to: '0.4.5-16' });
     const old = plan.steps.filter((step) => {
       return step.id === 'old-flag';
     });
@@ -266,8 +270,8 @@ describe('migrate reads the folder state at each end (A2)', () => {
     expect(old[1].change).toEqual({ before: 'Thing.make()', after: 'Up2()' });
   });
 
-  test('a package reads its own tag: web at -13 is not what kernel was at -14', () => {
-    const plan = planOf({ made, package: '@a/web', from: '0.4.5-13', to: '0.4.5-16' });
+  test('a package reads its own tag: web at -13 is not what kernel was at -14', async () => {
+    const plan = await planOf({ made, package: '@a/web', from: '0.4.5-13', to: '0.4.5-16' });
 
     expect(
       plan.steps.map((step) => {
@@ -276,8 +280,8 @@ describe('migrate reads the folder state at each end (A2)', () => {
     ).toEqual(['upgrade:web-thing']);
   });
 
-  test('equal states are a real answer: entries counted, no step, no empty-window warning', () => {
-    const plan = planOf({ made, from: '0.4.5-16', to: '0.4.5-17' });
+  test('equal states are a real answer: entries counted, no step, no empty-window warning', async () => {
+    const plan = await planOf({ made, from: '0.4.5-16', to: '0.4.5-17' });
     const text = MigrateReport.markdown({
       result: { app: made.app, plans: [plan], skipped: [], unserved: [] },
     });
@@ -287,8 +291,8 @@ describe('migrate reads the folder state at each end (A2)', () => {
     expect(text).not.toContain('proves nothing');
   });
 
-  test('a plan that undoes and applies says which each step is', () => {
-    const plan = planOf({ made, from: '0.4.5-15', to: '0.4.5-16' });
+  test('a plan that undoes and applies says which each step is', async () => {
+    const plan = await planOf({ made, from: '0.4.5-15', to: '0.4.5-16' });
     const text = MigrateReport.markdown({
       result: { app: made.app, plans: [plan], skipped: [], unserved: [] },
     });
@@ -441,19 +445,15 @@ const foldedRepo = () => {
 describe('folded lines (C9, C10)', () => {
   const made = foldedRepo();
 
-  test('C9: stable to stable over two folded lines holds the items of both, oldest first; the other way, newest first', () => {
-    expect(stepsOf({ made, from: '0.4.5', to: '0.4.7' })).toEqual([
-      'upgrade:six-break',
-      'upgrade:seven-break',
-    ]);
-    expect(stepsOf({ made, from: '0.4.7', to: '0.4.5' })).toEqual([
-      'downgrade:seven-break',
-      'downgrade:six-break',
-    ]);
+  test('C9: stable to stable over two folded lines holds the items of both, oldest first; the other way, newest first', async () => {
+    const actual1 = await stepsOf({ made, from: '0.4.5', to: '0.4.7' });
+    expect(actual1).toEqual(['upgrade:six-break', 'upgrade:seven-break']);
+    const actual2 = await stepsOf({ made, from: '0.4.7', to: '0.4.5' });
+    expect(actual2).toEqual(['downgrade:seven-break', 'downgrade:six-break']);
   });
 
-  test('C10: pinned to a prerelease of a folded line, the plan splits at its stable and names the folder to read', () => {
-    const plan = planOf({ made, from: '0.4.6-3', to: '0.4.7' });
+  test('C10: pinned to a prerelease of a folded line, the plan splits at its stable and names the folder to read', async () => {
+    const plan = await planOf({ made, from: '0.4.6-3', to: '0.4.7' });
 
     // The dated entry inside the line has no block: listed, never a clean answer; the folded line's items are not repeated.
     expect(
@@ -470,8 +470,8 @@ describe('folded lines (C9, C10)', () => {
     expect(plan.note).toContain('changelog:0.4.6');
   });
 
-  test('a prerelease of a folded line as the target is split the same way', () => {
-    const plan = planOf({ made, from: '0.4.5', to: '0.4.6-3' });
+  test('a prerelease of a folded line as the target is split the same way', async () => {
+    const plan = await planOf({ made, from: '0.4.5', to: '0.4.6-3' });
 
     expect(plan.steps).toEqual([]);
     expect(plan.note).toContain('folded');
@@ -481,19 +481,17 @@ describe('folded lines (C9, C10)', () => {
 describe('plans that end in a folded prerelease, and states without a block', () => {
   const made = foldedRepo();
 
-  test('a plan that ends in a folded prerelease puts its dated steps after the folder items; the rollback puts them first', () => {
-    expect(stepsOf({ made, from: '0.4.5', to: '0.4.7-1' })).toEqual([
-      'upgrade:six-break',
-      'upgrade:dated-seven',
-    ]);
-    expect(stepsOf({ made, from: '0.4.7-1', to: '0.4.5' })).toEqual([
-      'downgrade:dated-seven',
-      'downgrade:six-break',
-    ]);
+  test('a plan that ends in a folded prerelease puts its dated steps after the folder items; the rollback puts them first', async () => {
+    const actual3 = await stepsOf({ made, from: '0.4.5', to: '0.4.7-1' });
+    expect(actual3).toEqual(['upgrade:six-break', 'upgrade:dated-seven']);
+    const actual4 = await stepsOf({ made, from: '0.4.7-1', to: '0.4.5' });
+    expect(actual4).toEqual(['downgrade:dated-seven', 'downgrade:six-break']);
   });
 
-  test('the entries of a plan count the lines it touches, not the whole history', () => {
-    expect(planOf({ made, from: '0.4.6', to: '0.4.7' }).entries).toBe(2);
+  test('the entries of a plan count the lines it touches, not the whole history', async () => {
+    const plan = await planOf({ made, from: '0.4.6', to: '0.4.7' });
+
+    expect(plan.entries).toBe(2);
   });
 });
 
@@ -574,10 +572,10 @@ describe('a folder that came into a line mid-cycle', () => {
     };
   };
 
-  test('a prerelease tagged before the folder existed counts the folder at the other end as new, and never reads the final one', () => {
+  test('a prerelease tagged before the folder existed counts the folder at the other end as new, and never reads the final one', async () => {
     for (const stable of [true, false]) {
       const made = lineRepo({ stable });
-      const plan = planOf({ made, from: '0.4.5-1', to: '0.4.5-3' });
+      const plan = await planOf({ made, from: '0.4.5-1', to: '0.4.5-3' });
 
       expect(
         plan.steps.map((step) => {
@@ -637,7 +635,7 @@ describe('the state of an item', () => {
     expect(FolderStates.diff({ from: state('0.4.5-2'), to: state('0.4.5-3') })).toEqual([]);
   });
 
-  test('an item with no block that changes section is listed once among the breaking changes without steps', () => {
+  test('an item with no block that changes section is listed once among the breaking changes without steps', async () => {
     const history = historyOf({
       head: folderWith({ packages: ['@a/kernel'], section: 'Breaking' }),
       at: ({ version }) => {
@@ -672,13 +670,14 @@ describe('the state of an item', () => {
       },
       folderHistory: history,
     });
-    const plan = MigratePlan.plans({
+    const result = await MigratePlan.plans({
       releases,
       app: mkdtempSync(join(tmpdir(), 'atlas-state-once-')),
       package: '@a/kernel',
       from: '0.4.5-2',
       to: '0.4.5-3',
-    }).plans[0];
+    });
+    const plan = result.plans[0];
 
     expect(
       moves.map((move) => {
@@ -771,9 +770,9 @@ describe('migrate points at the upgrade guide', () => {
     };
   };
 
-  test('with knowledge.siteUrl each folder step names its guide, and the report prints it', () => {
+  test('with knowledge.siteUrl each folder step names its guide, and the report prints it', async () => {
     const site = withSite({ siteUrl: 'https://wiki.example.test' });
-    const plan = planOf({ made: site, from: '0.4.5-14', to: '0.4.5-16' });
+    const plan = await planOf({ made: site, from: '0.4.5-14', to: '0.4.5-16' });
     const step = plan.steps.find((entry) => {
       return entry.id === 'new-api';
     });
@@ -791,9 +790,9 @@ describe('migrate points at the upgrade guide', () => {
     ).toContain('Guide: https://wiki.example.test/changelogs/0.4.5/upgrade#new-api');
   });
 
-  test('without it a step has no guide and the report prints no Guide line', () => {
+  test('without it a step has no guide and the report prints no Guide line', async () => {
     const plain = withSite({});
-    const plan = planOf({ made: plain, from: '0.4.5-14', to: '0.4.5-16' });
+    const plan = await planOf({ made: plain, from: '0.4.5-14', to: '0.4.5-16' });
 
     expect(
       plan.steps.some((entry) => {
@@ -883,15 +882,23 @@ describe('a plan to a line the folders do not reach says so', () => {
     };
   };
 
-  test('folders that end at 0.4.5 and a plan to 0.5.0-0: the note names the end and the way out', () => {
-    const plan = planOf({ made: lines({ withNewFolder: false }), from: '0.4.5', to: '0.5.0-0' });
+  test('folders that end at 0.4.5 and a plan to 0.5.0-0: the note names the end and the way out', async () => {
+    const plan = await planOf({
+      made: lines({ withNewFolder: false }),
+      from: '0.4.5',
+      to: '0.5.0-0',
+    });
 
     expect(plan.note).toContain('end at 0.4.5 and hold none for 0.5.0');
     expect(plan.note).toContain('vulcan atlas pull');
   });
 
-  test('a folder for 0.5.0 in the history: no note', () => {
-    const plan = planOf({ made: lines({ withNewFolder: true }), from: '0.4.5', to: '0.5.0-0' });
+  test('a folder for 0.5.0 in the history: no note', async () => {
+    const plan = await planOf({
+      made: lines({ withNewFolder: true }),
+      from: '0.4.5',
+      to: '0.5.0-0',
+    });
 
     expect(plan.note ?? '').not.toContain('hold none');
   });

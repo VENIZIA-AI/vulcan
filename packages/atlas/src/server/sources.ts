@@ -61,14 +61,13 @@ const storesOf = (opts: { source: IResolvedSource; cwd: string }) => {
         table: ReleaseCompute.compute({ project: source.project }),
       }),
       symbols: new SymbolStore({
-        load: () => {
-          return {
-            symbols: SymbolCompute.symbolsOfRepository({
-              project: source.project,
-              withSource: true,
-            }),
-            packageMap,
-          };
+        load: async () => {
+          const symbols = await SymbolCompute.symbolsOfRepository({
+            project: source.project,
+            withSource: true,
+          });
+
+          return { symbols, packageMap };
         },
         fingerprint: () => {
           return SymbolCompute.declarationsFingerprintOf({ project: source.project });

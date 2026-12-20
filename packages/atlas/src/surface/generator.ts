@@ -1,11 +1,4 @@
-/**
- * Snapshot of every exported symbol (values and types) of every package `exports` entry, read
- * from the built `.d.ts` with the TypeScript compiler API. Records name and kind only - never a
- * signature, generics, class members or a type body - so a fresh snapshot does not prove a
- * signature is unchanged. `check` fails when a symbol appears, disappears or changes kind. Usage:
- * vulcan atlas surface gen|check
- */
-import { TypeScriptCompiler } from '#src/common/compiler';
+import { TypeScriptApi } from '#src/common/compiler';
 import { DeclarationProgram } from '#src/common/declaration-program';
 import { PackageEntries } from '#src/common/package-entries';
 import { PROJECT_ROOT } from '#src/common/project';
@@ -13,7 +6,15 @@ import { ProjectConfig } from '#src/common/project-config';
 import type { IPackageEntries } from '#src/common/types';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type TypeScript from 'typescript';
+/**
+ * Snapshot of every exported symbol (values and types) of every package `exports` entry, read
+ * from the built `.d.ts` with the TypeScript compiler API. Records name and kind only - never a
+ * signature, generics, class members or a type body - so a fresh snapshot does not prove a
+ * signature is unchanged. `check` fails when a symbol appears, disappears or changes kind. Usage:
+ * vulcan atlas surface gen|check
+ */
+import { SymbolFlags } from 'typescript/async';
+import type { Symbol as TsSymbol } from 'typescript/async';
 
 // Dependency order, so a diff reads bottom-up the way a release does.
 
@@ -35,7 +36,17 @@ export class PublicSurface {
   /** The committed surface of the project. */
   static readonly OUTPUT = resolve(PROJECT_ROOT, '.agents/knowledge/reference/public-surface.md');
 
-  static render(opts: { repoRoot?: string; packages?: string[] } = {}): string {
+  static render(opts: { repoRoot?: string; packages?: string[] } = {}): Promise<string> {
+    return TypeScriptApi.scoped({
+      task: () => {
+        return PublicSurface.renderSurface(opts);
+      },
+    });
+  }
+
+  private static async renderSurface(
+    opts: { repoRoot?: string; packages?: string[] } = {},
+  ): Promise<string> {
     const project = ProjectConfig.hasAtlasProject() ? ProjectConfig.readAtlasProject() : undefined;
     const repoRoot = opts.repoRoot ?? project?.root ?? PROJECT_ROOT;
     const packages =
@@ -47,7 +58,7 @@ export class PublicSurface {
         name: dir,
       });
     });
-    const program = DeclarationProgram.create({
+    const program = await DeclarationProgram.create({
       files: read.flatMap((item) => {
         return item.entries.map((entry) => {
           return entry.file;
@@ -55,9 +66,14 @@ export class PublicSurface {
       }),
       scope: 'public-surface',
     });
-    const sections = read.map((item) => {
-      return PublicSurface.renderPackage({ program, read: item });
-    });
+    const sections: string[] = [];
+
+    // In order: the sections of a package are listed in dependency order.
+    for (const item of read) {
+      const section = await PublicSurface.renderPackage({ program, read: item });
+
+      sections.push(section);
+    }
 
     return [
       '---',
@@ -81,16 +97,19 @@ export class PublicSurface {
   }
 
   /** Whether the committed snapshot matches the built declarations. A file that was never written is `missing`, not `stale`: there is no drift to look for. */
-  static verdict(
+  static async verdict(
     opts: { repoRoot?: string; packages?: string[]; outputPath?: string } = {},
-  ): TSurfaceVerdict {
+  ): Promise<TSurfaceVerdict> {
     const outputPath = opts.outputPath ?? PublicSurface.OUTPUT;
 
     if (!existsSync(outputPath)) {
       return SurfaceVerdicts.MISSING;
     }
 
-    const expected = PublicSurface.render({ repoRoot: opts.repoRoot, packages: opts.packages });
+    const expected = await PublicSurface.render({
+      repoRoot: opts.repoRoot,
+      packages: opts.packages,
+    });
     const actual = readFileSync(outputPath, 'utf8');
 
     return PublicSurface.normalize(expected) === PublicSurface.normalize(actual)
@@ -98,24 +117,28 @@ export class PublicSurface {
       : SurfaceVerdicts.STALE;
   }
 
-  static check(
+  static async check(
     opts: { repoRoot?: string; packages?: string[]; outputPath?: string } = {},
-  ): boolean {
-    return PublicSurface.verdict(opts) === SurfaceVerdicts.FRESH;
+  ): Promise<boolean> {
+    const verdict = await PublicSurface.verdict(opts);
+
+    return verdict === SurfaceVerdicts.FRESH;
   }
 
-  private static renderPackage(opts: {
+  private static async renderPackage(opts: {
     program: DeclarationProgram;
     read: IPackageEntries;
-  }): string {
+  }): Promise<string> {
     const { manifest } = opts.read;
-    const surfaces = opts.read.entries.map((item) => {
-      return PublicSurface.surfaceOf({
-        program: opts.program,
-        entry: item.subpath,
-        file: item.file,
-      });
-    });
+    const surfaces = await Promise.all(
+      opts.read.entries.map((item) => {
+        return PublicSurface.surfaceOf({
+          program: opts.program,
+          entry: item.subpath,
+          file: item.file,
+        });
+      }),
+    );
     const lines = surfaces.flatMap((surface) => {
       const suffix = surface.entry === '.' ? '' : surface.entry.slice(1);
 
@@ -132,61 +155,62 @@ export class PublicSurface {
     return [`## ${opts.read.name}`, '', ...lines].join('\n');
   }
 
-  private static surfaceOf(opts: {
+  private static async surfaceOf(opts: {
     program: DeclarationProgram;
     entry: string;
     file: string;
-  }): IEntrySurface {
-    const { checker, moduleSymbol } = opts.program.moduleOf({ file: opts.file });
+  }): Promise<IEntrySurface> {
+    const { checker, moduleSymbol } = await opts.program.moduleOf({ file: opts.file });
+    const exported = await checker.getExportsOfModule(moduleSymbol);
+    const symbols = await Promise.all(
+      exported.map(async (symbol) => {
+        const category = await PublicSurface.categoryOf({ program: opts.program, symbol });
 
-    const symbols = checker
-      .getExportsOfModule(moduleSymbol)
-      .map((symbol) => {
-        return {
-          name: symbol.getName(),
-          category: PublicSurface.categoryOf({ checker, symbol }),
-        };
-      })
-      .sort((left, right) => {
+        return { name: symbol.name, category };
+      }),
+    );
+
+    return {
+      entry: opts.entry,
+      symbols: symbols.sort((left, right) => {
         return left.name.localeCompare(right.name);
-      });
-
-    return { entry: opts.entry, symbols };
+      }),
+    };
   }
 
   /** Public so `atlas-symbols.ts` records the same vocabulary this snapshot does, never a second one. */
-  static categoryOf(opts: { checker: TypeScript.TypeChecker; symbol: TypeScript.Symbol }): string {
-    const resolved =
-      opts.symbol.flags & TypeScriptCompiler.get().SymbolFlags.Alias
-        ? opts.checker.getAliasedSymbol(opts.symbol)
-        : opts.symbol;
-    const flags = resolved.flags;
+  static async categoryOf(opts: {
+    program: DeclarationProgram;
+    symbol: TsSymbol;
+  }): Promise<string> {
+    const { symbol: resolved } = await opts.program.targetOf({ symbol: opts.symbol });
+    const { flags } = resolved;
 
-    if (flags & TypeScriptCompiler.get().SymbolFlags.Class) {
+    if (flags & SymbolFlags.Class) {
       return 'class';
     }
 
-    if (flags & TypeScriptCompiler.get().SymbolFlags.Interface) {
+    if (flags & SymbolFlags.Interface) {
       return 'interface';
     }
 
-    if (flags & TypeScriptCompiler.get().SymbolFlags.TypeAlias) {
+    if (flags & SymbolFlags.TypeAlias) {
       return 'type';
     }
 
-    if (flags & TypeScriptCompiler.get().SymbolFlags.Enum) {
+    if (flags & SymbolFlags.Enum) {
       return 'enum';
     }
 
-    if (flags & TypeScriptCompiler.get().SymbolFlags.Function) {
+    if (flags & SymbolFlags.Function) {
       return 'function';
     }
 
-    if (flags & TypeScriptCompiler.get().SymbolFlags.Variable) {
+    if (flags & SymbolFlags.Variable) {
       return 'const';
     }
 
-    if (flags & TypeScriptCompiler.get().SymbolFlags.Module) {
+    if (flags & SymbolFlags.Module) {
       return 'namespace';
     }
 

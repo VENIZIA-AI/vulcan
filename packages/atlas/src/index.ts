@@ -8,4 +8,4 @@ export type { IRuleBrief, IRuleNames, IRuleText } from './rules/index.ts';
 export { VersionFolders } from './changelogs/version-folder.ts';
 export type { ISkillEntry } from './skills/index.ts';
 export { AtlasStatus } from './cli/status.ts';
-export { TypeScriptCompiler } from './common/compiler.ts';
+export { TypeScriptApi } from './common/compiler.ts';

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { SymbolWorkspace } from '../helpers/symbol-workspace.helper.ts';
 
 // A workspace the test builds itself: sources, declarations and declaration maps, the same on every machine.
-const workspace = SymbolWorkspace.create();
+const workspace = await SymbolWorkspace.create();
 
 const REPOSITORY_ROOT = workspace.root;
 
@@ -64,8 +64,8 @@ const sampleOf = (opts: { symbols: ISymbolRecord[]; size: number }): ISymbolReco
   return picked;
 };
 
-describe('symbol accuracy on a 50-symbol sample', () => {
-  const symbols = AtlasSymbols.recordsOf({
+describe('symbol accuracy on a 50-symbol sample', async () => {
+  const symbols = await AtlasSymbols.recordsOf({
     repoRoot: REPOSITORY_ROOT,
     packages: SymbolWorkspace.PACKAGES.map((dir) => {
       return PackageEntries.readDirectory({

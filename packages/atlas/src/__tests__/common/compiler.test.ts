@@ -1,104 +1,90 @@
-import { TypeScriptCompiler } from '#src/common/compiler';
-import { afterAll, afterEach, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { clearAtlasProject, useAtlasProject } from '../helpers/project.helper.ts';
+import { TypeScriptApi } from '#src/common/compiler';
+import { afterEach, expect, test } from 'bun:test';
 
-const root = mkdtempSync(join(tmpdir(), 'atlas-compiler-'));
-
-afterEach(clearAtlasProject);
-
-afterAll(() => {
-  return rmSync(root, { recursive: true, force: true });
+afterEach(async () => {
+  await TypeScriptApi.close();
 });
 
-test('a project typescript without the compiler API (TypeScript 7) falls back to atlas own', () => {
-  const stub = join(root, 'node_modules', 'typescript');
+test('two callers of open share one compiler process', async () => {
+  const first = await TypeScriptApi.open();
+  const second = await TypeScriptApi.open();
 
-  mkdirSync(stub, { recursive: true });
-  writeFileSync(join(root, 'package.json'), '{ "name": "ts7-project" }\n');
-  writeFileSync(
-    join(stub, 'package.json'),
-    '{ "name": "typescript", "version": "7.0.2", "main": "index.js" }\n',
-  );
-  // TypeScript 7.0's main export: a version and nothing else.
-  writeFileSync(
-    join(stub, 'index.js'),
-    "module.exports = { version: '7.0.2', versionMajorMinor: '7.0' };\n",
-  );
-
-  const declarations = join(root, 'index.d.ts');
-
-  writeFileSync(declarations, 'export declare function greet(name: string): string;\n');
-
-  useAtlasProject({ root, manifest: {} });
-
-  const compiler = TypeScriptCompiler.load({ from: root });
-  const program = compiler.createProgram([declarations], { skipLibCheck: true });
-  const source = program.getSourceFile(declarations);
-  const checker = program.getTypeChecker();
-  const moduleSymbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
-  const names =
-    moduleSymbol === undefined
-      ? []
-      : checker.getExportsOfModule(moduleSymbol).map((symbol) => {
-          return symbol.getName();
-        });
-
-  expect(names).toEqual(['greet']);
+  expect(second).toBe(first);
 });
 
-test('a directory without node_modules never makes Bun auto-install typescript', async () => {
-  const requests: string[] = [];
-  const registry = Bun.serve({
-    port: 0,
-    fetch: (request) => {
-      requests.push(new URL(request.url).pathname);
+test('close then open starts a new process', async () => {
+  const first = await TypeScriptApi.open();
 
-      return new Response('{}', { status: 404 });
+  await TypeScriptApi.close();
+
+  const second = await TypeScriptApi.open();
+
+  expect(second).not.toBe(first);
+});
+
+test('close with no process open does nothing', async () => {
+  await TypeScriptApi.close();
+  await TypeScriptApi.close();
+
+  const actual1 = await TypeScriptApi.open();
+  expect(actual1).toBeDefined();
+});
+
+test('scoped closes a process it opened', async () => {
+  const seen: unknown[] = [];
+
+  await TypeScriptApi.scoped({
+    task: async (api) => {
+      seen.push(api);
+
+      return api.getDefaultFormatCodeSettings();
     },
   });
-  const bare = mkdtempSync(join(tmpdir(), 'atlas-bare-'));
-  const script = join(bare, 'load.ts');
 
-  try {
-    writeFileSync(
-      script,
-      `import { TypeScriptCompiler } from ${JSON.stringify(join(__dirname, '..', '..', 'common', 'compiler.ts'))};\n` +
-        `const compiler = TypeScriptCompiler.load({ from: ${JSON.stringify(bare)} });\n` +
-        `console.log(typeof compiler.createProgram);\n`,
-    );
+  const next = await TypeScriptApi.open();
 
-    const child = Bun.spawn({
-      cmd: [process.execPath, '--install=auto', script],
-      cwd: bare,
-      env: { ...process.env, BUN_CONFIG_REGISTRY: `http://127.0.0.1:${registry.port}/` },
-      stdout: 'pipe',
-      stderr: 'pipe',
-    });
-
-    await child.exited;
-
-    const stdoutResponse = new Response(child.stdout);
-
-    const result = await stdoutResponse.text();
-    expect(result).toBe('function\n');
-    expect(requests).toEqual([]);
-  } finally {
-    await registry.stop(true);
-    rmSync(bare, { recursive: true, force: true });
-  }
+  expect(next).not.toBe(seen[0]);
 });
 
-test('without any typescript to read, load fails with a message that says what to install', () => {
-  const bare = mkdtempSync(join(tmpdir(), 'atlas-no-typescript-'));
+test('scoped leaves a shared process open', async () => {
+  const shared = await TypeScriptApi.open();
 
-  try {
-    expect(() => {
-      return TypeScriptCompiler.load({ from: bare, own: bare });
-    }).toThrow('atlas: cannot find typescript');
-  } finally {
-    rmSync(bare, { recursive: true, force: true });
-  }
+  await TypeScriptApi.scoped({
+    task: async (api) => {
+      expect(api).toBe(shared);
+
+      return api.getDefaultFormatCodeSettings();
+    },
+  });
+
+  const actual2 = await TypeScriptApi.open();
+  expect(actual2).toBe(shared);
+});
+
+test('scoped leaves a process open when the run called share', async () => {
+  TypeScriptApi.share();
+
+  const opened = await TypeScriptApi.scoped({
+    task: async (api) => {
+      return api;
+    },
+  });
+
+  const actual3 = await TypeScriptApi.open();
+  expect(actual3).toBe(opened);
+});
+
+test('parse hands a tree with the statements of the text and releases it', async () => {
+  const kinds = await TypeScriptApi.parse({
+    fileName: 'sample.ts',
+    text: 'export const a = 1;\nexport function b(): void {}\n',
+    use: (source) => {
+      return source.statements.map((statement) => {
+        return statement.kind;
+      });
+    },
+  });
+
+  expect(kinds).toHaveLength(2);
+  expect(kinds[0]).not.toBe(kinds[1]);
 });

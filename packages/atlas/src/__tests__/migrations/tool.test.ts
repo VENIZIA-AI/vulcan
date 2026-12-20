@@ -108,13 +108,14 @@ describe('the migrate tool', () => {
       args: { package: '@venizia/kernel', to: '2.0.0', app },
     });
 
-    expect(JSON.parse(JSON.stringify(answer))).toEqual(
-      JSON.parse(
-        JSON.stringify(
-          MigratePlan.plans({ releases: KERNEL, app, package: '@venizia/kernel', to: '2.0.0' }),
-        ),
-      ),
-    );
+    const planned = await MigratePlan.plans({
+      releases: KERNEL,
+      app,
+      package: '@venizia/kernel',
+      to: '2.0.0',
+    });
+
+    expect(JSON.parse(JSON.stringify(answer))).toEqual(JSON.parse(JSON.stringify(planned)));
   });
 
   test('a package that lives in the second source of a composite is planned too', async () => {
@@ -537,9 +538,9 @@ describe('MigrateReport.markdown', () => {
     expect(text).toContain('static imports');
   });
 
-  test('lists what reaches the app first, with file:line, the steps, data and codemod', () => {
+  test('lists what reaches the app first, with file:line, the steps, data and codemod', async () => {
     const app = appWith({ dependencies: { '@venizia/kernel': '1.0.0' } });
-    const result = MigratePlan.plans({
+    const result = await MigratePlan.plans({
       releases: KERNEL,
       app,
       package: '@venizia/kernel',
@@ -559,7 +560,7 @@ describe('MigrateReport.markdown', () => {
     expect(text.endsWith('\n')).toBe(true);
   });
 
-  test('a downgrade prints the downgrade steps; an item the app does not use is listed apart', () => {
+  test('a downgrade prints the downgrade steps; an item the app does not use is listed apart', async () => {
     const app = appWith({ dependencies: { '@venizia/kernel': '2.0.0' } });
     const other = new ReleaseStore({
       table: {
@@ -576,7 +577,7 @@ describe('MigrateReport.markdown', () => {
         ),
       },
     });
-    const result = MigratePlan.plans({
+    const result = await MigratePlan.plans({
       releases: other,
       app,
       package: '@venizia/kernel',

@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
 import { APICommand } from '../api/index.ts';
+import { TypeScriptApi } from '../common/compiler.ts';
 import { AtlasCommands, AtlasConstants } from '../common/index.ts';
 import { AtlasLimits } from '../common/limits.ts';
 import { ProjectConfig } from '../common/project-config.ts';
@@ -62,7 +63,7 @@ const packageVersion = (): string => {
 
 const GENERATOR_BY_COMMAND: Record<
   string,
-  (opts: { command?: string; args?: string[] }) => number
+  (opts: { command?: string; args?: string[] }) => number | Promise<number>
 > = {
   [AtlasCommands.SURFACE]: SurfaceCommand.run,
   [AtlasCommands.API]: APICommand.run,
@@ -101,7 +102,9 @@ if (subcommand === AtlasCommands.HELP) {
 const generator = GENERATOR_BY_COMMAND[subcommand];
 
 if (generator) {
-  process.exit(generator({ command: argv[1], args: argv.slice(2) }));
+  const code = await generator({ command: argv[1], args: argv.slice(2) });
+
+  process.exit(code);
 }
 
 /**
@@ -434,7 +437,11 @@ const main = async (): Promise<void> => {
       });
   }
 
+  // One compiler process for the whole run, started by the first question that needs it and closed with the server.
+  TypeScriptApi.share();
+
   await server.run();
+  await TypeScriptApi.close();
   // The client closed the input: let the last reply reach the pipe, then leave and take the indexing children along.
   await new Promise<void>((done) => {
     process.stdout.write('', () => {

@@ -1,5 +1,13 @@
-import { TypeScriptCompiler } from '#src/common/compiler';
-import type TypeScript from 'typescript';
+import type { DeclarationProgram } from '#src/common/declaration-program';
+import {
+  getNameOfDeclaration,
+  isExportSpecifier,
+  isNamespaceExport,
+  isSourceFile,
+  isVariableDeclaration,
+} from 'typescript/ast';
+import type { Declaration, Node } from 'typescript/ast';
+import type { Symbol as TsSymbol } from 'typescript/async';
 import type { ISymbolRecord } from './common/index.ts';
 import { DeclarationText } from './declaration-text.ts';
 import type { IDeclarationParts } from './declaration-text.ts';
@@ -8,10 +16,10 @@ import { SourceSignature } from './source-signature.ts';
 import { ThirdParty } from './third-party.ts';
 
 interface IWalk {
-  checker: TypeScript.TypeChecker;
+  program: DeclarationProgram;
   repoRoot: string;
-  /** Each module already listed, with the dotted path it is listed under: a cycle ends here. */
-  listed: Map<TypeScript.Symbol, string>;
+  /** Each module already listed (by symbol id), with the dotted path it is listed under: a cycle ends here. */
+  listed: Map<number, string>;
   members: Set<string>;
   uses: Set<string>;
   /** The exported name and the shape of every member, in order: what the digest of the namespace is made of. */
@@ -31,35 +39,39 @@ export class NamespaceText {
   static readonly MAX_DEPTH = 8;
 
   /** What a record of a module re-exported as a namespace adds; nothing for any other export. */
-  static fieldsOf(opts: {
-    symbol: TypeScript.Symbol;
+  static async fieldsOf(opts: {
+    symbol: TsSymbol;
     /** What the export stands for, its aliases followed. */
-    resolved: TypeScript.Symbol;
-    checker: TypeScript.TypeChecker;
+    resolved: TsSymbol;
+    program: DeclarationProgram;
     repoRoot: string;
-  }): Partial<ISymbolRecord> {
-    const declaration = opts.resolved.getDeclarations()?.[0];
-    const own = opts.symbol.getDeclarations()?.[0];
+  }): Promise<Partial<ISymbolRecord>> {
+    const [target, ownDeclarations] = await Promise.all([
+      opts.program.targetOf({ symbol: opts.resolved }),
+      opts.program.declarationsOf({ symbol: opts.symbol }),
+    ]);
+    const { declaration } = target;
+    const [own] = ownDeclarations;
 
     if (
       declaration === undefined ||
       own === undefined ||
-      !TypeScriptCompiler.get().isSourceFile(declaration) ||
+      !isSourceFile(declaration) ||
       !declaration.isDeclarationFile
     ) {
       return {};
     }
 
-    const name = opts.symbol.getName();
+    const name = opts.symbol.name;
     const walk: IWalk = {
-      checker: opts.checker,
+      program: opts.program,
       repoRoot: opts.repoRoot,
-      listed: new Map([[opts.resolved, name]]),
+      listed: new Map([[opts.resolved.id, name]]),
       members: new Set(),
       uses: new Set(),
       shapes: [],
     };
-    const lines = NamespaceText.blockOf({
+    const lines = await NamespaceText.blockOf({
       walk,
       module: opts.resolved,
       path: [name],
@@ -81,41 +93,39 @@ export class NamespaceText {
   }
 
   /** The lines inside the braces of a namespace: its members by name, then the unexported declarations they use. */
-  private static blockOf(opts: {
+  private static async blockOf(opts: {
     walk: IWalk;
-    module: TypeScript.Symbol;
+    module: TsSymbol;
     path: string[];
     /** What the namespaces around this one already show. */
-    outer: ReadonlySet<TypeScript.Node>;
-  }): string[] {
-    const compiler = TypeScriptCompiler.get();
-    const exported = opts.walk.checker.getExportsOfModule(opts.module).sort((left, right) => {
-      return left.getName() < right.getName() ? -1 : 1;
+    outer: ReadonlySet<Node>;
+  }): Promise<string[]> {
+    const listed = await opts.walk.program.checker.getExportsOfModule(opts.module);
+    const exported = [...listed].sort((left, right) => {
+      return left.name < right.name ? -1 : 1;
     });
     const shown = new Set(opts.outer);
-    const declarations: TypeScript.Declaration[] = [];
+    const declarations: Declaration[] = [];
 
     // Said before any member is read, so a local that is also a member is not repeated.
     for (const symbol of exported) {
-      const own = NamespaceText.resolvedOf({ ...opts, symbol }).getDeclarations() ?? [];
+      const { declarations: own } = await NamespaceText.resolvedOf({ ...opts, symbol });
 
       for (const declaration of own) {
-        shown.add(
-          compiler.isVariableDeclaration(declaration) ? declaration.parent.parent : declaration,
-        );
+        shown.add(isVariableDeclaration(declaration) ? declaration.parent.parent : declaration);
       }
 
       declarations.push(...own);
-      opts.walk.members.add(symbol.getName());
+      opts.walk.members.add(symbol.name);
     }
 
     // Taken before any nested namespace is listed, so a local is shown at the highest level that uses it.
     const locals: string[] = [];
 
     for (const declaration of declarations) {
-      const declarationLocals = NamespaceText.partsOf({ ...opts, declaration })?.locals ?? [];
+      const parts = await NamespaceText.partsOf({ ...opts, declaration });
 
-      for (const local of declarationLocals) {
+      for (const local of parts?.locals ?? []) {
         if (!shown.has(local.statement)) {
           shown.add(local.statement);
           locals.push(NamespaceText.indented({ text: local.text.replace(MODIFIERS, '') }));
@@ -123,43 +133,50 @@ export class NamespaceText {
       }
     }
 
-    const lines = exported.flatMap((symbol) => {
-      return NamespaceText.memberOf({ walk: opts.walk, path: opts.path, symbol, shown });
-    });
+    const lines: string[] = [];
+
+    for (const symbol of exported) {
+      const member = await NamespaceText.memberOf({
+        walk: opts.walk,
+        path: opts.path,
+        symbol,
+        shown,
+      });
+
+      lines.push(...member);
+    }
 
     return [...lines, ...locals];
   }
 
   /** The parts of a declaration quoted as text: one of this package, written in a declaration file. */
-  private static partsOf(opts: {
+  private static async partsOf(opts: {
     walk: IWalk;
-    declaration: TypeScript.Declaration;
-  }): IDeclarationParts | undefined {
+    declaration: Declaration;
+  }): Promise<IDeclarationParts | undefined> {
     const { declaration, walk } = opts;
     const file = declaration.getSourceFile();
 
     if (
       !file.isDeclarationFile ||
-      TypeScriptCompiler.get().isSourceFile(declaration) ||
+      isSourceFile(declaration) ||
       ThirdParty.isThirdParty({ repoRoot: walk.repoRoot, path: file.fileName })
     ) {
       return undefined;
     }
 
-    return DeclarationText.partsOf({ declaration, checker: walk.checker });
+    return DeclarationText.partsOf({ declaration, program: walk.program });
   }
 
-  private static memberOf(opts: {
+  private static async memberOf(opts: {
     walk: IWalk;
-    symbol: TypeScript.Symbol;
+    symbol: TsSymbol;
     path: string[];
-    shown: ReadonlySet<TypeScript.Node>;
-  }): string[] {
+    shown: ReadonlySet<Node>;
+  }): Promise<string[]> {
     const { walk, symbol } = opts;
-    const compiler = TypeScriptCompiler.get();
-    const name = symbol.getName();
-    const resolved = NamespaceText.resolvedOf(opts);
-    const declarations = resolved.getDeclarations() ?? [];
+    const name = symbol.name;
+    const { symbol: resolved, declarations } = await NamespaceText.resolvedOf(opts);
 
     const note = (text: string): string[] => {
       return [`${INDENT}// \`${name}\`: ${text}`];
@@ -171,40 +188,51 @@ export class NamespaceText {
       return note('no declaration was found');
     }
 
-    const own = symbol.getDeclarations()?.[0];
+    const [own] = await walk.program.declarationsOf({ symbol });
     const exportComment =
-      own !== undefined && (compiler.isNamespaceExport(own) || compiler.isExportSpecifier(own))
+      own !== undefined && (isNamespaceExport(own) || isExportSpecifier(own))
         ? DeclarationText.commentOf({ declaration: own })
         : '';
+    const lines: string[] = [];
 
-    return declarations.flatMap((declaration, at) => {
+    // In order: the shapes and the nested listing both depend on what was read before.
+    const indexed = [...declarations.entries()];
+
+    for (const [at, declaration] of indexed) {
       const file = declaration.getSourceFile();
 
       if (ThirdParty.isThirdParty({ repoRoot: walk.repoRoot, path: file.fileName })) {
         walk.shapes.push(name);
+        lines.push(...(at === 0 ? note('re-exported from a third-party package') : []));
 
-        return at === 0 ? note('re-exported from a third-party package') : [];
+        continue;
       }
 
-      if (compiler.isSourceFile(declaration) && file.isDeclarationFile) {
-        return NamespaceText.nestedOf({
+      if (isSourceFile(declaration) && file.isDeclarationFile) {
+        const nested = await NamespaceText.nestedOf({
           ...opts,
           module: resolved,
           comment: exportComment,
           outer: opts.shown,
         });
+
+        lines.push(...nested);
+
+        continue;
       }
 
       walk.shapes.push(`${name}:${SymbolShape.of({ declaration })}`);
 
-      const parts = NamespaceText.partsOf({ walk, declaration });
+      const parts = await NamespaceText.partsOf({ walk, declaration });
 
       // A source file holds values: only what its signature says is quoted.
       if (parts === undefined) {
-        return [`${INDENT}${SourceSignature.of({ declaration, name })};`];
+        lines.push(`${INDENT}${SourceSignature.of({ declaration, name })};`);
+
+        continue;
       }
 
-      const declared = compiler.getNameOfDeclaration(declaration)?.getText();
+      const declared = getNameOfDeclaration(declaration)?.getText();
       const comment = parts.comment === '' && at === 0 ? exportComment : parts.comment;
       const body = parts.body.replace(MODIFIERS, '');
 
@@ -212,25 +240,27 @@ export class NamespaceText {
         walk.uses.add(used);
       }
 
-      return [
+      lines.push(
         ...(declared === name ? [] : [`${INDENT}// exported as \`${name}\``]),
         NamespaceText.indented({ text: DeclarationText.commented({ comment, body }) }),
-      ];
-    });
+      );
+    }
+
+    return lines;
   }
 
-  private static nestedOf(opts: {
+  private static async nestedOf(opts: {
     walk: IWalk;
-    module: TypeScript.Symbol;
-    symbol: TypeScript.Symbol;
+    module: TsSymbol;
+    symbol: TsSymbol;
     path: string[];
     comment: string;
-    outer: ReadonlySet<TypeScript.Node>;
-  }): string[] {
+    outer: ReadonlySet<Node>;
+  }): Promise<string[]> {
     const { walk, module } = opts;
-    const name = opts.symbol.getName();
+    const name = opts.symbol.name;
     const path = [...opts.path, name];
-    const listedAs = walk.listed.get(module);
+    const listedAs = walk.listed.get(module.id);
 
     if (listedAs !== undefined) {
       walk.shapes.push(`${name}=${listedAs.split('.').slice(1).join('.')}`);
@@ -246,10 +276,10 @@ export class NamespaceText {
       ];
     }
 
-    walk.listed.set(module, path.join('.'));
+    walk.listed.set(module.id, path.join('.'));
     walk.shapes.push(`${name}{`);
 
-    const lines = NamespaceText.blockOf({ walk, module, path, outer: opts.outer });
+    const lines = await NamespaceText.blockOf({ walk, module, path, outer: opts.outer });
 
     walk.shapes.push('}');
 
@@ -262,10 +292,8 @@ export class NamespaceText {
     ];
   }
 
-  private static resolvedOf(opts: { walk: IWalk; symbol: TypeScript.Symbol }): TypeScript.Symbol {
-    return opts.symbol.flags & TypeScriptCompiler.get().SymbolFlags.Alias
-      ? opts.walk.checker.getAliasedSymbol(opts.symbol)
-      : opts.symbol;
+  private static resolvedOf(opts: { walk: IWalk; symbol: TsSymbol }) {
+    return opts.walk.program.targetOf({ symbol: opts.symbol });
   }
 
   private static indented(opts: { text: string }): string {

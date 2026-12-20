@@ -1,11 +1,25 @@
-import { TypeScriptCompiler } from '#src/common/compiler';
+import { TypeScriptApi } from '#src/common/compiler';
 import { AtlasGit, AtlasTimeouts } from '#src/common/constants';
 import type { TConstValue } from '#src/common/types';
 import { spawnSync } from 'node:child_process';
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import type { Dirent } from 'node:fs';
 import { join, relative } from 'node:path';
-import type TypeScript from 'typescript';
+import {
+  isCallExpression,
+  isExportDeclaration,
+  isIdentifier,
+  isImportDeclaration,
+  isImportSpecifier,
+  isNamedExports,
+  isNamedImports,
+  isNamespaceExport,
+  isNamespaceImport,
+  isPropertyAccessExpression,
+  isStringLiteralLikeNode,
+  SyntaxKind,
+} from 'typescript/ast';
+import type { Node, SourceFile } from 'typescript/ast';
 
 /** How a place reaches a symbol: the plan words each kind differently. */
 export class TouchReaches {
@@ -221,8 +235,19 @@ export interface IScanResult {
 }
 
 export class AppScan {
-  static scan(opts: { app: string; targets: IScanTarget[] }): IScanResult {
-    const compiler = TypeScriptCompiler.get();
+  /** One compiler process for the whole app: a file is parsed in it and released at once. */
+  static scan(opts: { app: string; targets: IScanTarget[] }): Promise<IScanResult> {
+    return TypeScriptApi.scoped({
+      task: () => {
+        return AppScan.scanFiles(opts);
+      },
+    });
+  }
+
+  private static async scanFiles(opts: {
+    app: string;
+    targets: IScanTarget[];
+  }): Promise<IScanResult> {
     const found: Record<string, IMigrationTouch[]> = Object.fromEntries(
       opts.targets.map((target) => {
         return [target.id, []];
@@ -283,7 +308,13 @@ export class AppScan {
         continue;
       }
 
-      const facts = AppScan.factsOf({ compiler, path, text });
+      const facts = await TypeScriptApi.parse({
+        fileName: path,
+        text,
+        use: (source) => {
+          return AppScan.factsOf({ source });
+        },
+      });
       const file = relative(opts.app, path);
 
       for (const target of opts.targets) {
@@ -365,30 +396,20 @@ export class AppScan {
     return reachedBy;
   }
 
-  private static factsOf(opts: {
-    compiler: typeof TypeScript;
-    path: string;
-    text: string;
-  }): IFileFacts {
-    const { compiler } = opts;
-    const source = compiler.createSourceFile(
-      opts.path,
-      opts.text,
-      compiler.ScriptTarget.Latest,
-      true,
-    );
+  private static factsOf(opts: { source: SourceFile }): IFileFacts {
+    const { source } = opts;
     const facts: IFileFacts = { modules: [], stars: [], named: [], bindings: [], uses: [] };
 
-    const lineOf = (node: TypeScript.Node): number => {
+    const lineOf = (node: Node): number => {
       return source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
     };
 
-    const specifierOf = (node: TypeScript.Node | undefined): string | undefined => {
-      return node !== undefined && compiler.isStringLiteralLike(node) ? node.text : undefined;
+    const specifierOf = (node: Node | undefined): string | undefined => {
+      return node !== undefined && isStringLiteralLikeNode(node) ? node.text : undefined;
     };
 
-    const visit = (node: TypeScript.Node): void => {
-      if (compiler.isImportDeclaration(node) || compiler.isExportDeclaration(node)) {
+    const visit = (node: Node): void => {
+      if (isImportDeclaration(node) || isExportDeclaration(node)) {
         const specifier = specifierOf(node.moduleSpecifier);
 
         if (specifier === undefined) {
@@ -397,19 +418,19 @@ export class AppScan {
 
         facts.modules.push({ specifier, line: lineOf(node) });
 
-        const clause = compiler.isImportDeclaration(node)
+        const clause = isImportDeclaration(node)
           ? node.importClause?.namedBindings
           : node.exportClause;
 
         // `export * from` and `export * as ns from` both pass the whole module on.
         if (
-          compiler.isExportDeclaration(node) &&
-          (node.exportClause === undefined || compiler.isNamespaceExport(node.exportClause))
+          isExportDeclaration(node) &&
+          (node.exportClause === undefined || isNamespaceExport(node.exportClause))
         ) {
           facts.stars.push({ specifier, line: lineOf(node) });
         }
 
-        if (compiler.isImportDeclaration(node) && node.importClause?.name !== undefined) {
+        if (isImportDeclaration(node) && node.importClause?.name !== undefined) {
           facts.bindings.push({
             local: node.importClause.name.text,
             imported: 'default',
@@ -418,7 +439,7 @@ export class AppScan {
           });
         }
 
-        if (clause !== undefined && compiler.isNamespaceImport(clause)) {
+        if (clause !== undefined && isNamespaceImport(clause)) {
           facts.bindings.push({
             local: clause.name.text,
             imported: '*',
@@ -427,10 +448,7 @@ export class AppScan {
           });
         }
 
-        if (
-          clause === undefined ||
-          !(compiler.isNamedImports(clause) || compiler.isNamedExports(clause))
-        ) {
+        if (clause === undefined || !(isNamedImports(clause) || isNamedExports(clause))) {
           return;
         }
 
@@ -439,7 +457,7 @@ export class AppScan {
 
           facts.named.push({ specifier, imported, line: lineOf(element) });
 
-          if (compiler.isImportSpecifier(element)) {
+          if (isImportSpecifier(element)) {
             facts.bindings.push({
               local: element.name.text,
               imported,
@@ -452,10 +470,7 @@ export class AppScan {
         return;
       }
 
-      if (
-        compiler.isCallExpression(node) &&
-        node.expression.kind === compiler.SyntaxKind.ImportKeyword
-      ) {
+      if (isCallExpression(node) && node.expression.kind === SyntaxKind.ImportKeyword) {
         const specifier = specifierOf(node.arguments[0]);
 
         if (specifier !== undefined) {
@@ -463,13 +478,13 @@ export class AppScan {
         }
       }
 
-      if (compiler.isIdentifier(node)) {
-        const access = compiler.isPropertyAccessExpression(node.parent) ? node.parent : undefined;
+      if (isIdentifier(node)) {
+        const access = isPropertyAccessExpression(node.parent) ? node.parent : undefined;
 
         // `a.Name` reads a member of `a`: the identifier `Name` is not a name of this file.
         if (access?.name !== node) {
           const outer =
-            access !== undefined && compiler.isPropertyAccessExpression(access.parent)
+            access !== undefined && isPropertyAccessExpression(access.parent)
               ? access.parent
               : undefined;
 
@@ -483,7 +498,7 @@ export class AppScan {
         }
       }
 
-      compiler.forEachChild(node, visit);
+      node.forEachChild(visit);
     };
 
     visit(source);

@@ -107,12 +107,12 @@ const pulled = (opts: { url: string; sha: string }) => {
   return { gitDir, checkout, project };
 };
 
-const planOf = (opts: {
+const planOf = async (opts: {
   project: ReturnType<typeof pulled>['project'];
   from: string;
   to: string;
 }) => {
-  return MigratePlan.plans({
+  const result = await MigratePlan.plans({
     releases: new ReleaseStore({
       table: ReleaseCompute.compute({ project: opts.project }),
       folderHistory: new FolderHistory({ project: opts.project }),
@@ -122,7 +122,9 @@ const planOf = (opts: {
     package: '@x/kernel',
     from: opts.from,
     to: opts.to,
-  }).plans[0];
+  });
+
+  return result.plans[0];
 };
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
@@ -131,10 +133,10 @@ afterEach(() => {
 });
 
 describe('a source cloned without blobs', () => {
-  test('before its blobs are fetched, the plan says it read an earlier tag, is degraded, and apply refuses it', () => {
+  test('before its blobs are fetched, the plan says it read an earlier tag, is degraded, and apply refuses it', async () => {
     const source = remote();
     const { project, checkout } = pulled(source);
-    const plan = planOf({ project, from: '0.4.5-15', to: '0.4.5-16' });
+    const plan = await planOf({ project, from: '0.4.5-15', to: '0.4.5-16' });
 
     expect(plan.degraded).toBe(true);
     expect(plan.note).toContain('could not be read');
@@ -155,11 +157,11 @@ describe('a source cloned without blobs', () => {
     expect(err.join('')).toContain('the folder state could not be read exactly');
   });
 
-  test('C11: after the pull-time prefetch the same plan is exact, and equals the one of a full clone', () => {
+  test('C11: after the pull-time prefetch the same plan is exact, and equals the one of a full clone', async () => {
     const source = remote();
     const { gitDir, project } = pulled(source);
     const outcome = FolderBlobs.prefetch({ project, gitDir, url: source.url, sha: source.sha });
-    const plan = planOf({ project, from: '0.4.5-15', to: '0.4.5-16' });
+    const plan = await planOf({ project, from: '0.4.5-15', to: '0.4.5-16' });
 
     expect(outcome.error).toBeUndefined();
     expect(outcome.fetched).toBeGreaterThan(0);

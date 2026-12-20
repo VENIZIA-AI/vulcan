@@ -3,17 +3,19 @@ import { PublicSurface, SurfaceVerdicts } from './generator.ts';
 
 /** `vulcan atlas surface gen|check`: writes the public surface, or says whether the committed one is fresh. */
 export class SurfaceCommand {
-  static run(opts: { command?: string; outputPath?: string }): number {
+  static async run(opts: { command?: string; outputPath?: string }): Promise<number> {
     switch (opts.command) {
       case 'gen': {
-        writeFileSync(PublicSurface.OUTPUT, PublicSurface.render());
+        const surface = await PublicSurface.render();
+
+        writeFileSync(PublicSurface.OUTPUT, surface);
         console.log(`wrote ${PublicSurface.OUTPUT}`);
 
         return 0;
       }
 
       case 'check': {
-        const verdict = PublicSurface.verdict({ outputPath: opts.outputPath });
+        const verdict = await PublicSurface.verdict({ outputPath: opts.outputPath });
 
         if (verdict === SurfaceVerdicts.FRESH) {
           console.log('fresh .agents/knowledge/reference/public-surface.md');

@@ -99,7 +99,10 @@ export class SymbolCompute {
    * Project Contract v1, D2: the symbols of an installed package, read from its own declaration files -
    * the exact version the consumer runs, with no network. Cached by `name@version`.
    */
-  static symbolsOfInstalled(opts: { directory: string; cacheBase: string }): ISymbolRecord[] {
+  static async symbolsOfInstalled(opts: {
+    directory: string;
+    cacheBase: string;
+  }): Promise<ISymbolRecord[]> {
     const { name, version }: { name: string; version: string } = JSON.parse(
       readFileSync(join(opts.directory, 'package.json'), 'utf8'),
     );
@@ -109,7 +112,7 @@ export class SymbolCompute {
       return cached;
     }
 
-    const symbols = AtlasSymbols.recordsOf({
+    const symbols = await AtlasSymbols.recordsOf({
       repoRoot: opts.directory,
       packages: [PackageEntries.readDirectory({ directory: opts.directory })],
     });
@@ -174,10 +177,12 @@ export class SymbolCompute {
         });
       }
 
-      return SymbolCompute.symbolsOfInstalled({
+      const symbols = await SymbolCompute.symbolsOfInstalled({
         directory: join(work, 'package'),
         cacheBase: opts.cacheBase,
       });
+
+      return symbols;
     } finally {
       rmSync(work, { recursive: true, force: true });
     }
@@ -249,11 +254,11 @@ export class SymbolCompute {
   }
 
   /** Repo mode: the project's own live packages, read from their built declarations - never cached. */
-  static symbolsOfRepository(opts: {
+  static async symbolsOfRepository(opts: {
     project: IAtlasProject;
     /** Read an entry that points at a TypeScript source too: its records have a doc and a signature, no declaration text. */
     withSource?: boolean;
-  }): ISymbolRecord[] {
+  }): Promise<ISymbolRecord[]> {
     const packages = opts.project.packages
       .filter((entry) => {
         return !entry.retired && existsSync(join(opts.project.root, entry.path, 'package.json'));
