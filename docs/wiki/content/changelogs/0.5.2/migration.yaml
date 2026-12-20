@@ -1,0 +1,12 @@
+typescript-api-renamed:
+  symbols:
+    - TypeScriptCompiler
+    - TypeScriptAPI
+  upgrade:
+    steps:
+      - 'Replace imports of `TypeScriptCompiler` from `@venizia/vulcan-atlas` with `TypeScriptAPI`.'
+      - 'Await calls to `TypeScriptAPI` methods where they are now async.'
+  downgrade:
+    steps:
+      - 'Pin `@venizia/vulcan-atlas` back to 0.5.1 and restore `TypeScriptCompiler`.'
+  data: 'None.'
