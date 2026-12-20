@@ -216,15 +216,18 @@ export class CodemodFoldReader {
       };
     }
 
-    // Several indexes may reach the one module that declares the name: each is followed, so each is folded.
-    const [value] = await Promise.all(
-      providers.map((provider) => {
-        return follow(provider);
-      }),
-    );
+    // Several indexes may reach the one module that declares the name: each is followed, so each is folded. One after the other,
+    // in their order: each fills `folded` and `barrels`, which the files the command deletes and its first refusal come from.
+    const values: TModuleValue[] = [];
 
-    if (value !== undefined) {
-      return value;
+    for (const provider of providers) {
+      const value = await follow(provider);
+
+      values.push(value);
+    }
+
+    if (values[0] !== undefined) {
+      return values[0];
     }
 
     return {
