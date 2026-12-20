@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   StorageCodec,
   useCopyToClipboard,
@@ -8,7 +9,6 @@ import {
   useStoredState,
 } from '@venizia/ardor';
 import { useLocaleState, useRefresh } from 'ra-core';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { BoardLanguages } from '../common/constants.ts';
 import { AgentSide } from '../components/agents.tsx';
 import { DetailPanel } from '../components/detail.tsx';
