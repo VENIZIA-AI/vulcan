@@ -59,28 +59,38 @@ export class ConfigForms {
   static readonly NOT_CONFIG = NOT_CONFIG;
 
   /** Every config sample in the flat shape and every flat key path of the given texts. */
-  static scan(opts: { files: { file: string; text: string }[] }): IConfigFormHit[] {
-    return opts.files.flatMap(({ file, text }) => {
+  static async scan(opts: { files: { file: string; text: string }[] }): Promise<IConfigFormHit[]> {
+    const hits: IConfigFormHit[] = [];
+
+    for (const { file, text } of opts.files) {
       if (SOURCE.test(file)) {
-        return ConfigForms.paths({ file, text, pattern: SOURCE_PATH });
+        hits.push(...ConfigForms.paths({ file, text, pattern: SOURCE_PATH }));
+
+        continue;
       }
 
-      return SCANNED.test(file)
-        ? [
-            ...ConfigForms.samples({ file, text }),
-            ...ConfigForms.paths({ file, text, pattern: DOC_PATH }),
-            ...ConfigForms.paths({
-              file,
-              text: text.replace(/`[^`\n]*`/g, (span) => ' '.repeat(span.length)),
-              pattern: PLAIN_PATH,
-            }),
-          ]
-        : [];
-    });
+      if (!SCANNED.test(file)) {
+        continue;
+      }
+
+      const samples = await ConfigForms.samples({ file, text });
+
+      hits.push(
+        ...samples,
+        ...ConfigForms.paths({ file, text, pattern: DOC_PATH }),
+        ...ConfigForms.paths({
+          file,
+          text: text.replace(/`[^`\n]*`/g, (span) => ' '.repeat(span.length)),
+          pattern: PLAIN_PATH,
+        }),
+      );
+    }
+
+    return hits;
   }
 
   /** A fenced block with `export default {` that the groups codemod would still rewrite is a flat sample. */
-  private static samples(opts: { file: string; text: string }): IConfigFormHit[] {
+  private static async samples(opts: { file: string; text: string }): Promise<IConfigFormHit[]> {
     const hits: IConfigFormHit[] = [];
 
     for (const found of opts.text.matchAll(/```(?:ts|typescript|js)\n([^]*?)```/g)) {
@@ -90,7 +100,7 @@ export class ConfigForms {
         continue;
       }
 
-      const run = ConfigCodemod.run({
+      const run = await ConfigCodemod.run({
         root: ROOT,
         read: (path) => (path === '.configs/vulcan.config.mts' ? body : undefined),
       });
@@ -157,7 +167,7 @@ export class ConfigForms {
 }
 
 if (import.meta.main) {
-  const hits = ConfigForms.scan({ files: ConfigForms.tracked() });
+  const hits = await ConfigForms.scan({ files: ConfigForms.tracked() });
 
   for (const hit of hits) {
     process.stderr.write(`${hit.file}:${hit.line}: ${hit.text}: ${hit.reason}\n`);
