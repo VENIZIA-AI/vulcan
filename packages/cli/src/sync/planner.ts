@@ -369,10 +369,11 @@ export class SyncPlanner {
     if (!ProjectManifest.publishes(opts)) {
       return [
         local,
-        ...SyncPlanner.planKept(opts),
-        ...[ManifestConstants.DESCRIPTOR_FILE, ManifestConstants.LEGACY_FILE].flatMap((file) => {
-          return SyncPlanner.planLeftover({ root: opts.root, file });
-        }),
+        ...(AgentFiles.isRepository(opts)
+          ? [ManifestConstants.DESCRIPTOR_FILE, ManifestConstants.LEGACY_FILE].flatMap((file) => {
+              return SyncPlanner.planLeftover({ root: opts.root, file });
+            })
+          : SyncPlanner.planKept(opts)),
       ];
     }
 
@@ -401,13 +402,13 @@ export class SyncPlanner {
       },
     );
 
-    return AgentFiles.isRepository(opts) || kept.length === 0
+    return kept.length === 0
       ? []
       : [
           {
             path: join(opts.root, kept[0] ?? ManifestConstants.DESCRIPTOR_FILE),
             status: SyncStatuses.SKIPPED,
-            note: `not a repository: ${ManifestConstants.DESCRIPTOR_FILE} and ${ManifestConstants.LEGACY_FILE} are left; delete them by hand`,
+            note: `not a repository: ${kept.join(' and ')} ${kept.length === 1 ? 'is' : 'are'} left; delete ${kept.length === 1 ? 'it' : 'them'} by hand`,
             apply: SyncActions.noChange,
           },
         ];
