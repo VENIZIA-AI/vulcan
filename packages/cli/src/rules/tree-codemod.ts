@@ -1,4 +1,3 @@
-import { posix } from 'node:path';
 import { OkfFrontmatter } from '@venizia/vulcan-okf';
 import type { IFileChange, TCodemodResult } from '../config/common/index.ts';
 import { RuleConstants } from './common/constants.ts';
@@ -13,8 +12,6 @@ const DESCRIPTION_MAX = 160;
 const DEFAULT_TOPIC = 'general';
 
 const README_FILE = `${ProjectRules.FOLDER}/README.md`;
-
-const README_FOLDER = ProjectRules.FOLDER;
 
 const STALE_BASE_FILE = 'base/rules.md';
 
@@ -31,16 +28,31 @@ const CONTENTS_START = '<!-- okf:generated:contents start -->';
 
 const CONTENTS_END = '<!-- okf:generated:contents end -->';
 
-const FENCE = /^\s{0,3}(?:```|~~~)/;
+const FENCE = /^\s{0,3}(`{3,}|~{3,})(.*)$/;
 
-const HEADING = /^(\s*)(#{1,5})(?=\s)/;
+const HEADING = /^\s*#{1,6}\s/;
 
-/** A link target that is not a path of the project: a URL or any scheme, an absolute path, a pure anchor, an angle-bracket target. */
+/** A link target that is not a path of the project: a URL or any scheme, an absolute path, a pure anchor, an angle-bracket target. A false hit in the list of links costs nothing. */
 const NOT_RELATIVE = /^(?:[a-z][a-z0-9+.-]*:|\/|#|<)/i;
 
-const INLINE_LINK = /\]\(([^)\s]+)((?:\s+(?:"[^"]*"|'[^']*'))?\s*)\)/g;
+const LINK_TARGET = /\]\(([^)\s]+)|^\s{0,3}\[[^\]]+\]:\s*(\S+)/g;
 
-const REFERENCE_LINK = /^(\s{0,3}\[[^\]]+\]:\s*)(\S+)/;
+const CODE_SPAN = /`+[^`]*`+/g;
+
+/** The fence a line opens or closes: the open fence is its marker, empty when none. A closing line has the same character, at least as many, and nothing after. */
+const fenceAfter = (opts: { line: string; open: string }): string => {
+  const [, marker = '', rest = ''] = FENCE.exec(opts.line) ?? [];
+
+  if (opts.open === '') {
+    return marker.startsWith('`') && rest.includes('`') ? '' : marker;
+  }
+
+  return marker.startsWith(opts.open.slice(0, 1)) &&
+    marker.length >= opts.open.length &&
+    rest.trim() === ''
+    ? ''
+    : opts.open;
+};
 
 const ROW = new RegExp(`^\\|\\s*(?:\\*\\*)?(${RuleConstants.PROJECT_ID_SOURCE})(?:\\*\\*)?\\s*\\|`);
 
@@ -142,13 +154,15 @@ const tableKindsOf = (opts: { lines: string[] }): ('rules' | 'group' | 'other' |
 
   const indexedLines = opts.lines.entries();
 
-  let isFenced = false;
+  let fence = '';
 
   for (const [index, line] of indexedLines) {
     const trimmed = line.trim();
+    const wasOpen = fence !== '';
 
-    if (FENCE.test(line) || isFenced) {
-      isFenced = FENCE.test(line) ? !isFenced : isFenced;
+    fence = fenceAfter({ line, open: fence });
+
+    if (wasOpen || fence !== '') {
       kind = 'none';
     } else if (!trimmed.startsWith('|')) {
       kind = 'none';
@@ -165,85 +179,46 @@ const tableKindsOf = (opts: { lines: string[] }): ('rules' | 'group' | 'other' |
   return kinds;
 };
 
-/**
- * Where a relative link of the old file points from the folder the text moved to: the file it names, written again relative to
- * `opts.folder`. A URL, an absolute path and a pure anchor are not paths of the project, so they come back as `undefined`.
- */
-const movedTarget = (opts: { target: string; folder: string }): string | undefined => {
-  if (NOT_RELATIVE.test(opts.target)) {
-    return undefined;
-  }
-
-  const cut = opts.target.search(/[?#]/);
-  const path = cut === -1 ? opts.target : opts.target.slice(0, cut);
-
-  if (path === '') {
-    return undefined;
-  }
-
-  const moved = posix.relative(opts.folder, posix.join(posix.dirname(ProjectRules.FILE), path));
-
-  return `${moved}${path.endsWith('/') ? '/' : ''}${cut === -1 ? '' : opts.target.slice(cut)}`;
-};
-
-/** One line of prose with its relative links (inline and reference-style, outside code spans) written for `opts.folder`. */
-const linksMoved = (opts: { text: string; folder: string }): { text: string; count: number } => {
-  const reference = REFERENCE_LINK.exec(opts.text);
-
-  if (reference !== null) {
-    const moved = movedTarget({ target: reference[2] ?? '', folder: opts.folder });
-
-    return moved === undefined
-      ? { text: opts.text, count: 0 }
-      : { text: `${reference[1]}${moved}${opts.text.slice(reference[0].length)}`, count: 1 };
-  }
-
-  let count = 0;
-  const text = opts.text
-    .split(/(`+[^`]*`+)/)
-    .map((part, index) => {
-      if (index % 2 === 1) {
-        return part;
-      }
-
-      return part.replace(INLINE_LINK, (match: string, target: string, tail: string) => {
-        const moved = movedTarget({ target, folder: opts.folder });
-
-        if (moved === undefined) {
-          return match;
-        }
-
-        count += 1;
-
-        return `](${moved}${tail})`;
-      });
-    })
-    .join('');
-
-  return { text, count };
+/** The relative targets of the inline and reference links of a line, as written: a false hit is a harmless line in a list. */
+const linksOf = (opts: { text: string }): string[] => {
+  return Array.from(opts.text.replaceAll(CODE_SPAN, '').matchAll(LINK_TARGET), (match) => {
+    return match[1] ?? match[2] ?? '';
+  }).filter((target) => {
+    return target !== '' && !NOT_RELATIVE.test(target);
+  });
 };
 
 /**
  * The lines of the old file that are no rule row and not what the codemod drops: the prose it moves into README.md. Dropped are the
- * title, the headings of the rule tables and of the group index (they are generated), the template intro and the contents block;
- * every other heading stays, one level deeper, and so do the blank lines between blocks. A fenced block stays as written. The
- * relative links are written for the folder of the README.
+ * title, the headings above a rule table or the group index (they are generated: a heading is dropped when only headings, the
+ * template intro and blank lines lie between it and such a table), the template intro and the contents block; every other heading
+ * stays, one level deeper (a heading of level 6 stays), and so do the blank lines between blocks. A fenced block stays as written.
+ * The relative links of the prose come back as `links`, as written.
  */
-const proseOf = (opts: { lines: string[] }): { lines: string[]; count: number; links: number } => {
+const proseOf = (opts: {
+  lines: string[];
+}): { lines: string[]; count: number; links: string[] } => {
   const kinds = tableKindsOf({ lines: opts.lines });
   const first = opts.lines.findIndex((line) => {
-    return line.trim() !== '';
+    return line.trim() !== '' && !/^<!--.*-->$/.test(line.trim());
   });
   const out: string[] = [];
+  const links: string[] = [];
   let count = 0;
-  let links = 0;
   let inContents = false;
-  let isFenced = false;
+  let fence = '';
   let isBlankPending = false;
 
-  const nextIsGenerated = (opts2: { index: number }): boolean => {
+  const isGeneratedAfter = (opts2: { index: number }): boolean => {
     const next = opts.lines.findIndex((line, position) => {
-      return position > opts2.index && line.trim() !== '';
+      const trimmed = line.trim();
+
+      return (
+        position > opts2.index &&
+        trimmed !== '' &&
+        !HEADING.test(line) &&
+        !TEMPLATE_INTRO.has(trimmed)
+      );
     });
 
     return (
@@ -269,23 +244,25 @@ const proseOf = (opts: { lines: string[] }): { lines: string[]; count: number; l
   for (const [index, text] of indexedLines) {
     const trimmed = text.trim();
     const kind = kinds[index];
+    const wasOpen = fence !== '';
 
-    if (inContents || trimmed === CONTENTS_START) {
-      inContents = trimmed !== CONTENTS_END;
+    fence = fenceAfter({ line: text, open: fence });
+
+    if (wasOpen) {
+      out.push(text);
+      count += trimmed === '' ? 0 : 1;
 
       continue;
     }
 
-    if (FENCE.test(text)) {
-      isFenced = !isFenced;
+    if (fence !== '') {
       keep(text);
 
       continue;
     }
 
-    if (isFenced) {
-      out.push(text);
-      count += trimmed === '' ? 0 : 1;
+    if (inContents || trimmed === CONTENTS_START) {
+      inContents = trimmed !== CONTENTS_END;
 
       continue;
     }
@@ -300,7 +277,7 @@ const proseOf = (opts: { lines: string[] }): { lines: string[]; count: number; l
     const isDropped =
       kind === 'group' ||
       TEMPLATE_INTRO.has(trimmed) ||
-      (isHeading && (index === first || nextIsGenerated({ index }))) ||
+      (isHeading && (index === first || isGeneratedAfter({ index }))) ||
       (kind === 'rules' &&
         (/^\|[\s:|-]+\|?$/.test(trimmed) ||
           /^\|\s*(?:ID|Rule)\s*\|/i.test(trimmed) ||
@@ -310,13 +287,8 @@ const proseOf = (opts: { lines: string[] }): { lines: string[]; count: number; l
       continue;
     }
 
-    const moved = linksMoved({
-      text: isHeading ? text.replace(HEADING, '$1$2#') : text,
-      folder: README_FOLDER,
-    });
-
-    links += moved.count;
-    keep(moved.text);
+    links.push(...linksOf({ text }));
+    keep(isHeading ? text.replace(/^(\s*)(#{1,5})(?=\s)/, '$1$2#') : text);
   }
 
   return { lines: out, count, links };
@@ -383,7 +355,9 @@ export class RulesTreeCodemod {
 
     const rules: IProjectRule[] = [];
     const kinds = tableKindsOf({ lines });
-    let ruleLinks = 0;
+    const deeper = prose.links.map((target) => {
+      return `${README_FILE}: ${target}`;
+    });
 
     const indexedLines = lines.entries();
 
@@ -433,13 +407,17 @@ export class RulesTreeCodemod {
         };
       }
 
-      const moved = linksMoved({
-        text: cells[1] ?? '',
-        folder: posix.dirname(treePathOf({ id })),
+      const enforcement = cells.slice(2).join(' | ');
+      const targets = [cells[1] ?? '', enforcement].flatMap((cell) => {
+        return linksOf({ text: cell });
       });
 
-      ruleLinks += moved.count;
-      rules.push({ id, text: moved.text, enforcement: cells.slice(2).join(' | ') });
+      deeper.push(
+        ...targets.map((target) => {
+          return `${treePathOf({ id })}: ${target}`;
+        }),
+      );
+      rules.push({ id, text: cells[1] ?? '', enforcement });
     }
 
     const taken = rules.find((rule) => {
@@ -480,9 +458,14 @@ export class RulesTreeCodemod {
         ...(prose.count === 0
           ? []
           : [`${prose.count} line(s) of prose from ${ProjectRules.FILE} into ${README_FILE}`]),
-        ...(prose.links + ruleLinks === 0
+        ...(deeper.length === 0
           ? []
-          : [`${prose.links + ruleLinks} relative link(s) rewritten for their new folder`]),
+          : [
+              `${deeper.length} relative link(s) now sit deeper, check by hand (${README_FILE} is one folder deeper than ${ProjectRules.FILE}, a rule file three):`,
+              ...deeper.map((line) => {
+                return `  ${line}`;
+              }),
+            ]),
       ],
     };
   }
