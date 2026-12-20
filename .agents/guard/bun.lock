@@ -5,7 +5,7 @@
     "": {
       "name": "vulcan-guard",
       "devDependencies": {
-        "@venizia/vulcan": "0.5.1-7",
+        "@venizia/vulcan": "0.5.1-8",
       },
     },
   },
@@ -22,11 +22,11 @@
 
     "@types/triple-beam": ["@types/triple-beam@1.3.5", "", {}, "sha512-6WaYesThRMCl19iryMYP7/x2OVgCtbIVflDGFpWnb9irXI3UjYE4AzmYuiUKY1AJstGijoY+MgUszMgRxIYTYw=="],
 
-    "@venizia/vulcan": ["@venizia/vulcan@0.5.1-7", "", { "dependencies": { "@clack/prompts": "1.9.0", "@venizia/vulcan-atlas": "0.5.1-7", "@venizia/vulcan-okf": "0.5.1-7", "winston": "3.19.0", "zod": "^4.6.7" }, "bin": { "vulcan": "src/entry/cli.ts" } }, "sha512-03Onwoy+dUPklJJr2gF6qFNbyqZu8JYV1xGEPOHyqdh4LgKJKw+m8pMpndMwM6D2q4nQn+f4QR1Axe+B+JbCNw=="],
+    "@venizia/vulcan": ["@venizia/vulcan@0.5.1-8", "", { "dependencies": { "@clack/prompts": "1.9.0", "@venizia/vulcan-atlas": "0.5.1-8", "@venizia/vulcan-okf": "0.5.1-8", "winston": "3.19.0", "zod": "^4.6.7" }, "bin": { "vulcan": "src/entry/cli.ts" } }, "sha512-jQSrtT1EUrgOucAJNhOB4RfFmOT3O/YngzmV8wnTn+crFNSfuMOZ31Ef6L5FXV3eyCVqZ6BFkyuiHdB848BocA=="],
 
-    "@venizia/vulcan-atlas": ["@venizia/vulcan-atlas@0.5.1-7", "", { "dependencies": { "@venizia/vulcan-okf": "0.5.1-7", "typescript": "^6.0.3", "zod": "^4.6.7" }, "bin": { "vulcan-atlas": "dist/esm/cli/main.js" } }, "sha512-mrDJ+lxPMnyCfgdgpqDN1qNP0a0XMzMBuftCYzBpFgnVg+gjNlelDcriEJfC8gVGS3Im+gmKNH+ZA0yAsGVjjw=="],
+    "@venizia/vulcan-atlas": ["@venizia/vulcan-atlas@0.5.1-8", "", { "dependencies": { "@venizia/vulcan-okf": "0.5.1-8", "typescript": "^6.0.3", "zod": "^4.6.7" }, "bin": { "vulcan-atlas": "dist/esm/cli/main.js" } }, "sha512-aaId7i9YUAWD/hZvmr/gA24kb791rMzbKuO75GQdK0pFeKf9prHqGhneahPlp2rzG7t8Q3xadFJy/B7jzt8WPg=="],
 
-    "@venizia/vulcan-okf": ["@venizia/vulcan-okf@0.5.1-7", "", { "bin": { "vulcan-okf": "src/entry/cli.ts" } }, "sha512-QTuC4QpMh1rhvkjs+x/qzybHjK+apjsb3tTpJARjSQriCbkIqubCTHOPAqtuAgZ4w+rvBz8+dXQfTU9Hf6XwvQ=="],
+    "@venizia/vulcan-okf": ["@venizia/vulcan-okf@0.5.1-8", "", { "bin": { "vulcan-okf": "src/entry/cli.ts" } }, "sha512-LfGC2p80YvMfnTKSP5QMJ1La12V37fSYeYkkN+wYkxkeVNH5GH50BV/BOqGEC8SVARZrO6MXLXzr/b72fcDiVA=="],
 
     "async": ["async@3.2.6", "", {}, "sha512-htCUDlxyyCLMgaM3xXg0C0LW2xqfuQ6p05pCEIsXuyQ+a1koYKTuBMzRNwmybfLgvJDMd0r1LTn4+E0Ti6C2AA=="],
 
