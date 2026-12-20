@@ -63,7 +63,7 @@ VULCAN's own CI runs `vulcan project sync` and then fails when the committed des
 
 ## guard-git
 
-`guard-git` refuses or asks before risky `git` and `gh` commands: deleting or force-pushing `develop` or `main`, running a package fetched by name, a blanket stage of more than 50 paths and `gh pr create` with no `--base`. [guard-git](/references/hooks/guard-git) lists what it returns, what its parser reads and what it cannot follow.
+`guard-git` refuses or asks before risky `git` and `gh` commands: deleting or force-pushing `develop` or `main`, running a package fetched by name, and `gh pr create` with no `--base`. [guard-git](/references/hooks/guard-git) lists what it returns, what its parser reads and what it cannot follow.
 
 ## What the guards are, and are not
 

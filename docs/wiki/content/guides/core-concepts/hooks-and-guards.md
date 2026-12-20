@@ -34,7 +34,6 @@ It refuses, for example:
 
 - deleting, renaming or force-pushing `develop` or `main`, and `gh pr merge --delete-branch` on a pull request headed by one of them;
 - `gh pr create` without `--base`;
-- a blanket stage, such as `git add -A`, of more than 50 changed paths;
 - some commands that fetch a package by name, and commands that change or replace the installed guard package;
 - a command line it cannot read in full;
 - in a project that logs events and has a `project.key`, some commits and pull requests with no flow (`V-P02-002`).

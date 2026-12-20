@@ -18,7 +18,6 @@ description: What the guard-git hook refuses and asks about in git and gh comman
 | `gh api -X DELETE repos/<owner>/<repo>/git/refs/heads/develop` | deny | `V-W00-001` |
 | `gh pr merge <pr> --delete-branch` when `gh pr view` reports the head branch as `develop` or `main` | deny | `V-W00-001` |
 | `gh pr create` with no `--base` (`--base <branch>`, `--base=<branch>`, `-B <branch>` and `--help` pass) | deny, with the fix: pass `--base` | `V-W00-001` |
-| `git add -A`, `git add --all`, `git add .`, `git add -u`, `git commit -a` past 50 changed paths | deny, with the fix: name the files | `V-W00-001` |
 | A package fetched by name: `bunx`, `npx`, `bun x`, `pnpm dlx`, `yarn dlx`, `npm exec`, `bun create`, `bun add -g` | deny | `V-S01-002` |
 | An install, link or patch that replaces `@venizia/vulcan` | deny | `V-S01-001` |
 | `git commit`, `gh pr create` or `glab mr create` with no active flow, when the project logs events and sets a key | deny, with the fix | `V-P02-002` |
@@ -30,10 +29,8 @@ A denial the agent can repair itself carries its fix and prints it as `Write it 
 
 A package fetched by name passes when it is a scoped package (`@scope/name`), is in `guard.runners.allow`, or is the `--no-install` form of `bun x` for a bin that `node_modules/.bin` holds here or above. That form takes no flag other than `--bun` and `--silent`. The message says to run `bun node_modules/.bin/<bin>` from the project root.
 
-## Stages and pushes
+## Pushes
 
-- The blanket stage denial counts changed paths with `git status --porcelain --untracked-files=all`, one line per file, and applies past 50. A stage of named paths (`git add src/a.ts`) and `git add -p` pass.
-- `git add -A api web` counts both folders together, and `cd x && git add -A` is checked in the folder the session started in.
 - A plain `git push` asks for a branch the project lists in `guard.git.askPush`.
 - A force-push or a delete of `develop` or `main` is denied once, not also asked about.
 

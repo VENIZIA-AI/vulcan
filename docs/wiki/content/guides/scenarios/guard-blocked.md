@@ -67,7 +67,6 @@ While a guard cannot run, shell calls are refused. `bun install` is one of the r
 | Cause | Next step |
 | --- | --- |
 | Force-push or delete of develop or main (V-W00-001) | Use a new branch and a pull request |
-| This stages N changed paths at once (more than 50) | Use `git add` on the files you mean |
 | A commit with no flow (V-P02-002) | State your flow `doing`, or add one ([flows](/guides/scenarios/board-and-flows)) |
 | Deploy, database write, curl that sends data (V-W01-001, V-W01-002) | The guard asks. Write the script or manifest and hand it over |
 | Write outside the project (V-B01-001) | Write under `.agents/tmp` |
