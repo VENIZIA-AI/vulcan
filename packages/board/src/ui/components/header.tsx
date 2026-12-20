@@ -1,4 +1,5 @@
 import type { RefObject } from 'react';
+
 import { BoardURL } from '../app/url.ts';
 import { BoardLanguages } from '../common/constants.ts';
 import type { TLiveState } from '../common/types.ts';
