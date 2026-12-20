@@ -22,7 +22,7 @@ const PRESET: IPreset = {
   summary: 'A fixture backend.',
   devPort: 3000,
   dependencies: { hono: '^4.13.13', '@venizia/widget-boot': '0.2.1' },
-  devDependencies: { typescript: '^6.0.3' },
+  devDependencies: { typescript: '^7.1.2' },
   peers: {},
   scripts: { dev: 'bun run src/index.ts' },
   checks: ['typecheck'],
@@ -618,7 +618,7 @@ describe('rendered manifests are sorted the way bun fmt wants', () => {
     lib: {
       scripts: { typecheck: 'bun check', lint: 'devz lint' },
       dependencies: { zod: '^4', '@acme/kit': '1.0.0' },
-      devDependencies: { typescript: '^6.0.3' },
+      devDependencies: { typescript: '^7.1.2' },
       peerDependencies: { react: '^19' },
       imports: { '#/*': './src/*' },
       exports: { '.': './src/index.ts' },
