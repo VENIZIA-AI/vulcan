@@ -195,8 +195,10 @@ There is no way back: the downgrade is to restore the earlier config from git. W
 
 - Each file has the frontmatter `id`, `title`, `description`, `group`, `topic` and, when the row has a third cell, `enforcement`. The title and the description are the first sentence of the rule, cut at a word (60 and 160 characters). The rule text and the enforcement cell are kept as written.
 - The "Must read first" row of `AGENTS.md` that names `.agents/rules.md` names `.agents/rules/` instead. `knowledge.okf.contents.files` needs no change: a listed file that is not there is skipped.
-- It writes nothing, and names the lines, for prose outside the rule tables (only headings, the table header and the generated contents block are dropped), a row with a base ID (`V-...`), an ID whose letter has no group, an ID twice, and a rule file that is there already.
-- `--reverse` rebuilds `.agents/rules.md` from the tree, one table per group, and deletes the rule files. A group that mixes rules with and without an enforcement cell gets an empty cell for the ones without.
+- Prose outside the rule tables moves into `.agents/rules/README.md` under `## Carried over from .agents/rules.md`. Dropped: the title (first non-comment heading), headings above a rules table, group index or contents block (stacked headings too), the rule table header, the group index table, the generated contents block and the template intro. Kept: every other heading one level deeper (H6 stays H6), non-rules tables, one blank line between blocks and fenced blocks as written.
+- No link is rewritten in prose, rule text or enforcement. The command lists relative inline and reference-style links outside code spans and fenced blocks (`README.md` sits one folder deeper than `.agents/rules.md`, a rule file three) so you can fix them by hand; URLs, schemes, absolute paths and pure `#anchor` links are skipped, and HTML links are not scanned.
+- It writes nothing, and names the line or path, for a row with a base ID (`V-...`), an ID whose letter has no group, an ID twice, a rule file that is there already or a rule with no text.
+- `--reverse` rebuilds `.agents/rules.md` from the tree, one table per group, and deletes the rule files; rule rows keep their links as written. A group that mixes rules with and without an enforcement cell gets an empty cell for the ones without. `README.md` prose is not carried back.
 - A project that has both layouts reads the tree. Run it once; a second run changes nothing.
 
 ### rule-ids

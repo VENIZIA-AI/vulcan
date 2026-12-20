@@ -38,6 +38,36 @@ The rules every VULCAN project follows are now one file each, in folders by grou
 
 ## Changed
 
+- **`vulcan project init` no longer writes a `bunfig.toml`** `no-bunfig` (`@venizia/vulcan`): both single-package `init` and `init --preset` stop creating `bunfig.toml`, and the generated `Makefile` exports `DO_NOT_TRACK := 1` instead.
+  - Existing projects keep their `bunfig.toml` untouched (no `kept bunfig.toml` line, no warning, no migration step).
+  - `vulcan project doctor` keeps its legacy `[fmt]` check for projects that still configure formatting in `bunfig.toml`.
+- **`bun fmt` sorts imports in the `fmt.toml` template** `fmt-sort-imports` (`@venizia/vulcan`): the `.configs/formatters/fmt.toml` template written by `vulcan project init` now includes `[fmt.sortImports]`.
+  - Order: `#src` and `@/` first, then `node:` builtins and external packages, then relative imports (no blank lines between groups).
+  - Leave one blank line between a file-header comment and the first import, or `bun fmt` treats it as that import's comment and moves it.
+  - Reaches new projects created with `vulcan project init` only; existing projects are untouched and `doctor` does not require the section.
+  - To enable it in an existing project, add the block below to `.configs/formatters/fmt.toml` and run your `fmt` script in a commit of its own. `bun fmt` rewrites `groups` to this expanded form, so paste it as it is or `bun fmt --check` fails on `fmt.toml`. To turn it off, delete the block: files already sorted stay as they are, and later runs of `fmt` no longer sort.
+
+  ```toml
+  [fmt.sortImports]
+  newlinesBetween = false
+  groups = [
+    [
+      "subpath",
+      "internal",
+    ],
+    [
+      "builtin",
+      "external",
+    ],
+    [
+      "parent",
+      "sibling",
+      "index",
+    ],
+    "unknown",
+  ]
+  ```
+
 - **`vulcan check changelog` fails on a second item glued to the end of another item line** `changelog-glued-item` (`@venizia/vulcan-atlas`): a line that held two items, one after the other, was read as one item, so a repeated id or a lost item went unseen. The check now names the line, as in ``- **A** `a`: text - **B** `b`: text``. Put each item on a line of its own; a marker inside inline code or a code block does not count.
 
 - **`vulcan project init` writes `.configs/linters/lint.toml` and `.configs/formatters/fmt.toml` for Bun's own `bun lint` and `bun fmt`, and `vulcan project doctor` accepts both layouts** `bun-lint-layout` (`@venizia/vulcan`): a new project gets no oxlint or ESLint config, installs only `@venizia/dev-configs`, and has no `[fmt]` in `bunfig.toml`; `init` lists the `lint`, `lint:fix` and `fmt` scripts to add, and a new workspaces root gets the `fmt` script itself. Doctor reads `lint.toml` for the style check, reads `[fmt]` from `fmt.toml`, warns when a folder has the file and no script that passes it with `--config` and `--no-script` (a bare `bun fmt` would use Bun's defaults), and gives a project on the older layout one note that names the new file instead of a violation. What to do: nothing; to move an existing project, add the two files and the scripts, then delete the `[fmt]` table in `bunfig.toml` and the files in `.configs/lints/` (doctor warns about a copy that stays beside the new file, and about a `fmt` or `lint` script that does not pass its file).
@@ -55,6 +85,11 @@ The rules every VULCAN project follows are now one file each, in folders by grou
 - **`@venizia/vulcan-board` depends on the IGNIS 0.5.1 prerelease line** `board-ignis-0-5-1` (`@venizia/vulcan-board`): it needs `@venizia/ignis` `^0.5.1-8` and `@venizia/ignis-helpers` `^0.5.1-7` (it was `^0.5.0` for both), so installing the board installs those prereleases. What to do: a project that pins IGNIS 0.5.0 next to the board moves its IGNIS packages to the 0.5.1 line to keep one copy.
 
 ## Fixed
+
+- **`vulcan config codemod rules-tree` keeps headings in carried-over prose and lists moved relative links** `rules-tree-prose` (`@venizia/vulcan`): fixes prose loss when converting `.agents/rules.md` to `.agents/rules/` (see [vulcan config](/references/commands/config)).
+  - What was lost: `0.5.1-7` dropped `#` headings and blank lines in carried-over prose and moved relative links without warning.
+  - What is kept now: non-rules headings (shifted one level deeper; H6 stays H6), non-rules tables, blank lines and fenced code blocks under `## Carried over from .agents/rules.md`; no link is rewritten, so `--reverse` stays exact for rule rows.
+  - What to check by hand: review the relative links the command prints (`README.md` sits one folder deeper than `.agents/rules.md`, rule files three); projects converted on `0.5.1-7` restore headings and update those links by hand.
 
 - **`lint:fix` leaves `arrow-body-style` out in `vulcan project init` and rule `V-B02-001`** `lint-fix-arrow-body-style` (`@venizia/vulcan`): `vulcan project init` lists `lint:fix` (it never edits `package.json`), and rule `V-B02-001` sets the same command: `bun --config=.configs/linters/lint.toml lint --no-script --fix --rule=arrow-body-style:off`. With an `oxlint.config.ts`, Bun 1.5.0's auto-fix for `arrow-body-style` drops `as X` and `satisfies X` on an arrow body (Bun issue [#51368](https://github.com/oven-sh/bun/issues/51368)); `lint` still reports the rule. A project made with a preset (`vulcan project init --preset`, `vulcan package add`) gets the script of that preset instead; the presets of `@venizia/ignis` up to `0.5.1-10` still carry plain `--fix`. This supersedes the `lint:fix` wording in `rules-bun-lint` above. What to do: new projects initialized without a preset receive the updated `lint:fix` line from `init` (not repeated if `lint:fix` already exists); existing projects and projects made with `@venizia/ignis` up to `0.5.1-10` add `--rule=arrow-body-style:off` to `lint:fix` by hand (remove the flag to undo).
 - **`vulcan project init` installs `@venizia/dev-configs` from the CLI's release line** `init-dev-configs-tag` (`@venizia/vulcan`): `vulcan project init` from a prerelease CLI (`0.5.1-4` to `0.5.1-6`) installed `@venizia/dev-configs` `0.5.0` (the untagged `latest` line), so `bun lint` failed because `.configs/linters/lint.toml` names `linters/base/oxlint.config.ts`, which `0.5.0` does not have. `init` now installs the tag matching the CLI's release line (`@venizia/dev-configs@next` for a prerelease CLI, bare `@venizia/dev-configs` for stable), and `vulcan project doctor` uses the same spec in its two missing-package messages. What to do: if you ran `init` on a prerelease CLI (`0.5.1-4` to `0.5.1-6`), or before moving an existing project to `bun lint` (item `bun-lint-layout`), raise `@venizia/dev-configs` to the `0.5.1` line first (`bun add -d --exact @venizia/dev-configs@next` while `0.5.1` is in prerelease, or `@latest` once stable).
