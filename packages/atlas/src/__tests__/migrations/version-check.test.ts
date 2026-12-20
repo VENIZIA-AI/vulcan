@@ -1107,6 +1107,85 @@ describe('review round 2: a moved base, a strict runner, parser edges', () => {
     expect(code).toBe(0);
   });
 
+  describe('a runner that cannot be run (a retired codemod command)', () => {
+    const runOf = (opts: {
+      folders: Record<string, IFolderFiles>;
+      version: string;
+      bin?: boolean;
+    }): { code: number; text: string } => {
+      const made = projectWith({
+        folders: opts.folders,
+        version: opts.version,
+      });
+
+      if (opts.bin === true) {
+        writeFileSync(
+          join(made.root, 'packages', 'kernel', 'package.json'),
+          JSON.stringify({
+            name: '@a/kernel',
+            version: opts.version,
+            bin: { nosuch: './bin/nosuch.js' },
+          }),
+        );
+      }
+
+      const lines: string[] = [];
+      const code = ChangelogCheck.run({
+        project: ProjectConfig.toAtlasProject({
+          root: made.root,
+          manifest: {
+            schemaVersion: 1,
+            packages: [{ name: '@a/kernel', dir: 'kernel', aliases: [], retired: false }],
+            knowledge: {
+              changelogs: 'changes',
+              migrationFrom: '0.4.1',
+              codemodCommand: ['nosuch', 'codemod'],
+            },
+            release: { tagPattern: '<dir>-v<version>', ignoreTags: [] },
+          },
+        }),
+        write: (text) => {
+          return lines.push(text);
+        },
+      });
+
+      return { code, text: lines.join('') };
+    };
+
+    test('no package declares it and only released folders name codemods: a note with the command, exit 0', () => {
+      const { code, text } = runOf({
+        folders: { '0.4.1': { log: RELEASED_LOG, migration: GONE_BLOCK } },
+        version: '0.4.1',
+      });
+
+      expect(text).toContain('`nosuch codemod --list` is not available');
+      expect(text).toContain('codemod names were not checked');
+      expect(code).toBe(0);
+    });
+
+    test('an item of a version in progress names a codemod: the check fails', () => {
+      const { code, text } = runOf({
+        folders: { '0.4.2': { log: BREAKING_LOG, migration: GONE_BLOCK } },
+        version: '0.4.2-3',
+      });
+
+      expect(text).toContain('codemod names cannot be checked, so the check fails');
+      expect(code).toBe(1);
+    });
+
+    test('a package of the project declares the runner and it does not resolve: the check fails', () => {
+      const { code, text } = runOf({
+        folders: { '0.4.1': { log: RELEASED_LOG, migration: GONE_BLOCK } },
+        version: '0.4.1',
+        bin: true,
+      });
+
+      expect(text).toContain('declares the bin');
+      expect(text).toContain('codemod names cannot be checked, so the check fails');
+      expect(code).toBe(1);
+    });
+  });
+
   test('a Deprecated item with no block fails; with one it passes', () => {
     const text = log({
       version: '0.4.2',

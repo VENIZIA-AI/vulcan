@@ -168,7 +168,7 @@ export class ChangelogCheck {
     command?: string[];
     packages: readonly string[];
     workspace?: readonly IAtlasPackage[];
-  }): { codemods: string[] } | { reason: string } {
+  }): { codemods: string[] } | { reason: string; isDeclared: boolean } {
     const defaultRunner = opts.command === undefined;
     const [name, ...words] = opts.command ?? CodemodRunner.DEFAULT;
     const bin = CodemodRunner.binaryIn({ directory: opts.root, name });
@@ -182,7 +182,10 @@ export class ChangelogCheck {
       });
 
       if (refusal !== undefined) {
-        return { reason: `${refusal}; a bin of ${CodemodRunner.TOOL_PACKAGE} is allowed here too` };
+        return {
+          reason: `${refusal}; a bin of ${CodemodRunner.TOOL_PACKAGE} is allowed here too`,
+          isDeclared: true,
+        };
       }
 
       command = [bin];
@@ -210,7 +213,10 @@ export class ChangelogCheck {
     });
 
     if (result.status !== 0) {
-      return { reason: `it exited ${result.status ?? result.signal ?? 'without starting'}` };
+      return {
+        reason: `it exited ${result.status ?? result.signal ?? 'without starting'}`,
+        isDeclared: true,
+      };
     }
 
     return {
@@ -227,7 +233,9 @@ export class ChangelogCheck {
 
   /**
    * Prints the problems, one `file: message` line each, through `write`; the exit code is 0 when there are none. Names that cannot
-   * be checked are a problem when the project declares `knowledge.codemodCommand` or an item names a codemod.
+   * be checked are a problem when a package of the project declares the runner (it should run and does not) or an item of
+   * a version in progress names a codemod; a retired runner that no package declares, with no such item, is a note with
+   * the command it looked for, so a typo in `knowledge.codemodCommand` shows.
    */
   static run(opts: { project: IAtlasProject; write: (text: string) => void }): number {
     const command = opts.project.knowledge.codemodCommand;
@@ -246,7 +254,7 @@ export class ChangelogCheck {
     if ('reason' in listing) {
       // With no names on offer, every codemod an item names is one more problem.
       isUnchecked =
-        command !== undefined ||
+        listing.isDeclared ||
         ChangelogCheck.scan({ project: opts.project, codemods: [] }).length > problems.length;
 
       const outcome = isUnchecked
