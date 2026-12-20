@@ -91,6 +91,15 @@ The rules every VULCAN project follows are now one file each, in folders by grou
 
 ## Fixed
 
+- **`vulcan migrate plan` scans only git-visible source files and indexes symbol lookups** `migrate-plan-scan` (`@venizia/vulcan-atlas`): in a git work tree, `vulcan migrate plan` and the MCP migrate tool now list files with `git ls-files -z --cached --others --exclude-standard` instead of walking every folder on disk.
+  - Skipped: git-ignored folders, tracked or untracked folders in the name skip list (`node_modules`, `dist`, `build`, `coverage`, dot folders), deleted tracked files (no longer reported as not read), untracked nested git repositories, and git submodules.
+  - Notes and JSON: untracked nested repositories add `Not scanned, nested git repositories: ...` (up to 10, then `and N more`); submodule files are not scanned and get no note. Without a git listing (not a work tree, git missing, failed or timed out) or when the app folder itself is git-ignored, the scan falls back to walking every folder and sets the note. JSON output exposes the same text on the optional `scanNote` key (absent otherwise).
+  - Files that name no target package (or `@...` module symbol) are no longer parsed, and symbol uses are indexed once per file without changing the matched lines.
+  - Slower, with a note, when the app folder is git-ignored: it is walked whole, with a note.
+  - Order: the places are the same as before; they are listed in git's order and no longer in folder order.
+  - Measured: on a generated app of 14,000 files that use the package, 16,000 that do not and 30,000 in a git-ignored folder, `migrate plan` went from 822 s to 15.7 s (one core of a 20-core machine, bun 1.5.0).
+  - What to do: nothing. A project that keeps hand-written source in a git-ignored folder will not see places inside it unless the scan is run on that folder directly.
+
 - **`vulcan config codemod rules-tree` keeps headings in carried-over prose and lists moved relative links** `rules-tree-prose` (`@venizia/vulcan`): fixes prose loss when converting `.agents/rules.md` to `.agents/rules/` (see [vulcan config](/references/commands/config)).
   - What was lost: `0.5.1-7` dropped `#` headings and blank lines in carried-over prose and moved relative links without warning.
   - What is kept now: non-rules headings (shifted one level deeper; H6 stays H6), non-rules tables, blank lines and fenced code blocks under `## Carried over from .agents/rules.md`; no link is rewritten, so `--reverse` stays exact for rule rows.
