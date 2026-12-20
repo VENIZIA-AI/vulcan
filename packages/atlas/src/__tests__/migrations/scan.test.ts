@@ -404,6 +404,17 @@ describe('AppScan.scan in a git work tree', () => {
     expect(filesOfScan({ app: root })).toEqual(['src/a.ts']);
   });
 
+  test('an app inside a git-ignored folder with one force-added file is still scanned whole', () => {
+    const root = repoWith({
+      files: { 'tmp/app/src/forced.ts': IMPORTS, 'tmp/app/src/other.ts': IMPORTS },
+      ignore: 'tmp/\n',
+    });
+
+    gitIn({ cwd: root, args: ['add', '-f', '--', 'tmp/app/src/forced.ts'] });
+
+    expect(filesOfScan({ app: join(root, 'tmp/app') })).toEqual(['src/forced.ts', 'src/other.ts']);
+  });
+
   test('an app inside a git-ignored folder is scanned whole, with a note', () => {
     const root = repoWith({ files: { 'tmp/app/src/a.ts': IMPORTS }, ignore: 'tmp/\n' });
     const app = join(root, 'tmp/app');
@@ -499,15 +510,36 @@ describe('AppScan.scan skips and lookups that do not change the answer', () => {
     ]);
   });
 
-  test('the first import of a local name from the package wins over an earlier one from another package', () => {
+  test('a local name bound from another package and then from the package is read through the package', () => {
     const app = appWith({
       files: {
         'a.ts':
-          "import { Thing } from '@b/other';\nimport { Thing as T } from '@a/kernel';\n\nT.make();\n",
+          "import { Other as Thing } from '@b/other';\nimport { Thing } from '@a/kernel';\n\nThing.make();\n",
       },
     });
 
     expect(lines({ app, symbols: ['Thing'] })).toEqual(['a.ts:2:Thing', 'a.ts:4:Thing']);
+  });
+
+  test('a local name bound twice from the package is read through the first import', () => {
+    const app = appWith({
+      files: {
+        'a.ts':
+          "import { Thing } from '@a/kernel';\nimport { Other as Thing } from '@a/kernel';\n\nThing.make();\n",
+      },
+    });
+
+    expect(lines({ app, symbols: ['Thing', 'Other'] })).toEqual([
+      'a.ts:1:Thing',
+      'a.ts:4:Thing',
+      'a.ts:2:Other',
+    ]);
+  });
+
+  test('export * from the package in a file with no symbol word is a re-export place', () => {
+    const app = appWith({ files: { 'a.ts': "export * from '@a/kernel';\n" } });
+
+    expect(lines({ app, symbols: ['Thing'] })).toEqual(['a.ts:1:Thing']);
   });
 
   test('a namespace import reads the symbol and its member', () => {

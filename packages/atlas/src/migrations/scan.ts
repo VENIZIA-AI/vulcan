@@ -177,22 +177,20 @@ const appFilesOf = (opts: {
   directory: string;
   unreadable: string[];
 }): { files: string[]; note?: string } => {
+  // An app inside an ignored folder is listed by git as nothing, or as the few files someone force-added: walk it whole.
+  const ignored = git({
+    directory: opts.directory,
+    args: ['check-ignore', '-q', '--no-index', '--', '.'],
+  });
+
+  if (ignored.status === 0) {
+    return { files: filesOf(opts), note: IGNORED_APP_NOTE };
+  }
+
   const listed = gitFilesOf({ directory: opts.directory });
 
   if (listed === undefined) {
     return { files: filesOf(opts), note: NO_GIT_NOTE };
-  }
-
-  // A listing of nothing is also what an app inside an ignored folder gives.
-  if (listed.files.length === 0) {
-    const ignored = git({
-      directory: opts.directory,
-      args: ['check-ignore', '-q', '--no-index', '--', '.'],
-    });
-
-    if (ignored.status === 0) {
-      return { files: filesOf(opts), note: IGNORED_APP_NOTE };
-    }
   }
 
   if (listed.nested.length === 0) {
@@ -218,7 +216,7 @@ export interface IScanResult {
   touches: Record<string, IMigrationTouch[]>;
   /** Relative paths of files or folders that could not be read; the rest was scanned. */
   unreadable: string[];
-  /** Set when the scan had to walk every folder (no git work tree, git missing, or an ignored app folder): the ignored folders were scanned too. */
+  /** A line for the plan when the scan was not the plain git listing: it walked every folder (git could not list, or the app folder is ignored) or left nested repositories out. */
   note?: string;
 }
 
