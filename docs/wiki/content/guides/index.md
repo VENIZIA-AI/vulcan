@@ -5,17 +5,17 @@ description: Learn how to adopt VULCAN, set the rules and guards your coding age
 
 # Guides
 
-VULCAN is the rules and workflow centre for the coding agents in your repository. These guides show you how to adopt it and explain what each part does. Start with the setup path to install it, then read the core concepts you need.
+VULCAN is the rules and workflow center for coding agents in your repository. Start with the setup guides, then read the core concepts you need.
 
 <WhereToStart :items="[
   { title: 'What is VULCAN', text: 'See what VULCAN offers today, how mature each part is, and what it does not do.', href: '/guides/get-started/what-is-vulcan' },
-  { title: 'Adopt VULCAN', text: 'Add VULCAN to an existing repository and verify the setup.', href: '/guides/get-started/adopt-vulcan' },
+  { title: 'Adopt VULCAN', text: 'Start a new monorepo or add VULCAN to an existing repository and verify with doctor.', href: '/guides/get-started/adopt-vulcan' },
   { title: 'Your first day', text: 'Practice starting agent sessions, testing guards, and querying atlas.', href: '/guides/get-started/first-day' },
 ]" />
 
 ## Scenarios
 
-One page per task: the commands in order, what you should see, and how to fix common errors.
+One page per task: commands in order, expected output, and common fixes.
 
 <WhereToStart :items="[
   { title: 'Start a new project', text: 'Create a monorepo with an IGNIS backend and an ARDOR frontend.', href: '/guides/scenarios/new-project' },
@@ -34,7 +34,12 @@ One page per task: the commands in order, what you should see, and how to fix co
 
 <a href="/guides/core-concepts/the-project-layer" class="guide-card">
 <h3>The project layer</h3>
-<p>Tell the difference between files you write yourself and adapters generated for your agents.</p>
+<p>Tell the difference between files you write and adapters generated for your agents.</p>
+</a>
+
+<a href="/guides/core-concepts/the-agents-folder" class="guide-card">
+<h3>The .agents folder</h3>
+<p>What lives in .agents, what git tracks, what stays local, and what expires.</p>
 </a>
 
 <a href="/guides/core-concepts/rules-and-slots" class="guide-card">
@@ -44,12 +49,12 @@ One page per task: the commands in order, what you should see, and how to fix co
 
 <a href="/guides/core-concepts/hooks-and-guards" class="guide-card">
 <h3>Hooks and guards</h3>
-<p>Make the agent ask before a database write or deploy command that VULCAN lists, and see which commands the guards ask about, how they handle force-pushes, and which agents run them.</p>
+<p>How guard hooks ask or refuse risky commands and which agents run them.</p>
 </a>
 
 <a href="/guides/core-concepts/owner-and-replies" class="guide-card">
 <h3>The owner and the reply shape</h3>
-<p>Tell the agent to answer in a fixed shape and your language, and let another agent get the plain format.</p>
+<p>Set reply language and format for the owner while keeping plain output for other agents.</p>
 </a>
 
 <a href="/guides/core-concepts/work-items" class="guide-card">
@@ -71,48 +76,6 @@ One page per task: the commands in order, what you should see, and how to fix co
 <h3>Search with atlas</h3>
 <p>Serve searchable project documentation and symbols over MCP.</p>
 </a>
-
-</div>
-
-## Learning Roadmap
-
-<div class="roadmap">
-
-<div class="roadmap-stage">
-<div class="stage-header">
-<span class="stage-num">1</span>
-<h4>Understand it</h4>
-</div>
-<p><a href="/guides/get-started/what-is-vulcan">What is VULCAN</a></p>
-<span class="stage-desc">Learn what VULCAN provides and how its packages fit together.</span>
-</div>
-
-<div class="roadmap-stage">
-<div class="stage-header">
-<span class="stage-num">2</span>
-<h4>Set it up</h4>
-</div>
-<p><a href="/guides/get-started/adopt-vulcan">Adopt VULCAN</a> then <a href="/guides/get-started/first-day">Your first day</a></p>
-<span class="stage-desc">Install VULCAN in your repository and complete your first agent session.</span>
-</div>
-
-<div class="roadmap-stage">
-<div class="stage-header">
-<span class="stage-num">3</span>
-<h4>Know the parts</h4>
-</div>
-<p><a href="/guides/core-concepts/the-project-layer">The project layer</a> - <a href="/guides/core-concepts/rules-and-slots">Rules and slots</a> - <a href="/guides/core-concepts/hooks-and-guards">Hooks and guards</a> - <a href="/guides/core-concepts/owner-and-replies">The owner and the reply shape</a> - <a href="/guides/core-concepts/work-items">Work items</a> - <a href="/guides/core-concepts/migrate-between-releases">Migrate between releases</a> - <a href="/guides/core-concepts/knowledge-bundle">The knowledge bundle</a> - <a href="/guides/core-concepts/atlas">atlas</a></p>
-<span class="stage-desc">Learn what each part does and which files it touches.</span>
-</div>
-
-<div class="roadmap-stage">
-<div class="stage-header">
-<span class="stage-num">4</span>
-<h4>Look things up</h4>
-</div>
-<p><a href="/references/">References</a> then <a href="/references/commands/doctor">vulcan project doctor</a></p>
-<span class="stage-desc">Look up configuration keys, command options, and contract verification checks.</span>
-</div>
 
 </div>
 
