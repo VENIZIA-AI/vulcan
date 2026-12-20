@@ -64,6 +64,8 @@ export interface ISymbolTable {
 /** What the tools read from symbol tables - one source's store, or several served as one. */
 export interface ISymbolIndex {
   readonly emptyReason: string;
+  /** Awaited before a question: reads the table when it was never read or what it came from moved. */
+  ready(): Promise<void>;
   isEmpty(): boolean;
   lookup(opts: { name: string; package?: string }): ISymbolRecord[];
   suggest(opts: { name: string; limit?: number }): string[];

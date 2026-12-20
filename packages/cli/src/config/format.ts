@@ -1,4 +1,28 @@
-import { TypeScriptCompiler } from '@venizia/vulcan-atlas';
+import { TypeScriptAPI } from '@venizia/vulcan-atlas';
+import {
+  getTrailingCommentRanges,
+  isAsExpression,
+  isCallExpression,
+  isComputedPropertyName,
+  isExportAssignment,
+  isIdentifier,
+  isNoSubstitutionTemplateLiteral,
+  isNumericLiteral,
+  isObjectLiteralExpression,
+  isParenthesizedExpression,
+  isPropertyAssignment,
+  isSatisfiesExpression,
+  isSpreadAssignment,
+  isStringLiteral,
+} from 'typescript/ast';
+import type {
+  ExportAssignment,
+  ObjectLiteralElementLike,
+  ObjectLiteralExpression,
+  PropertyName,
+  ShorthandPropertyAssignment,
+  SourceFile,
+} from 'typescript/ast';
 import { CodemodConstants, ConfigKeyOrder } from './common/index.ts';
 
 /** What `ConfigFormat.format` gives back: the text with its keys in order, or why it cannot order them. */
@@ -24,19 +48,7 @@ export interface IPropertySegment {
   hasComma: boolean;
 }
 
-export type TTypeScript = ReturnType<typeof TypeScriptCompiler.load>;
-
-export type TSourceFile = ReturnType<TTypeScript['createSourceFile']>;
-
-export type TObjectLiteral = ReturnType<TTypeScript['factory']['createObjectLiteralExpression']>;
-
-export type TExportDeclaration = ReturnType<TTypeScript['factory']['createExportDeclaration']>;
-
-export type TObjectElement = TObjectLiteral['properties'][number];
-
-type TExportAssignment = ReturnType<TTypeScript['factory']['createExportAssignment']>;
-
-type TFound = { object: TObjectLiteral } | { reason: string };
+type TFound = { object: ObjectLiteralExpression } | { reason: string };
 
 /** The indexes of `sequence` that make its longest strictly increasing run, in order. */
 const findIncreasingRun = (opts: { sequence: number[] }): Set<number> => {
@@ -71,61 +83,54 @@ const findIncreasingRun = (opts: { sequence: number[] }): Set<number> => {
 /** Puts the top-level keys of `.configs/vulcan.config.mts` in one order, as text: the file is parsed, never run. */
 export class ConfigFormat {
   /** The text of the config with the keys of its default-export object in the order of `ConfigKeyOrder`; the same text when they are in order already. */
-  static format(opts: { text: string; root: string }): TConfigFormatResult {
-    const typescript = TypeScriptCompiler.load({ from: opts.root });
-
-    const parse = (text: string): TSourceFile => {
-      return typescript.createSourceFile(
-        CodemodConstants.CONFIG_PATH,
-        text,
-        typescript.ScriptTarget.Latest,
-        true,
-        typescript.ScriptKind.TS,
-      );
-    };
-
-    let source = parse(opts.text);
-    const found = ConfigFormat.findObject({ typescript, source });
-
-    if ('reason' in found) {
-      return { ok: false, reason: found.reason };
-    }
-
-    const keysOf = (object: TObjectLiteral, label: string): string[] | { reason: string } => {
-      const keys: string[] = [];
-
-      for (const property of object.properties) {
-        const key = ConfigFormat.keyOf({ typescript, property });
-
-        if (typeof key !== 'string') {
-          return { reason: label === '' ? key.reason : `in \`${label}\`: ${key.reason}` };
-        }
-
-        keys.push(key);
-      }
-
-      return keys;
-    };
-
-    const topKeys = keysOf(found.object, '');
-
-    if ('reason' in topKeys) {
-      return { ok: false, reason: topKeys.reason };
-    }
-
-    const isFlat = ConfigKeyOrder.isFlatShape({
-      keys: topKeys,
-      boardKeys: ConfigFormat.boardKeysOf({ typescript, object: found.object }),
-    });
-    const top = ConfigFormat.reorder({
-      typescript,
-      source,
-      object: found.object,
-      keys: topKeys,
-      rank: (key) => {
-        return isFlat ? ConfigKeyOrder.rankOf({ key }) : ConfigKeyOrder.groupRankOf({ key });
+  static format(opts: { text: string; root: string }): Promise<TConfigFormatResult> {
+    return TypeScriptAPI.scoped({
+      task: () => {
+        return ConfigFormat.orderKeys({ text: opts.text });
       },
-      label: '',
+    });
+  }
+
+  /**
+   * The syntax tree of a text, handed to `use` and released after. The tree is named `/<path>` so its file name never depends on the
+   * folder the process runs in: `nameOf` gives `path` back.
+   */
+  static parse<TResult>(opts: {
+    path: string;
+    text: string;
+    use: (source: SourceFile) => TResult;
+  }): Promise<TResult> {
+    return TypeScriptAPI.parse<TResult>({
+      fileName: `/${opts.path}`,
+      text: opts.text,
+      use: opts.use,
+    });
+  }
+
+  /** The name of a property, `undefined` for a spread, which has none. */
+  static nameNodeOf(opts: { property: ObjectLiteralElementLike }): PropertyName | undefined {
+    return isSpreadAssignment(opts.property) ? undefined : opts.property.name;
+  }
+
+  /** The name of a shorthand property `{ a }`, which is always an identifier. */
+  static shorthandNameOf(opts: { property: ShorthandPropertyAssignment }): string {
+    const { name } = opts.property;
+
+    return isIdentifier(name) ? name.text : name.getText();
+  }
+
+  /** The path a tree of `parse` was made for. */
+  static nameOf(opts: { source: SourceFile }): string {
+    return opts.source.fileName.slice(1);
+  }
+
+  private static async orderKeys(opts: { text: string }): Promise<TConfigFormatResult> {
+    const top = await ConfigFormat.parse({
+      path: CodemodConstants.CONFIG_PATH,
+      text: opts.text,
+      use: (source) => {
+        return ConfigFormat.orderTop({ source });
+      },
     });
 
     if (!top.ok) {
@@ -136,41 +141,24 @@ export class ConfigFormat {
     const moved = [...top.moved];
 
     // Inside a group of a grouped file, the keys of the groups written as object literals (a module the group names is not touched).
-    const groupNames = isFlat
+    const groupNames = top.isFlat
       ? []
       : ConfigKeyOrder.GROUPS.filter((name) => {
           return name !== 'guard';
         });
 
     for (const group of groupNames) {
-      source = parse(text);
+      const ordered = await ConfigFormat.parse({
+        path: CodemodConstants.CONFIG_PATH,
+        text,
+        use: (source) => {
+          return ConfigFormat.orderGroup({ source, group });
+        },
+      });
 
-      const object = ConfigFormat.findObject({ typescript, source });
-      const inner =
-        'reason' in object
-          ? undefined
-          : ConfigFormat.groupObject({ typescript, object: object.object, group });
-
-      if (inner === undefined) {
+      if (ordered === undefined) {
         continue;
       }
-
-      const keys = keysOf(inner, group);
-
-      if ('reason' in keys) {
-        return { ok: false, reason: ConfigFormat.withoutLine({ reason: keys.reason }) };
-      }
-
-      const ordered = ConfigFormat.reorder({
-        typescript,
-        source,
-        object: inner,
-        keys,
-        rank: (key) => {
-          return ConfigKeyOrder.innerRankOf({ group, key });
-        },
-        label: group,
-      });
 
       if (!ordered.ok) {
         return { ok: false, reason: ConfigFormat.withoutLine({ reason: ordered.reason }) };
@@ -187,15 +175,106 @@ export class ConfigFormat {
     return { ok: true, text: moved.length === 0 ? opts.text : text, keys: top.keys, moved };
   }
 
+  private static async orderTop(opts: {
+    source: SourceFile;
+  }): Promise<
+    | { ok: true; text: string; keys: string[]; moved: string[]; isFlat: boolean }
+    | { ok: false; reason: string }
+  > {
+    const { source } = opts;
+    const found = ConfigFormat.findObject({ source });
+
+    if ('reason' in found) {
+      return { ok: false, reason: found.reason };
+    }
+
+    const topKeys = ConfigFormat.keysOf({ object: found.object, label: '' });
+
+    if ('reason' in topKeys) {
+      return { ok: false, reason: topKeys.reason };
+    }
+
+    const isFlat = ConfigKeyOrder.isFlatShape({
+      keys: topKeys,
+      boardKeys: ConfigFormat.boardKeysOf({ object: found.object }),
+    });
+    const top = await ConfigFormat.reorder({
+      source,
+      object: found.object,
+      keys: topKeys,
+      rank: (key) => {
+        return isFlat ? ConfigKeyOrder.rankOf({ key }) : ConfigKeyOrder.groupRankOf({ key });
+      },
+      label: '',
+    });
+
+    return top.ok ? { ...top, isFlat } : top;
+  }
+
+  /** One group of a grouped file reordered, or `undefined` when the group is not an object literal. */
+  private static async orderGroup(opts: {
+    source: SourceFile;
+    group: string;
+  }): Promise<
+    { ok: true; text: string; moved: string[] } | { ok: false; reason: string } | undefined
+  > {
+    const { source, group } = opts;
+    const object = ConfigFormat.findObject({ source });
+    const inner =
+      'reason' in object ? undefined : ConfigFormat.groupObject({ object: object.object, group });
+
+    if (inner === undefined) {
+      return undefined;
+    }
+
+    const keys = ConfigFormat.keysOf({ object: inner, label: group });
+
+    if ('reason' in keys) {
+      return { ok: false, reason: keys.reason };
+    }
+
+    return ConfigFormat.reorder({
+      source,
+      object: inner,
+      keys,
+      rank: (key) => {
+        return ConfigKeyOrder.innerRankOf({ group, key });
+      },
+      label: group,
+    });
+  }
+
+  private static keysOf(opts: {
+    object: ObjectLiteralExpression;
+    label: string;
+  }): string[] | { reason: string } {
+    const keys: string[] = [];
+
+    for (const property of opts.object.properties) {
+      const key = ConfigFormat.keyOf({ property });
+
+      if (typeof key !== 'string') {
+        return { reason: opts.label === '' ? key.reason : `in \`${opts.label}\`: ${key.reason}` };
+      }
+
+      keys.push(key);
+    }
+
+    return keys;
+  }
+
   /** The first syntax error TypeScript reports in `text`, by its line: the text is parsed, never run. */
-  static syntaxErrorOf(opts: {
-    typescript: TTypeScript;
+  static async syntaxErrorOf(opts: {
     text: string;
     fileName: string;
-  }): { line: number } | undefined {
-    const { diagnostics = [] } = opts.typescript.transpileModule(opts.text, {
-      reportDiagnostics: true,
-      fileName: opts.fileName,
+  }): Promise<{ line: number } | undefined> {
+    const { diagnostics = [] } = await TypeScriptAPI.scoped({
+      task: (api) => {
+        return api.transpileModule(opts.text, {
+          reportDiagnostics: true,
+          fileName: opts.fileName,
+        });
+      },
     });
     const [first] = diagnostics;
 
@@ -203,9 +282,7 @@ export class ConfigFormat {
       return undefined;
     }
 
-    const at = first.file?.getLineAndCharacterOfPosition(first.start ?? 0);
-
-    return { line: (at?.line ?? 0) + 1 };
+    return { line: (first.startPosition?.line ?? 0) + 1 };
   }
 
   /**
@@ -213,14 +290,16 @@ export class ConfigFormat {
    * value that must not be printed.
    */
   static placeOf(opts: {
-    source: TSourceFile;
-    node?: { getStart: (source: TSourceFile) => number };
+    source: SourceFile;
+    node?: { getStart: (source: SourceFile) => number };
   }): string {
     const { source, node } = opts;
 
+    const name = ConfigFormat.nameOf({ source });
+
     return node === undefined
-      ? source.fileName
-      : `${source.fileName} line ${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}`;
+      ? name
+      : `${name} line ${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}`;
   }
 
   /** A refusal from inside a group without its line: the text it was read from has the top keys moved, so it is not the file's. */
@@ -230,36 +309,35 @@ export class ConfigFormat {
 
   /** The object literal that is the value of the property `group` of the default export, or `undefined` when it is not a literal. */
   private static groupObject(opts: {
-    typescript: TTypeScript;
-    object: TObjectLiteral;
+    object: ObjectLiteralExpression;
     group: string;
-  }): TObjectLiteral | undefined {
-    const { typescript } = opts;
+  }): ObjectLiteralExpression | undefined {
     const property = opts.object.properties.find((entry) => {
       return (
-        typescript.isPropertyAssignment(entry) &&
-        (typescript.isIdentifier(entry.name) || typescript.isStringLiteral(entry.name)) &&
+        isPropertyAssignment(entry) &&
+        (isIdentifier(entry.name) || isStringLiteral(entry.name)) &&
         entry.name.text === opts.group
       );
     });
 
     return property !== undefined &&
-      typescript.isPropertyAssignment(property) &&
-      typescript.isObjectLiteralExpression(property.initializer)
+      isPropertyAssignment(property) &&
+      isObjectLiteralExpression(property.initializer)
       ? property.initializer
       : undefined;
   }
 
   /** One object's properties in the order of `rank`, each with its comments; the text is the same when they are in order already. */
-  private static reorder(opts: {
-    typescript: TTypeScript;
-    source: TSourceFile;
-    object: TObjectLiteral;
+  private static async reorder(opts: {
+    source: SourceFile;
+    object: ObjectLiteralExpression;
     keys: string[];
     rank: (key: string) => number;
     label: string;
-  }): { ok: true; text: string; keys: string[]; moved: string[] } | { ok: false; reason: string } {
-    const { typescript, source, keys } = opts;
+  }): Promise<
+    { ok: true; text: string; keys: string[]; moved: string[] } | { ok: false; reason: string }
+  > {
+    const { source, keys } = opts;
     const order = keys
       .map((key, index) => {
         return { key, index };
@@ -289,7 +367,7 @@ export class ConfigFormat {
       return { ok: true, text: source.text, keys, moved };
     }
 
-    const cut = ConfigFormat.cut({ typescript, source, object: opts.object, keys });
+    const cut = ConfigFormat.cut({ source, object: opts.object, keys });
 
     if ('reason' in cut) {
       return {
@@ -310,12 +388,15 @@ export class ConfigFormat {
 
     const formatted = `${cut.prefix}${body}${cut.suffix}`;
 
-    if (
-      ConfigFormat.syntaxErrorOf({ typescript, text: formatted, fileName: 'vulcan.config.mts' })
-    ) {
+    const broken = await ConfigFormat.syntaxErrorOf({
+      text: formatted,
+      fileName: 'vulcan.config.mts',
+    });
+
+    if (broken !== undefined) {
       return {
         ok: false,
-        reason: `${source.fileName}: the keys could not be moved without breaking the file (a comma after a comment?): order them by hand`,
+        reason: `${ConfigFormat.nameOf({ source })}: the keys could not be moved without breaking the file (a comma after a comment?): order them by hand`,
       };
     }
 
@@ -330,10 +411,9 @@ export class ConfigFormat {
   }
 
   /** The object of `export default { ... }`, through `satisfies`, `as`, parentheses and `defineConfig(...)`. */
-  static findObject(opts: { typescript: TTypeScript; source: TSourceFile }): TFound {
-    const { typescript } = opts;
-    const exported = opts.source.statements.find((statement): statement is TExportAssignment => {
-      return typescript.isExportAssignment(statement) && statement.isExportEquals !== true;
+  static findObject(opts: { source: SourceFile }): TFound {
+    const exported = opts.source.statements.find((statement): statement is ExportAssignment => {
+      return isExportAssignment(statement) && statement.isExportEquals !== true;
     });
 
     if (exported === undefined) {
@@ -344,17 +424,17 @@ export class ConfigFormat {
 
     for (;;) {
       if (
-        typescript.isParenthesizedExpression(expression) ||
-        typescript.isSatisfiesExpression(expression) ||
-        typescript.isAsExpression(expression)
+        isParenthesizedExpression(expression) ||
+        isSatisfiesExpression(expression) ||
+        isAsExpression(expression)
       ) {
         expression = expression.expression;
         continue;
       }
 
       if (
-        typescript.isCallExpression(expression) &&
-        typescript.isIdentifier(expression.expression) &&
+        isCallExpression(expression) &&
+        isIdentifier(expression.expression) &&
         expression.expression.text === 'defineConfig' &&
         expression.arguments.length === 1
       ) {
@@ -365,20 +445,17 @@ export class ConfigFormat {
       break;
     }
 
-    return typescript.isObjectLiteralExpression(expression)
+    return isObjectLiteralExpression(expression)
       ? { object: expression }
       : {
           reason: `${ConfigFormat.placeOf({ source: opts.source, node: exported })}: the default export is not an object literal (\`export default { ... }\`)`,
         };
   }
 
-  static keyOf(opts: {
-    typescript: TTypeScript;
-    property: TObjectElement;
-  }): string | { reason: string } {
-    const { typescript, property } = opts;
+  static keyOf(opts: { property: ObjectLiteralElementLike }): string | { reason: string } {
+    const { property } = opts;
 
-    if (typescript.isSpreadAssignment(property)) {
+    if (isSpreadAssignment(property)) {
       return {
         reason: `${ConfigFormat.placeOf({ source: property.getSourceFile(), node: property })}: the object has a spread: its keys are known only when the config runs`,
       };
@@ -386,22 +463,22 @@ export class ConfigFormat {
 
     const name = property.name;
 
-    if (typescript.isComputedPropertyName(name)) {
+    if (isComputedPropertyName(name)) {
       return {
         reason: `${ConfigFormat.placeOf({ source: property.getSourceFile(), node: property })}: the object has a computed key: its name is known only when the config runs`,
       };
     }
 
-    return typescript.isIdentifier(name) ||
-      typescript.isStringLiteral(name) ||
-      typescript.isNumericLiteral(name) ||
-      typescript.isNoSubstitutionTemplateLiteral(name)
+    return isIdentifier(name) ||
+      isStringLiteral(name) ||
+      isNumericLiteral(name) ||
+      isNoSubstitutionTemplateLiteral(name)
       ? name.text
       : name.getText();
   }
 
   /** The readable keys of the `board` object, shared by the codemod and the formatter's shape check. */
-  static boardKeysOf(opts: { typescript: TTypeScript; object: TObjectLiteral }): string[] {
+  static boardKeysOf(opts: { object: ObjectLiteralExpression }): string[] {
     const board = ConfigFormat.groupObject({ ...opts, group: 'board' });
 
     if (board === undefined) {
@@ -410,7 +487,7 @@ export class ConfigFormat {
 
     return board.properties.flatMap((member) => {
       // A spread is not a key the conversion would move.
-      const key = ConfigFormat.keyOf({ typescript: opts.typescript, property: member });
+      const key = ConfigFormat.keyOf({ property: member });
 
       return typeof key === 'string' ? [key] : [];
     });
@@ -418,12 +495,11 @@ export class ConfigFormat {
 
   /** The object's text cut into what stays (before the first key, after the last) and one segment per property. */
   static cut(opts: {
-    typescript: TTypeScript;
-    source: TSourceFile;
-    object: TObjectLiteral;
+    source: SourceFile;
+    object: ObjectLiteralExpression;
     keys: string[];
   }): { prefix: string; segments: IPropertySegment[]; suffix: string } | { reason: string } {
-    const { typescript, source, object } = opts;
+    const { source, object } = opts;
     const text = source.text;
     const properties = object.properties;
     const firstLineEnd = text.indexOf('\n', object.getStart(source));
@@ -449,7 +525,7 @@ export class ConfigFormat {
 
       const hasComma = text[after] === ',';
       const trailingStart = hasComma ? after + 1 : property.end;
-      const comments = typescript.getTrailingCommentRanges(text, trailingStart) ?? [];
+      const comments = getTrailingCommentRanges(text, trailingStart) ?? [];
       const lineEnd = text.indexOf(
         '\n',
         comments.length === 0 ? trailingStart : comments[comments.length - 1].end,

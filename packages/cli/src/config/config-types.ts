@@ -1,8 +1,8 @@
-import { TypeScriptCompiler } from '@venizia/vulcan-atlas';
 import { CodemodOutputBuilder } from './codemod-output.ts';
 import { CodemodConstants } from './common/index.ts';
 import type { IFileChange, TCodemodResult } from './common/index.ts';
 import { ConfigTypeRewriter } from './config-types-rewrite.ts';
+import { ConfigFormat } from './format.ts';
 
 /**
  * The codemod `config-types`: the type names a config imports from `@venizia/vulcan`. The whole-file type `VulcanConfig` is
@@ -13,27 +13,25 @@ import { ConfigTypeRewriter } from './config-types-rewrite.ts';
 export class ConfigTypesCodemod {
   static readonly NAME = 'config-types';
 
-  static run(opts: {
+  static async run(opts: {
     root: string;
     /** The text of a file by path relative to `root`, or `undefined` when it is not there. */
     read: (path: string) => string | undefined;
     isReverse?: boolean;
-  }): TCodemodResult {
-    const typescript = TypeScriptCompiler.load({ from: opts.root });
+  }): Promise<TCodemodResult> {
     const standard = [CodemodConstants.CONFIG_PATH, ...CodemodConstants.STANDARD_MODULE_PATHS];
-    const reached = standard.flatMap((path) => {
-      return CodemodOutputBuilder.moduleFiles({
-        typescript,
-        source: typescript.createSourceFile(
+    const files = await Promise.all(
+      standard.map((path) => {
+        return ConfigFormat.parse({
           path,
-          opts.read(path) ?? '',
-          typescript.ScriptTarget.Latest,
-          true,
-          typescript.ScriptKind.TS,
-        ),
-        read: opts.read,
-      });
-    });
+          text: opts.read(path) ?? '',
+          use: (source) => {
+            return CodemodOutputBuilder.moduleFiles({ source, read: opts.read });
+          },
+        });
+      }),
+    );
+    const reached = files.flat();
     const changes: IFileChange[] = [];
     const notes: string[] = [];
 
@@ -44,8 +42,7 @@ export class ConfigTypesCodemod {
         continue;
       }
 
-      const result = ConfigTypeRewriter.rewrite({
-        typescript,
+      const result = await ConfigTypeRewriter.rewrite({
         path,
         text,
         isReverse: opts.isReverse,

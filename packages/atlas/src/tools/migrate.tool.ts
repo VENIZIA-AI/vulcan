@@ -41,7 +41,7 @@ export class MigrateTool {
           lookup,
         });
 
-        const result = MigratePlan.plans({
+        const result = await MigratePlan.plans({
           releases: opts.releases,
           app: input.app ?? process.cwd(),
           package: input.package,

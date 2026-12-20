@@ -71,7 +71,7 @@ describe.skipIf(!IGNIS_IS_BUILT || !existsSync(join(IGNIS_ROOT, '.agents/vulcan.
   () => {
     test(
       "renders IGNIS's live packages, each mapped to its npm name",
-      () => {
+      async () => {
         const packages = ProjectConfig.readAtlasProject({ root: IGNIS_ROOT })
           .packages.filter((entry) => {
             return !entry.retired;
@@ -79,9 +79,8 @@ describe.skipIf(!IGNIS_IS_BUILT || !existsSync(join(IGNIS_ROOT, '.agents/vulcan.
           .map((entry) => {
             return entry.dir;
           });
-        const { packageMap, symbols } = JSON.parse(
-          AtlasSymbols.render({ repoRoot: IGNIS_ROOT, packages }),
-        );
+        const rendered = await AtlasSymbols.render({ repoRoot: IGNIS_ROOT, packages });
+        const { packageMap, symbols } = JSON.parse(rendered);
 
         expect(symbols.length).toBeGreaterThan(0);
         expect(
@@ -96,11 +95,12 @@ describe.skipIf(!IGNIS_IS_BUILT || !existsSync(join(IGNIS_ROOT, '.agents/vulcan.
 );
 
 describe('SymbolsCommand.run', () => {
-  test('a subcommand word prints the usage naming it and exits 2; a flag is ignored', () => {
+  test('a subcommand word prints the usage naming it and exits 2; a flag is ignored', async () => {
     const error = spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(SymbolsCommand.run({ command: 'gen' })).toBe(2);
+      const actual1 = await SymbolsCommand.run({ command: 'gen' });
+      expect(actual1).toBe(2);
       expect(error).toHaveBeenCalledWith(
         "usage: vulcan atlas symbols (no subcommand: 'gen' is not one)",
       );
@@ -108,7 +108,7 @@ describe('SymbolsCommand.run', () => {
 
       // A flag gets past the argument check: whatever happens next is not the usage.
       try {
-        SymbolsCommand.run({ command: '--help' });
+        await SymbolsCommand.run({ command: '--help' });
         // eslint-disable-next-line @venizia/no-silent-catch -- the real command reads the project; only the usage line matters here
       } catch {
         // The real command reads the project; only the usage line matters here.

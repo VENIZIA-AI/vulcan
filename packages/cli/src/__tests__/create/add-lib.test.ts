@@ -112,14 +112,14 @@ describe('vulcan package add --lib', () => {
     const manifest = readJSON({ root, path: 'package.json' });
     const catalog = manifest.workspaces.catalog;
 
-    expect(catalog.typescript).toBe('^6.0.3');
+    expect(catalog.typescript).toBe('^7.1.2');
 
     addLib({ root, args: ['--lib', 'billing'] });
 
     const after = readJSON({ root, path: 'package.json' }).workspaces.catalog;
 
     expect(after.zod).toBe('^4.0.0');
-    expect(after.typescript).toBe('^6.0.3');
+    expect(after.typescript).toBe('^7.1.2');
     expect(after['@fixture/lib']).toBe('1.0.0');
   });
 

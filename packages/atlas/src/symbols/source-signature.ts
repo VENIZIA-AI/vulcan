@@ -1,5 +1,27 @@
-import { TypeScriptCompiler } from '#src/common/compiler';
-import type TypeScript from 'typescript';
+import {
+  isClassDeclaration,
+  isEnumDeclaration,
+  isExpressionWithTypeArguments,
+  isFunctionDeclaration,
+  isIdentifier,
+  isInterfaceDeclaration,
+  isModuleDeclaration,
+  isObjectBindingPattern,
+  isPropertyAccessExpression,
+  isSourceFile,
+  isTypeAliasDeclaration,
+  isVariableDeclaration,
+  SyntaxKind,
+} from 'typescript/ast';
+import type {
+  Declaration,
+  FunctionDeclaration,
+  HeritageClause,
+  Node,
+  NodeArray,
+  SourceFile,
+  TypeParameterDeclaration,
+} from 'typescript/ast';
 
 /**
  * The signature of an export declared in a TypeScript source file. A declaration file holds no values, a source
@@ -7,27 +29,26 @@ import type TypeScript from 'typescript';
  * the text from the parts that are types or names and never quotes a statement: a value cannot reach a record.
  */
 export class SourceSignature {
-  static of(opts: { declaration: TypeScript.Declaration; name: string }): string {
-    const compiler = TypeScriptCompiler.get();
+  static of(opts: { declaration: Declaration; name: string }): string {
     const { declaration, name } = opts;
     const file = declaration.getSourceFile();
 
-    const text = (node?: TypeScript.Node): string => {
+    const text = (node?: Node): string => {
       return node === undefined ? '' : node.getText(file);
     };
 
-    const typeParameters = (nodes?: TypeScript.NodeArray<TypeScript.TypeParameterDeclaration>) => {
+    const typeParameters = (nodes?: NodeArray<TypeParameterDeclaration>) => {
       return nodes === undefined || nodes.length === 0 ? '' : `<${nodes.map(text).join(', ')}>`;
     };
 
-    if (compiler.isFunctionDeclaration(declaration)) {
+    if (isFunctionDeclaration(declaration)) {
       const returns = declaration.type === undefined ? '' : `: ${text(declaration.type)}`;
 
       return `function ${name}${typeParameters(declaration.typeParameters)}(${SourceSignature.parametersOf({ declaration })})${returns}`;
     }
 
-    if (compiler.isClassDeclaration(declaration) || compiler.isInterfaceDeclaration(declaration)) {
-      const keyword = compiler.isClassDeclaration(declaration) ? 'class' : 'interface';
+    if (isClassDeclaration(declaration) || isInterfaceDeclaration(declaration)) {
+      const keyword = isClassDeclaration(declaration) ? 'class' : 'interface';
       const heritage = (declaration.heritageClauses ?? [])
         .map((clause) => {
           return SourceSignature.heritageOf({ clause, file });
@@ -38,19 +59,19 @@ export class SourceSignature {
       return heritage === '' ? head : `${head} ${heritage}`;
     }
 
-    if (compiler.isTypeAliasDeclaration(declaration)) {
+    if (isTypeAliasDeclaration(declaration)) {
       return `type ${name}${typeParameters(declaration.typeParameters)} = ${text(declaration.type)}`;
     }
 
-    if (compiler.isEnumDeclaration(declaration)) {
+    if (isEnumDeclaration(declaration)) {
       return `enum ${name}`;
     }
 
-    if (compiler.isModuleDeclaration(declaration) || compiler.isSourceFile(declaration)) {
+    if (isModuleDeclaration(declaration) || isSourceFile(declaration)) {
       return `namespace ${name}`;
     }
 
-    if (compiler.isVariableDeclaration(declaration)) {
+    if (isVariableDeclaration(declaration)) {
       const type = declaration.type === undefined ? '' : `: ${text(declaration.type)}`;
 
       return `const ${name}${type}`;
@@ -61,16 +82,15 @@ export class SourceSignature {
   }
 
   /** Names and types of the parameters, with no default value and no destructuring pattern spelled out. */
-  private static parametersOf(opts: { declaration: TypeScript.FunctionDeclaration }): string {
-    const compiler = TypeScriptCompiler.get();
+  private static parametersOf(opts: { declaration: FunctionDeclaration }): string {
     const file = opts.declaration.getSourceFile();
 
     return opts.declaration.parameters
       .map((parameter) => {
         const rest = parameter.dotDotDotToken === undefined ? '' : '...';
-        const label = compiler.isIdentifier(parameter.name)
+        const label = isIdentifier(parameter.name)
           ? parameter.name.text
-          : compiler.isObjectBindingPattern(parameter.name)
+          : isObjectBindingPattern(parameter.name)
             ? '{ ... }'
             : '[ ... ]';
         const optional =
@@ -83,17 +103,15 @@ export class SourceSignature {
   }
 
   /** `extends A<T>` or `implements B`; an expression that is not a plain name (a call, say) is `...`. */
-  private static heritageOf(opts: {
-    clause: TypeScript.HeritageClause;
-    file: TypeScript.SourceFile;
-  }): string {
-    const compiler = TypeScriptCompiler.get();
-    const keyword =
-      opts.clause.token === compiler.SyntaxKind.ExtendsKeyword ? 'extends' : 'implements';
+  private static heritageOf(opts: { clause: HeritageClause; file: SourceFile }): string {
+    const keyword = opts.clause.token === SyntaxKind.ExtendsKeyword ? 'extends' : 'implements';
     const types = opts.clause.types.map((item) => {
-      const isName =
-        compiler.isIdentifier(item.expression) ||
-        compiler.isPropertyAccessExpression(item.expression);
+      // A type reference (`extends A<T>` in a type position) is already a name with its arguments.
+      if (!isExpressionWithTypeArguments(item)) {
+        return item.getText(opts.file);
+      }
+
+      const isName = isIdentifier(item.expression) || isPropertyAccessExpression(item.expression);
       const expression = isName ? item.expression.getText(opts.file) : '...';
       const args =
         item.typeArguments === undefined

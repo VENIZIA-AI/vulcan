@@ -1,6 +1,31 @@
+import {
+  isClassDeclaration,
+  isEnumDeclaration,
+  isExportDeclaration,
+  isExpressionWithTypeArguments,
+  isFunctionDeclaration,
+  isIdentifier,
+  isImportDeclaration,
+  isImportTypeNode,
+  isIndexedAccessTypeNode,
+  isInterfaceDeclaration,
+  isLiteralTypeNode,
+  isModuleDeclaration,
+  isNamedExports,
+  isNamedImports,
+  isNamespaceImport,
+  isPropertyAccessExpression,
+  isQualifiedName,
+  isStringLiteral,
+  isTypeAliasDeclaration,
+  isTypeParameterDeclaration,
+  isTypeReferenceNode,
+  isVariableDeclaration,
+  SyntaxKind,
+} from 'typescript/ast';
+import type { Node, SourceFile, Statement } from 'typescript/ast';
 import { CodemodConstants } from './common/index.ts';
 import { ConfigFormat } from './format.ts';
-import type { TSourceFile, TTypeScript } from './format.ts';
 
 const PACKAGE = '@venizia/vulcan';
 
@@ -25,10 +50,6 @@ const FLAT_NAMES: readonly [string, string][] = [
   ['TResolvedConfig', 'TVulcanConfigOutput'],
 ];
 
-type TNode = Parameters<TTypeScript['forEachChild']>[0];
-
-type TStatement = TSourceFile['statements'][number];
-
 interface ISpan {
   start: number;
   end: number;
@@ -41,17 +62,17 @@ interface IImportBinding {
   isAliased: boolean;
   isTypeModifier: boolean;
   /** The imported name, and the whole specifier. */
-  name: TNode;
-  specifier: TNode;
-  siblings: readonly TNode[];
-  statement: TNode;
+  name: Node;
+  specifier: Node;
+  siblings: readonly Node[];
+  statement: Node;
 }
 
 /** A use of a local name: bare (`C`), or with the member read from it (`C.Board`). */
 interface IReference {
-  node: TNode;
+  node: Node;
   local: string;
-  member?: { node: TNode; text: string };
+  member?: { node: Node; text: string };
   /** The key of an indexed access on a bare use (`C['board']`). */
   indexed?: string;
 }
@@ -60,7 +81,7 @@ interface IFileNames {
   bindings: IImportBinding[];
   references: IReference[];
   /** The names the file declares, or imports from another module. */
-  declared: Map<string, TNode>;
+  declared: Map<string, Node>;
   exported: Set<string>;
   namespaceImports: Set<string>;
   notes: string[];
@@ -76,10 +97,10 @@ export interface IRewrite {
 /** The config type names of `@venizia/vulcan` in one file, rewritten from the earlier names to the new ones, or back. */
 export class ConfigTypeRewriter {
   /** Whether a statement only imports the config types under their own names: what the earlier releases and this one write on top of a module. */
-  static isTypeImport(opts: { typescript: TTypeScript; statement: TStatement }): boolean {
-    const { typescript, statement } = opts;
+  static isTypeImport(opts: { statement: Statement }): boolean {
+    const { statement } = opts;
 
-    if (!typescript.isImportDeclaration(statement)) {
+    if (!isImportDeclaration(statement)) {
       return false;
     }
 
@@ -87,13 +108,13 @@ export class ConfigTypeRewriter {
     const named = clause?.namedBindings;
 
     return (
-      typescript.isStringLiteral(statement.moduleSpecifier) &&
+      isStringLiteral(statement.moduleSpecifier) &&
       statement.moduleSpecifier.text === PACKAGE &&
       clause !== undefined &&
       clause.name === undefined &&
-      clause.phaseModifier === typescript.SyntaxKind.TypeKeyword &&
+      clause.phaseModifier === SyntaxKind.TypeKeyword &&
       named !== undefined &&
-      typescript.isNamedImports(named) &&
+      isNamedImports(named) &&
       named.elements.every((element) => {
         return (
           element.propertyName === undefined &&
@@ -103,22 +124,23 @@ export class ConfigTypeRewriter {
     );
   }
 
-  static rewrite(opts: {
-    typescript: TTypeScript;
-    path: string;
+  static rewrite(opts: { path: string; text: string; isReverse?: boolean }): Promise<IRewrite> {
+    return ConfigFormat.parse({
+      path: opts.path,
+      text: opts.text,
+      use: (source) => {
+        return ConfigTypeRewriter.rewriteIn({ ...opts, source });
+      },
+    });
+  }
+
+  private static rewriteIn(opts: {
+    source: SourceFile;
     text: string;
     isReverse?: boolean;
   }): IRewrite {
-    const { typescript } = opts;
-    const source = typescript.createSourceFile(
-      opts.path,
-      opts.text,
-      typescript.ScriptTarget.Latest,
-      true,
-      typescript.ScriptKind.TS,
-    );
+    const { source } = opts;
     const names = ConfigTypeRewriter.read({
-      typescript,
       source,
       isReverse: opts.isReverse === true,
     });
@@ -192,12 +214,8 @@ export class ConfigTypeRewriter {
   }
 
   /** The imports from the package, every use of a name, and what cannot be rewritten. */
-  private static read(opts: {
-    typescript: TTypeScript;
-    source: TSourceFile;
-    isReverse: boolean;
-  }): IFileNames {
-    const { typescript, source } = opts;
+  private static read(opts: { source: SourceFile; isReverse: boolean }): IFileNames {
+    const { source } = opts;
     const renames = ConfigTypeRewriter.renamesOf({ isReverse: opts.isReverse });
     const old = new Set([renames.whole[0], ...renames.flat.keys()]);
     const found: IFileNames = {
@@ -209,48 +227,48 @@ export class ConfigTypeRewriter {
       notes: [],
     };
 
-    const isPackage = (node: TNode | undefined): boolean => {
-      return node !== undefined && typescript.isStringLiteral(node) && node.text === PACKAGE;
+    const isPackage = (node: Node | undefined): boolean => {
+      return node !== undefined && isStringLiteral(node) && node.text === PACKAGE;
     };
 
-    const place = (node: TNode): string => {
+    const place = (node: Node): string => {
       return ConfigFormat.placeOf({ source, node });
     };
     // The first declaration of a name is the one a refusal points to.
 
-    const declare = (name: string, node: TNode): void => {
+    const declare = (name: string, node: Node): void => {
       if (!found.declared.has(name)) {
         found.declared.set(name, node);
       }
     };
 
-    const keyOf = (node: TNode): string | undefined => {
+    const keyOf = (node: Node): string | undefined => {
       const access = node.parent.parent;
 
-      return typescript.isIndexedAccessTypeNode(access) &&
+      return isIndexedAccessTypeNode(access) &&
         access.objectType === node.parent &&
-        typescript.isLiteralTypeNode(access.indexType) &&
-        typescript.isStringLiteral(access.indexType.literal)
+        isLiteralTypeNode(access.indexType) &&
+        isStringLiteral(access.indexType.literal)
         ? access.indexType.literal.text
         : undefined;
     };
 
-    const refer = (node: TNode, member?: TNode): void => {
-      if (typescript.isIdentifier(node)) {
+    const refer = (node: Node, member?: Node): void => {
+      if (isIdentifier(node)) {
         found.references.push({
           node,
           local: node.text,
           indexed: member === undefined ? keyOf(node) : undefined,
           member:
-            member !== undefined && typescript.isIdentifier(member)
+            member !== undefined && isIdentifier(member)
               ? { node: member, text: member.text }
               : undefined,
         });
       }
     };
 
-    const visit = (node: TNode): void => {
-      if (typescript.isImportDeclaration(node)) {
+    const visit = (node: Node): void => {
+      if (isImportDeclaration(node)) {
         const clause = node.importClause;
         const named = clause?.namedBindings;
         const isOurs = isPackage(node.moduleSpecifier);
@@ -259,7 +277,7 @@ export class ConfigTypeRewriter {
           declare(clause.name.text, clause.name);
         }
 
-        if (named !== undefined && typescript.isNamespaceImport(named)) {
+        if (named !== undefined && isNamespaceImport(named)) {
           if (isOurs) {
             found.namespaceImports.add(named.name.text);
           } else {
@@ -269,7 +287,7 @@ export class ConfigTypeRewriter {
           return;
         }
 
-        if (named === undefined || !typescript.isNamedImports(named)) {
+        if (named === undefined || !isNamedImports(named)) {
           return;
         }
 
@@ -296,10 +314,10 @@ export class ConfigTypeRewriter {
         return;
       }
 
-      if (typescript.isExportDeclaration(node)) {
+      if (isExportDeclaration(node)) {
         const clause = node.exportClause;
 
-        if (clause === undefined || !typescript.isNamedExports(clause)) {
+        if (clause === undefined || !isNamedExports(clause)) {
           return;
         }
 
@@ -318,41 +336,41 @@ export class ConfigTypeRewriter {
         return;
       }
 
-      if (typescript.isImportTypeNode(node)) {
+      if (isImportTypeNode(node)) {
         const argument = node.argument;
 
-        if (typescript.isLiteralTypeNode(argument) && isPackage(argument.literal)) {
+        if (isLiteralTypeNode(argument) && isPackage(argument.literal)) {
           found.notes.push(
             `${place(node)}: it reads a type through import(): check its name by hand`,
           );
         }
-      } else if (typescript.isTypeReferenceNode(node)) {
+      } else if (isTypeReferenceNode(node)) {
         refer(node.typeName);
-      } else if (typescript.isQualifiedName(node)) {
+      } else if (isQualifiedName(node)) {
         refer(node.left, node.right);
-      } else if (typescript.isExpressionWithTypeArguments(node)) {
+      } else if (isExpressionWithTypeArguments(node)) {
         refer(node.expression);
-      } else if (typescript.isPropertyAccessExpression(node)) {
+      } else if (isPropertyAccessExpression(node)) {
         refer(node.expression, node.name);
       } else if (
-        (typescript.isTypeAliasDeclaration(node) ||
-          typescript.isInterfaceDeclaration(node) ||
-          typescript.isClassDeclaration(node) ||
-          typescript.isEnumDeclaration(node) ||
-          typescript.isModuleDeclaration(node) ||
-          typescript.isTypeParameterDeclaration(node) ||
-          typescript.isVariableDeclaration(node) ||
-          typescript.isFunctionDeclaration(node)) &&
+        (isTypeAliasDeclaration(node) ||
+          isInterfaceDeclaration(node) ||
+          isClassDeclaration(node) ||
+          isEnumDeclaration(node) ||
+          isModuleDeclaration(node) ||
+          isTypeParameterDeclaration(node) ||
+          isVariableDeclaration(node) ||
+          isFunctionDeclaration(node)) &&
         node.name !== undefined &&
-        typescript.isIdentifier(node.name)
+        isIdentifier(node.name)
       ) {
         declare(node.name.text, node.name);
       }
 
-      typescript.forEachChild(node, visit);
+      node.forEachChild(visit);
     };
 
-    typescript.forEachChild(source, visit);
+    source.forEachChild(visit);
 
     for (const { local, member, node } of found.references) {
       if (member !== undefined && found.namespaceImports.has(local) && old.has(member.text)) {
@@ -367,7 +385,7 @@ export class ConfigTypeRewriter {
 
   /** The edits of a file, or why it is left whole: a name the rewrite needs is taken, or an imported name is exported again. */
   private static plan(opts: {
-    source: TSourceFile;
+    source: SourceFile;
     names: IFileNames;
     isReverse: boolean;
   }): { spans: ISpan[]; notes: string[] } | { refusal: string } {
@@ -383,7 +401,7 @@ export class ConfigTypeRewriter {
       );
     });
 
-    const place = (node: TNode | undefined): string => {
+    const place = (node: Node | undefined): string => {
       return ConfigFormat.placeOf({ source, node });
     };
 
@@ -413,7 +431,7 @@ export class ConfigTypeRewriter {
       });
     };
 
-    const replace = (node: TNode, text: string): void => {
+    const replace = (node: Node, text: string): void => {
       spans.push({ start: node.getStart(source), end: node.getEnd(), text });
     };
 
@@ -547,7 +565,7 @@ export class ConfigTypeRewriter {
   }
 
   /** A specifier with its comma, or the whole import when it is the only one. */
-  private static removalOf(opts: { source: TSourceFile; binding: IImportBinding }): ISpan {
+  private static removalOf(opts: { source: SourceFile; binding: IImportBinding }): ISpan {
     const { source, binding } = opts;
     const { siblings, specifier, statement } = binding;
     const at = siblings.indexOf(specifier);

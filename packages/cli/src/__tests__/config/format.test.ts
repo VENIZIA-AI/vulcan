@@ -15,12 +15,12 @@ afterAll(removeProjects);
 
 const CONFIG = '.configs/vulcan.config.mts';
 
-const format = (opts: { text: string }): TConfigFormatResult => {
+const format = (opts: { text: string }): Promise<TConfigFormatResult> => {
   return ConfigFormat.format({ text: opts.text, root: import.meta.dir });
 };
 
-const formatted = (opts: { text: string }): string => {
-  const result = format(opts);
+const formatted = async (opts: { text: string }): Promise<string> => {
+  const result = await format(opts);
 
   if (!result.ok) {
     throw new Error(result.reason);
@@ -29,8 +29,8 @@ const formatted = (opts: { text: string }): string => {
   return result.text;
 };
 
-const reasonOf = (opts: { text: string }): string => {
-  const result = format(opts);
+const reasonOf = async (opts: { text: string }): Promise<string> => {
+  const result = await format(opts);
 
   return result.ok ? '' : result.reason;
 };
@@ -69,8 +69,8 @@ export default {
 `;
 
 describe('ConfigFormat.format', () => {
-  test('moves each key with its comments into the canonical order, unknown keys before remove', () => {
-    const result = format({ text: OUT_OF_ORDER });
+  test('moves each key with its comments into the canonical order, unknown keys before remove', async () => {
+    const result = await format({ text: OUT_OF_ORDER });
 
     expect(result.ok && result.keys).toEqual([
       'name',
@@ -82,7 +82,7 @@ describe('ConfigFormat.format', () => {
       'remove',
     ]);
     expect(result.ok && result.moved).toEqual(['name', 'agents', 'packages', 'remove']);
-    expect(formatted({ text: OUT_OF_ORDER }))
+    await expect(formatted({ text: OUT_OF_ORDER })).resolves
       .toBe(`import type { VulcanConfigType } from '@venizia/vulcan';
 
 const extra = ['a'];
@@ -108,20 +108,20 @@ export default {
   });
 
   test('the formatted config is the same object, and formatting it again changes nothing', async () => {
-    const once = formatted({ text: OUT_OF_ORDER });
+    const once = await formatted({ text: OUT_OF_ORDER });
 
     const after = await load({ text: once });
     const before = await load({ text: OUT_OF_ORDER });
 
     expect(after).toEqual(before);
-    expect(formatted({ text: once })).toBe(once);
-    expect(format({ text: once }).ok && format({ text: once })).toMatchObject({ moved: [] });
+    await expect(formatted({ text: once })).resolves.toBe(once);
+    await expect(format({ text: once })).resolves.toMatchObject({ ok: true, moved: [] });
   });
 
-  test('a file in order comes back unchanged, byte for byte, even on one line', () => {
+  test('a file in order comes back unchanged, byte for byte, even on one line', async () => {
     const text = "export default { name: 'demo', rules: {}, remove: {} } as const;\n";
 
-    expect(format({ text })).toEqual({
+    await expect(format({ text })).resolves.toEqual({
       ok: true,
       text,
       keys: ['name', 'rules', 'remove'],
@@ -129,46 +129,48 @@ export default {
     });
   });
 
-  test('reads the object through as const, parentheses and defineConfig, keeps CRLF line ends and a last key without a comma', () => {
-    expect(
+  test('reads the object through as const, parentheses and defineConfig, keeps CRLF line ends and a last key without a comma', async () => {
+    await expect(
       formatted({ text: 'export default ({\n  rules: {},\n  name: "x",\n} as const);\n' }),
-    ).toBe('export default ({\n  name: "x",\n  rules: {},\n} as const);\n');
-    expect(
+    ).resolves.toBe('export default ({\n  name: "x",\n  rules: {},\n} as const);\n');
+    await expect(
       formatted({
         text: "import { defineConfig } from '@venizia/vulcan';\nexport default defineConfig({\r\n  rules: {},\r\n  name: 'x'\r\n});\r\n",
       }),
-    ).toBe(
+    ).resolves.toBe(
       "import { defineConfig } from '@venizia/vulcan';\nexport default defineConfig({\r\n  name: 'x',\r\n  rules: {}\r\n});\r\n",
     );
   });
 
-  test('keeps a comment before the closing brace where it is', () => {
-    expect(
+  test('keeps a comment before the closing brace where it is', async () => {
+    await expect(
       formatted({ text: 'export default {\n  rules: {},\n  name: "x",\n  // end\n};\n' }),
-    ).toBe('export default {\n  name: "x",\n  rules: {},\n  // end\n};\n');
+    ).resolves.toBe('export default {\n  name: "x",\n  rules: {},\n  // end\n};\n');
   });
 
-  test('refuses a spread, a computed key, a default export that is not an object, and keys sharing a line', () => {
-    const spreading = reasonOf({
+  test('refuses a spread, a computed key, a default export that is not an object, and keys sharing a line', async () => {
+    const spreading = await reasonOf({
       text: 'const base = {};\nexport default {\n  ...base,\n  name: "x",\n};\n',
     });
 
     expect(spreading).toContain('.configs/vulcan.config.mts line 3: the object has a spread');
     expect(spreading).not.toContain('base');
-    expect(reasonOf({ text: "export default {\n  ['na' + 'me']: 'x',\n};\n" })).toContain(
-      'computed key',
+    await expect(
+      reasonOf({ text: "export default {\n  ['na' + 'me']: 'x',\n};\n" }),
+    ).resolves.toContain('computed key');
+    await expect(
+      reasonOf({ text: 'const config = {};\nexport default config;\n' }),
+    ).resolves.toContain('not an object literal');
+    await expect(reasonOf({ text: 'export const config = {};\n' })).resolves.toContain(
+      'no `export default`',
     );
-    expect(reasonOf({ text: 'const config = {};\nexport default config;\n' })).toContain(
-      'not an object literal',
-    );
-    expect(reasonOf({ text: 'export const config = {};\n' })).toContain('no `export default`');
-    const shared = reasonOf({ text: 'export default {\n  rules: {}, name: "x",\n};\n' });
+    const shared = await reasonOf({ text: 'export default {\n  rules: {}, name: "x",\n};\n' });
 
     expect(shared).toContain('.configs/vulcan.config.mts line 2: a key shares its line with');
     expect(shared).not.toContain('rules');
-    expect(reasonOf({ text: 'export default { rules: {}, name: "x" };\n' })).toContain(
-      'the line of `{`',
-    );
+    await expect(
+      reasonOf({ text: 'export default { rules: {}, name: "x" };\n' }),
+    ).resolves.toContain('the line of `{`');
   });
 
   test('every key of the order is a key of the config schema', () => {
@@ -181,7 +183,7 @@ export default {
     ).toEqual([]);
   });
 
-  test('the config vulcan project init writes is in order', () => {
+  test('the config vulcan project init writes is in order', async () => {
     const files = WorkspaceDocs.renderSplitConfig({
       project: 'demo',
       key: 'DEMO',
@@ -199,13 +201,16 @@ export default {
     });
 
     for (const file of configFiles) {
-      expect(format({ text: file.content }), file.path).toMatchObject({ ok: true, moved: [] });
+      await expect(format({ text: file.content }), file.path).resolves.toMatchObject({
+        ok: true,
+        moved: [],
+      });
     }
   });
 });
 
 describe('vulcan config format', () => {
-  test('--check exits 1 and names the keys that move; format writes the file; then --check passes', () => {
+  test('--check exits 1 and names the keys that move; format writes the file; then --check passes', async () => {
     const root = createProject({ files: { [CONFIG]: OUT_OF_ORDER } });
     const check = runCli({ args: ['config', 'format', '--check'], cwd: root });
 
@@ -216,7 +221,9 @@ describe('vulcan config format', () => {
     const written = runCli({ args: ['config', 'format'], cwd: root });
 
     expect(written.code).toBe(0);
-    expect(readFileSync(join(root, CONFIG), 'utf8')).toBe(formatted({ text: OUT_OF_ORDER }));
+    const expected = await formatted({ text: OUT_OF_ORDER });
+
+    expect(readFileSync(join(root, CONFIG), 'utf8')).toBe(expected);
     expect(runCli({ args: ['config', 'format', '--check'], cwd: root }).code).toBe(0);
   });
 
@@ -290,8 +297,8 @@ describe('a grouped file', () => {
     '',
   ].join('\n');
 
-  test('its groups and the keys inside each are put in order, with their comments', () => {
-    const result = format({ text: GROUPED });
+  test('its groups and the keys inside each are put in order, with their comments', async () => {
+    const result = await format({ text: GROUPED });
 
     expect(result.ok).toBe(true);
     expect(result.ok ? result.keys : []).toEqual([
@@ -316,34 +323,36 @@ describe('a grouped file', () => {
     expect(text).toContain('guard: { outside: "deny", asks: "ask" }');
   });
 
-  test('it is in order after the format, and the moved keys are named by their group', () => {
-    const first = format({ text: GROUPED });
+  test('it is in order after the format, and the moved keys are named by their group', async () => {
+    const first = await format({ text: GROUPED });
     const text = first.ok ? first.text : '';
 
-    expect(format({ text })).toMatchObject({ ok: true, moved: [] });
+    await expect(format({ text })).resolves.toMatchObject({ ok: true, moved: [] });
     expect(first.ok ? first.moved : []).toEqual(
       expect.arrayContaining(['project.name', 'agent.list', 'knowledge.atlas', 'common.theme']),
     );
   });
 
-  test('a group that is a module or a variable is left as it is; a spread in a group is refused with the group named', () => {
+  test('a group that is a module or a variable is left as it is; a spread in a group is refused with the group named', async () => {
     const module =
       'export default {\n  common,\n  agent: claude,\n  project: {\n    name: "a",\n    key: "A",\n  },\n};\n';
     const spread = 'export default {\n  project: {\n    key: "A",\n    ...rest,\n  },\n};\n';
 
-    expect(reasonOf({ text: module })).toBe('');
-    expect(formatted({ text: module })).toContain('agent: claude');
-    expect(
+    await expect(reasonOf({ text: module })).resolves.toBe('');
+    await expect(formatted({ text: module })).resolves.toContain('agent: claude');
+    await expect(
       reasonOf({ text: 'export default {\n  project: { key: "A", name: "a" },\n};\n' }),
-    ).toContain('in `project`: .configs/vulcan.config.mts: the first key is on the line of `{`');
-    expect(reasonOf({ text: spread })).toContain('in `project`');
-    expect(reasonOf({ text: spread })).toContain('spread');
+    ).resolves.toContain(
+      'in `project`: .configs/vulcan.config.mts: the first key is on the line of `{`',
+    );
+    await expect(reasonOf({ text: spread })).resolves.toContain('in `project`');
+    await expect(reasonOf({ text: spread })).resolves.toContain('spread');
   });
 
-  test('a refusal inside a group names the file and the group, but no line: the top keys have moved by then', () => {
+  test('a refusal inside a group names the file and the group, but no line: the top keys have moved by then', async () => {
     const text =
       'export default {\n  agent: {\n    list: [],\n  },\n  project: {\n    key: "A",\n    ...rest,\n  },\n};\n';
-    const reason = reasonOf({ text });
+    const reason = await reasonOf({ text });
 
     expect(reason).toContain('in `project`: .configs/vulcan.config.mts: the object has a spread');
     expect(reason).not.toMatch(/ line \d/);

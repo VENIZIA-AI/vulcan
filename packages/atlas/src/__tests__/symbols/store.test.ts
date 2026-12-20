@@ -128,10 +128,10 @@ describe('SymbolStore package names from the table', () => {
 });
 
 describe('SymbolStore, deferred (D2)', () => {
-  test('loads on the first question, once - a server starts without reading any declarations', () => {
+  test('loads on the first question, once - a server starts without reading any declarations', async () => {
     let loads = 0;
     const store = new SymbolStore({
-      load: () => {
+      load: async () => {
         loads += 1;
 
         return { symbols: SYMBOLS, packageMap: IGNIS_PACKAGE_MAP };
@@ -139,18 +139,23 @@ describe('SymbolStore, deferred (D2)', () => {
     });
 
     expect(loads).toBe(0);
+
+    await store.ready();
+
     expect(store.lookup({ name: 'getError', package: 'helpers' })).toHaveLength(1);
     expect(store.suggest({ name: 'getErr' })).toContain('getError');
     expect(loads).toBe(1);
   });
 
-  test('an empty store says why, in the words its owner gave', () => {
+  test('an empty store says why, in the words its owner gave', async () => {
     const store = new SymbolStore({
-      load: () => {
+      load: async () => {
         return { symbols: [], packageMap: [] };
       },
       emptyReason: 'no symbols - build the packages first',
     });
+
+    await store.ready();
 
     expect(store.isEmpty()).toBe(true);
     expect(store.emptyReason).toBe('no symbols - build the packages first');
@@ -158,13 +163,13 @@ describe('SymbolStore, deferred (D2)', () => {
 });
 
 describe('SymbolStore, while its loader fails', () => {
-  test('logs each distinct error once and keeps loading on every question', () => {
+  test('logs each distinct error once and keeps loading on every question', async () => {
     const errorSpy = spyOn(console, 'error').mockImplementation(() => {
       return undefined;
     });
     let loads = 0;
     const store = new SymbolStore({
-      load: () => {
+      load: async () => {
         loads += 1;
 
         throw new Error(loads < 4 ? 'no dist yet' : 'a broken declaration');
@@ -173,6 +178,7 @@ describe('SymbolStore, while its loader fails', () => {
 
     try {
       for (const name of ['a', 'b', 'c', 'd', 'e']) {
+        await store.ready();
         store.lookup({ name });
       }
 

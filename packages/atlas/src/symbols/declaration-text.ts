@@ -1,5 +1,22 @@
-import { TypeScriptCompiler } from '#src/common/compiler';
-import type TypeScript from 'typescript';
+import type { DeclarationProgram, IDeclarationTarget } from '#src/common/declaration-program';
+import {
+  getCombinedModifierFlags,
+  getLeadingCommentRanges,
+  getNameOfDeclaration,
+  isIdentifier,
+  isMethodDeclaration,
+  isMethodSignatureDeclaration,
+  isModuleBlock,
+  isParameterDeclaration,
+  isPropertyDeclaration,
+  isPropertySignatureDeclaration,
+  isSourceFile,
+  isTypeParameterDeclaration,
+  isVariableDeclaration,
+  isVariableStatement,
+  ModifierFlags,
+} from 'typescript/ast';
+import type { Declaration, Identifier, Node } from 'typescript/ast';
 
 /** What a symbol record keeps of its declaration. */
 export interface IDeclarationText {
@@ -18,7 +35,7 @@ const LIB_FILE = /[\\/]lib\.[^\\/]*\.d\.ts$/;
 export interface IDeclarationParts {
   body: string;
   comment: string;
-  readonly locals: readonly { statement: TypeScript.Node; text: string }[];
+  readonly locals: readonly { statement: Node; text: string }[];
   readonly uses: readonly string[];
 }
 
@@ -30,22 +47,22 @@ export class DeclarationText {
   /** A class of hundreds of members is cut here, at a line, and says so. */
   static readonly RECORD_MAX_CHARS = 40_000;
   static readonly CUT_MARK = '// ... cut';
-  /** A namespace lists declarations the other records of a run already read; what is read depends on the checker. */
+  /** A namespace lists declarations the other records of a run already read; what is read depends on the program. */
   private static readonly parts = new WeakMap<
-    TypeScript.TypeChecker,
-    WeakMap<TypeScript.Declaration, IDeclarationParts>
+    DeclarationProgram,
+    WeakMap<Declaration, Promise<IDeclarationParts>>
   >();
 
-  static of(opts: {
-    declaration: TypeScript.Declaration;
-    checker: TypeScript.TypeChecker;
-  }): IDeclarationText {
+  static async of(opts: {
+    declaration: Declaration;
+    program: DeclarationProgram;
+  }): Promise<IDeclarationText> {
     // A module re-exported as a namespace is the whole file: nothing of it is this export's declaration.
-    if (TypeScriptCompiler.get().isSourceFile(opts.declaration)) {
+    if (isSourceFile(opts.declaration)) {
       return { declaration: '', doc: '', uses: [] };
     }
 
-    const own = DeclarationText.partsOf(opts);
+    const own = await DeclarationText.partsOf(opts);
     const text = [
       DeclarationText.commented({ comment: own.comment, body: own.body }),
       ...own.locals.map((local) => {
@@ -60,38 +77,38 @@ export class DeclarationText {
     };
   }
 
-  /** Read once per checker: the same object each time, which a caller never changes. */
+  /** Read once per program: the same object each time, which a caller never changes. */
   static partsOf(opts: {
-    declaration: TypeScript.Declaration;
-    checker: TypeScript.TypeChecker;
-  }): IDeclarationParts {
+    declaration: Declaration;
+    program: DeclarationProgram;
+  }): Promise<IDeclarationParts> {
     const read =
-      DeclarationText.parts.get(opts.checker) ??
-      new WeakMap<TypeScript.Declaration, IDeclarationParts>();
+      DeclarationText.parts.get(opts.program) ??
+      new WeakMap<Declaration, Promise<IDeclarationParts>>();
     const parts = read.get(opts.declaration) ?? DeclarationText.readParts(opts);
 
-    DeclarationText.parts.set(opts.checker, read.set(opts.declaration, parts));
+    DeclarationText.parts.set(opts.program, read.set(opts.declaration, parts));
 
     return parts;
   }
 
-  private static readParts(opts: {
-    declaration: TypeScript.Declaration;
-    checker: TypeScript.TypeChecker;
-  }): IDeclarationParts {
+  private static async readParts(opts: {
+    declaration: Declaration;
+    program: DeclarationProgram;
+  }): Promise<IDeclarationParts> {
     const statement = DeclarationText.statementOf({ declaration: opts.declaration });
     const own = DeclarationText.textOf({ statement, declaration: opts.declaration });
-    const locals: TypeScript.Node[] = [];
+    const locals: Node[] = [];
     const uses: string[] = [];
-    const ownName = TypeScriptCompiler.get().getNameOfDeclaration(opts.declaration)?.getText();
+    const ownName = getNameOfDeclaration(opts.declaration)?.getText();
 
-    DeclarationText.collect({
+    await DeclarationText.collect({
       node: statement,
       statement,
-      checker: opts.checker,
+      program: opts.program,
       locals,
       uses,
-      seen: new Set<TypeScript.Node>([statement]),
+      seen: new Set<Node>([statement]),
     });
 
     return {
@@ -116,14 +133,14 @@ export class DeclarationText {
   }
 
   /** The TSDoc block above the statement of a declaration, as written; empty when there is none. */
-  static commentOf(opts: { declaration: TypeScript.Declaration }): string {
+  static commentOf(opts: { declaration: Declaration }): string {
     const statement = DeclarationText.statementOf(opts);
 
     return DeclarationText.textOf({ statement, declaration: opts.declaration }).comment;
   }
 
   /** The TSDoc of an export alone, for a declaration in a source file, where the statement text would hold bodies. */
-  static docOf(opts: { declaration: TypeScript.Declaration }): string {
+  static docOf(opts: { declaration: Declaration }): string {
     return DeclarationText.cleanDoc({ comment: DeclarationText.commentOf(opts) });
   }
 
@@ -153,15 +170,10 @@ export class DeclarationText {
   }
 
   /** The statement a declaration is written in: a variable's declaration is one of several in its statement. */
-  private static statementOf(opts: { declaration: TypeScript.Declaration }): TypeScript.Node {
-    const compiler = TypeScriptCompiler.get();
-    let node: TypeScript.Node = opts.declaration;
+  private static statementOf(opts: { declaration: Declaration }): Node {
+    let node: Node = opts.declaration;
 
-    while (
-      node.parent !== undefined &&
-      !compiler.isSourceFile(node.parent) &&
-      !compiler.isModuleBlock(node.parent)
-    ) {
+    while (node.parent !== undefined && !isSourceFile(node.parent) && !isModuleBlock(node.parent)) {
       node = node.parent;
     }
 
@@ -169,24 +181,22 @@ export class DeclarationText {
   }
 
   /** A statement with its TSDoc block; a variable statement of several names keeps only the one asked for. */
-  private static textOf(opts: { statement: TypeScript.Node; declaration: TypeScript.Node }): {
+  private static textOf(opts: { statement: Node; declaration: Node }): {
     body: string;
     comment: string;
   } {
-    const compiler = TypeScriptCompiler.get();
     const { statement } = opts;
     const sourceFile = statement.getSourceFile();
-    const ranges =
-      compiler.getLeadingCommentRanges(sourceFile.text, statement.getFullStart()) ?? [];
+    const ranges = getLeadingCommentRanges(sourceFile.text, statement.getFullStart()) ?? [];
     const last = ranges.at(-1);
     const comment =
       last !== undefined && sourceFile.text.startsWith('/**', last.pos)
         ? sourceFile.text.slice(last.pos, last.end)
         : '';
     const isShared =
-      compiler.isVariableStatement(statement) &&
+      isVariableStatement(statement) &&
       statement.declarationList.declarations.length > 1 &&
-      compiler.isVariableDeclaration(opts.declaration);
+      isVariableDeclaration(opts.declaration);
     const body = isShared
       ? `export declare const ${opts.declaration.getText(sourceFile)};`
       : statement.getText(sourceFile);
@@ -197,54 +207,59 @@ export class DeclarationText {
   /**
    * Walks a declaration for the names it refers to. A name declared in the same file without `export` is
    * an internal type of the package: its declaration is kept with the export. A name declared elsewhere is
-   * listed by name, for a reader that can look it up.
+   * listed by name, for a reader that can look it up. The identifiers are collected first and asked of the
+   * compiler together; they are then taken in source order, which is the order of `uses` and `locals`.
    */
-  private static collect(opts: {
-    node: TypeScript.Node;
-    statement: TypeScript.Node;
-    checker: TypeScript.TypeChecker;
-    locals: TypeScript.Node[];
+  private static async collect(opts: {
+    node: Node;
+    statement: Node;
+    program: DeclarationProgram;
+    locals: Node[];
     uses: string[];
-    seen: Set<TypeScript.Node>;
-  }): void {
-    const compiler = TypeScriptCompiler.get();
+    seen: Set<Node>;
+  }): Promise<void> {
+    const identifiers: Identifier[] = [];
 
-    const visit = (node: TypeScript.Node): void => {
-      if (compiler.isIdentifier(node) && DeclarationText.isReference({ node })) {
-        DeclarationText.take({ ...opts, identifier: node });
+    const visit = (node: Node): void => {
+      if (isIdentifier(node) && DeclarationText.isReference({ node })) {
+        identifiers.push(node);
       }
 
-      compiler.forEachChild(node, visit);
+      node.forEachChild(visit);
     };
 
     visit(opts.node);
+
+    const found = await opts.program.checker.getSymbolAtLocation(identifiers);
+    const targets = await Promise.all(
+      found.map(async (symbol) => {
+        if (symbol === undefined) {
+          return undefined;
+        }
+
+        return opts.program.targetOf({ symbol });
+      }),
+    );
+
+    for (const target of targets) {
+      if (target !== undefined) {
+        await DeclarationText.take({ ...opts, target });
+      }
+    }
   }
 
-  private static take(opts: {
-    identifier: TypeScript.Identifier;
-    statement: TypeScript.Node;
-    checker: TypeScript.TypeChecker;
-    locals: TypeScript.Node[];
+  private static async take(opts: {
+    target: IDeclarationTarget;
+    statement: Node;
+    program: DeclarationProgram;
+    locals: Node[];
     uses: string[];
-    seen: Set<TypeScript.Node>;
-  }): void {
-    const compiler = TypeScriptCompiler.get();
-    const found = opts.checker.getSymbolAtLocation(opts.identifier);
-
-    if (found === undefined) {
-      return;
-    }
-
-    const symbol =
-      found.flags & compiler.SymbolFlags.Alias ? opts.checker.getAliasedSymbol(found) : found;
-    const target = symbol.getDeclarations()?.[0];
+    seen: Set<Node>;
+  }): Promise<void> {
+    const { symbol: resolved, declaration: target } = opts.target;
 
     // A module (`export * as ns`) is not a declaration to quote, and a type parameter belongs to the statement.
-    if (
-      target === undefined ||
-      compiler.isSourceFile(target) ||
-      compiler.isTypeParameterDeclaration(target)
-    ) {
+    if (target === undefined || isSourceFile(target) || isTypeParameterDeclaration(target)) {
       return;
     }
 
@@ -265,41 +280,39 @@ export class DeclarationText {
       return;
     }
 
-    const isTopLevel = compiler.isSourceFile(targetStatement.parent);
-    const isExported =
-      (compiler.getCombinedModifierFlags(target) & compiler.ModifierFlags.Export) !== 0;
+    const isTopLevel = isSourceFile(targetStatement.parent);
+    const isExported = (getCombinedModifierFlags(target) & ModifierFlags.Export) !== 0;
 
     if (targetFile === opts.statement.getSourceFile() && isTopLevel && !isExported) {
       if (!opts.seen.has(targetStatement)) {
         opts.seen.add(targetStatement);
         opts.locals.push(targetStatement);
-        DeclarationText.collect({ ...opts, node: targetStatement });
+        await DeclarationText.collect({ ...opts, node: targetStatement });
       }
 
       return;
     }
 
-    opts.uses.push(symbol.getName());
+    opts.uses.push(resolved.name);
   }
 
   /** An identifier that names something, not one that is itself the name being declared or a member key. */
-  private static isReference(opts: { node: TypeScript.Identifier }): boolean {
-    const compiler = TypeScriptCompiler.get();
+  private static isReference(opts: { node: Identifier }): boolean {
     const { parent } = opts.node;
 
     if (parent === undefined) {
       return false;
     }
 
-    if (compiler.isPropertySignature(parent) || compiler.isPropertyDeclaration(parent)) {
+    if (isPropertySignatureDeclaration(parent) || isPropertyDeclaration(parent)) {
       return parent.name !== opts.node;
     }
 
-    if (compiler.isMethodSignature(parent) || compiler.isMethodDeclaration(parent)) {
+    if (isMethodSignatureDeclaration(parent) || isMethodDeclaration(parent)) {
       return parent.name !== opts.node;
     }
 
-    if (compiler.isParameter(parent)) {
+    if (isParameterDeclaration(parent)) {
       return parent.name !== opts.node;
     }
 

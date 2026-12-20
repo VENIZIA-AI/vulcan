@@ -1,109 +1,108 @@
 import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
-import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import type TypeScript from 'typescript';
-import { ProjectConfig } from './project-config.ts';
-import { PROJECT_ROOT } from './project.ts';
-
-/** TypeScript 7's main export is its version and nothing else: a compiler is what carries the API atlas calls. */
-const hasCompilerAPI = (candidate: unknown): candidate is typeof TypeScript => {
-  return (
-    typeof candidate === 'object' &&
-    candidate !== null &&
-    'createProgram' in candidate &&
-    typeof candidate.createProgram === 'function' &&
-    'ModuleResolutionKind' in candidate &&
-    'SymbolFlags' in candidate
-  );
-};
+import type { SourceFile } from 'typescript/ast';
+import { API } from 'typescript/async';
 
 /**
- * The `typescript` package directory Node resolution would pick from `from`: the nearest
- * `node_modules/typescript` going up. Looked up on disk, never through `require`: a bare require that
- * finds nothing makes Bun auto-install the NEWEST typescript from the registry (7.x, no compiler API).
+ * The TypeScript compiler atlas reads declarations with: the `typescript` 7 of atlas's own install, never the one of the
+ * project being read (its main export carries no API in 7, and a project may keep another major for its own tests). It
+ * is a child process: it opens on first use and closes when the last task using it ends (`scoped`, which `parse`
+ * uses too), so a server holds none while it idles and tasks that overlap share one. `typescript/ast` (guards, enums) is plain code and needs no process.
  */
-const findTypeScript = (opts: { from: string }): string | undefined => {
-  let directory = opts.from;
+export class TypeScriptAPI {
+  private static running: Promise<API> | undefined;
+  private static active = 0;
 
-  for (;;) {
-    const candidate = join(directory, 'node_modules', 'typescript');
+  /** The compiler process, started by the first caller and shared by every other until it closes. */
+  static open(): Promise<API> {
+    TypeScriptAPI.running ??= TypeScriptAPI.start();
 
-    if (existsSync(join(candidate, 'package.json'))) {
-      return candidate;
-    }
-
-    const parent = dirname(directory);
-
-    if (parent === directory) {
-      return undefined;
-    }
-
-    directory = parent;
+    return TypeScriptAPI.running;
   }
-};
 
-const requireFrom = (opts: { directory: string }): unknown => {
-  return createRequire(join(opts.directory, 'package.json'))(opts.directory);
-};
+  /** Stops the process; a later `open` starts a new one. Safe to call when none is open. */
+  static async close(): Promise<void> {
+    const running = TypeScriptAPI.running;
 
-/**
- * The TypeScript compiler of the project being read, not one of atlas's own: the `.d.ts` it emitted
- * is read with the same compiler. Loaded on first use, so the MCP server never pays for it.
- */
-export class TypeScriptCompiler {
-  private static compiler: typeof TypeScript | undefined;
+    TypeScriptAPI.running = undefined;
 
-  static get(): typeof TypeScript {
-    const compiler =
-      this.compiler ??
-      this.load({
-        from: ProjectConfig.hasAtlasProject()
-          ? ProjectConfig.readAtlasProject().typescriptFrom
-          : PROJECT_ROOT,
-      });
+    if (running === undefined) {
+      return;
+    }
 
-    this.compiler = compiler;
+    try {
+      const api = await running;
 
-    return compiler;
+      await api.close();
+    } catch (error) {
+      StderrLogger.get(TypeScriptAPI.name)
+        .for('close')
+        .debug('the compiler process did not close cleanly | error: %s', error);
+    }
   }
 
   /**
-   * The compiler `typescript` resolves to from `from` - it emitted the declarations being read - else
-   * atlas's own (a runtime dependency since 0.2.0-0), so a clean install still reads an installed
-   * package or a tarball, and so does a project whose `typescript` has no compiler API. Nothing is
-   * ever installed: with no typescript in either place it fails and says what to install. `own` is
-   * where atlas's install is looked up (default: next to this file).
+   * One task with the compiler. The process is closed when the last task running ends, on an error too: tasks that overlap use one process, and none is left while nothing runs.
    */
-  static load(opts: { from: string; own?: string }): typeof TypeScript {
-    const fromProject = findTypeScript({ from: opts.from });
+  static async scoped<TResult>(opts: { task: (api: API) => Promise<TResult> }): Promise<TResult> {
+    TypeScriptAPI.active += 1;
 
-    if (fromProject !== undefined) {
-      try {
-        const candidate = requireFrom({ directory: fromProject });
+    try {
+      const api = await TypeScriptAPI.open();
+      const result = await opts.task(api);
 
-        if (hasCompilerAPI(candidate)) {
-          return candidate;
-        }
-      } catch (error) {
-        StderrLogger.get(TypeScriptCompiler.name)
-          .for('load')
-          .debug(
-            'typescript from the project did not load, reading with atlas own | error: %s',
-            error,
-          );
+      return result;
+    } finally {
+      TypeScriptAPI.active -= 1;
+
+      if (TypeScriptAPI.active === 0) {
+        await TypeScriptAPI.close();
       }
     }
+  }
 
-    const fromAtlas = findTypeScript({ from: opts.own ?? import.meta.dir });
-    const own = fromAtlas === undefined ? undefined : requireFrom({ directory: fromAtlas });
+  /** The syntax tree of a text, handed to `use`: the tree is read without further requests and released after. */
+  static async parse<TResult>(opts: {
+    fileName: string;
+    text: string;
+    use: (source: SourceFile) => TResult | Promise<TResult>;
+  }): Promise<TResult> {
+    return TypeScriptAPI.scoped({
+      task: async (api) => {
+        const lease = await api.createSourceFile(opts.fileName, opts.text, {});
 
-    if (hasCompilerAPI(own)) {
-      return own;
+        try {
+          const result = await opts.use(lease.sourceFile);
+
+          return result;
+        } finally {
+          await lease.dispose();
+        }
+      },
+    });
+  }
+
+  private static async start(): Promise<API> {
+    const api = new API({ cwd: process.cwd() });
+
+    try {
+      // The process spawns on the first request: ask for something small so a missing binary fails here, with its name.
+      await api.getDefaultFormatCodeSettings();
+    } catch (error) {
+      TypeScriptAPI.running = undefined;
+
+      try {
+        await api.close();
+      } catch (closeError) {
+        StderrLogger.get(TypeScriptAPI.name)
+          .for('start')
+          .debug('the compiler process did not close after a failed start | error: %s', closeError);
+      }
+
+      throw VulcanError.of({
+        message: `atlas: the TypeScript 7 compiler process did not start - its native package @typescript/typescript-<os>-<cpu> comes as an optional dependency of typescript: install without omitting optional dependencies | error: ${error instanceof Error ? error.message : String(error)}`,
+      });
     }
 
-    throw VulcanError.of({
-      message: `atlas: cannot find typescript (looked in ${opts.from} and in atlas's own install) - install it with \`bun add typescript\``,
-    });
+    return api;
   }
 }

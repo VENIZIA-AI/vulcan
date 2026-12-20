@@ -160,6 +160,8 @@ export class SymbolTool {
       call: async ({ args }) => {
         const input = ToolInput.parse({ schema: SymbolInputSchema, args });
 
+        await opts.symbols.ready();
+
         if (opts.symbols.isEmpty()) {
           throw new RpcError({
             code: RpcErrorCodes.INVALID_PARAMS,

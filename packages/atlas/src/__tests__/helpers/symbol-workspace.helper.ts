@@ -1,7 +1,8 @@
+import { TypeScriptAPI } from '#src/common/compiler';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import ts from 'typescript';
+import { ModuleKind, ModuleResolutionKind } from 'typescript/async';
 
 /** The kinds of export a package of the workspace holds, each spelled so that its declaration is on a line of its own. */
 const KINDS = [
@@ -52,7 +53,7 @@ const write = (opts: { file: string; text: string }): void => {
 };
 
 /** One package: its sources, and the declarations and declaration maps the compiler emits from them. */
-const writePackage = (opts: { root: string; dir: string }): void => {
+const writePackage = async (opts: { root: string; dir: string }): Promise<void> => {
   const folder = join(opts.root, 'packages', opts.dir);
   const modules = Array.from({ length: PER_PACKAGE }, (_, index) => {
     return {
@@ -97,31 +98,39 @@ const writePackage = (opts: { root: string; dir: string }): void => {
     }),
   });
 
-  ts.createProgram(
-    Object.keys(sources).map((file) => {
-      return join(folder, 'src', file);
-    }),
-    {
-      declaration: true,
-      declarationMap: true,
-      emitDeclarationOnly: true,
-      rootDir: join(folder, 'src'),
-      outDir: join(folder, 'dist', 'cjs'),
-      strict: true,
-      types: [],
+  await TypeScriptAPI.scoped({
+    task: async (api) => {
+      const program = await api.createProgram(
+        Object.keys(sources).map((file) => {
+          return join(folder, 'src', file);
+        }),
+        {
+          declaration: true,
+          declarationMap: true,
+          emitDeclarationOnly: true,
+          rootDir: join(folder, 'src'),
+          outDir: join(folder, 'dist', 'cjs'),
+          strict: true,
+          types: [],
+          module: ModuleKind.ESNext,
+          moduleResolution: ModuleResolutionKind.Bundler,
+        },
+      );
+
+      await program.emit();
     },
-  ).emit();
+  });
 };
 
 /** A built workspace of three packages in a temp folder, the same on every machine. */
 export class SymbolWorkspace {
   static readonly PACKAGES = ['core', 'helpers', 'kernel'];
 
-  static create(): { root: string; remove: () => void } {
+  static async create(): Promise<{ root: string; remove: () => void }> {
     const root = mkdtempSync(join(tmpdir(), 'atlas-symbol-workspace-'));
 
     for (const dir of SymbolWorkspace.PACKAGES) {
-      writePackage({ root, dir });
+      await writePackage({ root, dir });
     }
 
     return {

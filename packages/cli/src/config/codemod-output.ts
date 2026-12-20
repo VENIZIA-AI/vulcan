@@ -1,11 +1,18 @@
 import { posix } from 'node:path';
+import {
+  isExportAssignment,
+  isExportDeclaration,
+  isImportDeclaration,
+  isNamedImports,
+  isStringLiteral,
+} from 'typescript/ast';
+import type { SourceFile } from 'typescript/ast';
 import { CodemodFoldReader } from './codemod-fold.ts';
 import { CodemodItemReader } from './codemod-items.ts';
 import { CodemodConstants, ConfigConstants, ConfigKeyOrder } from './common/index.ts';
 import type { ICodemodItem, IFileChange, TCodemodResult } from './common/index.ts';
 import { ConfigTypeRewriter } from './config-types-rewrite.ts';
 import { ConfigFormat } from './format.ts';
-import type { TSourceFile, TTypeScript } from './format.ts';
 
 /** The markers of the block `vulcan package add` rewrites (`CreateConstants.APPS_BLOCK_START` begins with the first; the create layer imports this one, so it is not imported here). */
 const APPS_BLOCK_START = '// vulcan:apps:start';
@@ -92,14 +99,13 @@ export class CodemodOutputBuilder {
     return `${leading}${body},${opts.item.trailing}`;
   }
 
-  static singleOutput(opts: {
+  static async singleOutput(opts: {
     opts: { read: (path: string) => string | undefined };
-    typescript: TTypeScript;
-    source: TSourceFile;
+    source: SourceFile;
     items: ICodemodItem[];
     prefix: string;
     suffix: string;
-  }): TCodemodResult {
+  }): Promise<TCodemodResult> {
     const parts: string[] = [];
 
     const groups = CodemodOutputBuilder.grouped({ items: opts.items });
@@ -130,8 +136,7 @@ export class CodemodOutputBuilder {
     ];
     const notes = [`${CodemodConstants.CONFIG_PATH}: the keys are in the seven groups`];
 
-    const modules = CodemodOutputBuilder.moduleFiles({
-      typescript: opts.typescript,
+    const modules = await CodemodOutputBuilder.moduleFiles({
       source: opts.source,
       read: opts.opts.read,
     });
@@ -152,15 +157,12 @@ export class CodemodOutputBuilder {
   }
 
   /** The files of `.configs/vulcan/` the config reaches through its imports and re-exports, however many files on the way. */
-  static moduleFiles(opts: {
-    typescript: TTypeScript;
-    source: TSourceFile;
+  static async moduleFiles(opts: {
+    source: SourceFile;
     read: (path: string) => string | undefined;
-  }): string[] {
-    const { typescript } = opts;
+  }): Promise<string[]> {
     const found = new Set(
       CodemodOutputBuilder.importedModules({
-        typescript,
         source: opts.source,
         path: CodemodConstants.CONFIG_PATH,
       }),
@@ -168,15 +170,13 @@ export class CodemodOutputBuilder {
 
     // A set visits what is added while it is walked, and never a file twice.
     for (const path of found) {
-      const source = typescript.createSourceFile(
+      const importedModules = await ConfigFormat.parse({
         path,
-        opts.read(path) ?? '',
-        typescript.ScriptTarget.Latest,
-        true,
-        typescript.ScriptKind.TS,
-      );
-
-      const importedModules = CodemodOutputBuilder.importedModules({ typescript, source, path });
+        text: opts.read(path) ?? '',
+        use: (source) => {
+          return CodemodOutputBuilder.importedModules({ source, path });
+        },
+      });
 
       for (const target of importedModules) {
         found.add(target);
@@ -189,20 +189,14 @@ export class CodemodOutputBuilder {
   }
 
   /** The files of `.configs/vulcan/` a module names in an `import` or an `export ... from`. */
-  private static importedModules(opts: {
-    typescript: TTypeScript;
-    source: TSourceFile;
-    path: string;
-  }): string[] {
-    const { typescript } = opts;
-
+  private static importedModules(opts: { source: SourceFile; path: string }): string[] {
     return opts.source.statements.flatMap((statement) => {
       const specifier =
-        typescript.isImportDeclaration(statement) || typescript.isExportDeclaration(statement)
+        isImportDeclaration(statement) || isExportDeclaration(statement)
           ? statement.moduleSpecifier
           : undefined;
 
-      if (specifier === undefined || !typescript.isStringLiteral(specifier)) {
+      if (specifier === undefined || !isStringLiteral(specifier)) {
         return [];
       }
 
@@ -214,15 +208,14 @@ export class CodemodOutputBuilder {
     });
   }
 
-  static splitOutput(opts: {
+  static async splitOutput(opts: {
     opts: { read: (path: string) => string | undefined };
-    typescript: TTypeScript;
-    source: TSourceFile;
+    source: SourceFile;
     items: ICodemodItem[];
-  }): TCodemodResult {
-    const { typescript, source } = opts;
+  }): Promise<TCodemodResult> {
+    const { source } = opts;
     const imports = source.statements.filter((statement) => {
-      return typescript.isImportDeclaration(statement);
+      return isImportDeclaration(statement);
     });
     // The `vulcan:apps` block (what `vulcan package add` rewrites) moves, whole, to `project.mts` as `export const apps`.
     const markerStart = source.text.indexOf(APPS_BLOCK_START);
@@ -236,9 +229,7 @@ export class CodemodOutputBuilder {
 
     const others = source.statements.filter((statement) => {
       return (
-        !typescript.isImportDeclaration(statement) &&
-        !typescript.isExportAssignment(statement) &&
-        !inBlock(statement)
+        !isImportDeclaration(statement) && !isExportAssignment(statement) && !inBlock(statement)
       );
     });
     const blockText = hasBlock ? source.text.slice(markerStart, blockEnd) : undefined;
@@ -270,7 +261,7 @@ export class CodemodOutputBuilder {
     >();
 
     for (const statement of imports) {
-      const specifier = typescript.isStringLiteral(statement.moduleSpecifier)
+      const specifier = isStringLiteral(statement.moduleSpecifier)
         ? statement.moduleSpecifier.text
         : '';
       const clause = statement.importClause;
@@ -282,7 +273,7 @@ export class CodemodOutputBuilder {
 
       const named = clause?.namedBindings;
 
-      if (named !== undefined && typescript.isNamedImports(named)) {
+      if (named !== undefined && isNamedImports(named)) {
         names.push(
           ...named.elements.map((element) => {
             return element.name.text;
@@ -298,7 +289,7 @@ export class CodemodOutputBuilder {
           place: ConfigFormat.placeOf({ source, node: statement }),
           specifier,
           name,
-          isConfigType: ConfigTypeRewriter.isTypeImport({ typescript, statement }),
+          isConfigType: ConfigTypeRewriter.isTypeImport({ statement }),
         });
       }
     }
@@ -325,8 +316,7 @@ export class CodemodOutputBuilder {
           continue;
         }
 
-        const value = CodemodFoldReader.moduleValue({
-          typescript,
+        const value = await CodemodFoldReader.moduleValue({
           read: opts.opts.read,
           path: posix.join(ConfigConstants.DIRECTORY, binding.specifier),
           name: binding.name,
@@ -440,18 +430,18 @@ export class CodemodOutputBuilder {
       };
     }
 
-    const index =
+    const [indexReason, barrelReason] = await Promise.all([
       CodemodFoldReader.indexRefusal({
-        typescript,
         text: opts.opts.read(`${CodemodConstants.MODULES_DIRECTORY}/index.mts`),
         folded: foldedNames,
-      }) ??
+      }),
       CodemodFoldReader.barrelRefusal({
-        typescript,
         read: opts.opts.read,
         barrels: new Set([`${CodemodConstants.MODULES_DIRECTORY}/index.mts`, ...barrels]),
         folded,
-      });
+      }),
+    ]);
+    const index = indexReason ?? barrelReason;
 
     if (index !== undefined) {
       return { ok: false, reason: index };
@@ -459,7 +449,7 @@ export class CodemodOutputBuilder {
 
     const first = source.statements[0];
     const exported = source.statements.find((statement) => {
-      return typescript.isExportAssignment(statement);
+      return isExportAssignment(statement);
     });
 
     // The comment text of a range, without what lies between the block's markers (they travel with the block to `project.mts`).

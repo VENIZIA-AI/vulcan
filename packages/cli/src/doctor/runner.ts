@@ -91,11 +91,12 @@ export class DoctorRunner {
     }
 
     const layout = FileLayoutCheck.check(context);
+    const notes = await DoctorRunner.notesOf({ context, env: opts.env });
 
     return {
       violations,
       warnings: [...DoctorRunner.warningsOf({ context }), ...layout.warnings],
-      notes: [...DoctorRunner.notesOf({ context, env: opts.env }), ...layout.notes],
+      notes: [...notes, ...layout.notes],
     };
   }
 
@@ -107,12 +108,13 @@ export class DoctorRunner {
   }): Promise<IViolation[]> {
     const context = await DoctorRunner.contextOf({ root: opts.root });
 
-    return context === undefined
-      ? []
-      : [
-          ...DoctorRunner.notesOf({ context, env: opts.env }),
-          ...FileLayoutCheck.check(context).notes,
-        ];
+    if (context === undefined) {
+      return [];
+    }
+
+    const notes = await DoctorRunner.notesOf({ context, env: opts.env });
+
+    return [...notes, ...FileLayoutCheck.check(context).notes];
   }
 
   /** Warnings: louder than a note, still never a failure - a security gap a project made earlier may carry. */
@@ -124,15 +126,16 @@ export class DoctorRunner {
       : [...DoctorRunner.warningsOf({ context }), ...FileLayoutCheck.check(context).warnings];
   }
 
-  private static notesOf(opts: {
+  private static async notesOf(opts: {
     context: ICheckContext;
     env: Record<string, string | undefined> | undefined;
-  }): IViolation[] {
+  }): Promise<IViolation[]> {
     const { context } = opts;
+    const order = await ConfigOrderCheck.check(context);
 
     return [
       ...SettingsChecks.checkConfigDefaults(context),
-      ...ConfigOrderCheck.check(context),
+      ...order,
       ...SettingsChecks.checkBoardAutoStart(context),
       ...CloneChecks.checkPrepareScript(context),
       ...CloneChecks.checkAtlasBlock(context),

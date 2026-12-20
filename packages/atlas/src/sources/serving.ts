@@ -357,6 +357,14 @@ export class SourceSymbols {
       .join('; ');
   }
 
+  async ready(): Promise<void> {
+    await Promise.all(
+      this.sources.map((source) => {
+        return source.symbols.ready();
+      }),
+    );
+  }
+
   isEmpty(): boolean {
     return this.sources.every((source) => {
       return source.symbols.isEmpty();

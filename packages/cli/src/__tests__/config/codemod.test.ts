@@ -75,7 +75,11 @@ const apply = (opts: { root: string; changes: IFileChange[] }): void => {
   }
 };
 
-const ok = (result: TCodemodResult): { changes: IFileChange[]; notes: string[] } => {
+const ok = async (
+  answer: TCodemodResult | Promise<TCodemodResult>,
+): Promise<{ changes: IFileChange[]; notes: string[] }> => {
+  const result = await answer;
+
   if (!result.ok) {
     throw new Error(result.reason);
   }
@@ -105,7 +109,7 @@ const loaded = async (root: string): Promise<string> => {
 describe('config-groups: a flat single file to groups', () => {
   test('every key lands in its group, in order, with its comments, and the file loads to the same config', async () => {
     const before = files({ [CONFIG]: FLAT, 'package.json': '{}' });
-    const { changes } = ok(ConfigCodemod.run({ root: before.root, read: before.read }));
+    const { changes } = await ok(ConfigCodemod.run({ root: before.root, read: before.read }));
     const text = textOf({ changes, path: CONFIG });
 
     expect(
@@ -124,7 +128,10 @@ describe('config-groups: a flat single file to groups', () => {
     expect(text.indexOf('name:')).toBeLessThan(text.indexOf('key:'));
 
     // The result is what `config format` would write already.
-    expect(ConfigFormat.format({ text, root: before.root })).toMatchObject({ ok: true, moved: [] });
+    await expect(ConfigFormat.format({ text, root: before.root })).resolves.toMatchObject({
+      ok: true,
+      moved: [],
+    });
 
     apply({ root: before.root, changes });
 
@@ -136,43 +143,42 @@ describe('config-groups: a flat single file to groups', () => {
     expect(result).toBe(expected);
   });
 
-  test('the result is in the canonical order and a second run changes nothing', () => {
+  test('the result is in the canonical order and a second run changes nothing', async () => {
     const before = files({ [CONFIG]: FLAT });
-    const first = ok(ConfigCodemod.run({ root: before.root, read: before.read }));
+    const first = await ok(ConfigCodemod.run({ root: before.root, read: before.read }));
 
     apply({ root: before.root, changes: first.changes });
 
-    const second = ok(ConfigCodemod.run({ root: before.root, read: before.read }));
+    const second = await ok(ConfigCodemod.run({ root: before.root, read: before.read }));
 
     expect(second.changes).toEqual([]);
     expect(second.notes[0]).toContain('in groups already');
   });
 
-  test('a file with no config, or an empty one, has nothing to do', () => {
-    expect(
-      ok(
-        ConfigCodemod.run({
-          root: '/x',
-          read: () => {
-            return undefined;
-          },
-        }),
-      ).changes,
-    ).toEqual([]);
-    expect(
-      ok(
-        ConfigCodemod.run({
-          root: '/x',
-          read: () => {
-            return 'export default {\n};\n';
-          },
-        }),
-      ).changes,
-    ).toEqual([]);
+  test('a file with no config, or an empty one, has nothing to do', async () => {
+    const missing = await ok(
+      ConfigCodemod.run({
+        root: '/x',
+        read: () => {
+          return undefined;
+        },
+      }),
+    );
+    const empty = await ok(
+      ConfigCodemod.run({
+        root: '/x',
+        read: () => {
+          return 'export default {\n};\n';
+        },
+      }),
+    );
+
+    expect(missing.changes).toEqual([]);
+    expect(empty.changes).toEqual([]);
   });
 
-  test('a one-line group is opened; a comment inside one is refused', () => {
-    const inline = ok(
+  test('a one-line group is opened; a comment inside one is refused', async () => {
+    const inline = await ok(
       ConfigCodemod.run({
         root: '/x',
         read: () => {
@@ -185,7 +191,7 @@ describe('config-groups: a flat single file to groups', () => {
       "project: {\n    key: 'A',\n  },",
     );
 
-    const commented = ConfigCodemod.run({
+    const commented = await ConfigCodemod.run({
       root: '/x',
       read: () => {
         return "export default {\n  agents: [],\n  project: { key: 'A' /* the key */ },\n};\n";
@@ -197,8 +203,8 @@ describe('config-groups: a flat single file to groups', () => {
 });
 
 describe('config-groups: what it refuses, with nothing written', () => {
-  const refused = (text: string, opts: { split?: boolean } = {}): string => {
-    const result = ConfigCodemod.run({
+  const refused = async (text: string, opts: { split?: boolean } = {}): Promise<string> => {
+    const result = await ConfigCodemod.run({
       root: '/x',
       read: () => {
         return text;
@@ -209,42 +215,44 @@ describe('config-groups: what it refuses, with nothing written', () => {
     return result.ok ? '' : result.reason;
   };
 
-  test('a spread, a computed key, a typo and no object literal', () => {
-    expect(refused('export default {\n  ...base,\n};\n')).toContain('spread');
-    expect(refused("export default {\n  ['a' + 'b']: 1,\n};\n")).toContain('computed');
-    const typo = refused('export default {\n  nme: 1,\n};\n');
+  test('a spread, a computed key, a typo and no object literal', async () => {
+    await expect(refused('export default {\n  ...base,\n};\n')).resolves.toContain('spread');
+    await expect(refused("export default {\n  ['a' + 'b']: 1,\n};\n")).resolves.toContain(
+      'computed',
+    );
+    const typo = await refused('export default {\n  nme: 1,\n};\n');
 
     expect(typo).toContain(`${CONFIG} line 2: a key the config does not have`);
     expect(typo).not.toContain('nme');
-    expect(refused('export default make();\n')).toContain('not an object literal');
+    await expect(refused('export default make();\n')).resolves.toContain('not an object literal');
   });
 
-  test('doctor with a layout key, and knowledge as a variable next to okf', () => {
-    expect(refused('export default {\n  doctor: {\n    layout: {},\n  },\n};\n')).toContain(
-      'check.layout',
-    );
-    expect(refused('export default {\n  knowledge,\n  okf: {},\n};\n')).toContain(
+  test('doctor with a layout key, and knowledge as a variable next to okf', async () => {
+    await expect(
+      refused('export default {\n  doctor: {\n    layout: {},\n  },\n};\n'),
+    ).resolves.toContain('check.layout');
+    await expect(refused('export default {\n  knowledge,\n  okf: {},\n};\n')).resolves.toContain(
       'write `knowledge` as a literal',
     );
   });
 
-  test('a statement besides imports and the export, when the groups become modules', () => {
+  test('a statement besides imports and the export, when the groups become modules', async () => {
     const text = "const x = 1;\nexport default {\n  agents: ['claude'],\n};\n";
 
-    expect(refused(text, { split: true })).toContain('move it by hand');
-    expect(refused(text)).toBe('');
+    await expect(refused(text, { split: true })).resolves.toContain('move it by hand');
+    await expect(refused(text)).resolves.toBe('');
   });
 });
 
 describe('config-groups: the type names of this release', () => {
-  test('a flat file kept in one file takes VulcanConfigType, and so do the modules it keeps', () => {
+  test('a flat file kept in one file takes VulcanConfigType, and so do the modules it keeps', async () => {
     const before = files({
       [CONFIG]:
         "import type { VulcanConfig } from '@venizia/vulcan';\nimport { rules } from './vulcan/rules.mts';\n\nexport default {\n  rules,\n} satisfies VulcanConfig;\n",
       '.configs/vulcan/rules.mts':
         "import type { TFlatConfig } from '@venizia/vulcan';\n\nexport const rules: TFlatConfig['rules'] = {};\n",
     });
-    const { changes } = ok(ConfigCodemod.run({ root: before.root, read: before.read }));
+    const { changes } = await ok(ConfigCodemod.run({ root: before.root, read: before.read }));
 
     expect(textOf({ changes, path: CONFIG })).toContain('} satisfies VulcanConfigType;');
     expect(textOf({ changes, path: CONFIG })).not.toContain('{ VulcanConfig }');
@@ -253,14 +261,14 @@ describe('config-groups: the type names of this release', () => {
     );
   });
 
-  test('a module that already imports the new names is folded like an old one', () => {
+  test('a module that already imports the new names is folded like an old one', async () => {
     const before = files({
       [CONFIG]:
         "import type { VulcanConfigType } from '@venizia/vulcan';\nimport { claude } from './vulcan/claude.mts';\n\nexport default {\n  claude,\n} satisfies VulcanConfigType;\n",
       '.configs/vulcan/claude.mts':
         "import type { VulcanConfig, VulcanConfigType } from '@venizia/vulcan';\n\nexport const claude = {} satisfies NonNullable<VulcanConfig.AgentType['claude']>;\n",
     });
-    const { changes } = ok(
+    const { changes } = await ok(
       ConfigCodemod.run({ root: before.root, read: before.read, split: true }),
     );
 
@@ -303,7 +311,7 @@ export default {
 describe('config-groups: a split of the 0.5.0 scaffold', () => {
   test('into groups in one file: the modules keep their files and their types become the groups', async () => {
     const before = files(SPLIT);
-    const { changes } = ok(ConfigCodemod.run({ root: before.root, read: before.read }));
+    const { changes } = await ok(ConfigCodemod.run({ root: before.root, read: before.read }));
     const main = textOf({ changes, path: CONFIG });
 
     expect(main).toContain("import { claude, doctor, okf, packages } from './vulcan/index.mts';");
@@ -335,7 +343,7 @@ describe('config-groups: a split of the 0.5.0 scaffold', () => {
 
   test('into one module per group: every value and comment carried, the old modules gone, the same config', async () => {
     const before = files(SPLIT);
-    const { changes } = ok(
+    const { changes } = await ok(
       ConfigCodemod.run({ root: before.root, read: before.read, split: true }),
     );
     const paths = changes
@@ -401,7 +409,7 @@ describe('config-groups: a split of the 0.5.0 scaffold', () => {
 
   test('a flat single file into modules: the same config, comments kept', async () => {
     const before = files({ [CONFIG]: FLAT, 'package.json': '{}' });
-    const { changes } = ok(
+    const { changes } = await ok(
       ConfigCodemod.run({ root: before.root, read: before.read, split: true }),
     );
 
@@ -424,7 +432,7 @@ describe('config-groups: a split of the 0.5.0 scaffold', () => {
     expect(result).toBe(expected);
   });
 
-  test('an import the values use is carried into the module one folder deeper', () => {
+  test('an import the values use is carried into the module one folder deeper', async () => {
     const text = [
       "import { bundle } from './paths.mts';",
       "import type { VulcanConfig } from '@venizia/vulcan';",
@@ -437,7 +445,7 @@ describe('config-groups: a split of the 0.5.0 scaffold', () => {
       '} satisfies VulcanConfig;',
       '',
     ].join('\n');
-    const { changes } = ok(
+    const { changes } = await ok(
       ConfigCodemod.run({
         root: '/x',
         read: (path) => {
@@ -555,9 +563,9 @@ export default {
 `,
   };
 
-  test("every comment is kept: the header, the one above export default, the guard's and the one above a folded const", () => {
+  test("every comment is kept: the header, the one above export default, the guard's and the one above a folded const", async () => {
     const before = files(FIXTURE);
-    const { changes } = ok(
+    const { changes } = await ok(
       ConfigCodemod.run({ root: before.root, read: before.read, split: true }),
     );
     const out = changes
@@ -577,9 +585,9 @@ export default {
     expect(commentsIn(out)).toBe(inCount);
   });
 
-  test('a single file keeps every comment too', () => {
+  test('a single file keeps every comment too', async () => {
     const before = files(FIXTURE);
-    const { changes } = ok(ConfigCodemod.run({ root: before.root, read: before.read }));
+    const { changes } = await ok(ConfigCodemod.run({ root: before.root, read: before.read }));
     const after = changes.map((change) => {
       return change.text;
     });
@@ -588,26 +596,26 @@ export default {
     expect(commentsIn(after)).toBe(commentsIn([FIXTURE[CONFIG], ...Object.values(SPLIT).slice(1)]));
   });
 
-  test('no group starts with a blank line after its brace', () => {
+  test('no group starts with a blank line after its brace', async () => {
     const before = files({
       [CONFIG]: 'export default {\n  agents: [],\n\n  // A.\n  rules: {},\n\n  theme: {},\n};\n',
     });
-    const { changes } = ok(ConfigCodemod.run({ root: before.root, read: before.read }));
+    const { changes } = await ok(ConfigCodemod.run({ root: before.root, read: before.read }));
 
     expect(textOf({ changes, path: CONFIG })).not.toMatch(/\{\n\n/);
   });
 
-  const refused = (
+  const refused = async (
     extra: Record<string, string>,
-  ): { reason: string; read: ReturnType<typeof files>['read'] } => {
+  ): Promise<{ reason: string; read: ReturnType<typeof files>['read'] }> => {
     const before = files({ ...FIXTURE, ...extra });
-    const result = ConfigCodemod.run({ root: before.root, read: before.read, split: true });
+    const result = await ConfigCodemod.run({ root: before.root, read: before.read, split: true });
 
     return { reason: result.ok ? '' : result.reason, read: before.read };
   };
 
-  test('a file outside .configs/vulcan/ is never folded or deleted', () => {
-    const { reason } = refused({
+  test('a file outside .configs/vulcan/ is never folded or deleted', async () => {
+    const { reason } = await refused({
       '.configs/vulcan/index.mts':
         "export { claude } from '../../../shared/claude.mts';\nexport { doctor } from './doctor.mts';\nexport { okf } from './okf.mts';\nexport { packages } from './packages.mts';\n",
     });
@@ -615,16 +623,16 @@ export default {
     expect(reason).toContain('is not under .configs/vulcan/');
   });
 
-  test('a module with an extra export, a local name or a statement is refused with its line', () => {
-    const extra = refused({
+  test('a module with an extra export, a local name or a statement is refused with its line', async () => {
+    const extra = await refused({
       '.configs/vulcan/claude.mts':
         "import type { VulcanConfig } from '@venizia/vulcan';\n\nexport const ALLOW = ['a'];\nexport const claude = {} satisfies NonNullable<VulcanConfig['claude']>;\n",
     });
-    const local = refused({
+    const local = await refused({
       '.configs/vulcan/claude.mts':
         "import type { VulcanConfig } from '@venizia/vulcan';\n\nconst base = { a: 1 };\nexport const claude = { ...base } satisfies NonNullable<VulcanConfig['claude']>;\n",
     });
-    const reexports = refused({
+    const reexports = await refused({
       '.configs/vulcan/index.mts':
         "export { claude } from './claude.mts';\nexport { doctor } from './doctor.mts';\nexport { okf } from './okf.mts';\nexport { packages } from './packages.mts';\nexport const extra = 1;\n",
     });
@@ -641,8 +649,8 @@ export default {
     expect(reexports.reason).not.toContain('extra');
   });
 
-  test('an index that exports a name the run does not fold is refused', () => {
-    const { reason } = refused({
+  test('an index that exports a name the run does not fold is refused', async () => {
+    const { reason } = await refused({
       '.configs/vulcan/index.mts':
         "export { claude } from './claude.mts';\nexport { doctor } from './doctor.mts';\nexport { okf } from './okf.mts';\nexport { packages } from './packages.mts';\nexport { mine } from './mine.mts';\n",
     });
@@ -651,8 +659,8 @@ export default {
     expect(reason).not.toContain('mine');
   });
 
-  test('a module file of a group that is already there and is not folded is never overwritten', () => {
-    const { reason } = refused({
+  test('a module file of a group that is already there and is not folded is never overwritten', async () => {
+    const { reason } = await refused({
       '.configs/vulcan/agent.mts': 'export const agent = { mine: 1 };\n',
     });
 
@@ -671,21 +679,21 @@ describe('config-groups --split: an index that uses export *', () => {
       "import type { VulcanConfig } from '@venizia/vulcan';\n\nexport const packages = [\n  { dir: 'a', name: 'a', path: 'packages/a' },\n] satisfies VulcanConfig['packages'];\n",
   };
 
-  const run = (extra: Record<string, string>): TCodemodResult => {
+  const run = (extra: Record<string, string>): Promise<TCodemodResult> => {
     const before = files({ ...STAR, ...extra });
 
     return ConfigCodemod.run({ root: before.root, read: before.read, split: true });
   };
 
-  const refused = (extra: Record<string, string>): string => {
-    const result = run(extra);
+  const refused = async (extra: Record<string, string>): Promise<string> => {
+    const result = await run(extra);
 
     return result.ok ? '' : result.reason;
   };
 
   test('the modules are followed and folded, and the config loads the same', async () => {
     const before = files(STAR);
-    const { changes } = ok(
+    const { changes } = await ok(
       ConfigCodemod.run({ root: before.root, read: before.read, split: true }),
     );
 
@@ -716,8 +724,8 @@ describe('config-groups --split: an index that uses export *', () => {
     expect(result).toBe(flat);
   });
 
-  test('a barrel behind a barrel is followed and deleted with its modules', () => {
-    const { changes } = ok(
+  test('a barrel behind a barrel is followed and deleted with its modules', async () => {
+    const { changes } = await ok(
       run({
         '.configs/vulcan/index.mts':
           "export * from './claude.mts';\nexport * from './doctor.mts';\nexport * from './lists/index.mts';\n",
@@ -730,13 +738,13 @@ describe('config-groups --split: an index that uses export *', () => {
     expect(changes).toContainEqual({ path: '.configs/vulcan/packages.mts' });
   });
 
-  test('a star to a module this run does not fold is refused: its exports would be lost', () => {
+  test('a star to a module this run does not fold is refused: its exports would be lost', async () => {
     const extra = { '.configs/vulcan/mine.mts': 'export const mine = 1;\n' };
-    const inIndex = refused({
+    const inIndex = await refused({
       ...extra,
       '.configs/vulcan/index.mts': `${STAR['.configs/vulcan/index.mts']}export * from './mine.mts';\n`,
     });
-    const nested = refused({
+    const nested = await refused({
       ...extra,
       '.configs/vulcan/index.mts':
         "export * from './claude.mts';\nexport * from './doctor.mts';\nexport * from './lists.mts';\n",
@@ -753,17 +761,17 @@ describe('config-groups --split: an index that uses export *', () => {
     expect(`${inIndex}${nested}`).not.toContain('mine');
   });
 
-  test('a star out of .configs/vulcan/, a name two stars export and a namespace star are refused', () => {
+  test('a star out of .configs/vulcan/, a name two stars export and a namespace star are refused', async () => {
     const index = STAR['.configs/vulcan/index.mts'];
-    const outside = refused({
+    const outside = await refused({
       '.configs/vulcan/index.mts': `export * from '../shared.mts';\n${index}`,
       '.configs/shared.mts': 'export const other = 1;\n',
     });
-    const twice = refused({
+    const twice = await refused({
       '.configs/vulcan/index.mts': `${index}export * from './again.mts';\n`,
       '.configs/vulcan/again.mts': 'export const packages = [];\n',
     });
-    const namespace = refused({
+    const namespace = await refused({
       '.configs/vulcan/index.mts': `${index}export * as all from './packages.mts';\n`,
     });
 
@@ -776,8 +784,8 @@ describe('config-groups --split: an index that uses export *', () => {
     expect(namespace).not.toContain('packages.mts');
   });
 
-  test('two indexes that reach the same module are one binding', () => {
-    const { changes } = ok(
+  test('two indexes that reach the same module are one binding', async () => {
+    const { changes } = await ok(
       run({
         '.configs/vulcan/index.mts':
           "export * from './claude.mts';\nexport * from './doctor.mts';\nexport * from './left.mts';\nexport * from './right.mts';\n",
@@ -791,8 +799,8 @@ describe('config-groups --split: an index that uses export *', () => {
     }
   });
 
-  test('the notes call an index that is written again written, not deleted', () => {
-    const { notes } = ok(run({}));
+  test('the notes call an index that is written again written, not deleted', async () => {
+    const { notes } = await ok(run({}));
 
     expect(
       notes.filter((note) => {
@@ -801,7 +809,7 @@ describe('config-groups --split: an index that uses export *', () => {
     ).toEqual([]);
   });
 
-  test('into one file: every module the config reaches is retyped, through any index', () => {
+  test('into one file: every module the config reaches is retyped, through any index', async () => {
     const before = files({
       ...STAR,
       '.configs/vulcan/index.mts':
@@ -810,7 +818,7 @@ describe('config-groups --split: an index that uses export *', () => {
       '.configs/vulcan/lists/apps.mts': STAR['.configs/vulcan/packages.mts'],
       '.configs/vulcan/unused.mts': "export const x: VulcanConfig['okf'] = {};\n",
     });
-    const { changes } = ok(ConfigCodemod.run({ root: before.root, read: before.read }));
+    const { changes } = await ok(ConfigCodemod.run({ root: before.root, read: before.read }));
 
     expect(textOf({ changes, path: '.configs/vulcan/lists/apps.mts' })).toContain(
       "VulcanConfig.ProjectType['packages']",
@@ -825,8 +833,8 @@ describe('config-groups --split: an index that uses export *', () => {
     ).not.toContain('.configs/vulcan/unused.mts');
   });
 
-  test('a module with a local const stays refused', () => {
-    const reason = refused({
+  test('a module with a local const stays refused', async () => {
+    const reason = await refused({
       '.configs/vulcan/packages.mts':
         "const one = { name: 'a', path: 'packages/a' };\n\nexport const packages = [one];\n",
     });
@@ -837,8 +845,8 @@ describe('config-groups --split: an index that uses export *', () => {
     expect(reason).not.toContain('packages/a');
   });
 
-  test('two barrels that export each other end in a refusal', () => {
-    const reason = refused({
+  test('two barrels that export each other end in a refusal', async () => {
+    const reason = await refused({
       '.configs/vulcan/index.mts': "export * from './loop.mts';\n",
       '.configs/vulcan/loop.mts': "export * from './index.mts';\n",
     });
@@ -880,7 +888,7 @@ export default {
 
   test('every module is folded under its config key, and the config loads the same', async () => {
     const before = files(APP);
-    const { changes } = ok(
+    const { changes } = await ok(
       ConfigCodemod.run({ root: before.root, read: before.read, split: true }),
     );
 
@@ -901,13 +909,13 @@ export default {
     expect(result).toBe(flat);
   });
 
-  test('a module with a local const beside its value is refused with its line', () => {
+  test('a module with a local const beside its value is refused with its line', async () => {
     const before = files({
       ...APP,
       '.configs/vulcan/doctor.mts':
         "import type { VulcanConfig } from '@venizia/vulcan';\n\nconst ADDRESS_FILES = ['a.md', 'b.md'];\n\nexport const doctorSetting = {\n  privateValues: {\n    acknowledged: [{ path: `{${ADDRESS_FILES.join(',')}}`, kinds: ['ipv4'], reason: 'docs' }],\n  },\n} satisfies VulcanConfig['doctor'];\n",
     });
-    const result = ConfigCodemod.run({ root: before.root, read: before.read, split: true });
+    const result = await ConfigCodemod.run({ root: before.root, read: before.read, split: true });
 
     const reason = result.ok ? '' : result.reason;
 
@@ -955,7 +963,7 @@ describe('vulcan config codemod --split --write: what it deletes', () => {
 });
 
 describe('config-groups --split: the vulcan:apps block', () => {
-  test('a block with no project group to sit in is refused, nothing written', () => {
+  test('a block with no project group to sit in is refused, nothing written', async () => {
     const text = `import type { VulcanConfig } from '@venizia/vulcan';
 
 // vulcan:apps:start - written by vulcan project init and add; edit outside this block
@@ -968,7 +976,7 @@ export default {
   atlas: { sources: apps.sources },
 } satisfies VulcanConfig;
 `;
-    const result = ConfigCodemod.run({
+    const result = await ConfigCodemod.run({
       root: '/x',
       read: (path) => {
         return path === CONFIG ? text : undefined;
@@ -996,20 +1004,22 @@ const apps = { "layout": {}, "packages": [], "presets": [], "sources": [] };
 `;
   const TYPE = "import type { VulcanConfig } from '@venizia/vulcan';\n";
 
-  const split = (text: string) => {
-    const result = ConfigCodemod.run({
-      root: '/x',
-      read: (path) => {
-        return path === CONFIG ? text : undefined;
-      },
-      split: true,
-    });
+  const split = async (text: string) => {
+    const planned = await ok(
+      ConfigCodemod.run({
+        root: '/x',
+        read: (path) => {
+          return path === CONFIG ? text : undefined;
+        },
+        split: true,
+      }),
+    );
 
-    return ok(result).changes;
+    return planned.changes;
   };
 
-  test('the usual init --preset config: no marker text is left above export default', () => {
-    const changes = split(`${TYPE}\n${BLOCK}\n\n${DEFAULT}`);
+  test('the usual init --preset config: no marker text is left above export default', async () => {
+    const changes = await split(`${TYPE}\n${BLOCK}\n\n${DEFAULT}`);
     const config = textOf({ changes, path: CONFIG });
 
     expect(config).not.toContain('vulcan:apps');
@@ -1019,8 +1029,8 @@ const apps = { "layout": {}, "packages": [], "presets": [], "sources": [] };
     );
   });
 
-  test('the block as the first statement: its markers and prettier-ignore do not land in the config', () => {
-    const changes = split(`// The header.\n${BLOCK}\n\n${TYPE}\n${DEFAULT}`);
+  test('the block as the first statement: its markers and prettier-ignore do not land in the config', async () => {
+    const changes = await split(`// The header.\n${BLOCK}\n\n${TYPE}\n${DEFAULT}`);
     const config = textOf({ changes, path: CONFIG });
 
     expect(config).not.toContain('vulcan:apps');
@@ -1028,9 +1038,9 @@ const apps = { "layout": {}, "packages": [], "presets": [], "sources": [] };
     expect(config).toContain('// The header.');
   });
 
-  test('a comment above the type import after the block would be lost: refused, by its line', () => {
+  test('a comment above the type import after the block would be lost: refused, by its line', async () => {
     const text = `// The header.\n${BLOCK}\n\n// Above the default.\n${TYPE}\n${DEFAULT}`;
-    const result = ConfigCodemod.run({
+    const result = await ConfigCodemod.run({
       root: '/x',
       read: (path) => {
         return path === CONFIG ? text : undefined;
@@ -1043,18 +1053,16 @@ const apps = { "layout": {}, "packages": [], "presets": [], "sources": [] };
     expect(reason).not.toContain('Above the default');
   });
 
-  test('a comment above export default that is not the marker is kept', () => {
-    const config = textOf({
-      changes: split(`${TYPE}\n${BLOCK}\n\n// Mine.\n${DEFAULT}`),
-      path: CONFIG,
-    });
+  test('a comment above export default that is not the marker is kept', async () => {
+    const changes = await split(`${TYPE}\n${BLOCK}\n\n// Mine.\n${DEFAULT}`);
+    const config = textOf({ changes, path: CONFIG });
 
     expect(config).toContain('// Mine.');
     expect(config).not.toContain('vulcan:apps');
   });
 
-  test('a group imports apps only when it reads the identifier, not the word in a string', () => {
-    const changes = split(
+  test('a group imports apps only when it reads the identifier, not the word in a string', async () => {
+    const changes = await split(
       `${TYPE}\n${BLOCK}\n\nexport default {\n  name: 'p',\n  layout: apps.layout,\n  atlas: { paths: ['apps/*'] },\n} satisfies VulcanConfig;\n`,
     );
 
@@ -1102,10 +1110,10 @@ describe('config-groups on a config that is in groups already', () => {
 };
 `;
 
-  test('a grouped config is nothing to change, whatever its layout', () => {
+  test('a grouped config is nothing to change, whatever its layout', async () => {
     const { root, read } = configOf({ text: GROUPED });
 
-    expect(ConfigCodemod.run({ root, read })).toEqual({
+    await expect(ConfigCodemod.run({ root, read })).resolves.toEqual({
       ok: true,
       changes: [],
       notes: ['the config is in groups already: nothing to do'],
@@ -1125,28 +1133,28 @@ describe('config-groups on a config that is in groups already', () => {
     expect(readFileSync(join(root, CONFIG), 'utf8')).toBe(GROUPED);
   });
 
-  test('a board holding old page keys is flat, not a grouped no-op', () => {
+  test('a board holding old page keys is flat, not a grouped no-op', async () => {
     const { root, read } = configOf({ text: OLD_BOARD });
-    const result = ok(ConfigCodemod.run({ root, read }));
+    const result = await ok(ConfigCodemod.run({ root, read }));
 
     expect(result.changes).toHaveLength(1);
     expect(textOf({ changes: result.changes, path: CONFIG })).toContain('page: { owner:');
   });
 
-  test('a grouped board with a spread is still read as grouped', () => {
+  test('a grouped board with a spread is still read as grouped', async () => {
     const text = `export default {
   project: { key: 'DEMO' },
   board: { page: { owner: 'Ana' }, ...x },
 };
 `;
     const { root, read } = configOf({ text });
-    const result = ConfigCodemod.run({ root, read });
+    const result = await ConfigCodemod.run({ root, read });
 
     expect(result.ok).toBe(true);
     expect(result.ok ? result.changes : []).toEqual([]);
   });
 
-  test('a half-grouped config is still refused, exit 2, nothing written', () => {
+  test('a half-grouped config is still refused, exit 2, nothing written', async () => {
     const cases: { text: string; reason: string }[] = [
       { text: HALF, reason: 'a key the config does not have' },
       { text: HALF_ON_BRACE_LINE, reason: 'the first key is on the line of `{`' },
@@ -1154,7 +1162,7 @@ describe('config-groups on a config that is in groups already', () => {
 
     for (const { text, reason } of cases) {
       const { root, read } = configOf({ text });
-      const result = ConfigCodemod.run({ root, read });
+      const result = await ConfigCodemod.run({ root, read });
 
       expect(result.ok, text).toBe(false);
       expect(result.ok ? '' : result.reason, text).toContain(reason);

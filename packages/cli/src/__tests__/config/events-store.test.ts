@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import type { TCodemodResult } from '../../config/common/index.ts';
 import { ConfigEventsStore } from '../../config/events-store.ts';
 
 const CONFIG = '.configs/vulcan.config.mts';
@@ -14,16 +15,21 @@ const run = (opts: { files: Record<string, string> }) => {
   });
 };
 
-const textOf = (opts: { result: ReturnType<typeof run>; path: string }): string | undefined => {
-  return opts.result.ok
-    ? opts.result.changes.find((change) => {
+const textOf = async (opts: {
+  result: TCodemodResult | ReturnType<typeof run>;
+  path: string;
+}): Promise<string | undefined> => {
+  const result = await opts.result;
+
+  return result.ok
+    ? result.changes.find((change) => {
         return change.path === opts.path;
       })?.text
     : undefined;
 };
 
 describe('the events-store codemod', () => {
-  test('maxFiles of board.events is deleted with its comma, the rest of the file as written', () => {
+  test('maxFiles of board.events is deleted with its comma, the rest of the file as written', async () => {
     const files = {
       [CONFIG]: `export default {
   board: {
@@ -33,7 +39,7 @@ describe('the events-store codemod', () => {
 `,
     };
 
-    expect(textOf({ result: run({ files }), path: CONFIG })).toBe(`export default {
+    await expect(textOf({ result: run({ files }), path: CONFIG })).resolves.toBe(`export default {
   board: {
     events: { hooks: { use: true }, maxSize: '50MB', maxAgeDays: 7 },
   },
@@ -41,7 +47,7 @@ describe('the events-store codemod', () => {
 `);
   });
 
-  test('a key alone on its line takes the line with it, and a comment above it stays', () => {
+  test('a key alone on its line takes the line with it, and a comment above it stays', async () => {
     const files = {
       [BOARD]: `export const board = {
   events: {
@@ -54,7 +60,8 @@ describe('the events-store codemod', () => {
 `,
     };
 
-    expect(textOf({ result: run({ files }), path: BOARD })).toBe(`export const board = {
+    await expect(textOf({ result: run({ files }), path: BOARD })).resolves
+      .toBe(`export const board = {
   events: {
     hooks: { use: true },
     // old limit
@@ -64,7 +71,7 @@ describe('the events-store codemod', () => {
 `);
   });
 
-  test('a config with no maxFiles, or a maxFiles outside board.events, is left alone', () => {
+  test('a config with no maxFiles, or a maxFiles outside board.events, is left alone', async () => {
     const files = {
       [CONFIG]: `export default {
   board: { events: { hooks: { use: true } } },
@@ -73,26 +80,26 @@ describe('the events-store codemod', () => {
 `,
     };
 
-    expect(run({ files })).toMatchObject({ ok: true, changes: [] });
+    await expect(run({ files })).resolves.toMatchObject({ ok: true, changes: [] });
   });
 
-  test('an events that is not written out in the file is refused, and nothing is written', () => {
+  test('an events that is not written out in the file is refused, and nothing is written', async () => {
     const files = {
       [CONFIG]: `const events = { maxFiles: 2 };
 export default { board: { events } };
 `,
     };
-    const result = run({ files });
+    const result = await run({ files });
 
     expect(result.ok).toBe(false);
     expect(result.ok ? '' : result.reason).toContain('events is a shorthand');
   });
 
-  test('a board.events.dir is refused, and nothing is written', () => {
+  test('a board.events.dir is refused, and nothing is written', async () => {
     const files = {
       [CONFIG]: "export default { board: { events: { dir: '/shared/events', maxFiles: 2 } } };\n",
     };
-    const result = run({ files });
+    const result = await run({ files });
 
     expect(result.ok).toBe(false);
     expect(result.ok ? '' : result.reason).toContain('board.events.dir is gone');
@@ -100,9 +107,9 @@ export default { board: { events } };
     expect(result.ok ? '' : result.reason).toContain('.agents/local/events/');
   });
 
-  test('a dir of any value or shape is refused, with its line', () => {
+  test('a dir of any value or shape is refused, with its line', async () => {
     for (const dir of ["'/shared/events'", "''", '42', 'shared']) {
-      const result = run({
+      const result = await run({
         files: {
           [CONFIG]: `const shared = '/x';\nexport default { board: { events: { dir: ${dir} } } };\n`,
         },
@@ -113,8 +120,8 @@ export default { board: { events } };
     }
   });
 
-  test('a maxFiles written as a shorthand is refused with its line, and nothing is written', () => {
-    const result = run({
+  test('a maxFiles written as a shorthand is refused with its line, and nothing is written', async () => {
+    const result = await run({
       files: {
         [CONFIG]: 'const maxFiles = 3;\nexport default { board: { events: { maxFiles } } };\n',
       },
@@ -126,8 +133,8 @@ export default { board: { events } };
     expect('changes' in result).toBe(false);
   });
 
-  test('a second run changes nothing', () => {
-    const first = textOf({
+  test('a second run changes nothing', async () => {
+    const first = await textOf({
       result: run({
         files: { [CONFIG]: 'export default { board: { events: { maxFiles: 1 } } };\n' },
       }),
@@ -135,6 +142,9 @@ export default { board: { events } };
     });
 
     expect(first).toBe('export default { board: { events: { } } };\n');
-    expect(run({ files: { [CONFIG]: first ?? '' } })).toMatchObject({ ok: true, changes: [] });
+    await expect(run({ files: { [CONFIG]: first ?? '' } })).resolves.toMatchObject({
+      ok: true,
+      changes: [],
+    });
   });
 });

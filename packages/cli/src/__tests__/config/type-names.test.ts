@@ -13,8 +13,8 @@ const run = (files: Record<string, string>) => {
 };
 
 describe('the type-names codemod', () => {
-  test('kind and presetKind of a package entry are renamed, in a config with groups', () => {
-    const result = run({
+  test('kind and presetKind of a package entry are renamed, in a config with groups', async () => {
+    const result = await run({
       [CONFIG]: `export default {
   project: {
     packages: [
@@ -43,8 +43,8 @@ describe('the type-names codemod', () => {
     ]);
   });
 
-  test('a quoted key keeps its quotes, and the apps block of a module is read', () => {
-    const result = run({
+  test('a quoted key keeps its quotes, and the apps block of a module is read', async () => {
+    const result = await run({
       '.configs/vulcan/project.mts': `// vulcan:apps:start
 export const apps = [
   { "dir": "kit", "name": "@x/kit", "kind": "lib" },
@@ -56,7 +56,7 @@ export const apps = [
     expect(result.ok && result.changes[0]?.text).toContain('"type": "lib"');
   });
 
-  test('a kind of an object that is not a package entry is left alone, and a second run changes nothing', () => {
+  test('a kind of an object that is not a package entry is left alone, and a second run changes nothing', async () => {
     const files = {
       [CONFIG]: `export default {
   agent: { digest: { kind: 'x' } },
@@ -64,19 +64,19 @@ export const apps = [
 };
 `,
     };
-    const first = run(files);
+    const first = await run(files);
     const text = first.ok ? first.changes[0]?.text : undefined;
 
     expect(text).toContain("kind: 'x'");
     expect(text).toContain("type: 'lib'");
 
-    const second = run({ [CONFIG]: text ?? '' });
+    const second = await run({ [CONFIG]: text ?? '' });
 
     expect(second.ok && second.changes).toEqual([]);
   });
 
-  test('no config is nothing to do', () => {
-    expect(run({})).toEqual({
+  test('no config is nothing to do', async () => {
+    await expect(run({})).resolves.toEqual({
       ok: true,
       changes: [],
       notes: ['no kind, presetKind or kinds key to rename: nothing to do'],

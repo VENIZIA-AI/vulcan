@@ -1,3 +1,4 @@
+import { TypeScriptAPI } from '#src/common/compiler';
 import { PackageEntries } from '#src/common/package-entries';
 import { AtlasSymbols } from '#src/symbols/generator';
 import { afterAll, describe, expect, test } from 'bun:test';
@@ -7,7 +8,9 @@ import { dirname, join } from 'node:path';
 
 const roots: string[] = [];
 
-afterAll(() => {
+afterAll(async () => {
+  await TypeScriptAPI.close();
+
   for (const root of roots) {
     rmSync(root, { recursive: true, force: true });
   }
@@ -87,9 +90,11 @@ const newRoot = (opts: { files: Record<string, string> }): string => {
   return root;
 };
 
-const recordsOf = (opts: { root?: string } = {}): Map<string, { file: string; line: number }> => {
+const recordsOf = async (
+  opts: { root?: string } = {},
+): Promise<Map<string, { file: string; line: number }>> => {
   const root = opts.root ?? newRoot({ files: FILES });
-  const records = AtlasSymbols.recordsOf({
+  const records = await AtlasSymbols.recordsOf({
     repoRoot: root,
     packages: [PackageEntries.readDirectory({ directory: join(root, 'packages/kit') })],
   });
@@ -101,8 +106,8 @@ const recordsOf = (opts: { root?: string } = {}): Map<string, { file: string; li
   );
 };
 
-describe('source lines without declaration maps', () => {
-  const found = recordsOf();
+describe('source lines without declaration maps', async () => {
+  const found = await recordsOf();
 
   test('a name is found in the source, with the form that tells merged declarations apart', () => {
     expect(found.get('Widget')).toEqual({ file: 'packages/kit/src/index.ts', line: 5 });
@@ -122,11 +127,24 @@ describe('source lines without declaration maps', () => {
   });
 });
 
-describe('a second read sees what changed on disk', () => {
-  test('a source edited between two reads gives the new line', () => {
-    const root = newRoot({ files: FILES });
+describe('two reads that overlap', () => {
+  test('each keeps its own parsed sources: the first to end does not release what the other uses', async () => {
+    const first = newRoot({ files: FILES });
+    const second = newRoot({ files: FILES });
+    const [one, two] = await Promise.all([recordsOf({ root: first }), recordsOf({ root: second })]);
 
-    expect(recordsOf({ root }).get('LIMIT')).toEqual({
+    expect(one.get('Widget')).toEqual({ file: 'packages/kit/src/index.ts', line: 5 });
+    expect(two.get('make')).toEqual({ file: 'packages/kit/src/index.ts', line: 11 });
+    expect([...one.entries()]).toEqual([...two.entries()]);
+  });
+});
+
+describe('a second read sees what changed on disk', () => {
+  test('a source edited between two reads gives the new line', async () => {
+    const root = newRoot({ files: FILES });
+    const before = await recordsOf({ root });
+
+    expect(before.get('LIMIT')).toEqual({
       file: 'packages/kit/src/index.ts',
       line: 17,
     });
@@ -136,13 +154,15 @@ describe('a second read sees what changed on disk', () => {
       files: { 'src/index.ts': `\n\n${FILES['src/index.ts']}` },
     });
 
-    expect(recordsOf({ root }).get('LIMIT')).toEqual({
+    const after = await recordsOf({ root });
+
+    expect(after.get('LIMIT')).toEqual({
       file: 'packages/kit/src/index.ts',
       line: 19,
     });
   });
 
-  test('a declaration map rebuilt between two reads gives the new line', () => {
+  test('a declaration map rebuilt between two reads gives the new line', async () => {
     const files: Record<string, string> = {
       'package.json': JSON.stringify({
         name: '@x/kit',
@@ -159,7 +179,9 @@ describe('a second read sees what changed on disk', () => {
     };
     const root = newRoot({ files });
 
-    expect(recordsOf({ root }).get('only')?.line).toBe(6);
+    const first = await recordsOf({ root });
+
+    expect(first.get('only')?.line).toBe(6);
 
     putFiles({
       root,
@@ -172,6 +194,8 @@ describe('a second read sees what changed on disk', () => {
       },
     });
 
-    expect(recordsOf({ root }).get('only')?.line).toBe(1);
+    const second = await recordsOf({ root });
+
+    expect(second.get('only')?.line).toBe(1);
   });
 });

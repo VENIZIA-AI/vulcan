@@ -63,7 +63,14 @@ export class SymbolStore extends BaseHelper {
   private packageMap: IPackageMapEntry[];
   /** Every load error already logged: an unbuilt package fails each reload the same way. */
   private readonly loggedErrors = new Set<string>();
-  private readonly loader?: () => { symbols: ISymbolRecord[]; packageMap: IPackageMapEntry[] };
+  private readonly loader?: () => Promise<{
+    symbols: ISymbolRecord[];
+    packageMap: IPackageMapEntry[];
+  }>;
+
+  /** The load in flight: questions that arrive while it runs wait for it instead of reading the declarations again. */
+  private loading: Promise<void> | undefined;
+
   /** What the loaded symbols were read from; when it moves, they are read again. */
   private readonly fingerprint?: () => string;
   private loadedFingerprint?: string;
@@ -78,7 +85,7 @@ export class SymbolStore extends BaseHelper {
   constructor(opts: {
     symbols?: ISymbolRecord[];
     packageMap?: IPackageMapEntry[];
-    load?: () => { symbols: ISymbolRecord[]; packageMap: IPackageMapEntry[] };
+    load?: () => Promise<{ symbols: ISymbolRecord[]; packageMap: IPackageMapEntry[] }>;
     /** Read before each question; a new value loads again (D2: repo mode follows the dist). */
     fingerprint?: () => string;
     emptyReason?: string;
@@ -92,7 +99,19 @@ export class SymbolStore extends BaseHelper {
     this.index({ symbols: opts.symbols ?? [] });
   }
 
-  private ensureLoaded(): void {
+  /**
+   * Reads the table when it was never read, or when what it was read from moved. Awaited before a question:
+   * `isEmpty`, `lookup` and `suggest` answer from memory.
+   */
+  ready(): Promise<void> {
+    this.loading ??= this.ensureLoaded().finally(() => {
+      this.loading = undefined;
+    });
+
+    return this.loading;
+  }
+
+  private async ensureLoaded(): Promise<void> {
     const loader = this.loader;
 
     if (loader === undefined) {
@@ -106,7 +125,7 @@ export class SymbolStore extends BaseHelper {
     }
 
     try {
-      const loaded = loader();
+      const loaded = await loader();
 
       this.byExactName.clear();
       this.namesByLowerCase.clear();
@@ -142,15 +161,11 @@ export class SymbolStore extends BaseHelper {
 
   /** Whether no table was loaded at all - distinct from a table that simply does not carry a name. */
   isEmpty(): boolean {
-    this.ensureLoaded();
-
     return this.byExactName.size === 0;
   }
 
   /** Every exact-name match, narrowed by `package` when given; a name can exist in more than one package. */
   lookup(opts: { name: string; package?: string }): ISymbolRecord[] {
-    this.ensureLoaded();
-
     const found = this.byExactName.get(opts.name) ?? [];
 
     if (opts.package === undefined) {
@@ -167,8 +182,6 @@ export class SymbolStore extends BaseHelper {
 
   /** The closest known names to `name`: prefix matches first, then substrings, then near-misses. */
   suggest(opts: { name: string; limit?: number }): string[] {
-    this.ensureLoaded();
-
     const limit = opts.limit ?? DEFAULT_SUGGESTION_LIMIT;
     const wanted = opts.name.toLowerCase();
     const lowerNames = [...this.namesByLowerCase.keys()];

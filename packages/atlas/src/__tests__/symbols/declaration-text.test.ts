@@ -1,4 +1,5 @@
-import { TypeScriptCompiler } from '#src/common/compiler';
+import { TypeScriptAPI } from '#src/common/compiler';
+import { DeclarationProgram } from '#src/common/declaration-program';
 import { PackageEntries } from '#src/common/package-entries';
 import { DeclarationText } from '#src/symbols/declaration-text';
 import { AtlasSymbols } from '#src/symbols/generator';
@@ -10,7 +11,9 @@ import { dirname, join } from 'node:path';
 
 const roots: string[] = [];
 
-afterAll(() => {
+afterAll(async () => {
+  await TypeScriptAPI.close();
+
   for (const root of roots) {
     rmSync(root, { recursive: true, force: true });
   }
@@ -49,7 +52,7 @@ const DECLARATIONS = [
   '',
 ].join('\n');
 
-const recordsOfFixture = (): Map<string, ISymbolRecord> => {
+const recordsOfFixture = async (): Promise<Map<string, ISymbolRecord>> => {
   const root = mkdtempSync(join(tmpdir(), 'atlas-declaration-text-'));
 
   roots.push(root);
@@ -71,7 +74,7 @@ const recordsOfFixture = (): Map<string, ISymbolRecord> => {
     writeFileSync(join(root, path), text);
   }
 
-  const records = AtlasSymbols.recordsOf({
+  const records = await AtlasSymbols.recordsOf({
     repoRoot: root,
     packages: [PackageEntries.readDirectory({ directory: root })],
   });
@@ -83,8 +86,8 @@ const recordsOfFixture = (): Map<string, ISymbolRecord> => {
   );
 };
 
-describe('the declaration a symbol record keeps', () => {
-  const records = recordsOfFixture();
+describe('the declaration a symbol record keeps', async () => {
+  const records = await recordsOfFixture();
 
   const get = (name: string): ISymbolRecord => {
     const record = records.get(name);
@@ -142,27 +145,35 @@ describe('the declaration a symbol record keeps', () => {
 });
 
 describe('a declaration listed twice in one run', () => {
-  test('is read once per checker, and a new checker reads it again', () => {
-    const compiler = TypeScriptCompiler.get();
+  test('is read once per checker, and a new checker reads it again', async () => {
     const root = mkdtempSync(join(tmpdir(), 'atlas-declaration-cache-'));
     const path = join(root, 'index.d.ts');
 
     roots.push(root);
     writeFileSync(path, 'export declare function plain(): void;\n');
 
-    const program = compiler.createProgram([path], {});
-    const declaration = program.getSourceFile(path)?.statements[0];
+    const program = await DeclarationProgram.create({ files: [path], scope: 'test' });
+    const { checker, moduleSymbol } = await program.moduleOf({ file: path });
+    const [symbol] = await checker.getExportsOfModule(moduleSymbol);
 
-    if (declaration === undefined || !compiler.isFunctionDeclaration(declaration)) {
+    if (symbol === undefined) {
       throw new Error('no declaration');
     }
 
-    const checker = program.getTypeChecker();
-    const first = DeclarationText.partsOf({ declaration, checker });
-    const other = compiler.createProgram([path], {}).getTypeChecker();
+    const declarations = await program.declarationsOf({ symbol });
+    const [declaration] = declarations;
 
-    expect(DeclarationText.partsOf({ declaration, checker })).toBe(first);
-    expect(DeclarationText.partsOf({ declaration, checker: other })).not.toBe(first);
+    if (declaration === undefined) {
+      throw new Error('no declaration');
+    }
+
+    const first = await DeclarationText.partsOf({ declaration, program });
+    const other = await DeclarationProgram.create({ files: [path], scope: 'test' });
+
+    const actual1 = await DeclarationText.partsOf({ declaration, program });
+    expect(actual1).toBe(first);
+    const actual2 = await DeclarationText.partsOf({ declaration, program: other });
+    expect(actual2).not.toBe(first);
   });
 });
 
@@ -230,7 +241,7 @@ describe('a package that publishes its TypeScript source', () => {
     return root;
   };
 
-  test('its entries are read only when asked, with the doc of each export and a signature, no body', () => {
+  test('its entries are read only when asked, with the doc of each export and a signature, no body', async () => {
     const root = sourcePackage();
 
     expect(PackageEntries.readDirectory({ directory: root }).entries).toEqual([]);
@@ -243,8 +254,9 @@ describe('a package that publishes its TypeScript source', () => {
       }),
     ).toEqual(['.', './extra']);
 
+    const symbols = await AtlasSymbols.recordsOf({ repoRoot: root, packages: [read] });
     const records = new Map(
-      AtlasSymbols.recordsOf({ repoRoot: root, packages: [read] }).map((record) => {
+      symbols.map((record) => {
         return [`${record.specifier}:${record.name}`, record];
       }),
     );
@@ -288,7 +300,7 @@ describe('a record of a source file never holds a value', () => {
   ].join('\n');
   const OTHER = "export const hidden = 'LEAK_OTHER_FILE';\n";
 
-  const recordsOfSource = (): ISymbolRecord[] => {
+  const recordsOfSource = async (): Promise<ISymbolRecord[]> => {
     const root = mkdtempSync(join(tmpdir(), 'atlas-source-leak-'));
 
     roots.push(root);
@@ -316,8 +328,8 @@ describe('a record of a source file never holds a value', () => {
     });
   };
 
-  test('neither the signature nor the declaration of any export quotes a body, an initializer or a default', () => {
-    const records = recordsOfSource();
+  test('neither the signature nor the declaration of any export quotes a body, an initializer or a default', async () => {
+    const records = await recordsOfSource();
     const names = records
       .map((record) => {
         return record.name;
@@ -344,9 +356,10 @@ describe('a record of a source file never holds a value', () => {
     }
   });
 
-  test('what is said instead is the name and the types', () => {
+  test('what is said instead is the name and the types', async () => {
+    const sourceRecords = await recordsOfSource();
     const bySymbol = new Map(
-      recordsOfSource().map((record) => {
+      sourceRecords.map((record) => {
         return [record.name, record.signature];
       }),
     );
@@ -378,7 +391,7 @@ describe('the exports of a source package that are and are not read', () => {
 });
 
 describe('an export another package declares', () => {
-  test('points at the same declaration as the declaring package', () => {
+  test('points at the same declaration as the declaring package', async () => {
     const root = mkdtempSync(join(tmpdir(), 'atlas-re-export-'));
 
     roots.push(root);
@@ -406,7 +419,7 @@ describe('an export another package declares', () => {
       writeFileSync(join(root, path), text);
     }
 
-    const records = AtlasSymbols.recordsOf({
+    const records = await AtlasSymbols.recordsOf({
       repoRoot: root,
       packages: ['kernel', 'umbrella'].map((dir) => {
         return PackageEntries.readDirectory({ directory: join(root, 'packages', dir) });

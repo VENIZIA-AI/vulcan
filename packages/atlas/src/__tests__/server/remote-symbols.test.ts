@@ -76,7 +76,7 @@ const open = (opts: { cwd: string; newest?: string }) => {
 };
 
 describe('the symbols of a remote source follow the package the app has installed', () => {
-  test('a version installed after the server started is read on the next question', () => {
+  test('a version installed after the server started is read on the next question', async () => {
     const cwd = temp();
 
     write({
@@ -85,6 +85,8 @@ describe('the symbols of a remote source follow the package the app has installe
     });
 
     const { store } = open({ cwd });
+
+    await store.ready();
 
     expect(store.lookup({ name: 'greet' })[0].signature).toContain('name: any');
 
@@ -95,6 +97,8 @@ describe('the symbols of a remote source follow the package the app has installe
       files: kit({ version: '1.1.0', signature: 'name: string' }),
     });
 
+    await store.ready();
+
     const found = store.lookup({ name: 'greet' });
 
     expect(found).toHaveLength(1);
@@ -102,7 +106,7 @@ describe('the symbols of a remote source follow the package the app has installe
     expect(found[0].signature).not.toContain('any');
   });
 
-  test('an unchanged install is not read again', () => {
+  test('an unchanged install is not read again', async () => {
     const cwd = temp();
 
     write({
@@ -111,12 +115,15 @@ describe('the symbols of a remote source follow the package the app has installe
     });
 
     const { store } = open({ cwd });
+
+    await store.ready();
+
     const first = store.lookup({ name: 'greet' })[0];
 
     expect(store.lookup({ name: 'greet' })[0]).toBe(first);
   });
 
-  test('a stale entry of the package store beside the real link is never read', () => {
+  test('a stale entry of the package store beside the real link is never read', async () => {
     const cwd = temp();
     const stale = join(cwd, 'node_modules/.bun/@x+kit@0.9.0/node_modules/@x/kit');
     const current = join(cwd, 'node_modules/.bun/@x+kit@1.2.0/node_modules/@x/kit');
@@ -131,13 +138,17 @@ describe('the symbols of a remote source follow the package the app has installe
       files: kit({ version: '0.8.0', signature: 'name: any' }),
     });
 
-    const [record] = open({ cwd }).store.lookup({ name: 'greet' });
+    const { store } = open({ cwd });
+
+    await store.ready();
+
+    const [record] = store.lookup({ name: 'greet' });
 
     expect(record.signature).toContain('name: string');
     expect(record.origin?.version).toBe('1.2.0');
   });
 
-  test('a hit names the version and the folder it was read from', () => {
+  test('a hit names the version and the folder it was read from', async () => {
     const cwd = temp();
 
     write({
@@ -145,12 +156,16 @@ describe('the symbols of a remote source follow the package the app has installe
       files: kit({ version: '1.0.0', signature: 'name: string' }),
     });
 
-    const [record] = open({ cwd }).store.lookup({ name: 'greet' });
+    const { store } = open({ cwd });
+
+    await store.ready();
+
+    const [record] = store.lookup({ name: 'greet' });
 
     expect(record.origin).toEqual({ version: '1.0.0', installedAt: 'node_modules/@x/kit' });
   });
 
-  test('with nothing installed the newest release npm published answers, and says so', () => {
+  test('with nothing installed the newest release npm published answers, and says so', async () => {
     const cwd = temp();
     const { store, cacheBase } = open({ cwd, newest: '2.0.0' });
 
@@ -158,7 +173,8 @@ describe('the symbols of a remote source follow the package the app has installe
     const published = temp();
 
     write({ root: published, files: kit({ version: '2.0.0', signature: 'name: unknown' }) });
-    SymbolCompute.symbolsOfInstalled({ directory: published, cacheBase });
+    await SymbolCompute.symbolsOfInstalled({ directory: published, cacheBase });
+    await store.ready();
 
     const [record] = store.lookup({ name: 'greet' });
 

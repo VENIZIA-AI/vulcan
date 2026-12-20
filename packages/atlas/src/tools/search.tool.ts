@@ -35,15 +35,17 @@ const identifierOf = (opts: { query: string }): string | undefined => {
 };
 
 /** The first exact match for a single-identifier query; absent for prose, or a name no table knows. */
-const symbolBriefOf = (opts: {
+const symbolBriefOf = async (opts: {
   symbols?: ISymbolIndex;
   query: string;
-}): ISymbolBrief | undefined => {
+}): Promise<ISymbolBrief | undefined> => {
   const identifier = identifierOf({ query: opts.query });
 
   if (!opts.symbols || identifier === undefined) {
     return undefined;
   }
+
+  await opts.symbols.ready();
 
   const [record] = opts.symbols.lookup({ name: identifier });
 
@@ -133,11 +135,13 @@ export class SearchTool {
           offset,
         });
 
+        const symbol = await symbolBriefOf({ symbols: opts.symbols, query: input.query });
+
         return withinBudget({
           total: result.total,
           hits: result.hits,
           offset,
-          symbol: symbolBriefOf({ symbols: opts.symbols, query: input.query }),
+          symbol,
         });
       },
     };

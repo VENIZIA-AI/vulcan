@@ -55,12 +55,12 @@ afterAll(() => {
 });
 
 describe('SymbolCompute.symbolsOfInstalled (D2)', () => {
-  test("reads the installed package's own declarations - the version the consumer runs", () => {
+  test("reads the installed package's own declarations - the version the consumer runs", async () => {
     const consumer = temp({ prefix: 'atlas-consumer-' });
 
     write({ root: join(consumer, 'node_modules/@x/kit'), files: KIT });
 
-    const symbols = SymbolCompute.symbolsOfInstalled({
+    const symbols = await SymbolCompute.symbolsOfInstalled({
       cacheBase: cacheDir,
       directory: join(consumer, 'node_modules/@x/kit'),
     });
@@ -79,10 +79,10 @@ describe('SymbolCompute.symbolsOfInstalled (D2)', () => {
     ).toContain('greet(name: string): string');
   });
 
-  test('an export whose declaration file is missing is skipped with one warning; the others still answer', () => {
+  test('an export whose declaration file is missing is skipped with one warning; the others still answer', async () => {
     const consumer = temp({ prefix: 'atlas-consumer-' });
     const directory = join(consumer, 'node_modules/@x/kit');
-    const warnSpy = spyOn(console, 'error').mockImplementation(() => {
+    const warnSpy = spyOn(console, 'error').mockImplementation(async () => {
       return undefined;
     });
 
@@ -102,7 +102,7 @@ describe('SymbolCompute.symbolsOfInstalled (D2)', () => {
     });
 
     try {
-      const symbols = SymbolCompute.symbolsOfInstalled({ cacheBase: cacheDir, directory });
+      const symbols = await SymbolCompute.symbolsOfInstalled({ cacheBase: cacheDir, directory });
       const warnings = warnSpy.mock.calls.map((call) => {
         return String(call[0]);
       });
@@ -126,17 +126,19 @@ describe('SymbolCompute.symbolsOfInstalled (D2)', () => {
     }
   });
 
-  test('cached by name@version, forever: the second read needs no declarations (positive control)', () => {
+  test('cached by name@version, forever: the second read needs no declarations (positive control)', async () => {
     const consumer = temp({ prefix: 'atlas-consumer-' });
     const directory = join(consumer, 'node_modules/@x/kit');
 
     write({ root: directory, files: KIT });
-    SymbolCompute.symbolsOfInstalled({ cacheBase: cacheDir, directory });
+    await SymbolCompute.symbolsOfInstalled({ cacheBase: cacheDir, directory });
     rmSync(join(directory, 'dist'), { recursive: true });
 
     expect(existsSync(join(cacheDir, 'atlas', 'v1', 'symbols', '@x+kit@1.2.0.json'))).toBe(true);
+    const cached = await SymbolCompute.symbolsOfInstalled({ cacheBase: cacheDir, directory });
+
     expect(
-      SymbolCompute.symbolsOfInstalled({ cacheBase: cacheDir, directory })
+      cached
         .map((symbol) => {
           return symbol.name;
         })
@@ -146,7 +148,7 @@ describe('SymbolCompute.symbolsOfInstalled (D2)', () => {
 });
 
 describe('the symbols cache', () => {
-  test('two valid names never share a cache file', () => {
+  test('two valid names never share a cache file', async () => {
     const consumer = temp({ prefix: 'atlas-consumer-' });
 
     for (const name of ['@a/b__c', '@a__b/c']) {
@@ -157,7 +159,7 @@ describe('the symbols cache', () => {
           'package.json': JSON.stringify({ ...JSON.parse(KIT['package.json']), name }),
         },
       });
-      SymbolCompute.symbolsOfInstalled({
+      await SymbolCompute.symbolsOfInstalled({
         cacheBase: cacheDir,
         directory: join(consumer, 'node_modules', name),
       });

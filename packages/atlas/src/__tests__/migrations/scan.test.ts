@@ -28,39 +28,43 @@ const appWith = (opts: { files: Record<string, string> }): string => {
   return root;
 };
 
-const lines = (opts: { app: string; symbols: string[]; packages?: string[] }): string[] => {
-  return AppScan.scan({
+const lines = async (opts: {
+  app: string;
+  symbols: string[];
+  packages?: string[];
+}): Promise<string[]> => {
+  const result = await AppScan.scan({
     app: opts.app,
     targets: [{ id: 't', packages: opts.packages ?? ['@a/kernel'], symbols: opts.symbols }],
-  }).touches.t.map((touch) => {
+  });
+
+  return result.touches.t.map((touch) => {
     return `${touch.file}:${touch.line}:${touch.symbol}`;
   });
 };
 
 describe('AppScan.scan', () => {
-  test('C10.1: an import and every use of a named symbol are reported with file and line', () => {
+  test('C10.1: an import and every use of a named symbol are reported with file and line', async () => {
     const app = appWith({
       files: {
         'src/a.ts': "import { Thing } from '@a/kernel';\n\nconst a = Thing;\nnew Thing();\n",
       },
     });
 
-    expect(lines({ app, symbols: ['Thing'] })).toEqual([
-      'src/a.ts:1:Thing',
-      'src/a.ts:3:Thing',
-      'src/a.ts:4:Thing',
-    ]);
+    const actual1 = await lines({ app, symbols: ['Thing'] });
+    expect(actual1).toEqual(['src/a.ts:1:Thing', 'src/a.ts:3:Thing', 'src/a.ts:4:Thing']);
   });
 
-  test('C10.1: an alias is followed to its uses', () => {
+  test('C10.1: an alias is followed to its uses', async () => {
     const app = appWith({
       files: { 'a.ts': "import { Thing as T } from '@a/kernel';\n\nT.make();\n" },
     });
 
-    expect(lines({ app, symbols: ['Thing'] })).toEqual(['a.ts:1:Thing', 'a.ts:3:Thing']);
+    const actual2 = await lines({ app, symbols: ['Thing'] });
+    expect(actual2).toEqual(['a.ts:1:Thing', 'a.ts:3:Thing']);
   });
 
-  test('C10.2: Name.member is matched only through the import binding, at the member use', () => {
+  test('C10.2: Name.member is matched only through the import binding, at the member use', async () => {
     const app = appWith({
       files: {
         'a.ts':
@@ -68,10 +72,11 @@ describe('AppScan.scan', () => {
       },
     });
 
-    expect(lines({ app, symbols: ['Thing.make'] })).toEqual(['a.ts:3:Thing.make']);
+    const actual3 = await lines({ app, symbols: ['Thing.make'] });
+    expect(actual3).toEqual(['a.ts:3:Thing.make']);
   });
 
-  test('C10.2: `import type` and a re-export are reported at their own line', () => {
+  test('C10.2: `import type` and a re-export are reported at their own line', async () => {
     const app = appWith({
       files: {
         'a.ts': "import type { Thing } from '@a/kernel';\n\nlet x: Thing;\n",
@@ -80,7 +85,8 @@ describe('AppScan.scan', () => {
       },
     });
 
-    expect(lines({ app, symbols: ['Thing'] }).sort()).toEqual([
+    const actual4 = await lines({ app, symbols: ['Thing'] });
+    expect(actual4.sort()).toEqual([
       'a.ts:1:Thing',
       'a.ts:3:Thing',
       'b.ts:1:Thing',
@@ -88,16 +94,18 @@ describe('AppScan.scan', () => {
     ]);
   });
 
-  test('C10.2: a namespace import reaches the symbol and its member', () => {
+  test('C10.2: a namespace import reaches the symbol and its member', async () => {
     const app = appWith({
       files: { 'a.ts': "import * as k from '@a/kernel';\n\nk.Thing.make();\nk.Other();\n" },
     });
 
-    expect(lines({ app, symbols: ['Thing'] })).toEqual(['a.ts:3:Thing']);
-    expect(lines({ app, symbols: ['Thing.make'] })).toEqual(['a.ts:3:Thing.make']);
+    const actual5 = await lines({ app, symbols: ['Thing'] });
+    expect(actual5).toEqual(['a.ts:3:Thing']);
+    const actual6 = await lines({ app, symbols: ['Thing.make'] });
+    expect(actual6).toEqual(['a.ts:3:Thing.make']);
   });
 
-  test('a module specifier symbol matches imports, re-exports and string `import()` of it', () => {
+  test('a module specifier symbol matches imports, re-exports and string `import()` of it', async () => {
     const app = appWith({
       files: {
         'a.ts': "import { X } from '@a/kernel/helpers';\n",
@@ -107,14 +115,15 @@ describe('AppScan.scan', () => {
       },
     });
 
-    expect(lines({ app, symbols: ['@a/kernel/helpers'] }).sort()).toEqual([
+    const actual7 = await lines({ app, symbols: ['@a/kernel/helpers'] });
+    expect(actual7.sort()).toEqual([
       'a.ts:1:@a/kernel/helpers',
       'b.ts:1:@a/kernel/helpers',
       'c.ts:1:@a/kernel/helpers',
     ]);
   });
 
-  test('a name that is not imported from the named package is not a touch', () => {
+  test('a name that is not imported from the named package is not a touch', async () => {
     const app = appWith({
       files: {
         'a.ts': "import { Thing } from './local';\n\nThing.make();\n",
@@ -122,10 +131,11 @@ describe('AppScan.scan', () => {
       },
     });
 
-    expect(lines({ app, symbols: ['Thing', 'Thing.make'] })).toEqual([]);
+    const actual8 = await lines({ app, symbols: ['Thing', 'Thing.make'] });
+    expect(actual8).toEqual([]);
   });
 
-  test('node_modules, dist and dot folders are not scanned; tsx, mts and js are', () => {
+  test('node_modules, dist and dot folders are not scanned; tsx, mts and js are', async () => {
     const app = appWith({
       files: {
         'node_modules/x/a.ts': "import { Thing } from '@a/kernel';\n",
@@ -138,23 +148,22 @@ describe('AppScan.scan', () => {
       },
     });
 
-    expect(lines({ app, symbols: ['Thing'] }).sort()).toEqual([
-      'src/b.tsx:1:Thing',
-      'src/c.mts:1:Thing',
-      'src/d.js:1:Thing',
-    ]);
+    const actual9 = await lines({ app, symbols: ['Thing'] });
+    expect(actual9.sort()).toEqual(['src/b.tsx:1:Thing', 'src/c.mts:1:Thing', 'src/d.js:1:Thing']);
   });
 
-  test('a default import is followed like a namespace: Foo.Name reaches Name', () => {
+  test('a default import is followed like a namespace: Foo.Name reaches Name', async () => {
     const app = appWith({
       files: { 'a.ts': "import Foo from '@a/kernel';\n\nFoo.Thing.make();\nFoo.Other();\n" },
     });
 
-    expect(lines({ app, symbols: ['Thing'] })).toEqual(['a.ts:3:Thing']);
-    expect(lines({ app, symbols: ['Thing.make'] })).toEqual(['a.ts:3:Thing.make']);
+    const actual10 = await lines({ app, symbols: ['Thing'] });
+    expect(actual10).toEqual(['a.ts:3:Thing']);
+    const actual11 = await lines({ app, symbols: ['Thing.make'] });
+    expect(actual11).toEqual(['a.ts:3:Thing.make']);
   });
 
-  test('`export * from` a package of the target reaches every bare name, at its line, never a member', () => {
+  test('`export * from` a package of the target reaches every bare name, at its line, never a member', async () => {
     const app = appWith({
       files: {
         'a.ts': "export * from '@a/kernel';\n",
@@ -163,11 +172,13 @@ describe('AppScan.scan', () => {
       },
     });
 
-    expect(lines({ app, symbols: ['Thing'] }).sort()).toEqual(['a.ts:1:Thing', 'b.ts:1:Thing']);
-    expect(lines({ app, symbols: ['Thing.make'] })).toEqual([]);
+    const actual12 = await lines({ app, symbols: ['Thing'] });
+    expect(actual12.sort()).toEqual(['a.ts:1:Thing', 'b.ts:1:Thing']);
+    const actual13 = await lines({ app, symbols: ['Thing.make'] });
+    expect(actual13).toEqual([]);
   });
 
-  test('each touch says how it reaches: a name, an `export *`, or a module specifier', () => {
+  test('each touch says how it reaches: a name, an `export *`, or a module specifier', async () => {
     const app = appWith({
       files: {
         'a.ts': "import { Thing } from '@a/kernel';\n",
@@ -175,7 +186,7 @@ describe('AppScan.scan', () => {
         'c.ts': "import { X } from '@a/kernel/helpers';\n",
       },
     });
-    const found = AppScan.scan({
+    const found = await AppScan.scan({
       app,
       targets: [
         { id: 'name', packages: ['@a/kernel'], symbols: ['Thing'] },
@@ -197,9 +208,9 @@ describe('AppScan.scan', () => {
     ).toEqual(['module']);
   });
 
-  test('`export * as ns from` passes the whole module on: a re-export, like `export *`', () => {
+  test('`export * as ns from` passes the whole module on: a re-export, like `export *`', async () => {
     const app = appWith({ files: { 'a.ts': "export * as kernel from '@a/kernel';\n" } });
-    const found = AppScan.scan({
+    const found = await AppScan.scan({
       app,
       targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
     });
@@ -209,9 +220,9 @@ describe('AppScan.scan', () => {
     ]);
   });
 
-  test('a named `export { X } from` is a name touch, not a re-export of everything', () => {
+  test('a named `export { X } from` is a name touch, not a re-export of everything', async () => {
     const app = appWith({ files: { 'a.ts': "export { Thing } from '@a/kernel';\n" } });
-    const found = AppScan.scan({
+    const found = await AppScan.scan({
       app,
       targets: [
         { id: 'named', packages: ['@a/kernel'], symbols: ['Thing'] },
@@ -225,14 +236,14 @@ describe('AppScan.scan', () => {
     expect(found.touches.other).toEqual([]);
   });
 
-  test('one file with a real use and an `export *` reports both, each by how it reaches and line', () => {
+  test('one file with a real use and an `export *` reports both, each by how it reaches and line', async () => {
     const app = appWith({
       files: {
         'a.ts':
           "import { Thing } from '@a/kernel';\n\nexport * from '@a/kernel/sub';\n\nThing.make();\n",
       },
     });
-    const found = AppScan.scan({
+    const found = await AppScan.scan({
       app,
       targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
     });
@@ -246,7 +257,7 @@ describe('AppScan.scan', () => {
     ).toEqual(['1:name', '3:re-export', '5:name']);
   });
 
-  test('an unreadable file is skipped and reported, the rest is still scanned', () => {
+  test('an unreadable file is skipped and reported, the rest is still scanned', async () => {
     const app = appWith({
       files: {
         'good.ts': "import { Thing } from '@a/kernel';\n",
@@ -256,7 +267,7 @@ describe('AppScan.scan', () => {
 
     chmodSync(join(app, 'locked.ts'), 0o000);
 
-    const found = AppScan.scan({
+    const found = await AppScan.scan({
       app,
       targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
     });
@@ -271,9 +282,9 @@ describe('AppScan.scan', () => {
     expect(found.unreadable).toEqual(['locked.ts']);
   });
 
-  test('two targets are answered apart, and a target with no touch holds an empty list', () => {
+  test('two targets are answered apart, and a target with no touch holds an empty list', async () => {
     const app = appWith({ files: { 'a.ts': "import { Thing } from '@a/kernel';\n" } });
-    const found = AppScan.scan({
+    const found = await AppScan.scan({
       app,
       targets: [
         { id: 'one', packages: ['@a/kernel'], symbols: ['Thing'] },
@@ -316,13 +327,15 @@ const repoWith = (opts: {
   return root;
 };
 
-const filesOfScan = (opts: { app: string }): string[] => {
+const filesOfScan = async (opts: { app: string }): Promise<string[]> => {
+  const result = await AppScan.scan({
+    app: opts.app,
+    targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
+  });
+
   return [
     ...new Set(
-      AppScan.scan({
-        app: opts.app,
-        targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
-      }).touches.t.map((touch) => {
+      result.touches.t.map((touch) => {
         return touch.file;
       }),
     ),
@@ -330,18 +343,20 @@ const filesOfScan = (opts: { app: string }): string[] => {
 };
 
 describe('AppScan.scan in a git work tree', () => {
-  test('a git-ignored folder is not scanned, a tracked file and a file not yet added are', () => {
+  test('a git-ignored folder is not scanned, a tracked file and a file not yet added are', async () => {
     const root = repoWith({
       files: { 'src/a.ts': IMPORTS, 'src/new.ts': IMPORTS, 'tmp/old/src/a.ts': IMPORTS },
       ignore: 'tmp/\n',
       stage: ['src/a.ts'],
     });
 
-    expect(filesOfScan({ app: root })).toEqual(['src/a.ts', 'src/new.ts']);
-    expect(AppScan.scan({ app: root, targets: [] }).note).toBeUndefined();
+    const actual14 = await filesOfScan({ app: root });
+    expect(actual14).toEqual(['src/a.ts', 'src/new.ts']);
+    const actual15 = await AppScan.scan({ app: root, targets: [] });
+    expect(actual15.note).toBeUndefined();
   });
 
-  test('a tracked file that is deleted on disk is neither scanned nor reported as unreadable', () => {
+  test('a tracked file that is deleted on disk is neither scanned nor reported as unreadable', async () => {
     const root = repoWith({
       files: { 'src/a.ts': IMPORTS, 'src/gone.ts': IMPORTS },
       stage: ['src/a.ts', 'src/gone.ts'],
@@ -349,35 +364,38 @@ describe('AppScan.scan in a git work tree', () => {
 
     rmSync(join(root, 'src/gone.ts'));
 
-    const scanned = AppScan.scan({
+    const scanned = await AppScan.scan({
       app: root,
       targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
     });
 
     expect(scanned.unreadable).toEqual([]);
-    expect(filesOfScan({ app: root })).toEqual(['src/a.ts']);
+    const actual16 = await filesOfScan({ app: root });
+    expect(actual16).toEqual(['src/a.ts']);
   });
 
-  test('names with spaces and Vietnamese letters are listed whole', () => {
+  test('names with spaces and Vietnamese letters are listed whole', async () => {
     const root = repoWith({
       files: { 'src/tên file.ts': IMPORTS, 'src/Đơn hàng/bán.ts': IMPORTS },
       stage: ['src/tên file.ts', 'src/Đơn hàng/bán.ts'],
     });
 
-    expect(filesOfScan({ app: root })).toEqual(['src/tên file.ts', 'src/Đơn hàng/bán.ts']);
+    const actual17 = await filesOfScan({ app: root });
+    expect(actual17).toEqual(['src/tên file.ts', 'src/Đơn hàng/bán.ts']);
   });
 
-  test('an app folder below the repository root sees only its own files', () => {
+  test('an app folder below the repository root sees only its own files', async () => {
     const root = repoWith({
       files: { 'apps/web/src/a.ts': IMPORTS, 'libs/b.ts': IMPORTS, 'apps/web/tmp/c.ts': IMPORTS },
       ignore: 'tmp/\n',
       stage: ['apps/web/src/a.ts', 'libs/b.ts'],
     });
 
-    expect(filesOfScan({ app: join(root, 'apps/web') })).toEqual(['src/a.ts']);
+    const actual18 = await filesOfScan({ app: join(root, 'apps/web') });
+    expect(actual18).toEqual(['src/a.ts']);
   });
 
-  test('a linked worktree is scanned like a checkout', () => {
+  test('a linked worktree is scanned like a checkout', async () => {
     const root = repoWith({
       files: { 'src/a.ts': IMPORTS, 'tmp/c.ts': IMPORTS },
       ignore: 'tmp/\n',
@@ -392,19 +410,21 @@ describe('AppScan.scan in a git work tree', () => {
     mkdirSync(join(linked, 'tmp'), { recursive: true });
     writeFileSync(join(linked, 'tmp/d.ts'), IMPORTS);
 
-    expect(filesOfScan({ app: linked })).toEqual(['src/a.ts']);
+    const actual19 = await filesOfScan({ app: linked });
+    expect(actual19).toEqual(['src/a.ts']);
   });
 
-  test('a folder skipped by name stays skipped even when git tracks it', () => {
+  test('a folder skipped by name stays skipped even when git tracks it', async () => {
     const root = repoWith({
       files: { 'src/a.ts': IMPORTS, 'dist/b.ts': IMPORTS, '.hidden/c.ts': IMPORTS },
       stage: ['src/a.ts', 'dist/b.ts', '.hidden/c.ts'],
     });
 
-    expect(filesOfScan({ app: root })).toEqual(['src/a.ts']);
+    const actual20 = await filesOfScan({ app: root });
+    expect(actual20).toEqual(['src/a.ts']);
   });
 
-  test('an app inside a git-ignored folder with one force-added file is still scanned whole', () => {
+  test('an app inside a git-ignored folder with one force-added file is still scanned whole', async () => {
     const root = repoWith({
       files: { 'tmp/app/src/forced.ts': IMPORTS, 'tmp/app/src/other.ts': IMPORTS },
       ignore: 'tmp/\n',
@@ -412,13 +432,14 @@ describe('AppScan.scan in a git work tree', () => {
 
     gitIn({ cwd: root, args: ['add', '-f', '--', 'tmp/app/src/forced.ts'] });
 
-    expect(filesOfScan({ app: join(root, 'tmp/app') })).toEqual(['src/forced.ts', 'src/other.ts']);
+    const actual21 = await filesOfScan({ app: join(root, 'tmp/app') });
+    expect(actual21).toEqual(['src/forced.ts', 'src/other.ts']);
   });
 
-  test('an app inside a git-ignored folder is scanned whole, with a note', () => {
+  test('an app inside a git-ignored folder is scanned whole, with a note', async () => {
     const root = repoWith({ files: { 'tmp/app/src/a.ts': IMPORTS }, ignore: 'tmp/\n' });
     const app = join(root, 'tmp/app');
-    const scanned = AppScan.scan({
+    const scanned = await AppScan.scan({
       app,
       targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
     });
@@ -433,7 +454,7 @@ describe('AppScan.scan in a git work tree', () => {
 });
 
 describe('AppScan.scan with a nested repository', () => {
-  test('an untracked repository inside the app is not scanned and the note names it', () => {
+  test('an untracked repository inside the app is not scanned and the note names it', async () => {
     const root = repoWith({ files: { 'src/a.ts': IMPORTS }, stage: ['src/a.ts'] });
     const nested = join(root, 'vendor/lib');
 
@@ -441,7 +462,7 @@ describe('AppScan.scan with a nested repository', () => {
     writeFileSync(join(nested, 'b.ts'), IMPORTS);
     gitIn({ cwd: nested, args: ['init', '-q'] });
 
-    const scanned = AppScan.scan({
+    const scanned = await AppScan.scan({
       app: root,
       targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
     });
@@ -462,18 +483,18 @@ describe('AppScan.scan names at most ten nested repositories and none in a skipp
     gitIn({ cwd: join(opts.root, opts.path), args: ['init', '-q'] });
   };
 
-  test('past ten the note says how many more', () => {
+  test('past ten the note says how many more', async () => {
     const root = repoWith({ files: { 'src/a.ts': IMPORTS }, stage: ['src/a.ts'] });
 
     for (let index = 0; index < 12; index += 1) {
       nestedRepo({ root, path: `vendor/n${String(index).padStart(2, '0')}` });
     }
 
-    const note =
-      AppScan.scan({
-        app: root,
-        targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
-      }).note ?? '';
+    const scanned = await AppScan.scan({
+      app: root,
+      targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
+    });
+    const note = scanned.note ?? '';
 
     expect(note.startsWith('Not scanned, nested git repositories: vendor/n00/, vendor/n01/')).toBe(
       true,
@@ -483,25 +504,25 @@ describe('AppScan.scan names at most ten nested repositories and none in a skipp
     expect(note.endsWith(' and 2 more')).toBe(true);
   });
 
-  test('a nested repository inside a folder skipped by name is not named', () => {
+  test('a nested repository inside a folder skipped by name is not named', async () => {
     const root = repoWith({ files: { 'src/a.ts': IMPORTS }, stage: ['src/a.ts'] });
 
     nestedRepo({ root, path: 'dist/lib' });
     nestedRepo({ root, path: '.hidden/lib' });
 
-    expect(
-      AppScan.scan({
-        app: root,
-        targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
-      }).note,
-    ).toBeUndefined();
+    const scanned = await AppScan.scan({
+      app: root,
+      targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
+    });
+
+    expect(scanned.note).toBeUndefined();
   });
 });
 
 describe('AppScan.scan without git', () => {
-  test('every folder is walked and the note says so', () => {
+  test('every folder is walked and the note says so', async () => {
     const app = appWith({ files: { 'src/a.ts': IMPORTS, 'tmp/old/a.ts': IMPORTS } });
-    const scanned = AppScan.scan({
+    const scanned = await AppScan.scan({
       app,
       targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
     });
@@ -516,14 +537,14 @@ describe('AppScan.scan without git', () => {
     expect(scanned.note).toContain('Git could not list the files');
   });
 
-  test('git missing on the machine gives the same walk and note', () => {
+  test('git missing on the machine gives the same walk and note', async () => {
     const app = appWith({ files: { 'src/a.ts': IMPORTS } });
     const path = process.env.PATH;
 
     process.env.PATH = '';
 
     try {
-      const scanned = AppScan.scan({
+      const scanned = await AppScan.scan({
         app,
         targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
       });
@@ -537,23 +558,23 @@ describe('AppScan.scan without git', () => {
 });
 
 describe('AppScan.scan skips and lookups that do not change the answer', () => {
-  test('a file that names a symbol word but imports nothing from the package has no touch', () => {
+  test('a file that names a symbol word but imports nothing from the package has no touch', async () => {
     const app = appWith({
       files: { 'a.ts': "import { Other } from '@b/other';\n\nThing.make();\nOther.make();\n" },
     });
 
-    expect(lines({ app, symbols: ['Thing'] })).toEqual([]);
+    const actual22 = await lines({ app, symbols: ['Thing'] });
+    expect(actual22).toEqual([]);
   });
 
-  test('a module specifier symbol is found without the package text', () => {
+  test('a module specifier symbol is found without the package text', async () => {
     const app = appWith({ files: { 'a.ts': "import x from '@c/sub/path';\n\nx();\n" } });
 
-    expect(lines({ app, symbols: ['@c/sub/path'], packages: ['@a/kernel'] })).toEqual([
-      'a.ts:1:@c/sub/path',
-    ]);
+    const actual23 = await lines({ app, symbols: ['@c/sub/path'], packages: ['@a/kernel'] });
+    expect(actual23).toEqual(['a.ts:1:@c/sub/path']);
   });
 
-  test('a local name bound from another package and then from the package is read through the package', () => {
+  test('a local name bound from another package and then from the package is read through the package', async () => {
     const app = appWith({
       files: {
         'a.ts':
@@ -561,10 +582,11 @@ describe('AppScan.scan skips and lookups that do not change the answer', () => {
       },
     });
 
-    expect(lines({ app, symbols: ['Thing'] })).toEqual(['a.ts:2:Thing', 'a.ts:4:Thing']);
+    const actual24 = await lines({ app, symbols: ['Thing'] });
+    expect(actual24).toEqual(['a.ts:2:Thing', 'a.ts:4:Thing']);
   });
 
-  test('a local name bound twice from the package is read through the first import', () => {
+  test('a local name bound twice from the package is read through the first import', async () => {
     const app = appWith({
       files: {
         'a.ts':
@@ -572,24 +594,23 @@ describe('AppScan.scan skips and lookups that do not change the answer', () => {
       },
     });
 
-    expect(lines({ app, symbols: ['Thing', 'Other'] })).toEqual([
-      'a.ts:1:Thing',
-      'a.ts:4:Thing',
-      'a.ts:2:Other',
-    ]);
+    const actual25 = await lines({ app, symbols: ['Thing', 'Other'] });
+    expect(actual25).toEqual(['a.ts:1:Thing', 'a.ts:4:Thing', 'a.ts:2:Other']);
   });
 
-  test('export * from the package in a file with no symbol word is a re-export place', () => {
+  test('export * from the package in a file with no symbol word is a re-export place', async () => {
     const app = appWith({ files: { 'a.ts': "export * from '@a/kernel';\n" } });
 
-    expect(lines({ app, symbols: ['Thing'] })).toEqual(['a.ts:1:Thing']);
+    const actual26 = await lines({ app, symbols: ['Thing'] });
+    expect(actual26).toEqual(['a.ts:1:Thing']);
   });
 
-  test('a namespace import reads the symbol and its member', () => {
+  test('a namespace import reads the symbol and its member', async () => {
     const app = appWith({
       files: { 'a.ts': "import * as k from '@a/kernel';\n\nk.Thing.make();\nk.Other.make();\n" },
     });
 
-    expect(lines({ app, symbols: ['Thing.make'] })).toEqual(['a.ts:3:Thing.make']);
+    const actual27 = await lines({ app, symbols: ['Thing.make'] });
+    expect(actual27).toEqual(['a.ts:3:Thing.make']);
   });
 });

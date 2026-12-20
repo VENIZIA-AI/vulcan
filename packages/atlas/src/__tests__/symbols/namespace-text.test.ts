@@ -1,4 +1,5 @@
 import { APIReference } from '#src/api/index';
+import { TypeScriptAPI } from '#src/common/compiler';
 import { PackageEntries } from '#src/common/package-entries';
 import { DeclarationText } from '#src/symbols/declaration-text';
 import { AtlasSymbols } from '#src/symbols/generator';
@@ -11,7 +12,9 @@ import { dirname, join } from 'node:path';
 
 const roots: string[] = [];
 
-afterAll(() => {
+afterAll(async () => {
+  await TypeScriptAPI.close();
+
   for (const root of roots) {
     rmSync(root, { recursive: true, force: true });
   }
@@ -21,12 +24,12 @@ afterAll(() => {
  * The records of a package that ships declaration files only, by name. `directory` puts the package below the
  * temporary folder, so a file named with `../` lies outside it.
  */
-const recordsOf = (opts: {
+const recordsOf = async (opts: {
   files: Record<string, string>;
   directory?: string;
   /** Symbolic links to make, by path: each value is the target, as written in the link. */
   links?: Record<string, string>;
-}): Map<string, ISymbolRecord> => {
+}): Promise<Map<string, ISymbolRecord>> => {
   const base = mkdtempSync(join(tmpdir(), 'atlas-namespace-'));
   const root = join(base, opts.directory ?? '');
 
@@ -55,7 +58,7 @@ const recordsOf = (opts: {
     symlinkSync(target, join(root, path));
   }
 
-  const records = AtlasSymbols.recordsOf({
+  const records = await AtlasSymbols.recordsOf({
     repoRoot: root,
     packages: [PackageEntries.readDirectory({ directory: root })],
   });
@@ -111,8 +114,8 @@ const HTTP: Record<string, string> = {
   'dist/local.d.ts': '/** Local one. */\nexport declare const one: 1;\n',
 };
 
-describe('a re-exported namespace', () => {
-  const records = recordsOf({ files: HTTP });
+describe('a re-exported namespace', async () => {
+  const records = await recordsOf({ files: HTTP });
 
   const declarationOf = (name: string): string => {
     return records.get(name)?.declaration ?? '';
@@ -171,8 +174,8 @@ describe('a re-exported namespace', () => {
     expect(records.get('HTTP')?.uses).toEqual([]);
   });
 
-  test('a changed member of a nested namespace moves the shape', () => {
-    const changed = recordsOf({
+  test('a changed member of a nested namespace moves the shape', async () => {
+    const changed = await recordsOf({
       files: { ...HTTP, 'dist/http/status.d.ts': 'export declare const OK: 201;\n' },
     });
 
@@ -189,11 +192,11 @@ describe('a re-exported namespace', () => {
 });
 
 describe('a re-exported namespace that is large, deep or partly foreign', () => {
-  test('a namespace too long for the entry page moves to a part, cut and marked past the cap', () => {
+  test('a namespace too long for the entry page moves to a part, cut and marked past the cap', async () => {
     const members = Array.from({ length: 900 }, (_, at) => {
       return `/** Header ${at}. */\nexport declare const H${at}: "x-header-${at}";`;
     }).join('\n');
-    const records = recordsOf({
+    const records = await recordsOf({
       files: {
         'dist/index.d.ts':
           "export * as Headers from './headers.js';\nexport * as Methods from './methods.js';\n",
@@ -217,7 +220,7 @@ describe('a re-exported namespace that is large, deep or partly foreign', () => 
     expect(files.get('x-web.md')).toContain('## `Headers`');
   });
 
-  test('nesting stops at the depth limit and says so', () => {
+  test('nesting stops at the depth limit and says so', async () => {
     const levels = NamespaceText.MAX_DEPTH + 2;
     const files = Object.fromEntries(
       Array.from({ length: levels }, (_, at) => {
@@ -229,7 +232,7 @@ describe('a re-exported namespace that is large, deep or partly foreign', () => 
         ];
       }),
     );
-    const records = recordsOf({
+    const records = await recordsOf({
       files: { ...files, 'dist/index.d.ts': "export * as Top from './level0.js';\n" },
     });
     const declaration = records.get('Top')?.declaration ?? '';
@@ -238,8 +241,8 @@ describe('a re-exported namespace that is large, deep or partly foreign', () => 
     expect(declaration).not.toContain('bottom');
   });
 
-  test('a member of a third-party package is named only', () => {
-    const records = recordsOf({
+  test('a member of a third-party package is named only', async () => {
+    const records = await recordsOf({
       files: {
         'dist/index.d.ts': "export * as Mixed from './mixed.js';\n",
         'dist/mixed.d.ts': "export { foreign } from 'dep';\nexport declare const own: 1;\n",
@@ -254,8 +257,8 @@ describe('a re-exported namespace that is large, deep or partly foreign', () => 
     expect(declaration).toContain('const own: 1;');
   });
 
-  test('a member of a hoisted dependency, outside the package folder, is named only', () => {
-    const records = recordsOf({
+  test('a member of a hoisted dependency, outside the package folder, is named only', async () => {
+    const records = await recordsOf({
       directory: 'node_modules/web',
       files: {
         'dist/index.d.ts':
@@ -274,8 +277,8 @@ describe('a re-exported namespace that is large, deep or partly foreign', () => 
     expect(records.get('direct')?.declaration).toBeUndefined();
   });
 
-  test('a sibling folder outside the package and outside node_modules is not third-party', () => {
-    const records = recordsOf({
+  test('a sibling folder outside the package and outside node_modules is not third-party', async () => {
+    const records = await recordsOf({
       directory: 'web',
       files: {
         'dist/index.d.ts':
@@ -290,8 +293,8 @@ describe('a re-exported namespace that is large, deep or partly foreign', () => 
     expect(records.get('direct')?.declaration).toContain('const near: 1;');
   });
 
-  test('a sibling package linked into node_modules is not third-party: its real path counts', () => {
-    const records = recordsOf({
+  test('a sibling package linked into node_modules is not third-party: its real path counts', async () => {
+    const records = await recordsOf({
       directory: 'web',
       files: {
         'dist/index.d.ts':
@@ -308,8 +311,8 @@ describe('a re-exported namespace that is large, deep or partly foreign', () => 
     expect(records.get('direct')?.declaration).toContain('const near: 1;');
   });
 
-  test('an unexported type is shown at the highest level that uses it', () => {
-    const records = recordsOf({
+  test('an unexported type is shown at the highest level that uses it', async () => {
+    const records = await recordsOf({
       files: {
         'dist/index.d.ts': "export * as Top from './top.js';\n",
         'dist/top.d.ts': [
@@ -328,10 +331,10 @@ describe('a re-exported namespace that is large, deep or partly foreign', () => 
     expect(declaration).toContain('\n    interface IHidden {\n        held: boolean;');
   });
 
-  test('an unexported type of two sibling namespaces is shown in each', () => {
+  test('an unexported type of two sibling namespaces is shown in each', async () => {
     const shared =
       'interface IHidden {\n    held: boolean;\n}\nexport declare const held: IHidden;\n';
-    const records = recordsOf({
+    const records = await recordsOf({
       files: {
         'dist/index.d.ts': "export * as Top from './top.js';\n",
         'dist/top.d.ts':
@@ -346,8 +349,8 @@ describe('a re-exported namespace that is large, deep or partly foreign', () => 
     expect(declaration.split('\n        interface IHidden {').length).toBe(3);
   });
 
-  test('a declare namespace of a published .d.ts keeps its own text', () => {
-    const records = recordsOf({
+  test('a declare namespace of a published .d.ts keeps its own text', async () => {
+    const records = await recordsOf({
       files: {
         'dist/index.d.ts':
           'export declare namespace Config {\n    /** The port. */\n    const port: number;\n}\n',
@@ -359,8 +362,8 @@ describe('a re-exported namespace that is large, deep or partly foreign', () => 
     );
   });
 
-  test('a bundled declare namespace of export lists shows the members it names', () => {
-    const records = recordsOf({
+  test('a bundled declare namespace of export lists shows the members it names', async () => {
+    const records = await recordsOf({
       files: {
         'dist/index.d.ts': [
           'declare const index_d_GET: "get";',

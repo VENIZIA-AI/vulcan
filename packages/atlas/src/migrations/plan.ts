@@ -1,5 +1,6 @@
 import { VersionFolders } from '#src/changelogs/version-folder';
 import { CodemodRunner } from '#src/common/codemod-runner';
+import { TypeScriptAPI } from '#src/common/compiler';
 import { RpcError } from '#src/protocol/common/index';
 import type { IChangelogRecord, IFolderHistory, IReleaseIndex } from '#src/releases/index';
 import { InstalledVersions, ToolErrors } from '#src/tools/common/index';
@@ -43,7 +44,22 @@ export class MigratePlan {
     package?: string;
     from?: string;
     to: string;
-  }): IMigrationResult {
+  }): Promise<IMigrationResult> {
+    // One compiler process for every package of the app, not one per package.
+    return TypeScriptAPI.scoped({
+      task: () => {
+        return MigratePlan.planAll(opts);
+      },
+    });
+  }
+
+  private static async planAll(opts: {
+    releases: IReleaseIndex;
+    app: string;
+    package?: string;
+    from?: string;
+    to: string;
+  }): Promise<IMigrationResult> {
     if (opts.releases.isEmpty()) {
       throw ToolErrors.invalidParams(opts.releases.emptyReason);
     }
@@ -60,9 +76,11 @@ export class MigratePlan {
         opts.from ??
         MigratePlan.installedOf({ installed, name, releases: opts.releases, app: opts.app });
 
+      const built = await MigratePlan.build({ ...opts, package: name, from });
+
       return {
         app: opts.app,
-        plans: [MigratePlan.build({ ...opts, package: name, from })],
+        plans: [built],
         skipped: [],
         unserved: [],
       };
@@ -99,15 +117,15 @@ export class MigratePlan {
 
     for (const { name, version } of served) {
       try {
-        result.plans.push(
-          MigratePlan.build({
-            releases: opts.releases,
-            app: opts.app,
-            package: name,
-            from: version,
-            to: opts.to,
-          }),
-        );
+        const built = await MigratePlan.build({
+          releases: opts.releases,
+          app: opts.app,
+          package: name,
+          from: version,
+          to: opts.to,
+        });
+
+        result.plans.push(built);
       } catch (error) {
         // One package the table cannot place (a local build) does not stop the plans of the others.
         if (!(error instanceof RpcError)) {
@@ -145,13 +163,13 @@ export class MigratePlan {
     return version;
   }
 
-  private static build(opts: {
+  private static async build(opts: {
     releases: IReleaseIndex;
     app: string;
     package: string;
     from: string;
     to: string;
-  }): IMigrationPlan {
+  }): Promise<IMigrationPlan> {
     const { releases } = opts;
     const versions = releases.versionsOf({ package: opts.package });
 
@@ -247,7 +265,7 @@ export class MigratePlan {
         };
       }),
     ];
-    const scanned = AppScan.scan({ app: opts.app, targets });
+    const scanned = await AppScan.scan({ app: opts.app, targets });
     const { touches } = scanned;
 
     const legacyStepsOf = (entries: IChangelogRecord[]): IMigrationStep[] => {

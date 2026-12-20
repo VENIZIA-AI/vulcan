@@ -1,3 +1,4 @@
+import { TypeScriptAPI } from '@venizia/vulcan-atlas';
 import {
   existsSync,
   mkdirSync,
@@ -100,6 +101,11 @@ const removeEmptyFolders = (opts: { root: string; from: string }): void => {
   }
 };
 
+/** Runs a one-shot task with one compiler process for all its parses, closed when the task ends, on an error too. */
+const withCompiler = (opts: { task: () => Promise<number> }): Promise<number> => {
+  return TypeScriptAPI.scoped({ task: opts.task });
+};
+
 /**
  * `vulcan config format [--check]`: puts the top-level keys of the config file in the order of `ConfigKeyOrder`, each with
  * its comments. `--check` writes nothing and exits 1 when a key would move.
@@ -122,7 +128,7 @@ const runFormat = async (opts: ICommandContext): Promise<number> => {
   }
 
   const result2 = await Bun.file(file).text();
-  const result = ConfigFormat.format({ text: result2, root: opts.cwd });
+  const result = await ConfigFormat.format({ text: result2, root: opts.cwd });
 
   if (!result.ok) {
     process.stderr.write(`vulcan config format: cannot order the keys: ${result.reason}\n`);
@@ -187,7 +193,7 @@ export const isAllowed = (opts: { root: string; path: string; allowed: string[] 
   });
 };
 
-const runCodemod = (opts: ICommandContext): number => {
+const runCodemod = async (opts: ICommandContext): Promise<number> => {
   const rest = opts.args.slice(1);
   const flags = rest.filter((word) => {
     return word.startsWith('-');
@@ -269,7 +275,7 @@ const runCodemod = (opts: ICommandContext): number => {
       : undefined;
   };
 
-  const runners: Record<string, () => TCodemodResult> = {
+  const runners: Record<string, () => Promise<TCodemodResult>> = {
     [ConfigCodemod.NAME]: () => {
       return ConfigCodemod.run({ root, read, split: flags.includes('--split') });
     },
@@ -289,27 +295,31 @@ const runCodemod = (opts: ICommandContext): number => {
       return ConfigQuantities.run({ root, read });
     },
     [RuleIdsCodemod.NAME]: () => {
-      return RuleIdsCodemod.run({
-        read,
-        list: () => {
-          return RuleIdsCodemod.filesOf({ root });
-        },
-        map: RuleIdsCodemod.mapOf({ isReverse }),
-      });
+      return Promise.resolve(
+        RuleIdsCodemod.run({
+          read,
+          list: () => {
+            return RuleIdsCodemod.filesOf({ root });
+          },
+          map: RuleIdsCodemod.mapOf({ isReverse }),
+        }),
+      );
     },
     [RulesTreeCodemod.NAME]: () => {
-      return RulesTreeCodemod.run({
-        root,
-        read,
-        list: () => {
-          return ProjectRules.treeFiles({ root });
-        },
-        readme: ProjectScaffold.renderTemplate({ template: 'rules.md', name: basename(root) }),
-        isReverse,
-      });
+      return Promise.resolve(
+        RulesTreeCodemod.run({
+          root,
+          read,
+          list: () => {
+            return ProjectRules.treeFiles({ root });
+          },
+          readme: ProjectScaffold.renderTemplate({ template: 'rules.md', name: basename(root) }),
+          isReverse,
+        }),
+      );
     },
   };
-  const result = runners[name]();
+  const result = await runners[name]();
 
   if (!result.ok) {
     process.stderr.write(`vulcan config codemod: nothing was written: ${result.reason}\n`);
@@ -389,11 +399,19 @@ const runCodemod = (opts: ICommandContext): number => {
  */
 export const runConfigCommand = async (opts: ICommandContext): Promise<number> => {
   if (opts.args[0] === FORMAT_SUBCOMMAND) {
-    return runFormat(opts);
+    return withCompiler({
+      task: () => {
+        return runFormat(opts);
+      },
+    });
   }
 
   if (opts.args[0] === CODEMOD_SUBCOMMAND) {
-    return runCodemod(opts);
+    return withCompiler({
+      task: () => {
+        return runCodemod(opts);
+      },
+    });
   }
 
   const wanted = opts.args.filter((arg) => {

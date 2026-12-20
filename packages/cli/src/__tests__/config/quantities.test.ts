@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import type { TCodemodResult } from '../../config/common/index.ts';
 import { ConfigQuantities } from '../../config/quantities.ts';
 
 const CONFIG = '.configs/vulcan.config.mts';
@@ -12,16 +13,21 @@ const run = (opts: { files: Record<string, string> }) => {
   });
 };
 
-const textOf = (opts: { result: ReturnType<typeof run>; path: string }): string | undefined => {
-  return opts.result.ok
-    ? opts.result.changes.find((change) => {
+const textOf = async (opts: {
+  result: TCodemodResult | ReturnType<typeof run>;
+  path: string;
+}): Promise<string | undefined> => {
+  const result = await opts.result;
+
+  return result.ok
+    ? result.changes.find((change) => {
         return change.path === opts.path;
       })?.text
     : undefined;
 };
 
 describe('the quantities codemod', () => {
-  test('maxSize, maxAgeDays, timeoutMs and rotate.ms become { value, unit }, the rest as written', () => {
+  test('maxSize, maxAgeDays, timeoutMs and rotate.ms become { value, unit }, the rest as written', async () => {
     const files = {
       [CONFIG]: `export default {
   board: {
@@ -40,7 +46,7 @@ describe('the quantities codemod', () => {
 `,
     };
 
-    expect(textOf({ result: run({ files }), path: CONFIG })).toBe(`export default {
+    await expect(textOf({ result: run({ files }), path: CONFIG })).resolves.toBe(`export default {
   board: {
     events: {
       hooks: { use: true },
@@ -57,17 +63,17 @@ describe('the quantities codemod', () => {
 `);
   });
 
-  test('a text with a space and any case is read: 1.5 gb is 1.5 gigabyte', () => {
+  test('a text with a space and any case is read: 1.5 gb is 1.5 gigabyte', async () => {
     const files = {
       [CONFIG]: "export default { board: { events: { maxSize: '1.5 gb' } } };\n",
     };
 
-    expect(textOf({ result: run({ files }), path: CONFIG })).toBe(
+    await expect(textOf({ result: run({ files }), path: CONFIG })).resolves.toBe(
       "export default { board: { events: { maxSize: { value: 1.5, unit: 'gigabyte' } } } };\n",
     );
   });
 
-  test('a form it cannot read is said with its line and left, and the rest is rewritten', () => {
+  test('a form it cannot read is said with its line and left, and the rest is rewritten', async () => {
     const files = {
       [CONFIG]: `const days = 7;
 const maxSize = '1GB';
@@ -85,12 +91,12 @@ export default {
 };
 `,
     };
-    const result = run({ files });
+    const result = await run({ files });
 
-    expect(textOf({ result, path: CONFIG })).toContain(
+    await expect(textOf({ result, path: CONFIG })).resolves.toContain(
       "{ name: 'b', type: 'tcp', ...EXTRA, timeout: { value: 2, unit: 'second' } }",
     );
-    expect(textOf({ result, path: CONFIG })).toContain('maxAgeDays: days');
+    await expect(textOf({ result, path: CONFIG })).resolves.toContain('maxAgeDays: days');
     expect(result.ok ? result.notes.join('\n') : '').toContain(
       `${CONFIG}:6: maxAgeDays is not a number written out: not rewritten, write it by hand`,
     );
@@ -103,25 +109,27 @@ export default {
     expect(result.ok ? result.notes.join('\n') : '').toContain(`${CONFIG}:10: a spread may hold`);
   });
 
-  test('an imported transports list is said, and the rest of the file is still rewritten', () => {
+  test('an imported transports list is said, and the rest of the file is still rewritten', async () => {
     const files = {
       [CONFIG]:
         'export default { board: { events: { maxAgeDays: 7, transports: TRANSPORTS } } };\n',
     };
-    const result = run({ files });
+    const result = await run({ files });
 
-    expect(textOf({ result, path: CONFIG })).toContain("maxAge: { value: 7, unit: 'day' }");
+    await expect(textOf({ result, path: CONFIG })).resolves.toContain(
+      "maxAge: { value: 7, unit: 'day' }",
+    );
     expect(result.ok ? result.notes.join('\n') : '').toContain(
       'transports is not a list written out',
     );
   });
 
-  test('a config already written as { value, unit } is left alone', () => {
+  test('a config already written as { value, unit } is left alone', async () => {
     const files = {
       [CONFIG]:
         "export default { board: { events: { maxSize: { value: 50, unit: 'megabyte' } } } };\n",
     };
-    const result = run({ files });
+    const result = await run({ files });
 
     expect(result.ok && result.changes).toEqual([]);
   });

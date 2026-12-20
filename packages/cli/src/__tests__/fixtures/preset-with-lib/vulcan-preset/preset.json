@@ -4,7 +4,7 @@
   "summary": "A fixture backend.",
   "devPort": 3000,
   "dependencies": { "@fixture/lib": "1.0.0" },
-  "devDependencies": { "typescript": "^6.0.3" },
+  "devDependencies": { "typescript": "^7.1.2" },
   "peers": {},
   "scripts": {
     "server:dev": "bun -e \"console.log('fixture-backend-up')\"",

@@ -10,7 +10,7 @@ export class APICommand {
   private static readonly USAGE =
     'usage: vulcan atlas api gen|check | undocumented [--package <dir, name or path>]...';
 
-  static run(opts: { command?: string; args?: string[] }): number {
+  static async run(opts: { command?: string; args?: string[] }): Promise<number> {
     if (opts.command !== 'gen' && opts.command !== 'check' && opts.command !== 'undocumented') {
       console.error(APICommand.USAGE);
 
@@ -45,7 +45,7 @@ export class APICommand {
     }
 
     // Only `undocumented` reads a package that publishes its source: a page or a check of pages needs declaration text.
-    const all = SymbolCompute.symbolsOfRepository({
+    const all = await SymbolCompute.symbolsOfRepository({
       project,
       withSource: opts.command === 'undocumented',
     });
