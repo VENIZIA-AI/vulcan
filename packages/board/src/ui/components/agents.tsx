@@ -1,4 +1,5 @@
 import { useState } from 'react';
+
 import { FlowFoldConstants } from '@venizia/vulcan/board/shared';
 import type { IFoldedFlow, IRulesShare } from '@venizia/vulcan/board/shared';
 import { BoardStateWords } from '../common/constants.ts';

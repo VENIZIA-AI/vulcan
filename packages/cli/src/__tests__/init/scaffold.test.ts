@@ -56,7 +56,7 @@ describe('vulcan project init', () => {
     expect(fmt).toContain('[fmt]');
     expect(fmt).toContain('flavor = "oxfmt"');
     expect(fmt.join('\n')).toContain(
-      '[fmt.sortImports]\nnewlinesBetween = false\ngroups = [\n  "react",\n  [\n    "subpath",\n    "internal",\n  ],\n  [\n    "builtin",\n    "external",\n  ],\n  [\n    "parent",\n    "sibling",\n    "index",\n  ],\n  "unknown",\n]\n\n[[fmt.sortImports.customGroups]]\ngroupName = "react"\nelementNamePattern = ["react", "react-dom", "react-dom/**", "react/**"]\n',
+      '[fmt.sortImports]\nnewlinesBetween = false\ngroups = [\n  "react",\n  { newlinesBetween = true },\n  [\n    "subpath",\n    "internal",\n  ],\n  [\n    "builtin",\n    "external",\n  ],\n  [\n    "parent",\n    "sibling",\n    "index",\n  ],\n  "unknown",\n]\n\n[[fmt.sortImports.customGroups]]\ngroupName = "react"\nelementNamePattern = ["react"]\n',
     );
     expect(existsSync(join(root, 'bunfig.toml'))).toBe(false);
   });

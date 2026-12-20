@@ -93,6 +93,38 @@ The rules every VULCAN project follows are now one file each, in folders by grou
 - **`okf.contents.files` lists `AGENTS.md` only by default** `okf-contents-default` (`@venizia/vulcan`, `@venizia/vulcan-okf`): it was `AGENTS.md` and `.agents/rules.md`, which the rules tree replaces. The rule files are one statement each and carry no contents list. What to do: nothing, unless your config names the file; then remove it.
 - **The shipped rules name `bun lint` and its scripts, not `devz lint` and the oxlint and ESLint setup** `rules-bun-lint` (`@venizia/vulcan`): rule `V-B02-001` says the `lint` script is `bun --config=.configs/linters/lint.toml lint --no-script --max-warnings=0` and `lint:fix` has `--fix` in place of `--max-warnings=0`, and the app root keeps `.configs/{builders,linters,formatters}/`; `V-C03-001`, `V-C08-002` and `V-C09-002` name the `bun lint` preset of `@venizia/dev-configs`, `V-C08-003` says lint-disable, the check text of `V-C05-004` is a command that runs, and `V-C00-001`, `V-C00-002`, `V-C00-003`, `V-C05-001`, `V-C05-002`, `V-C06-003`, `V-C06-004`, `V-C06-005` and `V-C09-001` say the `bun lint` preset where they said `houseConfigs`. No rule changes its meaning.
 - **`@venizia/vulcan-board` depends on the IGNIS 0.5.1 prerelease line** `board-ignis-0-5-1` (`@venizia/vulcan-board`): it needs `@venizia/ignis` `^0.5.1-8` and `@venizia/ignis-helpers` `^0.5.1-7` (it was `^0.5.0` for both), so installing the board installs those prereleases. What to do: a project that pins IGNIS 0.5.0 next to the board moves its IGNIS packages to the 0.5.1 line to keep one copy.
+- **`bun fmt` puts `react` alone at the top with one blank line below it** `fmt-react-blank-line` (`@venizia/vulcan`): `[fmt.sortImports]` now matches only `"react"` in its first group and adds `{ newlinesBetween = true }` directly after it.
+  - `react-dom` and `react/**` now sort with the other external packages, so the blank line sits right below `'react'`.
+  - Side-effect imports (such as `import './style.css'`) stay where they are: one above `'react'` stays above it, and one right below `'react'` gets no blank line inserted unless one is already there. A file whose only import is `'react'` gets none either. Add that line by hand once; `bun fmt` keeps it.
+  - Keep value and type imports from `'react'` in one statement (`import React, { type FC } from 'react'`); separate `import type` lines stay in the `'react'` group with no blank line between them.
+  - Reaches new projects and templates only; existing projects stay unchanged. To update an existing `.configs/formatters/fmt.toml`, replace `[fmt.sortImports]` with the expanded block below and run your `fmt` script in its own commit:
+
+  ```toml
+  [fmt.sortImports]
+  newlinesBetween = false
+  groups = [
+    "react",
+    { newlinesBetween = true },
+    [
+      "subpath",
+      "internal",
+    ],
+    [
+      "builtin",
+      "external",
+    ],
+    [
+      "parent",
+      "sibling",
+      "index",
+    ],
+    "unknown",
+  ]
+
+  [[fmt.sortImports.customGroups]]
+  groupName = "react"
+  elementNamePattern = ["react"]
+  ```
 
 ## Fixed
 
