@@ -45,7 +45,7 @@
     "lint": "bun --config=.configs/linters/lint.toml lint --no-script --max-warnings=0",
     "lint:fix": "bun --config=.configs/linters/lint.toml lint --no-script --fix --rule=arrow-body-style:off",
     "force-update": "sh ../../scripts/build/force-update.sh",
-    "test": "bun test"
+    "test": "bun test --preload @venizia/dev-configs/testing/tmpdir-preload --preload ./src/__tests__/helpers/guard-env.preload.ts"
   },
   "dependencies": {
     "@clack/prompts": "catalog:",

@@ -1,5 +1,7 @@
 # {{name}}. `make help` lists the targets. VULCAN's shared targets (okf-*, vulcan-*, atlas-*) come from the include.
 
+export DO_NOT_TRACK := 1
+
 # `-include`: a fresh clone has no node_modules yet, and `make install` must still run.
 -include node_modules/@venizia/vulcan/base/make/vulcan.mk
 

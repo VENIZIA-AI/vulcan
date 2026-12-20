@@ -5,7 +5,6 @@ import { ExitCodes, ProjectLayout, VULCAN_VERSION } from '../common/index.ts';
 import { LayoutFolder } from '../common/layout-folder.ts';
 import { ProjectScaffold } from '../init/index.ts';
 import { TerminalCapability } from '../ui/index.ts';
-import { Bunfig } from './bunfig.ts';
 import { AppChecks } from './checks.ts';
 import { AppSides, CreateFlags } from './common/index.ts';
 import type {
@@ -122,7 +121,6 @@ const writeMonorepo = (opts: {
   });
   ProjectFile.write({ root, path: 'README.md', content: `# ${project}\n` });
   ProjectFile.write({ root, path: '.dockerignore', content: Dockerignore.render() });
-  ProjectFile.write({ root, path: 'bunfig.toml', content: Bunfig.render() });
 
   if (shared !== '') {
     ProjectFile.write({ root, path: `${shared}/.gitkeep`, content: '' });

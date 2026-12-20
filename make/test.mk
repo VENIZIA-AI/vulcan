@@ -16,6 +16,9 @@ TEST_TMP_ENV := TMPDIR=$(TEST_TMP) GIT_CEILING_DIRECTORIES=$(TEST_TMP)
 
 TEST_TARGETS := $(addprefix test-,$(PACKAGES))
 
+# A package's preloads are in its `test` script (a bare `bun test` has none); the root scripts/ suite has no package, so they are here.
+ROOT_PRELOADS := --preload @venizia/dev-configs/testing/tmpdir-preload --preload ./packages/cli/src/__tests__/helpers/guard-env.preload.ts
+
 .PHONY: test test-all test-scripts $(TEST_TARGETS)
 
 # ----------------------------------------------------------------------------
@@ -41,10 +44,10 @@ test-all: $(TEST_TARGETS) test-scripts
 # The wiki's own dependencies are installed first: one test checks the VitePress pieces the shared theme overrides.
 test-scripts:
 	@cd docs/wiki && bun install --frozen-lockfile --silent
-	@mkdir -p $(TEST_TMP)/.git && $(TEST_TMP_ENV) bun test scripts --max-concurrency=$(TEST_CONCURRENCY) $(BUN_TEST_FLAGS)
+	@mkdir -p $(TEST_TMP)/.git && $(TEST_TMP_ENV) bun test $(ROOT_PRELOADS) scripts --max-concurrency=$(TEST_CONCURRENCY) $(BUN_TEST_FLAGS)
 
 $(TEST_TARGETS): test-%:
-	@mkdir -p $(TEST_TMP)/.git && cd packages/$* && $(TEST_TMP_ENV) $(or $(TEST_ENV_$*),$(TEST_ENV)) bun test --max-concurrency=$(TEST_CONCURRENCY) $(if $(filter $*,$(SERIAL_TESTS)),,$(BUN_TEST_FLAGS))
+	@mkdir -p $(TEST_TMP)/.git && cd packages/$* && $(TEST_TMP_ENV) $(or $(TEST_ENV_$*),$(TEST_ENV)) bun run test --max-concurrency=$(TEST_CONCURRENCY) $(if $(filter $*,$(SERIAL_TESTS)),,$(BUN_TEST_FLAGS))
 
 # ----------------------------------------------------------------------------
 # SMOKE TARGETS

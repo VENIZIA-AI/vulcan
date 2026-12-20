@@ -8,7 +8,6 @@ import {
   VULCAN_VERSION,
 } from '../common/index.ts';
 import { ConfigConstants, ConfigLoader, WorkspaceGlobs } from '../config/index.ts';
-import { Bunfig } from '../create/bunfig.ts';
 import { Dockerignore } from '../create/dockerignore.ts';
 import { InitConstants, InitStatuses } from './common/index.ts';
 import type { IInitEntry, IScaffoldFile } from './common/index.ts';
@@ -210,7 +209,6 @@ export class ProjectScaffold {
     }
 
     entries.push(writeIfAbsent({ root, path: '.dockerignore', content: Dockerignore.render() }));
-    entries.push(writeIfAbsent({ root, path: 'bunfig.toml', content: Bunfig.render() }));
 
     const makefile = join(root, 'Makefile');
 

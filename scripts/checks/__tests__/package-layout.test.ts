@@ -5,13 +5,12 @@ import { join } from 'node:path';
 const ROOT = join(import.meta.dir, '..', '..', '..');
 const PACKAGES = ['okf', 'atlas', 'cli', 'board'];
 
-/** What the root of every package holds, and nothing else; the documented differences are below. `bunfig.toml` holds the `[test] preload` that keeps a bare `bun test` out of the system temp (`@venizia/dev-configs/testing/tmpdir-preload`). */
+/** What the root of every package holds, and nothing else; the documented differences are below. No `bunfig.toml`: the test preloads are in each package's `test` script. */
 const COMMON = [
   '.configs',
   'LICENSE.md',
   'Makefile',
   'README.md',
-  'bunfig.toml',
   'package.json',
   'src',
   'tsconfig.json',
@@ -70,6 +69,13 @@ describe.each(PACKAGES)('the layout of packages/%s', (name) => {
       [],
     );
     expect(paths.filter((path) => path.startsWith('scripts/'))).toEqual([]);
+    expect(paths.filter((path) => path.endsWith('bunfig.toml'))).toEqual([]);
+  });
+
+  test('the test script carries the preload that keeps a run out of the system temp', () => {
+    expect(manifestOf({ name }).scripts.test).toContain(
+      '--preload @venizia/dev-configs/testing/tmpdir-preload',
+    );
   });
 
   test('.configs holds the same folders as the other packages', () => {
@@ -115,9 +121,31 @@ describe.each(PACKAGES)('the layout of packages/%s', (name) => {
     expect(manifestOf({ name }).scripts['lint:fix']).toBe(
       'bun --config=.configs/linters/lint.toml lint --no-script --fix --rule=arrow-body-style:off',
     );
-    expect(manifestOf({ name }).scripts.test).toBe('bun test');
+    expect(manifestOf({ name }).scripts.test).toStartWith('bun test --preload ');
     expect(manifestOf({ name }).scripts['force-update']).toBe(
       'sh ../../scripts/build/force-update.sh',
+    );
+  });
+});
+
+describe('the repository', () => {
+  test('no bunfig.toml is tracked anywhere: the test preloads are in the test scripts, the format is in fmt.toml', () => {
+    const result = Bun.spawnSync(['git', 'ls-files', '--', '*bunfig.toml'], {
+      cwd: ROOT,
+      stdout: 'pipe',
+    });
+
+    expect(result.stdout.toString().trim()).toBe('');
+  });
+
+  test('fmt.toml holds the format settings and sorts the imports', () => {
+    const text = readFileSync(join(ROOT, '.configs', 'formatters', 'fmt.toml'), 'utf8');
+
+    expect(text).toContain(
+      '[fmt]\nprintWidth = 100\nsingleQuote = true\narrowParens = "always"\nflavor = "oxfmt"\n',
+    );
+    expect(text).toContain(
+      '[fmt.sortImports]\nnewlinesBetween = false\ngroups = [\n  [\n    "subpath",\n    "internal",\n  ],\n  [\n    "builtin",\n    "external",\n  ],\n  [\n    "parent",\n    "sibling",\n    "index",\n  ],\n  "unknown",\n]\n',
     );
   });
 });
