@@ -1,6 +1,8 @@
 import { TypeScriptCompiler } from '#src/common/compiler';
+import { AtlasGit, AtlasTimeouts } from '#src/common/constants';
 import type { TConstValue } from '#src/common/types';
-import { readdirSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import type { Dirent } from 'node:fs';
 import { join, relative } from 'node:path';
 import type TypeScript from 'typescript';
@@ -85,6 +87,104 @@ const filesOf = (opts: { directory: string; unreadable: string[]; root?: string 
   });
 };
 
+const NO_GIT_NOTE =
+  'Not a git work tree, or git is not available: every source file under the app was scanned, git-ignored folders included.';
+
+const IGNORED_APP_NOTE =
+  'The app folder is itself git-ignored: every source file under it was scanned, nested git-ignored folders included.';
+
+const GIT_LIST_MAX_BYTES = 512 * 1024 * 1024;
+
+const isSkippedDirectory = (name: string): boolean => {
+  return name.startsWith('.') || SKIPPED_DIRECTORIES.has(name);
+};
+
+const isRegularFile = (path: string): boolean => {
+  return lstatSync(path, { throwIfNoEntry: false })?.isFile() === true;
+};
+
+const git = (opts: {
+  directory: string;
+  args: string[];
+}): { status: number | null; out: string } => {
+  const result = spawnSync('git', opts.args, {
+    cwd: opts.directory,
+    encoding: 'utf8',
+    timeout: AtlasTimeouts.LOCAL_GIT_MS,
+    killSignal: 'SIGKILL',
+    maxBuffer: GIT_LIST_MAX_BYTES,
+    env: AtlasGit.buildEnvironment(),
+  });
+
+  return { status: result.status, out: result.stdout };
+};
+
+/**
+ * The source files git sees under `directory`: tracked, plus new and not ignored (so a file not yet added is
+ * scanned and the old copies of a project in an ignored folder are not). `undefined` when git cannot say. Nested
+ * repositories and submodules are not listed.
+ */
+const gitFilesOf = (opts: { directory: string }): string[] | undefined => {
+  const listed = git({
+    directory: opts.directory,
+    args: ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+  });
+
+  if (listed.status !== 0) {
+    return undefined;
+  }
+
+  const found = new Set<string>();
+
+  const names = listed.out.split('\0');
+
+  for (const name of names) {
+    if (!SOURCE_FILE.test(name)) {
+      continue;
+    }
+
+    const folders = name.split('/').slice(0, -1);
+
+    if (folders.some(isSkippedDirectory)) {
+      continue;
+    }
+
+    const path = join(opts.directory, name);
+
+    if (isRegularFile(path)) {
+      found.add(path);
+    }
+  }
+
+  return [...found];
+};
+
+/** The files to scan, and a note when git could not narrow them. */
+const appFilesOf = (opts: {
+  directory: string;
+  unreadable: string[];
+}): { files: string[]; note?: string } => {
+  const listed = gitFilesOf({ directory: opts.directory });
+
+  if (listed === undefined) {
+    return { files: filesOf(opts), note: NO_GIT_NOTE };
+  }
+
+  // A listing of nothing is also what an app inside an ignored folder gives.
+  if (listed.length === 0) {
+    const ignored = git({
+      directory: opts.directory,
+      args: ['check-ignore', '-q', '--no-index', '--', '.'],
+    });
+
+    if (ignored.status === 0) {
+      return { files: filesOf(opts), note: IGNORED_APP_NOTE };
+    }
+  }
+
+  return { files: listed };
+};
+
 /**
  * Where an app's code uses what a migration names. Syntax only (no program, no type check): an
  * import binding is followed to its uses by name, so a local that shadows an import is counted -
@@ -95,6 +195,8 @@ export interface IScanResult {
   touches: Record<string, IMigrationTouch[]>;
   /** Relative paths of files or folders that could not be read; the rest was scanned. */
   unreadable: string[];
+  /** Set when the scan had to walk every folder (no git work tree, git missing, or an ignored app folder): the ignored folders were scanned too. */
+  note?: string;
 }
 
 export class AppScan {
@@ -114,8 +216,17 @@ export class AppScan {
     const packages = opts.targets.flatMap((target) => {
       return target.packages;
     });
+    // A place is reached only through an import of a target's package, or names a module specifier symbol as written.
+    const anchors = [
+      ...packages,
+      ...opts.targets.flatMap((target) => {
+        return target.symbols.filter((symbol) => {
+          return symbol.startsWith('@');
+        });
+      }),
+    ];
 
-    const appFiles = filesOf({ directory: opts.app, unreadable });
+    const { files: appFiles, note } = appFilesOf({ directory: opts.app, unreadable });
 
     for (const path of appFiles) {
       let text: string;
@@ -125,6 +236,15 @@ export class AppScan {
       } catch {
         unreadable.push(relative(opts.app, path));
 
+        continue;
+      }
+
+      // Most files do not name a package of the targets: they are never parsed.
+      const hasAnchor = anchors.some((anchor) => {
+        return text.includes(anchor);
+      });
+
+      if (!hasAnchor) {
         continue;
       }
 
@@ -155,6 +275,7 @@ export class AppScan {
       unreadable: unreadable.map((path) => {
         return path;
       }),
+      ...(note === undefined ? {} : { note }),
     };
   }
 
@@ -165,12 +286,62 @@ export class AppScan {
     file: string;
   }): IMigrationTouch[] {
     const { facts, target } = opts;
+    const reachedBy = AppScan.reachedBy({ facts, target });
 
     return target.symbols.flatMap((symbol) => {
-      return AppScan.linesOf({ facts, target, symbol }).map(({ line, reach }) => {
+      return AppScan.linesOf({ facts, target, symbol, reachedBy }).map(({ line, reach }) => {
         return { file: opts.file, line, symbol, reach };
       });
     });
+  }
+
+  /**
+   * The uses of the file that read a name of the target's packages, by the name they reach: built once per file and
+   * target, so a symbol is a lookup and not a walk over every use.
+   */
+  private static reachedBy(opts: {
+    facts: IFileFacts;
+    target: IScanTarget;
+  }): Map<string, { member: string | undefined; line: number }[]> {
+    const { facts, target } = opts;
+    const bound = new Map<string, IFileFacts['bindings'][number]>();
+
+    for (const binding of facts.bindings) {
+      if (
+        !bound.has(binding.local) &&
+        belongsTo({ specifier: binding.specifier, packages: target.packages })
+      ) {
+        bound.set(binding.local, binding);
+      }
+    }
+
+    const reachedBy = new Map<string, { member: string | undefined; line: number }[]>();
+
+    if (bound.size === 0) {
+      return reachedBy;
+    }
+
+    for (const use of facts.uses) {
+      const binding = bound.get(use.local);
+
+      if (binding === undefined) {
+        continue;
+      }
+
+      // `ns.Name` and `ns.Name.member` read through a namespace import; a named import is read by its local name.
+      const reached = binding.isNamespace ? use.member : binding.imported;
+
+      if (reached === undefined) {
+        continue;
+      }
+
+      const entries = reachedBy.get(reached) ?? [];
+
+      entries.push({ member: binding.isNamespace ? use.deeper : use.member, line: use.line });
+      reachedBy.set(reached, entries);
+    }
+
+    return reachedBy;
   }
 
   private static factsOf(opts: {
@@ -304,6 +475,7 @@ export class AppScan {
     facts: IFileFacts;
     target: IScanTarget;
     symbol: string;
+    reachedBy: Map<string, { member: string | undefined; line: number }[]>;
   }): { line: number; reach: TTouchReach }[] {
     const { facts, target, symbol } = opts;
     const lines = new Map<number, TTouchReach>();
@@ -345,21 +517,11 @@ export class AppScan {
       }
     }
 
-    for (const use of facts.uses) {
-      const binding = facts.bindings.find((candidate) => {
-        return candidate.local === use.local && ours(candidate.specifier);
-      });
+    const reaching = opts.reachedBy.get(head) ?? [];
 
-      if (binding === undefined) {
-        continue;
-      }
-
-      // `ns.Name` and `ns.Name.member` read through a namespace import; a named import is read by its local name.
-      const reached = binding.isNamespace ? use.member : binding.imported;
-      const reachedMember = binding.isNamespace ? use.deeper : use.member;
-
-      if (reached === head && (member === undefined || reachedMember === member)) {
-        lines.set(use.line, TouchReaches.NAME);
+    for (const entry of reaching) {
+      if (member === undefined || entry.member === member) {
+        lines.set(entry.line, TouchReaches.NAME);
       }
     }
 
