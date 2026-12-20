@@ -233,9 +233,9 @@ export class ChangelogCheck {
 
   /**
    * Prints the problems, one `file: message` line each, through `write`; the exit code is 0 when there are none. Names that cannot
-   * be checked are a problem when a package of the project declares the runner (it should run and does not) or an item of
-   * a version in progress names a codemod; a retired runner that no package declares, with no such item, is a note with
-   * the command it looked for, so a typo in `knowledge.codemodCommand` shows.
+   * be checked are a problem when the project set `knowledge.codemodCommand` and a package of it declares that runner (it
+   * should run and does not) or an item of a version in progress names a codemod; the default runner, or a retired one that
+   * no package declares, with no such item, is a note with the command it looked for, so a typo shows.
    */
   static run(opts: { project: IAtlasProject; write: (text: string) => void }): number {
     const command = opts.project.knowledge.codemodCommand;
@@ -254,7 +254,7 @@ export class ChangelogCheck {
     if ('reason' in listing) {
       // With no names on offer, every codemod an item names is one more problem.
       isUnchecked =
-        listing.isDeclared ||
+        (command !== undefined && listing.isDeclared) ||
         ChangelogCheck.scan({ project: opts.project, codemods: [] }).length > problems.length;
 
       const outcome = isUnchecked

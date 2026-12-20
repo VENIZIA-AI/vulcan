@@ -3,9 +3,9 @@ import { ProjectConfig } from '#src/common/project-config';
 import { ChangelogCheck, ChangelogHistory } from '#src/migrations/index';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 
 const roots: string[] = [];
 
@@ -1160,6 +1160,32 @@ describe('review round 2: a moved base, a strict runner, parser edges', () => {
 
       expect(text).toContain('`nosuch codemod --list` is not available');
       expect(text).toContain('codemod names were not checked');
+      expect(code).toBe(0);
+    });
+
+    test('the default runner, present and exiting 1 (dev-configs that dropped its codemods), is a note when only released folders name codemods', () => {
+      const made = projectWith({
+        folders: { '0.4.1': { log: RELEASED_LOG, migration: GONE_BLOCK } },
+        version: '0.4.1',
+      });
+      const target = join(made.root, 'node_modules', '@venizia/dev-configs', 'bin', 'devz');
+      const link = join(made.root, 'node_modules', '.bin', 'devz');
+
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, '#!/bin/sh\necho "removed in 0.5.2" >&2\nexit 1\n');
+      chmodSync(target, 0o755);
+      mkdirSync(dirname(link), { recursive: true });
+      symlinkSync(relative(dirname(link), target), link);
+
+      const lines: string[] = [];
+      const code = ChangelogCheck.run({
+        project: made.project,
+        write: (text) => {
+          return lines.push(text);
+        },
+      });
+
+      expect(lines.join('')).toContain('codemod names were not checked');
       expect(code).toBe(0);
     });
 
