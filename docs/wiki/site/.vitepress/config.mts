@@ -175,6 +175,9 @@ export default defineConfig({
   title: 'VULCAN',
   description: 'The agentic-coding toolkit for VENIZIA projects',
   cleanUrls: true,
+  // The frozen changelog of 0.5.0 keeps the address `event` had before it became a folder page; the host answers it with a redirect to
+  // `/references/commands/event/`, so readers arrive. The one address is named, so every other dead link still fails the build.
+  ignoreDeadLinks: ['/references/commands/event'],
   // The changelog feed (RSS 2.0) is written next to the pages; the changelog has no sidebar, its index is the way in.
   buildEnd: async (config) => {
     await writeChangelogFeed({
