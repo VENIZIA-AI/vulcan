@@ -455,6 +455,49 @@ describe('AppScan.scan with a nested repository', () => {
   });
 });
 
+describe('AppScan.scan names at most ten nested repositories and none in a skipped folder', () => {
+  const nestedRepo = (opts: { root: string; path: string }): void => {
+    mkdirSync(join(opts.root, opts.path), { recursive: true });
+    writeFileSync(join(opts.root, opts.path, 'b.ts'), IMPORTS);
+    gitIn({ cwd: join(opts.root, opts.path), args: ['init', '-q'] });
+  };
+
+  test('past ten the note says how many more', () => {
+    const root = repoWith({ files: { 'src/a.ts': IMPORTS }, stage: ['src/a.ts'] });
+
+    for (let index = 0; index < 12; index += 1) {
+      nestedRepo({ root, path: `vendor/n${String(index).padStart(2, '0')}` });
+    }
+
+    const note =
+      AppScan.scan({
+        app: root,
+        targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
+      }).note ?? '';
+
+    expect(note.startsWith('Not scanned, nested git repositories: vendor/n00/, vendor/n01/')).toBe(
+      true,
+    );
+    expect(note).toContain('vendor/n09/');
+    expect(note).not.toContain('vendor/n10/');
+    expect(note.endsWith(' and 2 more')).toBe(true);
+  });
+
+  test('a nested repository inside a folder skipped by name is not named', () => {
+    const root = repoWith({ files: { 'src/a.ts': IMPORTS }, stage: ['src/a.ts'] });
+
+    nestedRepo({ root, path: 'dist/lib' });
+    nestedRepo({ root, path: '.hidden/lib' });
+
+    expect(
+      AppScan.scan({
+        app: root,
+        targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
+      }).note,
+    ).toBeUndefined();
+  });
+});
+
 describe('AppScan.scan without git', () => {
   test('every folder is walked and the note says so', () => {
     const app = appWith({ files: { 'src/a.ts': IMPORTS, 'tmp/old/a.ts': IMPORTS } });
