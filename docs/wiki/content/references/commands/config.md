@@ -73,7 +73,7 @@ Without `--write`, codemods preview changes and write nothing. Run `bun node_mod
 
 `config-groups` refuses (exit `2`, writes nothing) on:
 
-- Spreads, computed keys, unknown keys, `doctor.layout`, or non-literal `project`.
+- Spreads, computed keys, unknown keys, `check.layout`, or non-literal `project`.
 - `knowledge` variable beside `okf`/`atlas`, one-line objects with comments, lost comments/imports, missing top-level references, or syntax errors.
 - With `--split`: unused imports, extra statements/exports, re-export chains over 3 deep, `export * as`, conflicting `export *`, modules outside `.configs/vulcan/`, missing `const apps`, or conflicting target files.
 
@@ -114,9 +114,11 @@ Shipped layers live at `base/defaults.config.json` and `base/packs/<name>.config
 
 | Layer | Contents |
 | --- | --- |
-| `base/defaults.config.json` | 42 read-only Claude allow lines, 14 companion denies, 12 `oftenDropped` rule IDs, and `**/Dockerfile*` `machine-path` acknowledgement. |
-| `base/packs/venizia.config.json` | Presets `ignis` and `ardor`, atlas sources `ignis`/`ardor`/`vulcan`, 5 script allow lines, `guard.outside: 'deny'`, and `check.commit.message.agent.signature: 'deny'`. |
+| `base/defaults.config.json` | 42 Claude allow lines, 14 denies, 12 `oftenDropped` rule IDs, one acknowledgement. |
+| `base/packs/venizia.config.json` | Presets `ignis` and `ardor`, 3 atlas sources, 5 script allow lines, 2 deny settings. |
 
+- The allow lines are read-only commands. The acknowledgement is `**/Dockerfile*` for `machine-path`.
+- The pack sources are `ignis`, `ardor` and `vulcan`; its deny settings are `guard.outside: 'deny'` and `check.commit.message.agent.signature: 'deny'`.
 - Allow rules match command lines as written. Glued flags, env prefixes, quoting, and redirects can bypass them.
 - `--ext-diff` and `--textconv` denies do not override repo git config filters.
 - `git *--output*` also matches commit messages containing `--output`. Reword the message if blocked.

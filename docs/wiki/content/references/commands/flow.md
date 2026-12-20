@@ -55,7 +55,7 @@ vulcan flow set VULZ-ACME-2 --after VULZ-ACME-1
 vulcan flow set VULZ-ACME-2 --end
 ```
 
-Open flows share one order. `done` and `dropped` leave the order.
+Open flows share one work order. `done` and `dropped` leave the order.
 
 - Unlisted flows follow listed ones by ID number.
 - `todo` and `doing` are numbered; `waiting` and `ask` keep their place unnumbered.
