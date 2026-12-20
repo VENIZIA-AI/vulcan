@@ -304,9 +304,11 @@ export class ProjectManifest {
   static publishes(opts: { root: string; config: TVulcanConfigOutput }): boolean {
     return (
       (opts.config.atlas.index?.keys.length ?? 0) > 0 ||
-      // A state git cannot give (not a repository, a broken index) counts as tracked: a descriptor is never dropped on a guess.
-      AgentFiles.trackState({ root: opts.root, path: ManifestConstants.DESCRIPTOR_FILE }) !==
-        'untracked'
+      // A folder with no repository has nothing to track: it publishes only by signing. A state git cannot give inside a
+      // repository (a broken index) counts as tracked: a descriptor is never dropped on a guess.
+      (AgentFiles.isRepository({ root: opts.root }) &&
+        AgentFiles.trackState({ root: opts.root, path: ManifestConstants.DESCRIPTOR_FILE }) !==
+          'untracked')
     );
   }
 
