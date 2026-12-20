@@ -102,7 +102,7 @@ export class CodemodRunner {
     root: string;
     name: string;
     packages: readonly { name: string; path: string; retired: boolean }[];
-  }): { file: string } | { reason: string } {
+  }): { file: string } | { reason: string; isDeclared: boolean } {
     const missing = `${CodemodRunner.binaryIn({ directory: opts.root, name: opts.name })} does not resolve to a file`;
 
     const activePackages = opts.packages.filter((item) => {
@@ -131,7 +131,10 @@ export class CodemodRunner {
           file: realpathSync(resolve(directory, target)),
         };
       } catch {
-        return { reason: `${declared}, which does not resolve to a file: build the package first` };
+        return {
+          reason: `${declared}, which does not resolve to a file: build the package first`,
+          isDeclared: true,
+        };
       }
 
       if (
@@ -140,6 +143,7 @@ export class CodemodRunner {
       ) {
         return {
           reason: `${declared}, which is not inside the package folder of the project; it is not run`,
+          isDeclared: true,
         };
       }
 
@@ -148,6 +152,7 @@ export class CodemodRunner {
 
     return {
       reason: `${missing}, and no package of the project declares a bin '${opts.name}'`,
+      isDeclared: false,
     };
   }
 

@@ -274,7 +274,14 @@ const reportOf = (opts: {
     lines.push(`## ${plan.package}: ${plan.from} to ${plan.to} (${plan.direction})`, '');
 
     if (outcomes.length === 0) {
-      lines.push('No codemod is linked: nothing was rewritten.', '');
+      const isLinked = codemodsOf({ plan }).length > 0;
+
+      lines.push(
+        isLinked
+          ? 'Nothing was rewritten: the codemods this plan links were not run.'
+          : 'No codemod is linked: nothing was rewritten.',
+        '',
+      );
     }
 
     for (const outcome of outcomes) {

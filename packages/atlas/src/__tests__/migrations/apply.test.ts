@@ -1087,6 +1087,8 @@ echo "rewrote $2"
       expect(err).not.toContain('does not offer');
       expect(err).toContain('nothing was written');
       expect(out).toContain('Still manual');
+      expect(out).toContain('Nothing was rewritten: the codemods this plan links were not run.');
+      expect(out).not.toContain('No codemod is linked');
       expect(writes({ log })).toEqual([]);
     });
 
