@@ -1,10 +1,10 @@
-import { FigureSvgConstants } from './constants.ts';
 import type { IKindDrawing } from './common/index.ts';
+import { FigureSvgConstants } from './constants.ts';
 import type { TChrome } from './constants.ts';
-import { FigureLayout } from './layout.ts';
+import { FigureSvg } from './figure-svg.ts';
 import { LifecycleKinds } from './kinds-schema.ts';
 import type { TLifecycle } from './kinds-schema.ts';
-import { FigureSvg } from './figure-svg.ts';
+import { FigureLayout } from './layout.ts';
 
 // -----------------------------------------------------------------------------------------------------------------
 // Lifecycle

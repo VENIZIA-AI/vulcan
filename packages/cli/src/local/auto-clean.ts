@@ -2,10 +2,10 @@ import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EnvVariables } from '../common/env-variables.ts';
+import { Fallback } from '../common/fallback.ts';
 import { BASE_DIRECTORY } from '../common/paths.ts';
 import { RecordValue } from '../common/record.ts';
 import { LocalFormat } from './format.ts';
-import { Fallback } from '../common/fallback.ts';
 
 export interface IAutoCleanStamp {
   /** The local day of the last run, `2026-11-03`. */

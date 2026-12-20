@@ -1,11 +1,11 @@
+import { BaseHelper } from '#src/common/helper';
 import { AtlasConstants } from '#src/common/index';
 import type { TCorpus } from '#src/common/index';
 import type { IChunk } from '#src/corpus/index';
-import { BaseHelper } from '#src/common/helper';
 import { Database } from 'bun:sqlite';
-import { QueryPlanner } from './planner.ts';
 import { RankingWeights } from './common/index.ts';
 import type { IHit } from './common/index.ts';
+import { QueryPlanner } from './planner.ts';
 
 // SQLite treats a negative LIMIT as "no limit" - the AND and OR plans are fetched whole so paging
 // can apply to their concatenation instead of to each plan separately.

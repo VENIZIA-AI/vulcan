@@ -1,12 +1,13 @@
+import { StderrLogger } from '@venizia/vulcan-okf';
 import { spawn } from 'node:child_process';
 import { appendFileSync, closeSync, mkdirSync, openSync, realpathSync } from 'node:fs';
 import { request } from 'node:http';
 import { join } from 'node:path';
-import { StderrLogger } from '@venizia/vulcan-okf';
+import { Fallback } from '../common/fallback.ts';
 import { LocalSettings } from '../common/local-settings.ts';
+import { VULCAN_VERSION } from '../common/paths.ts';
 import { EventSettings } from '../events/settings.ts';
 import { ProjectTmp } from '../hooks/project-tmp.ts';
-import { VULCAN_VERSION } from '../common/paths.ts';
 import {
   AutoStartOutcomes,
   BoardFlags,
@@ -15,7 +16,6 @@ import {
   BoardStopReplies,
 } from './common/index.ts';
 import type { TAutoStart, TBoardPortState, TBoardStopReply } from './common/index.ts';
-import { Fallback } from '../common/fallback.ts';
 import { BoardDispatch } from './dispatch.ts';
 
 /** The states `waitFree` stops on before its time is up. */

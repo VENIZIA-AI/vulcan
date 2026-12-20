@@ -1,11 +1,11 @@
-import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
 import { Spawn } from '@venizia/dev-configs/testing';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { CommandView, GitGuard, ProjectGuards, WriteGuard } from '../../hooks/index.ts';
-import type { TGitRunner, IProjectCommandCheck } from '../../hooks/index.ts';
+import type { IProjectCommandCheck, TGitRunner } from '../../hooks/index.ts';
+import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 import { fileToolEvent } from '../helpers/hook-event.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { CapturedStderr } from '../helpers/stderr.helper.ts';
-import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 
 let stderr: CapturedStderr;
 

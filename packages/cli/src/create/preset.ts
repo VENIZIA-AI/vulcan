@@ -11,11 +11,11 @@ import {
 } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
+import { Fallback } from '../common/fallback.ts';
 import { JSONValue, ProjectFileReader } from '../common/index.ts';
 import { AppSides, CreateConstants, PresetPath } from './common/index.ts';
 import type { ILocatedPreset, IPresetSpec, TAppSide, TPresetResult } from './common/index.ts';
 import { PresetSchemaChecks } from './preset-schema-checks.ts';
-import { Fallback } from '../common/fallback.ts';
 
 const PresetSchema = z
   .object({

@@ -1,7 +1,7 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Spawn } from '@venizia/dev-configs/testing';
 import { ConflictMarkers } from '../../conflict-markers/index.ts';
 import { git, initRepo } from '../helpers/git-repo.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';

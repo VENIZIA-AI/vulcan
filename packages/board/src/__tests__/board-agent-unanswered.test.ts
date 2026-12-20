@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
+import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { BoardTestPage } from './board-page.helper.ts';
 import { REAL_DAY, realDayData } from './real-day.helper.ts';
 

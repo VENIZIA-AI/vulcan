@@ -1,5 +1,5 @@
-import { basename, dirname, join } from 'node:path';
 import { SkillCatalog } from '@venizia/vulcan-atlas';
+import { basename, dirname, join } from 'node:path';
 import { GeneratedBlock } from '../agents/generated-block.ts';
 import { BASE_DIRECTORY } from '../common/index.ts';
 import { SyncConstants, SyncLinks } from './common/index.ts';

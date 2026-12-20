@@ -1,3 +1,4 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import {
   chmodSync,
@@ -11,16 +12,15 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { Spawn } from '@venizia/dev-configs/testing';
 import { EventStoreConstants } from '../../events/common/index.ts';
-import { EventStore } from '../../events/store.ts';
 import type { IEvent } from '../../events/common/index.ts';
-import { LocalAutoClean } from '../../local/auto-clean.ts';
+import { EventStore } from '../../events/store.ts';
 import { AutoCleanRun } from '../../local/auto-clean-run.ts';
-import { LocalScan } from '../../local/index.ts';
+import { LocalAutoClean } from '../../local/auto-clean.ts';
 import { Directories } from '../../local/directories.ts';
-import { git } from '../helpers/git-repo.helper.ts';
+import { LocalScan } from '../../local/index.ts';
 import { EventRows } from '../helpers/event-rows.helper.ts';
+import { git } from '../helpers/git-repo.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);

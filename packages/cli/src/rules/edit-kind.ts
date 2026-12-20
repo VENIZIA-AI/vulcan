@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { Fallback } from '../common/fallback.ts';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { Fallback } from '../common/fallback.ts';
 
 const CODE_FILE = /\.[cm]?[jt]sx?$/;
 

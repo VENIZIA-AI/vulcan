@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
+import { EventInput, WireRecord } from '../../events/event-input.ts';
 import {
   EventActorNames,
   EventHook,
@@ -8,7 +9,6 @@ import {
   SessionMark,
   VulzLogger,
 } from '../../events/index.ts';
-import { EventInput, WireRecord } from '../../events/event-input.ts';
 import events from '../fixtures/antigravity-events-1.5.25.json';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';

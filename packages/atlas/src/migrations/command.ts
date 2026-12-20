@@ -1,8 +1,8 @@
+import { VersionNotes } from '#src/changelogs/notes';
+import { VersionFolders } from '#src/changelogs/version-folder';
+import { ProjectConfig } from '#src/common/project-config';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { VersionFolders } from '#src/changelogs/version-folder';
-import { VersionNotes } from '#src/changelogs/notes';
-import { ProjectConfig } from '#src/common/project-config';
 import { ChangelogCheck } from './check.ts';
 import { ChangelogHistory } from './history.ts';
 

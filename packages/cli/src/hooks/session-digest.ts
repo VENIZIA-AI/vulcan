@@ -4,8 +4,8 @@ import { ProjectLayout } from '../common/index.ts';
 import { ConfigLoader } from '../config/index.ts';
 import { OwnerConfigSchema } from '../config/sections/owner/index.ts';
 import { ManifestConstants } from '../manifest/index.ts';
-import { RuleLayout } from '../rules/layout.ts';
 import { OwnerCard, OwnerProfile, OwnerView, ReplySwitch } from '../owner/index.ts';
+import { RuleLayout } from '../rules/layout.ts';
 
 /**
  * Builds the digest printed at session start by the session-start hook: what only this session knows - a config

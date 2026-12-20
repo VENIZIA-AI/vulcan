@@ -1,11 +1,11 @@
-import { ShellParser, ShellUnread } from './shell.ts';
-import { ScriptVariables } from './script-variables.ts';
-import { ShellPrograms } from './shell-programs.ts';
-import { WriteCommands } from './write-commands.ts';
 import { GuardDecisions, HookConstants } from './common/index.ts';
-import type { IGitHit, TGitRunner, ISimpleCommand } from './common/index.ts';
+import type { IGitHit, ISimpleCommand, TGitRunner } from './common/index.ts';
 import { GitQueries } from './git-queries.ts';
 import { ProjectGuards } from './project-guards.ts';
+import { ScriptVariables } from './script-variables.ts';
+import { ShellPrograms } from './shell-programs.ts';
+import { ShellParser, ShellUnread } from './shell.ts';
+import { WriteCommands } from './write-commands.ts';
 
 /** `git` and `gh` read-only queries the guard makes, inert (`GitQueries`); `undefined` when the tool is missing, slow or fails. */
 const runQuery: TGitRunner = (opts) => {

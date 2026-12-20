@@ -1,7 +1,7 @@
 import { OwnerConstants, OwnerDetails, OwnerFormalities, OwnerTones } from './constants.ts';
 import { OwnerLabelSetSchema, ProfileSchema } from './schema.ts';
-import { OwnerView } from './view.ts';
 import type { TOwnerLabelSet, TProfile } from './schema.ts';
+import { OwnerView } from './view.ts';
 
 interface ISurveyChoice {
   value: string;

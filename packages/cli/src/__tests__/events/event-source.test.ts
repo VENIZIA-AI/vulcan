@@ -1,8 +1,8 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { Spawn } from '@venizia/dev-configs/testing';
-import { EventHook, EventStore, FlowState } from '../../events/index.ts';
 import { EventInput } from '../../events/event-input.ts';
+import { EventHook, EventStore, FlowState } from '../../events/index.ts';
 import { RulesBeforeEdit } from '../../hooks/rules-before-edit.ts';
 import { RulesLookups } from '../../rules/common/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';

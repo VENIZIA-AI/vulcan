@@ -1,26 +1,26 @@
 import {
   existsSync,
   mkdirSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   realpathSync,
-  rmSync,
   rmdirSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
+import { GitFiles } from '../common/git-files.ts';
 import { ExitCodes, ProjectLayout } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
-import type { TCodemodResult } from '../config/common/index.ts';
-import { ConfigConstants, ConfigGroups, ConfigLayers, ConfigLoader } from '../config/index.ts';
 import { ConfigCodemod } from '../config/codemod.ts';
-import { ConfigEventsStore } from '../config/events-store.ts';
-import { ConfigQuantities } from '../config/quantities.ts';
-import { ConfigEventsUse } from '../config/events-use.ts';
-import { ConfigTypeNames } from '../config/type-names.ts';
+import type { TCodemodResult } from '../config/common/index.ts';
 import { ConfigTypesCodemod } from '../config/config-types.ts';
+import { ConfigEventsStore } from '../config/events-store.ts';
+import { ConfigEventsUse } from '../config/events-use.ts';
 import { ConfigFormat } from '../config/format.ts';
-import { GitFiles } from '../common/git-files.ts';
+import { ConfigConstants, ConfigGroups, ConfigLayers, ConfigLoader } from '../config/index.ts';
+import { ConfigQuantities } from '../config/quantities.ts';
+import { ConfigTypeNames } from '../config/type-names.ts';
 import { ProjectScaffold } from '../init/scaffold.ts';
 import { ProjectRules, RuleIdsCodemod, RulesTreeCodemod } from '../rules/index.ts';
 

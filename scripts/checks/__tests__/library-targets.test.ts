@@ -1,7 +1,7 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Spawn } from '@venizia/dev-configs/testing';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
 // VULCAN's packages are libraries: they keep Makefile targets, and their package.json scripts carry

@@ -1,8 +1,8 @@
 import { relative, resolve, sep } from 'node:path';
 import { VulcanError } from '../common/error.ts';
+import { TextValue } from '../common/text.ts';
 import type { IRenderedFile } from './define.ts';
 import type { ILoadedRenderer } from './registry.ts';
-import { TextValue } from '../common/text.ts';
 
 /** One page a renderer owns, rendered in memory: `path` is absolute, inside the bundle. */
 interface IRenderedPage {

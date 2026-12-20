@@ -1,3 +1,13 @@
+import { SourcePins } from '#src/common/constants';
+import { ProcessProbe } from '#src/common/process';
+import { TextValue } from '#src/common/text';
+import type { TConstValue } from '#src/common/types';
+import { SourceCache } from '#src/sources/cache';
+import type { IAtlasSource, IResolvedSource } from '#src/sources/common/index';
+import { InstalledPackages } from '#src/sources/installed';
+import { PinPolicy } from '#src/sources/pin';
+import { SourceResolver } from '#src/sources/resolver';
+import { StderrLogger } from '@venizia/vulcan-okf';
 import {
   existsSync,
   mkdirSync,
@@ -8,16 +18,6 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { StderrLogger } from '@venizia/vulcan-okf';
-import { SourceCache } from '#src/sources/cache';
-import { PinPolicy } from '#src/sources/pin';
-import { SourcePins } from '#src/common/constants';
-import { TextValue } from '#src/common/text';
-import { ProcessProbe } from '#src/common/process';
-import { InstalledPackages } from '#src/sources/installed';
-import { SourceResolver } from '#src/sources/resolver';
-import type { IAtlasSource, IResolvedSource } from '#src/sources/common/index';
-import type { TConstValue } from '#src/common/types';
 
 /** The state of one source in the record. */
 export class SourceRecordStates {

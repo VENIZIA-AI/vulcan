@@ -8,8 +8,8 @@
 import { TypeScriptCompiler } from '#src/common/compiler';
 import { DeclarationProgram } from '#src/common/declaration-program';
 import { PackageEntries } from '#src/common/package-entries';
-import { ProjectConfig } from '#src/common/project-config';
 import { PROJECT_ROOT } from '#src/common/project';
+import { ProjectConfig } from '#src/common/project-config';
 import type { IPackageEntries } from '#src/common/types';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

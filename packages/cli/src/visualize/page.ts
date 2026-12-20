@@ -1,22 +1,22 @@
-import { createHash } from 'node:crypto';
 import { VulcanError } from '@venizia/vulcan-okf';
+import { createHash } from 'node:crypto';
 import { Assets, HEAD_JS, PAGE_JS } from './assets.ts';
-import type { TChrome } from './constants.ts';
-import { IconSet } from './icons.ts';
+import type { ISectionContext } from './common/index.ts';
 import { COMPARE_CSS } from './compare-css.ts';
 import { CompareView } from './compare-render.ts';
+import type { TChrome } from './constants.ts';
+import { GridSpans } from './grid-span.ts';
+import { IconSet } from './icons.ts';
 import { NEW_KINDS_CSS } from './kinds-css.ts';
 import { KindsRender } from './kinds-render.ts';
-import { GridSpans } from './grid-span.ts';
 import { Labels } from './labels.ts';
 import { FIGURE_FIT, FigureLayout } from './layout.ts';
+import { ReportSectionsBuilder } from './report-sections.ts';
 import type { TVisualizeSpec } from './schema.ts';
+import { SpecSections } from './sections.ts';
 import { PageTerms, SourceRefs } from './sources.ts';
 import { ProjectTheme } from './theme.ts';
 import type { IResolvedTheme } from './theme.ts';
-import { SpecSections } from './sections.ts';
-import { ReportSectionsBuilder } from './report-sections.ts';
-import type { ISectionContext } from './common/index.ts';
 
 /** A figure is drawn at most this much larger than its natural width, so a short flow does not turn into a poster. */
 const FIGURE_MAX = 1.25;

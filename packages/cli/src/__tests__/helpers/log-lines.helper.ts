@@ -1,6 +1,6 @@
+import type { IEvent, TEventStatus, TEventType } from '../../events/common/index.ts';
 import { EventLog } from '../../events/log.ts';
 import { EventStore } from '../../events/store.ts';
-import type { IEvent, TEventType, TEventStatus } from '../../events/common/index.ts';
 
 /**
  * Commits events to the vulz.db of a project under the key ACME. It does not go through the manifest's project key: a

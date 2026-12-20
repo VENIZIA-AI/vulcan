@@ -1,16 +1,16 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { LayoutFolder } from '../common/layout-folder.ts';
-import { RemovedKeySchema } from '../config/common/schema.ts';
-import { RecordValue } from '../common/record.ts';
 import { BoardAgentsSchema } from '../board/schema.ts';
+import { Fallback } from '../common/fallback.ts';
+import { LayoutFolder } from '../common/layout-folder.ts';
+import { RecordValue } from '../common/record.ts';
+import { RemovedKeySchema } from '../config/common/schema.ts';
 import { EventConstants } from '../events/common/constants.ts';
 import { AgentConstants } from './common/index.ts';
 import type { TLocalChoice, TLocalMigrationFailure } from './common/index.ts';
 import { ProfileKeys } from './profile-keys.ts';
 import { AgentTable } from './table.ts';
-import { Fallback } from '../common/fallback.ts';
 
 export const LOCAL_AGENTS_FILE = AgentConstants.LOCAL_FILE;
 

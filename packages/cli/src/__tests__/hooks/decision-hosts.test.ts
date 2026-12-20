@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { fileToolEvent } from '../helpers/hook-event.helper.ts';
-import { HookDecision, WriteGuard } from '../../hooks/index.ts';
 import { GuardInput } from '../../hooks/guard-pipeline/index.ts';
+import { HookDecision, WriteGuard } from '../../hooks/index.ts';
+import { fileToolEvent } from '../helpers/hook-event.helper.ts';
 
 const ASK = {
   hookSpecificOutput: {

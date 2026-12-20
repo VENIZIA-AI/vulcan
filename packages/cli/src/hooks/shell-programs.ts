@@ -1,4 +1,4 @@
-import type { ISimpleCommand, IShellCall } from './common/index.ts';
+import type { IShellCall, ISimpleCommand } from './common/index.ts';
 import { ShellModes } from './common/index.ts';
 import { ShellWords } from './shell-words.ts';
 

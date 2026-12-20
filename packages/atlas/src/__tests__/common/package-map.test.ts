@@ -1,6 +1,6 @@
-import { describe, expect, test } from 'bun:test';
 import { PackageMap } from '#src/common/package-map';
 import { RpcError, RpcErrorCodes } from '#src/protocol/common/index';
+import { describe, expect, test } from 'bun:test';
 
 const SOURCES = [
   { source: 'ignis', packageMap: [{ dir: 'kernel', name: '@venizia/ignis-kernel', aliases: [] }] },

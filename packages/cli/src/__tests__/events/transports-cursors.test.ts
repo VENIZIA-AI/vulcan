@@ -6,8 +6,8 @@ import { EventLog } from '../../events/log.ts';
 import { EventRetention } from '../../events/retention.ts';
 import { EventStore } from '../../events/store.ts';
 import { ActiveTransports } from '../../transports/active.ts';
-import { TransportCursors } from '../../transports/cursors.ts';
 import type { ITransportSet } from '../../transports/active.ts';
+import { TransportCursors } from '../../transports/cursors.ts';
 import { EventRows } from '../helpers/event-rows.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 

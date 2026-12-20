@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HooksFolder } from '../agents/index.ts';
 import { BASE_DIRECTORY } from '../common/index.ts';
-import { isSettingsObject } from './settings.ts';
 import type { TSettings } from './common/index.ts';
+import { isSettingsObject } from './settings.ts';
 
 /**
  * The three Claude Code guard entries the one guard process replaced (`guard-writes`, `guard-git`, `guard-outside`), as release 0.5.0-18 wrote them (`base/claude/legacy-guards.json`). `sync` writes them

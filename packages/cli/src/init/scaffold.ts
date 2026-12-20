@@ -8,9 +8,9 @@ import {
   VULCAN_VERSION,
 } from '../common/index.ts';
 import { ConfigConstants, ConfigLoader, WorkspaceGlobs } from '../config/index.ts';
-import { InitConstants, InitStatuses } from './common/index.ts';
 import { Bunfig } from '../create/bunfig.ts';
 import { Dockerignore } from '../create/dockerignore.ts';
+import { InitConstants, InitStatuses } from './common/index.ts';
 import type { IInitEntry, IScaffoldFile } from './common/index.ts';
 
 /** The atlas entry of the root `.mcp.json`, as `sync` writes it and `doctor` shows it. */

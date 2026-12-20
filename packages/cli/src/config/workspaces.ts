@@ -1,12 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { GitQueries } from '../hooks/git-queries.ts';
+import { Fallback } from '../common/fallback.ts';
 import { RecordValue } from '../common/record.ts';
+import { TextValue } from '../common/text.ts';
+import { GitQueries } from '../hooks/git-queries.ts';
 import { WorkspaceGlobs } from './common/index.ts';
 import type { IProjectPackage } from './packages.ts';
 import { VulcanConfigSchema } from './schema.ts';
-import { Fallback } from '../common/fallback.ts';
-import { TextValue } from '../common/text.ts';
 
 /** A workspace member that is not a package of the derived list, and why. */
 export interface ISkippedMember {

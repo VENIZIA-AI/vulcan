@@ -1,7 +1,7 @@
 import { StderrLogger } from '@venizia/vulcan-okf';
 import { existsSync, readFileSync } from 'node:fs';
-import { RecordValue } from './record.ts';
 import { Fallback } from './fallback.ts';
+import { RecordValue } from './record.ts';
 import { TextValue } from './text.ts';
 
 export class ProjectFileReader {

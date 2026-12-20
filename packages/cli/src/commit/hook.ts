@@ -1,12 +1,12 @@
+import { VulcanError } from '@venizia/vulcan-okf';
 import { chmodSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { VulcanError } from '@venizia/vulcan-okf';
+import { GitAnswer } from '../common/index.ts';
 import type { TVulcanConfigOutput } from '../config/index.ts';
 import type { ISyncAction } from '../sync/common/index.ts';
 import { SyncStatuses } from '../sync/common/index.ts';
 import { AgentSignaturePolicies, CommitHookStates, GitHooks } from './common/index.ts';
 import type { ICommitHookStatus, TGitHook } from './common/index.ts';
-import { GitAnswer } from '../common/index.ts';
 
 /** A hook that calls the check: the old text (`commit-check`) and the one sync writes now (`vulcan" check commit`). */
 const CALL = /vulcan["']?\s+(?:commit-check|check\s+commit)/;

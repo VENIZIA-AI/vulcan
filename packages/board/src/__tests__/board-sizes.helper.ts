@@ -1,7 +1,7 @@
+import { line, sampleLines } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
 import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { FlowFold } from '../../../cli/src/events/fold/fold.ts';
 import { EventLog } from '../../../cli/src/events/index.ts';
-import { line, sampleLines } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
 
 const HOUR = 60;
 

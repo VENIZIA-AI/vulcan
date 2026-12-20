@@ -5,11 +5,11 @@ import { UdpKeys } from '../../transports/udp-keys.ts';
 import type { IUdpSessionKeys } from '../../transports/udp-keys.ts';
 import type { UdpSession } from '../../transports/udp-session.ts';
 import {
-  SERVER_PUBLIC,
   cookieMessage,
   cookieOf,
   ephemeralOf,
   replyTo,
+  SERVER_PUBLIC,
   serverOpen,
   serverSeal,
   serverSigningKey,

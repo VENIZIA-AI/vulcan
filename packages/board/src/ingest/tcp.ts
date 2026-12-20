@@ -1,7 +1,7 @@
-import type { Database } from 'bun:sqlite';
-import type { Socket } from 'node:net';
 import { NetworkTLSTCPServer } from '@venizia/ignis-helpers';
 import { TransportLimits } from '@venizia/vulcan/ingest';
+import type { Database } from 'bun:sqlite';
+import type { Socket } from 'node:net';
 import { IngestAddress } from './address.ts';
 import type { IngestBatches } from './batches.ts';
 import { IngestConstants } from './constants.ts';

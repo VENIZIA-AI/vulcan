@@ -1,6 +1,6 @@
-import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
-import { VulcanConfigSchema } from '../../config/index.ts';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { AgentSignaturePolicies, CommitPolicy } from '../../commit/index.ts';
+import { VulcanConfigSchema } from '../../config/index.ts';
 import { ProjectManifest } from '../../manifest/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { CapturedStderr } from '../helpers/stderr.helper.ts';

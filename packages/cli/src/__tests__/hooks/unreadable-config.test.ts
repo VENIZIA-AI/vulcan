@@ -1,11 +1,11 @@
-import { afterAll, describe, expect, test } from 'bun:test';
 import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
-import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
+import { afterAll, describe, expect, test } from 'bun:test';
 import { ConfigLoader } from '../../config/index.ts';
 import { SessionDigest } from '../../hooks/index.ts';
+import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
+import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
 import { isolateOwnerReplySwitch } from '../helpers/owner-reply-env.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
-import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
 
 afterAll(removeProjects);
 

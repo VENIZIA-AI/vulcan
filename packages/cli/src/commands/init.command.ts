@@ -4,9 +4,9 @@ import { ExitCodes } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { ConfigLoader } from '../config/index.ts';
 import { CreateFlags } from '../create/common/index.ts';
-import { KeyChoice } from '../create/project-key.ts';
 import { Monorepo } from '../create/init-monorepo.ts';
 import { SubProcess } from '../create/process.ts';
+import { KeyChoice } from '../create/project-key.ts';
 import { ProjectScaffold } from '../init/index.ts';
 import { ProfilePrompt } from './profile.command.ts';
 

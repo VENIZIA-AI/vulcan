@@ -1,9 +1,9 @@
-import { buildRepositoryServer } from '../helpers/server.helper.ts';
-import { afterAll, expect, test, afterEach, beforeEach } from 'bun:test';
+import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { buildRepositoryServer } from '../helpers/server.helper.ts';
 import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;

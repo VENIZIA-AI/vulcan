@@ -1,3 +1,5 @@
+import { VulcanError } from '@venizia/vulcan-okf';
+import { BoardServe, TextValue } from '@venizia/vulcan/board';
 import {
   chmodSync,
   existsSync,
@@ -9,8 +11,6 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { VulcanError } from '@venizia/vulcan-okf';
-import { BoardServe, TextValue } from '@venizia/vulcan/board';
 
 /**
  * The page `--open` gives the program that opens the browser, so the address with the token is in no argument list. It

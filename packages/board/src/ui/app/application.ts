@@ -1,7 +1,7 @@
-import AutoArtifacts from '@venizia/ignis-boot/auto';
-import { BindingScopes } from '@venizia/ignis-inversion';
 import { BaseArdorApplication, CoreBindings } from '@venizia/ardor';
 import type { IApplicationInfo, IArtifactIndex } from '@venizia/ardor';
+import AutoArtifacts from '@venizia/ignis-boot/auto';
+import { BindingScopes } from '@venizia/ignis-inversion';
 import { BoardDataProvider } from './data.provider.ts';
 import { BoardSnapshot } from './snapshot.ts';
 

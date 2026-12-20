@@ -1,5 +1,5 @@
-import type { IPackageMapEntry } from '#src/common/package-map';
 import type { IVersionFolder, TVersionSection } from '#src/changelogs/version-folder';
+import type { IPackageMapEntry } from '#src/common/package-map';
 import type { TConstValue } from '#src/common/types';
 import type { TMigrationItem } from '#src/migrations/schema';
 

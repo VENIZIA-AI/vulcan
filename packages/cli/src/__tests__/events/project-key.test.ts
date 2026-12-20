@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { ProjectKey } from '../../events/project-key.ts';
 import { VulcanConfigSchema } from '../../config/schema.ts';
 import { DoctorRunner } from '../../doctor/index.ts';
+import { ProjectKey } from '../../events/project-key.ts';
 import { EventSettings } from '../../events/settings.ts';
 import { ProjectManifest } from '../../manifest/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';

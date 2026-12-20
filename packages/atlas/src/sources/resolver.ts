@@ -1,10 +1,10 @@
-import { readFileSync, rmSync } from 'node:fs';
-import { ProjectConfig } from '#src/common/project-config';
 import { SourcePins } from '#src/common/constants';
+import { ProjectConfig } from '#src/common/project-config';
 import { TextValue } from '#src/common/text';
 import { VulcanError } from '@venizia/vulcan-okf';
-import { SourceCache } from './cache.ts';
+import { readFileSync, rmSync } from 'node:fs';
 import { CacheSets } from './cache-sets.ts';
+import { SourceCache } from './cache.ts';
 import type {
   IAtlasSource,
   IRemoteRef,
@@ -14,8 +14,8 @@ import type {
 import { SourceModes } from './common/index.ts';
 import { GithubCredentials } from './credentials.ts';
 import { GitRepository } from './git.ts';
-import { PullLock } from './lock.ts';
 import { InstalledPackages } from './installed.ts';
+import { PullLock } from './lock.ts';
 import { PinPolicy } from './pin.ts';
 import { SourcePull } from './pull.ts';
 import { GithubTarball } from './tarball.ts';

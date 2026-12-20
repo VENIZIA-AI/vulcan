@@ -1,7 +1,7 @@
 import type { IKindDrawing } from './common/index.ts';
 import type { TChrome } from './constants.ts';
-import { FigureLayout } from './layout.ts';
 import type { INewKindsSpec } from './kinds-validate.ts';
+import { FigureLayout } from './layout.ts';
 import { LifecycleBuilder } from './lifecycle-builder.ts';
 import { SpecSections } from './sections.ts';
 import { SequenceBuilder } from './sequence-builder.ts';

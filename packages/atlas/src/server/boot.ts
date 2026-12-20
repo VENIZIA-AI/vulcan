@@ -1,11 +1,10 @@
+import { TextValue } from '#src/common/text';
+import type { TConstValue } from '#src/common/types';
+import type { IAtlasSource, IResolvedSource, IUnavailableSource } from '#src/sources/common/index';
+import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
 import { existsSync } from 'node:fs';
 import { availableParallelism, freemem } from 'node:os';
 import { join } from 'node:path';
-import { StderrLogger } from '@venizia/vulcan-okf';
-import { VulcanError } from '@venizia/vulcan-okf';
-import { TextValue } from '#src/common/text';
-import type { IAtlasSource, IResolvedSource, IUnavailableSource } from '#src/sources/common/index';
-import type { TConstValue } from '#src/common/types';
 import type { ISourceMemory } from './status.ts';
 
 /** What one index build holds at its peak (460 MB measured on the largest source of a real project, rounded up); the builds at once are capped by free memory over it. */

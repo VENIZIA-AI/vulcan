@@ -9,9 +9,9 @@ import { VulcanConfigSchema } from '../../config/index.ts';
 import { EventLog, EventStore } from '../../events/index.ts';
 import { ActiveTransports } from '../../transports/active.ts';
 import { ShipStatuses } from '../../transports/constants.ts';
+import { HaltFingerprint } from '../../transports/fingerprint.ts';
 import { HTTPSender } from '../../transports/http-sender.ts';
 import { TransportResolver } from '../../transports/resolver.ts';
-import { HaltFingerprint } from '../../transports/fingerprint.ts';
 import { TransportSecrets } from '../../transports/secrets.ts';
 import { TransportSenders } from '../../transports/senders.ts';
 import { Shipper } from '../../transports/shipper.ts';
@@ -19,9 +19,9 @@ import { ShipperSpawner } from '../../transports/spawner.ts';
 import type { IShipRow } from '../../transports/types.ts';
 import { certificate } from '../helpers/certificate.helper.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 import { clock } from '../helpers/ship-fixtures.helper.ts';
-import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 

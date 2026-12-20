@@ -1,3 +1,4 @@
+import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import {
   existsSync,
@@ -8,18 +9,17 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { PresetScratch } from '../../create/scratch.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
+import { PresetScratch } from '../../create/scratch.ts';
 import { LocalChecks } from '../../doctor/local-checks.ts';
 import { HookConstants, ProjectTmp } from '../../hooks/index.ts';
 import { CleanScopes, LocalScan } from '../../local/index.ts';
-import { CLAUDE_GUARD_COMMAND } from '../helpers/claude-guard.helper.ts';
 import { ProjectManifest } from '../../manifest/index.ts';
+import { CLAUDE_GUARD_COMMAND } from '../helpers/claude-guard.helper.ts';
+import { GUARD_MANIFEST_FILE } from '../helpers/guard-manifest.helper.ts';
 import { isolateOwnerReplySwitch } from '../helpers/owner-reply-env.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
-import { GUARD_MANIFEST_FILE } from '../helpers/guard-manifest.helper.ts';
-import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
 

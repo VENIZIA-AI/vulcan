@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { LoaderEnvironment } from '../../../hooks/loader-environment.ts';
 import { HOOKS_FOLDER } from '../../../agents/hooks-folder.ts';
+import { LoaderEnvironment } from '../../../hooks/loader-environment.ts';
 import { CodingAgents } from '../../common/index.ts';
 
 const CodingAgentSchema = z.string().refine(

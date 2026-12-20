@@ -1,5 +1,6 @@
 import { SpecArchitecture } from './architecture.ts';
 import { SpecCharts } from './charts.ts';
+import type { ISectionContext } from './common/index.ts';
 import { ChangeKinds, MinimapStates, NodeStates } from './constants.ts';
 import type { TChangeKind, TChrome } from './constants.ts';
 import { SpecDiagrams } from './diagrams.ts';
@@ -10,7 +11,6 @@ import { Labels } from './labels.ts';
 import { FigureLayout } from './layout.ts';
 import type { TVisualizeSpec } from './schema.ts';
 import { SourceRefs } from './sources.ts';
-import type { ISectionContext } from './common/index.ts';
 
 /** The numeral column and the gap of an explainer step: space a step diagram does not have beside the text. */
 const EXPLAINER_INSET = 128;

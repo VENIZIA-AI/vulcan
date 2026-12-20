@@ -1,14 +1,14 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { line, sampleLines } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
+import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
+import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { FlowFold } from '../../../cli/src/events/fold/fold.ts';
+import { EventLog } from '../../../cli/src/events/index.ts';
 import { BoardPage } from '../page/page.ts';
 import { BoardStateWords, BoardTables } from '../ui/common/constants.ts';
 import { DICTIONARY } from '../ui/i18n/dictionary.ts';
-import type { IBoardData } from '../../../cli/src/board/common/index.ts';
-import { EventLog } from '../../../cli/src/events/index.ts';
-import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
-import { line, sampleLines } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
 import { BoardTestPage } from './board-page.helper.ts';
 import { sampleData } from './sample-data.helper.ts';
 

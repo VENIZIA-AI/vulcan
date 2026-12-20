@@ -5,9 +5,9 @@ import { BoardSettings } from '../../board/settings.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
 import { ProjectManifest } from '../../manifest/index.ts';
 import { git } from '../helpers/git-repo.helper.ts';
+import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
-import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 
 afterAll(removeProjects);
 

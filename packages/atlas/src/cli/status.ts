@@ -1,9 +1,9 @@
-import { relative } from 'node:path';
 import { ProjectConfig } from '#src/common/project-config';
 import { SourceStatus } from '#src/server/status';
 import type { ISourceProblem, ISourceRecord } from '#src/server/status';
 import { InstalledPackages } from '#src/sources/installed';
 import { InstalledVersions } from '#src/tools/common/installed-versions';
+import { relative } from 'node:path';
 
 /**
  * What `vulcan atlas status` prints: the sources the project reads, and for each `@venizia/*` package the app

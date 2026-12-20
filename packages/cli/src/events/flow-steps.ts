@@ -1,8 +1,8 @@
 import { EventConstants, EventTypes } from './common/index.ts';
 import type { IEvent, IEventItem, IFlowSaid } from './common/index.ts';
-import { EventFlow } from './flow.ts';
 import { FlowAliases } from './flow-aliases.ts';
 import { FlowId } from './flow-id.ts';
+import { EventFlow } from './flow.ts';
 import { EventLog } from './log.ts';
 
 /**

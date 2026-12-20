@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { JSONValue } from '../../common/json.ts';
 import { Fallback } from '../../common/fallback.ts';
+import { JSONValue } from '../../common/json.ts';
 
 /** The workspace globs of a root `package.json`, from either form: the one reader of them, for `init`, `add`, the scaffold check and the derived `packages`. */
 export class WorkspaceGlobs {

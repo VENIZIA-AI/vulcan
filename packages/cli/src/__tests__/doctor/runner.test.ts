@@ -1,15 +1,15 @@
-import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DoctorChecks, DoctorRunner, Makefile } from '../../doctor/index.ts';
 import { LocalChoice } from '../../agents/index.ts';
 import { ProjectLayout, VULCAN_VERSION } from '../../common/index.ts';
 import { Bunfig } from '../../create/bunfig.ts';
+import { DoctorChecks, DoctorRunner, Makefile } from '../../doctor/index.ts';
 import { ProjectScaffold } from '../../init/index.ts';
+import { initRepo } from '../helpers/git-repo.helper.ts';
 import { isolateOwnerReplySwitch } from '../helpers/owner-reply-env.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
-import { initRepo } from '../helpers/git-repo.helper.ts';
 import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;

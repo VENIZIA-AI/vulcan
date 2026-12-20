@@ -1,6 +1,6 @@
-import { spyOn } from 'bun:test';
 import { SourceResolver } from '#src/sources/resolver';
 import { SymbolCompute } from '#src/symbols/compute';
+import { spyOn } from 'bun:test';
 import type { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 /**

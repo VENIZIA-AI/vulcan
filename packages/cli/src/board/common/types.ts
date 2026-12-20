@@ -7,8 +7,8 @@ import type {
 } from '../../events/fold/types.ts';
 import type {
   AutoStartOutcomes,
-  BoardRoutes,
   BoardPortStates,
+  BoardRoutes,
   BoardStates,
   BoardStopReplies,
   ProviderTypes,

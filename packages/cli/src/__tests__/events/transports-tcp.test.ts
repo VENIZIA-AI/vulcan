@@ -2,7 +2,7 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer } from 'node:tls';
-import type { Server, TLSSocket, TlsOptions } from 'node:tls';
+import type { Server, TlsOptions, TLSSocket } from 'node:tls';
 import { RecordValue } from '../../common/record.ts';
 import { EventLog, EventStore } from '../../events/index.ts';
 import { ActiveTransports } from '../../transports/active.ts';

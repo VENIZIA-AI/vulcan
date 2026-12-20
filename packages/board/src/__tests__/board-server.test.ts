@@ -1,23 +1,23 @@
-import { afterAll, afterEach, describe, expect, test, beforeEach } from 'bun:test';
-import { existsSync, readdirSync, readFileSync, statSync, realpathSync } from 'node:fs';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { BOARD_DIST } from './board.helper.ts';
-import { BoardCommand } from '../commands/board.command.ts';
-import { BoardServe } from '../../../cli/src/board/common/index.ts';
-import { BoardServer } from '../server/server.ts';
-import { VULCAN_VERSION } from '../../../cli/src/common/paths.ts';
-import { EventStore } from '../../../cli/src/events/store.ts';
-import {
-  createProject,
-  removeProjects,
-} from '../../../cli/src/__tests__/helpers/project.helper.ts';
 import {
   line,
   sampleLines,
   writeEvent,
   writeEvents,
 } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
+import {
+  createProject,
+  removeProjects,
+} from '../../../cli/src/__tests__/helpers/project.helper.ts';
 import { CapturedStderr } from '../../../cli/src/__tests__/helpers/stderr.helper.ts';
+import { BoardServe } from '../../../cli/src/board/common/index.ts';
+import { VULCAN_VERSION } from '../../../cli/src/common/paths.ts';
+import { EventStore } from '../../../cli/src/events/store.ts';
+import { BoardCommand } from '../commands/board.command.ts';
+import { BoardServer } from '../server/server.ts';
+import { BOARD_DIST } from './board.helper.ts';
 
 let stderr: CapturedStderr;
 

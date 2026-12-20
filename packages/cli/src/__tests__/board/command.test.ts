@@ -3,9 +3,9 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 
 import { join } from 'node:path';
 import { EventConstants } from '../../events/common/constants.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
+import { sampleLines, writeEvents } from '../helpers/log-lines.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { killGroupAfterTest, runCli } from '../helpers/run.helper.ts';
-import { sampleLines, writeEvents } from '../helpers/log-lines.helper.ts';
 
 afterAll(removeProjects);
 

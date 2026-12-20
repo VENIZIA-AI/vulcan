@@ -1,8 +1,8 @@
-import { AntigravityTools } from '../hooks/guard-tools.ts';
 import { RecordValue } from '../common/record.ts';
+import { TextValue } from '../common/text.ts';
+import { AntigravityTools } from '../hooks/guard-tools.ts';
 import { LoaderEnvironment } from '../hooks/loader-environment.ts';
 import { RemoveOutcomes } from './common/index.ts';
-import { TextValue } from '../common/text.ts';
 import { GuardWrapper } from './guard-wrapper.ts';
 import { HooksFolder } from './hooks-folder.ts';
 

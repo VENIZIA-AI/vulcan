@@ -1,6 +1,5 @@
-import { readSync } from 'node:fs';
 import type { TNullable } from '@venizia/vulcan-okf';
-
+import { readSync } from 'node:fs';
 import { LayoutFolder } from '../common/layout-folder.ts';
 import { TerminalCapability, TerminalPrompt } from '../ui/index.ts';
 import { AppSides, CreateConstants, CreateFlags } from './common/index.ts';

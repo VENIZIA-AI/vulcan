@@ -1,12 +1,12 @@
-import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { Corpora } from '#src/common/index';
 import { Chunker, CorpusLoader } from '#src/corpus/index';
 import { Transport } from '#src/protocol/index';
 import { ChunkStore } from '#src/search/store';
 import { GetTool } from '#src/tools/get.tool';
+import { afterAll, describe, expect, test } from 'bun:test';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const roots: string[] = [];
 

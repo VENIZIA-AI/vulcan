@@ -1,3 +1,5 @@
+import { ProjectConfig } from '#src/common/project-config';
+import { ChangelogCheck } from '#src/migrations/index';
 import { afterAll, describe, expect, test } from 'bun:test';
 import {
   chmodSync,
@@ -10,8 +12,6 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { ProjectConfig } from '#src/common/project-config';
-import { ChangelogCheck } from '#src/migrations/index';
 
 const roots: string[] = [];
 

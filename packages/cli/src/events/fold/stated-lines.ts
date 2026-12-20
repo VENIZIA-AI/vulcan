@@ -8,9 +8,9 @@ import { FlowItems } from '../flow-items.ts';
 import { EventLog } from '../log.ts';
 import { EventStore } from '../store.ts';
 import { EventText } from '../text.ts';
-import type { IFlowEvent, IFoldedFlow } from './types.ts';
 import { FlowFoldConstants } from './constants.ts';
 import { FlowFold } from './fold.ts';
+import type { IFlowEvent, IFoldedFlow } from './types.ts';
 
 /** An older line not yet cleaned: only what puts it in its group and its place is read from it. */
 interface ILine {

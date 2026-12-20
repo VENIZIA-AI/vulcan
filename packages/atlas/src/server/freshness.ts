@@ -1,7 +1,7 @@
+import { BaseHelper } from '#src/common/helper';
 import { Chunker, CorpusExclusion, CorpusLoader } from '#src/corpus/index';
 import type { ICorpusRoot } from '#src/corpus/index';
 import { ChunkStore } from '#src/search/store';
-import { BaseHelper } from '#src/common/helper';
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 

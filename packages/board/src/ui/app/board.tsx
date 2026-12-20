@@ -1,4 +1,3 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   StorageCodec,
   useCopyToClipboard,
@@ -9,19 +8,20 @@ import {
   useStoredState,
 } from '@venizia/ardor';
 import { useLocaleState, useRefresh } from 'ra-core';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { BoardLanguages } from '../common/constants.ts';
-import { NowContext, useUi } from '../i18n/context.ts';
-import { BoardCards } from '../state/cards.ts';
-import { BoardAttention } from '../state/attention.ts';
-import { BoardLists, BoardTabs } from '../state/lists.ts';
-import type { TBoardTab } from '../state/lists.ts';
-import { BoardView } from '../state/view.ts';
 import { AgentSide } from '../components/agents.tsx';
 import { DetailPanel } from '../components/detail.tsx';
 import { Header } from '../components/header.tsx';
 import { Keys } from '../components/keys.tsx';
 import { NeedsStrip, Ticker } from '../components/panes.tsx';
 import { WorkPane } from '../components/work.tsx';
+import { NowContext, useUi } from '../i18n/context.ts';
+import { BoardAttention } from '../state/attention.ts';
+import { BoardCards } from '../state/cards.ts';
+import { BoardLists, BoardTabs } from '../state/lists.ts';
+import type { TBoardTab } from '../state/lists.ts';
+import { BoardView } from '../state/view.ts';
 import { useAttention } from './attention.ts';
 import { useLive, useNow } from './hooks.ts';
 import { BoardSnapshot } from './snapshot.ts';

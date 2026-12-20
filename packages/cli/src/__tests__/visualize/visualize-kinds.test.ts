@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { PAGE_JS } from '../../visualize/assets.ts';
 import { SpecPage, VisualizeLimits } from '../../visualize/index.ts';
-import { fullSpec } from './spec.fixture.ts';
 import { renderSpec } from './render.helper.ts';
+import { fullSpec } from './spec.fixture.ts';
 
 const render = (spec: Record<string, unknown>) => {
   return renderSpec(spec);

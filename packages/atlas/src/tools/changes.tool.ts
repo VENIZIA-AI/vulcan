@@ -1,8 +1,8 @@
 import { AtlasConstants } from '#src/common/index';
+import type { TMigrationItem } from '#src/migrations/schema';
 import type { IToolHandler, RpcError } from '#src/protocol/common/index';
 import { ChangelogLayouts } from '#src/releases/index';
 import type { IChangelogRecord, IReleaseIndex } from '#src/releases/index';
-import type { TMigrationItem } from '#src/migrations/schema';
 import { z } from 'zod';
 import { ChangesInputSchema, ToolErrors, ToolInput, ToolTriggers } from './common/index.ts';
 

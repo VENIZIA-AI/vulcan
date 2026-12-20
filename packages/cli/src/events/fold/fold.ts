@@ -1,17 +1,17 @@
 import { EventStatuses, FlowStateRules, FlowStates } from '../common/index.ts';
 import type { IEvent, IFlowSaid, TFlowState } from '../common/index.ts';
 import { FlowSteps } from '../flow-steps.ts';
+import { FlowActions, FlowFoldConstants, FlowOutcomes, FlowSources } from './constants.ts';
 import { FlowLineReader } from './line-reader.ts';
 import { RulesShare } from './rules-share.ts';
 import { FlowTokens } from './tokens.ts';
-import { FlowActions, FlowFoldConstants, FlowOutcomes, FlowSources } from './constants.ts';
 import type {
-  IRulesShare,
   IFlowAgent,
   IFlowDecision,
   IFlowEvent,
-  IFoldedFlow,
   IFlowTokens,
+  IFoldedFlow,
+  IRulesShare,
   TFlowItem,
 } from './types.ts';
 

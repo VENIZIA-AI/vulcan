@@ -1,10 +1,10 @@
-import { afterAll, describe, expect, test } from 'bun:test';
-import { Database } from 'bun:sqlite';
-import { rmSync } from 'node:fs';
-import { join } from 'node:path';
 import { AtlasConstants, Corpora } from '#src/common/index';
 import { Chunker, CorpusLoader } from '#src/corpus/index';
 import { ChunkStore } from '#src/search/store';
+import { Database } from 'bun:sqlite';
+import { afterAll, describe, expect, test } from 'bun:test';
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { makeTempDirectory, TEMP_DIRECTORIES, writeSourceFile } from './source-repo.helper.ts';
 
 afterAll(() => {

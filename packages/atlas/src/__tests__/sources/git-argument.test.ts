@@ -1,7 +1,7 @@
-import { describe, expect, test, afterEach, beforeEach } from 'bun:test';
 import { GitArgument } from '#src/common/git-argument';
 import { ProjectConfig } from '#src/common/project-config';
 import { GitRepository } from '#src/sources/git';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;

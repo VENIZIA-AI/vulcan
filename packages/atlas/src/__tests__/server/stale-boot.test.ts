@@ -1,16 +1,17 @@
-import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   FileSourceMemory,
   SourceBoot,
   SourceNotice,
-  SourceStatus,
   SourcesServer,
+  SourceStatus,
 } from '#src/server/index';
 import type { ISourceMemory, ISourceRecord } from '#src/server/index';
 import { SourceResolver } from '#src/sources/index';
 import type { IAtlasSource, IResolvedSource } from '#src/sources/index';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import {
   commitAll,
   git,
@@ -22,7 +23,6 @@ import {
   TEMP_DIRECTORIES,
   writeSourceFile,
 } from '../sources/source-repo.helper.ts';
-import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import { SymbolFetches } from '../sources/symbol-fetches.helper.ts';
 
 let stderr: CapturedStderr;

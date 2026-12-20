@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import {
   BoardConstants,
   EventConstants,
@@ -10,6 +9,7 @@ import {
   RecordValue,
 } from '@venizia/vulcan/board';
 import type { IFlowEvent } from '@venizia/vulcan/board';
+import { spawnSync } from 'node:child_process';
 
 const PR_FIELDS =
   'number,title,author,headRefName,headRefOid,body,createdAt,updatedAt,mergedAt,closedAt,state,url,reviews,statusCheckRollup';

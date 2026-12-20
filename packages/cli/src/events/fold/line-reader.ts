@@ -1,4 +1,4 @@
-import { EventActorNames, EventConstants, EventTypes, EventStatuses } from '../common/index.ts';
+import { EventActorNames, EventConstants, EventStatuses, EventTypes } from '../common/index.ts';
 import type { IEvent } from '../common/index.ts';
 import { FlowActions, FlowFoldConstants, FlowOutcomes } from './constants.ts';
 import type { IFlowActivity, IFlowAgent, IFlowEvent } from './types.ts';

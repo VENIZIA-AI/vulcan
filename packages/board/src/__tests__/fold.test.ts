@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test';
+import { line, sampleLines } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
 import { FlowFold } from '../../../cli/src/events/fold/fold.ts';
 import { StatedLines } from '../../../cli/src/events/fold/stated-lines.ts';
-import { BoardGithub } from '../hosts/github.ts';
 import type { IFlowEvent } from '../../../cli/src/events/fold/types.ts';
-import { line, sampleLines } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
+import { BoardGithub } from '../hosts/github.ts';
 
 /** Who an ask waits on: a name that is nobody's default, to show the fold takes it as an input. */
 const OWNER = 'Ana';

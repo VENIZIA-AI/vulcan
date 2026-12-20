@@ -1,9 +1,9 @@
-import { afterAll, describe, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
+import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { EventLog, EventStore, VulzLogger } from '../../events/index.ts';
 import { EventConstants } from '../../events/common/constants.ts';
+import { EventLog, EventStore, VulzLogger } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';

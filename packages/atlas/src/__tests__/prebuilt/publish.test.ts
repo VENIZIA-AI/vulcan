@@ -1,10 +1,10 @@
-import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { MANIFEST_FILE, ProjectConfig } from '#src/common/project-config';
 import { Envelope, IndexPublish, PrebuiltFetch, PrebuiltKeys } from '#src/prebuilt/index';
 import type { IAssetInfo } from '#src/prebuilt/index';
 import { ReleaseCompute } from '#src/releases/compute';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   git,
   makeSourceRepository,

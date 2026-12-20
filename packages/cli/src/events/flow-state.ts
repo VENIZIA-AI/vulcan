@@ -1,9 +1,9 @@
-import { FlowFold } from './fold/fold.ts';
-import type { IFoldedFlow } from './fold/types.ts';
 import { FlowStateRules, FlowStates } from './common/index.ts';
 import type { IEvent } from './common/index.ts';
 import { FlowAliases } from './flow-aliases.ts';
 import { FlowId } from './flow-id.ts';
+import { FlowFold } from './fold/fold.ts';
+import type { IFoldedFlow } from './fold/types.ts';
 
 /**
  * What the board's own fold says of a flow, asked of the log, so the command, the hooks and the page cannot disagree.

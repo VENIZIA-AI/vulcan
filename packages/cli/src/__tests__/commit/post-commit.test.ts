@@ -5,7 +5,7 @@ import { CommitHook, CommitHookPlan, CommitHookStates, GitHooks } from '../../co
 import { VulcanConfigSchema } from '../../config/index.ts';
 import { EventStore } from '../../events/index.ts';
 import { SyncStatuses } from '../../sync/index.ts';
-import { GitTestEnv, git, initRepo } from '../helpers/git-repo.helper.ts';
+import { git, GitTestEnv, initRepo } from '../helpers/git-repo.helper.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';

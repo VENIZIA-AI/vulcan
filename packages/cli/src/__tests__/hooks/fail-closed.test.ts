@@ -1,3 +1,4 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import {
   chmodSync,
@@ -12,7 +13,6 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { Spawn } from '@venizia/dev-configs/testing';
 import { GuardWrapper } from '../../agents/guard-wrapper.ts';
 import oldGuards from '../fixtures/claude-guards-0.5.0-18.json';
 import { fileToolEvent, toolEvent } from '../helpers/hook-event.helper.ts';

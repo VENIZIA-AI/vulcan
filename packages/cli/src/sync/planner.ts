@@ -10,10 +10,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { AgentTable, HooksFolder, HooksGuardStates } from '../agents/index.ts';
 import { GuardWrapper } from '../agents/guard-wrapper.ts';
-import { BASE_DIRECTORY, BaseDirectory, TextValue } from '../common/index.ts';
+import { AgentTable, HooksFolder, HooksGuardStates } from '../agents/index.ts';
 import { AgentSignaturePolicies } from '../commit/common/index.ts';
+import { BASE_DIRECTORY, BaseDirectory, TextValue } from '../common/index.ts';
 import { CodingAgents } from '../config/index.ts';
 import type { TVulcanConfigOutput } from '../config/index.ts';
 import { ManifestConstants, ProjectManifest } from '../manifest/index.ts';

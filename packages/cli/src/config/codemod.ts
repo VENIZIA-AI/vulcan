@@ -1,12 +1,12 @@
 import { TypeScriptCompiler } from '@venizia/vulcan-atlas';
-import { CodemodConstants, ConfigKeyOrder } from './common/index.ts';
-import type { IFileChange, TCodemodResult } from './common/index.ts';
 import { CodemodItemReader } from './codemod-items.ts';
 import { CodemodLossReader } from './codemod-loss.ts';
 import { CodemodOutputBuilder } from './codemod-output.ts';
+import { CodemodConstants, ConfigKeyOrder } from './common/index.ts';
+import type { IFileChange, TCodemodResult } from './common/index.ts';
+import { ConfigTypeRewriter } from './config-types-rewrite.ts';
 import { ConfigFormat } from './format.ts';
 import type { TTypeScript } from './format.ts';
-import { ConfigTypeRewriter } from './config-types-rewrite.ts';
 
 /**
  * The seven-group shape of a config file, from the flat one (the codemod `config-groups` of `vulcan config codemod`). The file is

@@ -1,6 +1,6 @@
-import type { Database } from 'bun:sqlite';
 import { EventStoreConstants, JSONValue, RecordValue } from '@venizia/vulcan/board';
 import { FrameDecoder, Frames, TransportLimits } from '@venizia/vulcan/ingest';
+import type { Database } from 'bun:sqlite';
 import { IngestBatchWire } from './batch-wire.ts';
 import type { IngestBatches } from './batches.ts';
 import { IngestConstants, IngestStatuses } from './constants.ts';

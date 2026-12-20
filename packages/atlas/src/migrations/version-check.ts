@@ -1,10 +1,10 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { PRERELEASE_PART, VersionFolders, VersionSections } from '#src/changelogs/version-folder';
 import type { IVersionFolder } from '#src/changelogs/version-folder';
 import { CodemodRunner } from '#src/common/codemod-runner';
 import type { IAtlasProject } from '#src/common/project-config';
 import { TextValue } from '#src/common/text';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { IChangelogProblem } from './check.ts';
 
 /**

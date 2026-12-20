@@ -1,6 +1,8 @@
-import { createRequire } from 'node:module';
 import type { TLogLevel } from '@venizia/vulcan-okf';
+import { createRequire } from 'node:module';
 import type * as Winston from 'winston';
+import { ActiveTransports } from '../transports/active.ts';
+import { ShipperSpawner } from '../transports/spawner.ts';
 import { EventConstants } from './common/index.ts';
 import type { IEvent, TEventSource } from './common/index.ts';
 import { FlowId } from './flow-id.ts';
@@ -8,8 +10,6 @@ import { EventLog } from './log.ts';
 import { EventStoreError } from './store-error.ts';
 import { EventStore } from './store.ts';
 import type { IUsageCursor } from './store.ts';
-import { ActiveTransports } from '../transports/active.ts';
-import { ShipperSpawner } from '../transports/spawner.ts';
 
 /** The operator line: nothing, or a line on stderr for every event at or above `level`. */
 export type TConsoleLine = { use: false } | { use: true; level: TLogLevel };

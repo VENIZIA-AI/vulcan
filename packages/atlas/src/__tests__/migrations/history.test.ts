@@ -1,10 +1,10 @@
+import { ProjectConfig } from '#src/common/project-config';
+import { ChangelogHistory } from '#src/migrations/index';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ProjectConfig } from '#src/common/project-config';
-import { ChangelogHistory } from '#src/migrations/index';
 
 const roots: string[] = [];
 

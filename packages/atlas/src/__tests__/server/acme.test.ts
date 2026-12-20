@@ -1,6 +1,6 @@
-import { buildRepositoryServer } from '../helpers/server.helper.ts';
-import { join } from 'node:path';
 import { expect, test } from 'bun:test';
+import { join } from 'node:path';
+import { buildRepositoryServer } from '../helpers/server.helper.ts';
 
 // A project shaped unlike IGNIS: one package, no wiki, the bundle at docs/knowledge, changelogs at
 // changes/ - atlas serves it from its manifest alone.

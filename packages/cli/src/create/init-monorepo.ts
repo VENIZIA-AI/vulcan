@@ -1,8 +1,11 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { ProfilePrompt } from '../commands/profile.command.ts';
 import { ExitCodes, ProjectLayout, VULCAN_VERSION } from '../common/index.ts';
 import { LayoutFolder } from '../common/layout-folder.ts';
 import { ProjectScaffold } from '../init/index.ts';
+import { TerminalCapability } from '../ui/index.ts';
+import { Bunfig } from './bunfig.ts';
 import { AppChecks } from './checks.ts';
 import { AppSides, CreateFlags } from './common/index.ts';
 import type {
@@ -12,22 +15,19 @@ import type {
   IPresetSpec,
   TAppSide,
 } from './common/index.ts';
+import { Dockerignore } from './dockerignore.ts';
 import { ProjectFile } from './files.ts';
 import { LibPreset } from './lib-preset.ts';
-import { Bunfig } from './bunfig.ts';
-import { Dockerignore } from './dockerignore.ts';
-import { TerminalCapability } from '../ui/index.ts';
-import { PresetMenu } from './preset-menu.ts';
-import { ABORTED, WritePlan } from './plan.ts';
 import { askInTerminal, ProjectNames, SIDE_FIELDS } from './names.ts';
-import { KeyChoice } from './project-key.ts';
-import { Preset } from './preset.ts';
 import { NextStep } from './next.ts';
+import { ABORTED, WritePlan } from './plan.ts';
+import { PresetMenu } from './preset-menu.ts';
+import { Preset } from './preset.ts';
 import { SubProcess } from './process.ts';
-import { ProfilePrompt } from '../commands/profile.command.ts';
+import { KeyChoice } from './project-key.ts';
 import { PresetScratch } from './scratch.ts';
-import { WorkspaceManifest, PresetRecord } from './workspace.ts';
 import { WorkspaceDocs } from './workspace-docs.ts';
+import { PresetRecord, WorkspaceManifest } from './workspace.ts';
 
 /** The VULCAN layer files; the knowledge index is rendered from the apps, not copied. */
 const LAYER_FILES = [

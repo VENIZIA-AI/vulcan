@@ -1,6 +1,6 @@
+import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 

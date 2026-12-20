@@ -1,5 +1,5 @@
-import type TypeScript from 'typescript';
 import { TypeScriptCompiler } from '#src/common/compiler';
+import type TypeScript from 'typescript';
 import type { ISymbolRecord } from './common/index.ts';
 import { DeclarationText } from './declaration-text.ts';
 import type { IDeclarationParts } from './declaration-text.ts';

@@ -1,19 +1,19 @@
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { BoardCommand } from '../commands/board.command.ts';
-import { BoardServer } from '../server/server.ts';
-import {
-  createProject,
-  removeProjects,
-} from '../../../cli/src/__tests__/helpers/project.helper.ts';
-import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
 import {
   line,
   sampleLines,
   writeEvent,
   writeEvents,
 } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
+import {
+  createProject,
+  removeProjects,
+} from '../../../cli/src/__tests__/helpers/project.helper.ts';
+import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
+import { BoardCommand } from '../commands/board.command.ts';
+import { BoardServer } from '../server/server.ts';
 import { BoardTestPage } from './board-page.helper.ts';
 import { sampleData } from './sample-data.helper.ts';
 

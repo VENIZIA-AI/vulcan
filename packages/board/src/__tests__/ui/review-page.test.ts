@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
+import { FlowFold } from '../../../../cli/src/events/fold/fold.ts';
+import { EventLog } from '../../../../cli/src/events/index.ts';
+import type { IEvent, TFlowState } from '../../../../cli/src/events/index.ts';
 import { BoardLists, BoardTabs } from '../../ui/state/lists.ts';
 import type { IWorkQuery, TBoardTab } from '../../ui/state/lists.ts';
 import { BoardWork } from '../../ui/state/work.ts';
-import { EventLog } from '../../../../cli/src/events/index.ts';
-import type { IEvent, TFlowState } from '../../../../cli/src/events/index.ts';
-import { FlowFold } from '../../../../cli/src/events/fold/fold.ts';
 
 const ID = 'VULZ-ACME-1';
 

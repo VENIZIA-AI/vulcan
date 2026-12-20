@@ -1,5 +1,5 @@
-import { ShellParser } from '../hooks/shell.ts';
 import { ShellPrograms } from '../hooks/shell-programs.ts';
+import { ShellParser } from '../hooks/shell.ts';
 import { RulesLookups } from './common/index.ts';
 import type { TRulesLookup } from './common/index.ts';
 

@@ -2,13 +2,13 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOCAL_AGENTS_FILE, LocalChoice } from '../../agents/index.ts';
-import { OwnerProfile } from '../../owner/index.ts';
-import { LocalSettings } from '../../common/local-settings.ts';
 import { BoardSettings } from '../../board/settings.ts';
-import { OwnerChecks } from '../../doctor/owner-checks.ts';
-import { LocalChecks } from '../../doctor/local-checks.ts';
+import { LocalSettings } from '../../common/local-settings.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
+import { LocalChecks } from '../../doctor/local-checks.ts';
+import { OwnerChecks } from '../../doctor/owner-checks.ts';
 import { ProjectTmp } from '../../hooks/index.ts';
+import { OwnerProfile } from '../../owner/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 

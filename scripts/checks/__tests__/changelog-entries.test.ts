@@ -1,15 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  changelogPageData,
   FILTERS,
   formatDate,
   matchesFilter,
   parseEntry,
-  changelogPageData,
   parseVersion,
   plainText,
   releasedOf,
-  sortVersions,
   sortEntries,
+  sortVersions,
 } from '../../../docs/wiki/site/.vitepress/theme/shared/changelog-entries.ts';
 import { changelogFeed } from '../../../docs/wiki/site/.vitepress/theme/shared/changelog-feed.ts';
 

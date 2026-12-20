@@ -1,8 +1,7 @@
-import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
+import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { statedFlows } from '../helpers/stated-flows.helper.ts';
 import {
   EventLog,
   EventStore,
@@ -15,6 +14,7 @@ import type { IEvent, IEventItem } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
+import { statedFlows } from '../helpers/stated-flows.helper.ts';
 import { wire } from './wire.helper.ts';
 
 afterAll(removeProjects);

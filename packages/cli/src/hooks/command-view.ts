@@ -1,8 +1,8 @@
 import { CommandForms } from './command-forms.ts';
-import { ShellParser } from './shell.ts';
-import { ShellPrograms } from './shell-programs.ts';
-import { LineReader } from './line-reading.ts';
 import type { ILineReading, ISimpleCommand } from './common/index.ts';
+import { LineReader } from './line-reading.ts';
+import { ShellPrograms } from './shell-programs.ts';
+import { ShellParser } from './shell.ts';
 
 /** Programs whose arguments are messages and titles for the write guards (a commit message, an issue body). */
 const MESSAGE_PROGRAMS = new Set(['git', 'gh']);

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { ConfigEventsStore } from '../../config/events-store.ts';
 import { ConfigTypesCodemod } from '../../config/config-types.ts';
+import { ConfigEventsStore } from '../../config/events-store.ts';
 import { ConfigEventsUse } from '../../config/events-use.ts';
 import { WorkspaceDocs } from '../../create/workspace-docs.ts';
 

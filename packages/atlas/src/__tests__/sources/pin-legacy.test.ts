@@ -1,8 +1,8 @@
-import { afterAll, describe, expect, test } from 'bun:test';
-import { rmSync } from 'node:fs';
 import { ProjectConfig } from '#src/common/project-config';
 import type { IReleaseTable } from '#src/releases/common/index';
 import { PinPolicy } from '#src/sources/pin';
+import { afterAll, describe, expect, test } from 'bun:test';
+import { rmSync } from 'node:fs';
 import { install, makeTempDirectory, TEMP_DIRECTORIES } from './source-repo.helper.ts';
 
 afterAll(() => {

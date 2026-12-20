@@ -5,12 +5,11 @@
 import { readFileSync } from 'node:fs';
 import { posix, relative } from 'node:path';
 import { VulcanError } from '../common/error.ts';
-
+import { TextValue } from '../common/text.ts';
 import { OkfProject } from '../project/index.ts';
+import { SourceScanner } from '../source/index.ts';
 import { ReservedFiles } from '../spec/common/index.ts';
 import { OkfFrontmatter } from '../spec/frontmatter.ts';
-import { SourceScanner } from '../source/index.ts';
-import { TextValue } from '../common/text.ts';
 
 export type TConcept = {
   id: string; // bundle-relative, leading slash, no extension - e.g. "/packages/core-server"

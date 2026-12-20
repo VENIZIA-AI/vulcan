@@ -1,3 +1,4 @@
+import { DurationUnits } from '@venizia/ignis-helpers/common';
 import { ExitCodes, TextValue } from '@venizia/vulcan/board';
 import type { Database } from 'bun:sqlite';
 import { IngestConfig } from '../ingest/config.ts';
@@ -5,7 +6,6 @@ import { IngestConstants } from '../ingest/constants.ts';
 import { IngestDatabase } from '../ingest/database.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
 import { IngestUdpKey } from '../ingest/udp-key.ts';
-import { DurationUnits } from '@venizia/ignis-helpers/common';
 
 const USAGE = `usage: vulcan board ingest serve --config <file>
        vulcan board ingest token add --projects <KEY,KEY> --config <file>

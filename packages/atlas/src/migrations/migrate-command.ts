@@ -1,6 +1,6 @@
 import { MigrateApply } from './apply.ts';
-import { MigrateReport } from './report.ts';
 import type { IMigrationResult } from './plan.ts';
+import { MigrateReport } from './report.ts';
 
 const USAGE = [
   'usage: vulcan atlas migrate plan [--package <name>] [--from <version>] --to <version|latest|next> [--app <dir>] [--format md|json] [--verbose] [--root <dir>] [--source <owner/repo>@<ref>]... [--cache-dir <dir>] [--no-prebuilt]',

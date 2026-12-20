@@ -5,10 +5,10 @@ import { EventSources, EventStoreConstants, EventTypes } from '../events/common/
 import { EventLog } from '../events/log.ts';
 import { EventSettings } from '../events/settings.ts';
 import { EventStore } from '../events/store.ts';
-import { HaltFingerprint } from './fingerprint.ts';
 import { ActiveTransports } from './active.ts';
 import type { IActiveTransport } from './active.ts';
-import { ShipStatuses, ShipperConstants, ShipWriteResults, TransportLimits } from './constants.ts';
+import { ShipperConstants, ShipStatuses, ShipWriteResults, TransportLimits } from './constants.ts';
+import { HaltFingerprint } from './fingerprint.ts';
 import { ShipperLock } from './lock.ts';
 import { ShipOutbox } from './outbox.ts';
 import type { IShipRow, IShipSender, TShipOutcome, TShipWriteResult } from './types.ts';

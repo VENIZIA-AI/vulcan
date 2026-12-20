@@ -1,8 +1,8 @@
-import type { Database } from 'bun:sqlite';
 import { getError } from '@venizia/ignis-helpers/core';
 import { EventConstants, EventStoreConstants } from '@venizia/vulcan/board';
 import { RetentionKeeps } from '@venizia/vulcan/ingest';
 import type { EventStore, IKeepRow } from '@venizia/vulcan/ingest';
+import type { Database } from 'bun:sqlite';
 import { IngestConstants } from './constants.ts';
 
 /** A row as retention reads it. */

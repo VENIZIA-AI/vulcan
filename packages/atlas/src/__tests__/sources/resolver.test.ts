@@ -1,3 +1,6 @@
+import { AtlasConstants } from '#src/common/index';
+import { SourcesServer } from '#src/server/index';
+import { SourceCache, SourceResolver } from '#src/sources/index';
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import {
   existsSync,
@@ -9,9 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { AtlasConstants } from '#src/common/index';
-import { SourcesServer } from '#src/server/index';
-import { SourceCache, SourceResolver } from '#src/sources/index';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import {
   commitAll,
   git,
@@ -22,7 +23,6 @@ import {
   TEMP_DIRECTORIES,
   writeSourceFile,
 } from './source-repo.helper.ts';
-import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import { SymbolFetches } from './symbol-fetches.helper.ts';
 
 let stderr: CapturedStderr;

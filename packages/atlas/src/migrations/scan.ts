@@ -1,9 +1,9 @@
+import { TypeScriptCompiler } from '#src/common/compiler';
+import type { TConstValue } from '#src/common/types';
 import { readdirSync, readFileSync } from 'node:fs';
 import type { Dirent } from 'node:fs';
 import { join, relative } from 'node:path';
 import type TypeScript from 'typescript';
-import { TypeScriptCompiler } from '#src/common/compiler';
-import type { TConstValue } from '#src/common/types';
 
 /** How a place reaches a symbol: the plan words each kind differently. */
 export class TouchReaches {

@@ -1,6 +1,6 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { Spawn } from '@venizia/dev-configs/testing';
 import { ProjectLayout } from '../../common/constants.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
 import { CloneChecks } from '../../doctor/clone-checks.ts';

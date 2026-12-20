@@ -1,6 +1,6 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { Spawn } from '@venizia/dev-configs/testing';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
 const HOOK = join(ROOT, 'packages', 'cli', 'base', 'hooks', 'guard.ts');

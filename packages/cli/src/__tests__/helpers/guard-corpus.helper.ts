@@ -1,6 +1,6 @@
+import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 import { mkdirSync, symlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 import { GUARD_MANIFEST_FILE, guardManifest } from './guard-manifest.helper.ts';
 import { createProject } from './project.helper.ts';
 

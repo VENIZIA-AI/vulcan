@@ -1,8 +1,8 @@
-import { VulcanError } from '../common/error.ts';
-import { GenerationRegistry } from '../generate/index.ts';
 import { ConceptLoader } from '../bundle/lib.ts';
+import { VulcanError } from '../common/error.ts';
 import { StderrLogger } from '../common/stderr-logger.ts';
 import { TextValue } from '../common/text.ts';
+import { GenerationRegistry } from '../generate/index.ts';
 import { SourceScanner } from '../source/index.ts';
 import { CoverageAxes } from './axes.ts';
 

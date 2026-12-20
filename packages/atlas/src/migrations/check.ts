@@ -1,11 +1,11 @@
+import { DATED_ENTRY, VersionFolders } from '#src/changelogs/version-folder';
+import { CodemodRunner } from '#src/common/codemod-runner';
+import type { IAtlasPackage, IAtlasProject } from '#src/common/project-config';
+import { TextValue } from '#src/common/text';
+import { CorpusFrontmatter } from '#src/corpus/frontmatter';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CorpusFrontmatter } from '#src/corpus/frontmatter';
-import { DATED_ENTRY, VersionFolders } from '#src/changelogs/version-folder';
-import type { IAtlasPackage, IAtlasProject } from '#src/common/project-config';
-import { CodemodRunner } from '#src/common/codemod-runner';
-import { TextValue } from '#src/common/text';
 import { BreakingBadge } from './badges.ts';
 import { MigrationSchema } from './schema.ts';
 import { VersionCheck } from './version-check.ts';

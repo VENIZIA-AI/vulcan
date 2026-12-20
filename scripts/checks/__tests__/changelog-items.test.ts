@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import {
-  SECTION_NAMES,
   countSections,
   firstSentence,
   parseItems,
   renderInline,
   renderParagraphs,
+  SECTION_NAMES,
   shortPackage,
 } from '../../../docs/wiki/site/.vitepress/theme/shared/changelog-items.ts';
 

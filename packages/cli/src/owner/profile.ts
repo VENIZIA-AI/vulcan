@@ -9,13 +9,13 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { ProfileKeys } from '../agents/profile-keys.ts';
 import { MACHINE_KEYS } from '../agents/local.ts';
+import { ProfileKeys } from '../agents/profile-keys.ts';
+import { Fallback } from '../common/fallback.ts';
 import { RecordValue } from '../common/record.ts';
 import { OwnerConstants } from './constants.ts';
 import { ProfileSchema } from './schema.ts';
 import type { TProfile } from './schema.ts';
-import { Fallback } from '../common/fallback.ts';
 
 type TProfileRead = { ok: true; profile: TProfile | undefined } | { ok: false; error: string };
 

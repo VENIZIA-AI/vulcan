@@ -1,10 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { ExitCodes } from '../common/constants.ts';
-import type { ICommandContext } from '../common/index.ts';
-import { VULCAN_VERSION } from '../common/paths.ts';
 import { Fallback } from '../common/fallback.ts';
+import type { ICommandContext } from '../common/index.ts';
 import { JSONValue } from '../common/json.ts';
+import { VULCAN_VERSION } from '../common/paths.ts';
 import { RecordValue } from '../common/record.ts';
 
 /** The package that holds the board; the cli never imports it, so it runs it as a child process. */

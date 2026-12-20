@@ -1,10 +1,10 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { Database } from 'bun:sqlite';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Spawn } from '@venizia/dev-configs/testing';
-import { GitActivity } from '../../hooks/git-activity.ts';
-import type { TGitActivity } from '../../events/index.ts';
+import { EventConstants } from '../../events/common/index.ts';
+import type { IEvent, TGitActivity } from '../../events/index.ts';
 import {
   BoardStop,
   EventHook,
@@ -13,9 +13,8 @@ import {
   FlowState,
   VulzLogger,
 } from '../../events/index.ts';
-import type { IEvent } from '../../events/index.ts';
 import { SessionMark } from '../../events/session-mark.ts';
-import { EventConstants } from '../../events/common/index.ts';
+import { GitActivity } from '../../hooks/git-activity.ts';
 import { git as inRepo, initRepo } from '../helpers/git-repo.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { wire } from './wire.helper.ts';

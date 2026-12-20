@@ -1,11 +1,11 @@
-import { ignisProjectAt } from '../fixtures/ignis-packages.ts';
 import { Chunker, CorpusLoader, RepositoryRoots } from '#src/corpus/index';
 import { Transport } from '#src/protocol/index';
 import { ChunkStore } from '#src/search/index';
 import { GetTool } from '#src/tools/get.tool';
+import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, test } from 'bun:test';
+import { ignisProjectAt } from '../fixtures/ignis-packages.ts';
 import { IGNIS_ROOT } from '../helpers/ignis-root.helper.ts';
 
 const REPOSITORY_ROOT = IGNIS_ROOT;

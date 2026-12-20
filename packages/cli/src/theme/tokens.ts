@@ -1,7 +1,7 @@
 import { VulcanError } from '@venizia/vulcan-okf';
+import type { TConstValue } from '../common/index.ts';
 import { ProjectTheme, Theme } from '../visualize/theme.ts';
 import type { IThemeInput } from '../visualize/theme.ts';
-import type { TConstValue } from '../common/index.ts';
 
 /** One mode of the token set: token name to colour (`#rrggbb`, or `#rrggbbaa` for a line or a muted text). */
 export type TTokenMode = Record<string, string>;

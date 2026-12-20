@@ -1,10 +1,10 @@
-import { afterAll, describe, expect, spyOn, test, afterEach, beforeEach } from 'bun:test';
+import { PullLock } from '#src/sources/lock';
+import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import * as fs from 'node:fs';
 import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PullLock } from '#src/sources/lock';
-import { makeTempDirectory, TEMP_DIRECTORIES } from './source-repo.helper.ts';
 import { CapturedStderr } from '../helpers/stderr.helper.ts';
+import { makeTempDirectory, TEMP_DIRECTORIES } from './source-repo.helper.ts';
 
 let stderr: CapturedStderr;
 

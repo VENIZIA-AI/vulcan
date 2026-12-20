@@ -1,11 +1,10 @@
-import { basename, relative } from 'node:path';
 import { PRERELEASE_PART, VersionFolders } from '#src/changelogs/version-folder';
 import { GitLocal } from '#src/common/git-local';
-import { TextValue } from '#src/common/text';
-import { StderrLogger } from '@venizia/vulcan-okf';
 import type { IAtlasProject } from '#src/common/project-config';
+import { TextValue } from '#src/common/text';
 import { ReleaseTemplate } from '#src/releases/template';
-import { VulcanError } from '@venizia/vulcan-okf';
+import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
+import { basename, relative } from 'node:path';
 import { GitRepository } from './git.ts';
 
 const FETCH_CHUNK = 100;

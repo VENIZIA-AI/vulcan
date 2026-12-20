@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { BaseApplication } from '@venizia/ignis';
 import type { IApplicationInfo } from '@venizia/ignis';
 import { HTTP, LoggerFactory } from '@venizia/ignis-helpers';
+import { DurationUnits } from '@venizia/ignis-helpers/common';
 import { BoardServe, VULCAN_VERSION } from '@venizia/vulcan/board';
 import { BoardController } from './board.controller.ts';
 import { BoardGate } from './gate.ts';
@@ -9,7 +10,6 @@ import { BoardOpenFileService } from './open-file.service.ts';
 import { BoardBindings } from './run.ts';
 import type { IBoardRun } from './run.ts';
 import { BoardWatchService } from './watch.service.ts';
-import { DurationUnits } from '@venizia/ignis-helpers/common';
 
 const logger = LoggerFactory.getLogger(['board']);
 

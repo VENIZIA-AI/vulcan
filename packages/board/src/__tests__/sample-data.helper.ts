@@ -1,6 +1,6 @@
+import { sampleLines } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
 import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { FlowFold } from '../../../cli/src/events/fold/fold.ts';
-import { sampleLines } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
 
 /** The data of the sample day, with the ids made from the times so that nothing changes between runs. */
 export const sampleData = (opts: { base?: number } = {}): IBoardData => {

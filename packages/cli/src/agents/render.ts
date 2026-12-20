@@ -1,5 +1,5 @@
-import { JSONValue } from '../common/index.ts';
 import { join } from 'node:path';
+import { JSONValue } from '../common/index.ts';
 import { RecordValue } from '../common/record.ts';
 import { RemoveOutcomes } from './common/index.ts';
 

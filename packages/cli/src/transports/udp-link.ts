@@ -1,6 +1,6 @@
+import assert from 'node:assert/strict';
 import { createSocket } from 'node:dgram';
 import type { Socket } from 'node:dgram';
-import assert from 'node:assert/strict';
 import { Fallback } from '../common/fallback.ts';
 import { RecordValue } from '../common/record.ts';
 import { BatchAck } from './batch-ack.ts';

@@ -1,10 +1,10 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createFakeCommand } from '../helpers/fake-command.helper.ts';
 import { createProject, packFolder, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
-import { Spawn } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
 

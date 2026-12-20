@@ -1,7 +1,7 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
 import { BoardConstants, ThemeTokens } from '@venizia/vulcan/board';
 import type { IBoardData, IThemeTokens, TThemeMode } from '@venizia/vulcan/board';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 /** The token the board calls by another name: the custom properties of its shell. `--focus` and `--r` follow below. */
 const TOKEN_PROPERTIES: Record<string, string> = {

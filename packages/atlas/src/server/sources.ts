@@ -1,16 +1,15 @@
-import { spawnSync } from 'node:child_process';
 import { AtlasGit } from '#src/common/constants';
-import { existsSync, readFileSync, statSync } from 'node:fs';
 import { AtlasConstants } from '#src/common/index';
 import { RepositoryRoots } from '#src/corpus/index';
-import { RpcError, Transport } from '#src/protocol/index';
 import type { IToolHandler } from '#src/protocol/common/index';
+import { RpcError, Transport } from '#src/protocol/index';
 import { ReleaseCompute } from '#src/releases/index';
 import type { ReleaseStore } from '#src/releases/index';
 import { ChunkStore } from '#src/search/store';
+import { SkillCatalog } from '#src/skills/index';
+import type { IAtlasSource, IResolvedSource, IUnavailableSource } from '#src/sources/common/index';
 import { SourceResolver } from '#src/sources/resolver';
 import { SourceChunks, SourceReleases, SourceSymbols } from '#src/sources/serving';
-import type { IAtlasSource, IResolvedSource, IUnavailableSource } from '#src/sources/common/index';
 import { SymbolCompute, SymbolStore } from '#src/symbols/index';
 import {
   ChangesTool,
@@ -21,16 +20,17 @@ import {
   SymbolTool,
   VersionTool,
 } from '#src/tools/index';
-import { SkillCatalog } from '#src/skills/index';
 import { VulcanError } from '@venizia/vulcan-okf';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { SourceBoot } from './boot.ts';
 import { FreshnessGuard } from './freshness.ts';
 import { ServerGuidance } from './guidance.ts';
-import { SourceBoot } from './boot.ts';
 import { SourceNotice } from './notice.ts';
 import { Refresher } from './refresh.ts';
+import type { IRefreshTarget } from './refresh.ts';
 import { RemoteSymbols } from './remote-symbols.ts';
 import { ServedReleases } from './served-releases.ts';
-import type { IRefreshTarget } from './refresh.ts';
 
 const packageMapOf = (opts: { source: IResolvedSource }) => {
   return opts.source.project.packages.map((entry) => {

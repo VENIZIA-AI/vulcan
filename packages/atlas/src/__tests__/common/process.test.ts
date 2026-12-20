@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'bun:test';
 import { ProcessProbe } from '#src/common/process';
+import { describe, expect, test } from 'bun:test';
 
 describe('ProcessProbe.isAlive', () => {
   test('this process is alive', () => {

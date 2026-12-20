@@ -1,19 +1,19 @@
-import { useState } from 'react';
-import type { ReactNode } from 'react';
 import { FlowSources } from '@venizia/vulcan/board/shared';
 import type {
+  IFlowEvent,
   IFlowTokenRow,
   IFlowTokens,
-  IFlowEvent,
   TFlowItem,
 } from '@venizia/vulcan/board/shared';
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+import { BoardURL } from '../app/url.ts';
 import { BoardTables } from '../common/constants.ts';
 import type { IFlowView } from '../common/types.ts';
 import { useUi } from '../i18n/context.ts';
+import { BoardFlowChanges } from '../state/flow-changes.ts';
 import { BoardTime } from '../state/time.ts';
 import { BoardWork } from '../state/work.ts';
-import { BoardFlowChanges } from '../state/flow-changes.ts';
-import { BoardURL } from '../app/url.ts';
 import { toShortCount } from './agents.tsx';
 
 const MILESTONES: Record<string, string> = {

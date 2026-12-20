@@ -1,5 +1,3 @@
-import { OwnerProfile } from '../owner/profile.ts';
-import { GitQueries } from '../hooks/git-queries.ts';
 import { spawnSync } from 'node:child_process';
 import {
   existsSync,
@@ -15,12 +13,14 @@ import { ProjectLayout, TextValue } from '../common/index.ts';
 import { EventStoreConstants } from '../events/common/index.ts';
 import { EventRetention } from '../events/retention.ts';
 import { EventSettings } from '../events/settings.ts';
+import { GitQueries } from '../hooks/git-queries.ts';
+import { OwnerProfile } from '../owner/profile.ts';
+import type { ILocalEntry } from './common/index.ts';
 import { CleanScopes, LocalConstants, LocalStates } from './constants.ts';
+import { Directories } from './directories.ts';
 import { LocalFormat } from './format.ts';
 import { LocalScan } from './scan.ts';
 import { WorktreeReader } from './worktree-reader.ts';
-import type { ILocalEntry } from './common/index.ts';
-import { Directories } from './directories.ts';
 
 interface ICleanPlan {
   /** What the chosen scopes would remove. */

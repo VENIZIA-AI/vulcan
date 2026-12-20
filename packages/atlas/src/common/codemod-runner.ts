@@ -1,6 +1,6 @@
+import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
 import { readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
 import { WireValue } from './wire.ts';
 
 /** An npm package name, lower case: every character is safe in a path and a URL. */

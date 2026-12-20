@@ -1,10 +1,10 @@
+import { ProjectConfig } from '#src/common/project-config';
+import { AtlasReleases } from '#src/releases/generator';
 import { afterAll, expect, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ProjectConfig } from '#src/common/project-config';
-import { AtlasReleases } from '#src/releases/generator';
 import { isFormatted } from '../helpers/format.helper.ts';
 
 const ROOT = mkdtempSync(join(tmpdir(), 'atlas-order-'));

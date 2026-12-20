@@ -1,10 +1,11 @@
-import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { rmSync } from 'node:fs';
 import { ProjectConfig } from '#src/common/project-config';
 import { Refresher, SourceBoot, SourcesServer } from '#src/server/index';
 import type { ISourceRecord } from '#src/server/status';
 import { SourceResolver } from '#src/sources/index';
 import type { IResolvedSource } from '#src/sources/index';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { rmSync } from 'node:fs';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import {
   commitAll,
   git,
@@ -14,7 +15,6 @@ import {
   TEMP_DIRECTORIES,
   writeSourceFile,
 } from './source-repo.helper.ts';
-import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import { SymbolFetches } from './symbol-fetches.helper.ts';
 
 let stderr: CapturedStderr;

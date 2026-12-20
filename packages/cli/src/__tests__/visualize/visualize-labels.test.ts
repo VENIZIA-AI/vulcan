@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { DEFAULT_CHROME } from '../../visualize/constants.ts';
-import { BUNDLED_LANGUAGES, Labels } from '../../visualize/labels.ts';
 import { VI_CHROME } from '../../visualize/labels-vi.ts';
+import { BUNDLED_LANGUAGES, Labels } from '../../visualize/labels.ts';
 import { VisualizeSpecSchema } from '../../visualize/schema.ts';
 import type { TVisualizeSpec } from '../../visualize/schema.ts';
 import { fullSpec } from './spec.fixture.ts';

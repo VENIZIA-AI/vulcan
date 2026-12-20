@@ -1,6 +1,6 @@
+import { Glob } from 'bun';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join, sep } from 'node:path';
-import { Glob } from 'bun';
 import { Fallback } from '../common/fallback.ts';
 
 const RULE_TARGET = /^([A-Za-z0-9][A-Za-z0-9_.-]*)\s*:(?!=)/;

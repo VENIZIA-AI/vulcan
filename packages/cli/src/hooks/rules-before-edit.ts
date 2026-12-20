@@ -1,10 +1,10 @@
+import { RecordValue } from '../common/record.ts';
+import { EventActor } from '../events/actor.ts';
 import { ClaudeHookEvents, EventConstants, EventTypes } from '../events/common/index.ts';
 import type { TEventSource } from '../events/common/index.ts';
-import { EventActor } from '../events/actor.ts';
 import { EventHook } from '../events/hook.ts';
-import { RecordValue } from '../common/record.ts';
-import { EventSettings } from '../events/settings.ts';
 import { SessionMark } from '../events/session-mark.ts';
+import { EventSettings } from '../events/settings.ts';
 import { RuleEditKind } from '../rules/edit-kind.ts';
 
 /**

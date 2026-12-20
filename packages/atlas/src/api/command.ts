@@ -1,7 +1,7 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { ProjectConfig } from '#src/common/project-config';
 import { SymbolCompute } from '#src/symbols/compute';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { APIReference } from './generator.ts';
 import { APIPackages } from './packages.ts';
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { VulcanConfigSchema } from '../../config/index.ts';
-import { RuleStore, RulePacks } from '../../rules/index.ts';
+import { RulePacks, RuleStore } from '../../rules/index.ts';
 import { bodyOf } from '../helpers/rule-body.helper.ts';
 
 const MOVED = ['V-B02-001', 'V-B02-002', 'V-C08-002', 'V-C09-001', 'V-C05-002'];

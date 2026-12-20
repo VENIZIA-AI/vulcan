@@ -8,11 +8,11 @@ import {
 import { IngestConfig } from '../ingest/config.ts';
 import { IngestDatabase } from '../ingest/database.ts';
 import { IngestHTTP } from '../ingest/http.ts';
-import { BOARD_DIST } from './board.helper.ts';
 import { IngestRetention } from '../ingest/retention.ts';
-import { IngestSweeper } from '../ingest/sweeper.ts';
 import { IngestServer } from '../ingest/server.ts';
+import { IngestSweeper } from '../ingest/sweeper.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
+import { BOARD_DIST } from './board.helper.ts';
 
 const CLI = join(import.meta.dir, '../entry/cli.ts');
 

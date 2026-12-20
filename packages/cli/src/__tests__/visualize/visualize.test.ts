@@ -3,19 +3,19 @@ import { createHash } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { Assets, HEAD_JS, PAGE_JS } from '../../visualize/assets.ts';
+import { SpecPage, VisualizeLimits, VisualizeSpecSchema } from '../../visualize/index.ts';
 import { ProjectTheme } from '../../visualize/theme.ts';
-import { SpecPage, VisualizeSpecSchema, VisualizeLimits } from '../../visualize/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
-import { fullSpec } from './spec.fixture.ts';
 import { renderSpec } from './render.helper.ts';
+import { fullSpec } from './spec.fixture.ts';
 
 afterAll(removeProjects);
 

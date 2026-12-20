@@ -1,8 +1,8 @@
 import { TypeScriptCompiler } from '@venizia/vulcan-atlas';
 import { CodemodOutputBuilder } from './codemod-output.ts';
-import { ConfigTypeRewriter } from './config-types-rewrite.ts';
 import { CodemodConstants } from './common/index.ts';
 import type { IFileChange, TCodemodResult } from './common/index.ts';
+import { ConfigTypeRewriter } from './config-types-rewrite.ts';
 
 /**
  * The codemod `config-types`: the type names a config imports from `@venizia/vulcan`. The whole-file type `VulcanConfig` is

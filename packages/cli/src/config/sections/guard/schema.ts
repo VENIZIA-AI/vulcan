@@ -1,7 +1,7 @@
 import { z } from 'zod';
+import { Fallback } from '../../../common/fallback.ts';
 import { GuardDecisions } from '../../../hooks/common/constants.ts';
 import { RemovedKeySchema } from '../../common/schema.ts';
-import { Fallback } from '../../../common/fallback.ts';
 
 const compiles = (value: string): boolean => {
   return Fallback.of({

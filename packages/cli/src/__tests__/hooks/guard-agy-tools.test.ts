@@ -1,9 +1,9 @@
-import { afterAll, describe, expect, test } from 'bun:test';
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync } from 'node:fs';
-import { dirname, join } from 'node:path';
 import { Spawn } from '@venizia/dev-configs/testing';
-import { AntigravityTools } from '../../hooks/guard-tools.ts';
+import { afterAll, describe, expect, test } from 'bun:test';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { GuardInput, GuardTools, ToolVerdict } from '../../hooks/guard-pipeline/index.ts';
+import { AntigravityTools } from '../../hooks/guard-tools.ts';
 import type { IGuardPolicy } from '../../hooks/index.ts';
 import tools from '../fixtures/antigravity-tools-1.5.25.json';
 import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';

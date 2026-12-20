@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test';
 import { DEFAULT_CHROME } from '../../visualize/constants.ts';
-import { FIGURE_FIT } from '../../visualize/layout.ts';
 import { NEW_KINDS_CSS } from '../../visualize/kinds-css.ts';
 import { KindsRender } from '../../visualize/kinds-render.ts';
 import type { INewKindsContext } from '../../visualize/kinds-render.ts';
@@ -8,6 +7,7 @@ import { LifecycleSchema, SequenceSchema, TreeSchema } from '../../visualize/kin
 import type { ITreeNode } from '../../visualize/kinds-schema.ts';
 import { KindsValidate } from '../../visualize/kinds-validate.ts';
 import type { INewKindsSpec } from '../../visualize/kinds-validate.ts';
+import { FIGURE_FIT } from '../../visualize/layout.ts';
 
 const sequenceFixture = () => {
   return {

@@ -1,6 +1,6 @@
-import { Fallback } from '../common/fallback.ts';
 import { lstatSync, readlinkSync } from 'node:fs';
 import { dirname, isAbsolute, join, sep } from 'node:path';
+import { Fallback } from '../common/fallback.ts';
 import { HookConstants } from './common/index.ts';
 import type { TProtectedMode } from './common/index.ts';
 import { ProtectedNames } from './protected-names.ts';

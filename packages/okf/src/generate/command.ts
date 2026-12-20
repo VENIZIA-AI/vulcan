@@ -1,11 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { ManagedRegion } from './regions.ts';
+import { SourceScanner } from '../source/index.ts';
 import { ContentsFiles } from './contents-files.ts';
 import { GeneratedPages } from './pages.ts';
+import { ManagedRegion } from './regions.ts';
 import { GenerationRegistry } from './registry.ts';
 import { BUILT_IN_RENDERERS } from './renderers.ts';
-import { SourceScanner } from '../source/index.ts';
 
 /** The file as it is on disk, or undefined when it does not exist yet. */
 const currentOf = (opts: { path: string }): string | undefined => {

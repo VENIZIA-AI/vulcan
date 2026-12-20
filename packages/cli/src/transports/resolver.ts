@@ -1,10 +1,10 @@
+import { RecordValue } from '../common/record.ts';
+import { TransportCursor } from '../config/sections/events/transports.ts';
+import type { TTrackedEntry } from '../config/sections/events/transports.ts';
 import { TransportLevels, TransportLimits, TransportTypes } from './constants.ts';
+import { TransportHosts } from './hosts.ts';
 import { TransportLocalSchemas } from './local.ts';
 import type { TLocalEntry } from './local.ts';
-import { TransportCursor } from '../config/sections/events/transports.ts';
-import { TransportHosts } from './hosts.ts';
-import type { TTrackedEntry } from '../config/sections/events/transports.ts';
-import { RecordValue } from '../common/record.ts';
 import type { ITransportProblem, TTransportType } from './types.ts';
 
 /** One transport as the tracked config and this machine's profile say it together. */

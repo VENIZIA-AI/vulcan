@@ -1,9 +1,9 @@
-import { IconSet } from './icons.ts';
-import { NodeStates } from './constants.ts';
-import type { TChrome } from './constants.ts';
-import { FigureLayout } from './layout.ts';
 import { ChartShape } from './chart-shape.ts';
 import type { IRow } from './chart-shape.ts';
+import { NodeStates } from './constants.ts';
+import type { TChrome } from './constants.ts';
+import { IconSet } from './icons.ts';
+import { FigureLayout } from './layout.ts';
 import type { TVisualizeSpec } from './schema.ts';
 
 type TChart = NonNullable<NonNullable<TVisualizeSpec['findings']>['charts']>[number];

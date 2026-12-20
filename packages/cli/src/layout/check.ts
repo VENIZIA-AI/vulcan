@@ -8,7 +8,7 @@ import type { TLayoutSettings } from '../config/sections/doctor/index.ts';
 import { HookConstants } from '../hooks/common/index.ts';
 import { GitQueries } from '../hooks/git-queries.ts';
 import { LayoutConstants, LayoutRules } from './common/index.ts';
-import type { ILayoutFinding, ILayoutFileText } from './common/index.ts';
+import type { ILayoutFileText, ILayoutFinding } from './common/index.ts';
 
 const isWithin = (opts: { path: string; folder: string }): boolean => {
   return opts.folder === '' || opts.path.startsWith(`${opts.folder}/`);

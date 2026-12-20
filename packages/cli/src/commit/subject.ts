@@ -1,6 +1,6 @@
+import { TextValue } from '../common/text.ts';
 import type { ICommentStyle, ICommitSubject, ISubjectProblem } from './common/index.ts';
 import { CommitMessage } from './message.ts';
-import { TextValue } from '../common/text.ts';
 
 const GENERATED_SUBJECT = /^(?:Merge |Revert "|(?:fixup|squash|amend)! )/;
 

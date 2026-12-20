@@ -1,7 +1,7 @@
-import { IGNIS_PACKAGE_MAP } from '../fixtures/ignis-packages.ts';
 import { SymbolStore } from '#src/symbols/index';
 import type { ISymbolRecord } from '#src/symbols/index';
 import { describe, expect, spyOn, test } from 'bun:test';
+import { IGNIS_PACKAGE_MAP } from '../fixtures/ignis-packages.ts';
 
 const record = (opts: Partial<ISymbolRecord> & { name: string }): ISymbolRecord => {
   return {

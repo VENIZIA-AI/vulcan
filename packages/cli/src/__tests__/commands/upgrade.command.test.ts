@@ -1,4 +1,4 @@
-import { afterAll, afterEach, describe, expect, test, beforeEach } from 'bun:test';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { chmodSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { UpgradeTarget } from '../../commands/upgrade.command.ts';

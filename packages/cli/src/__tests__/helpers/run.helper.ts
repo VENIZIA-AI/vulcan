@@ -1,6 +1,6 @@
+import { Spawn } from '@venizia/dev-configs/testing';
 import { onTestFinished } from 'bun:test';
 import { join } from 'node:path';
-import { Spawn } from '@venizia/dev-configs/testing';
 import { Fallback } from '../../common/fallback.ts';
 
 export const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');

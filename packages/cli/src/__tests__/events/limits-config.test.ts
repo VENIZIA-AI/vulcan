@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { VulcanConfigSchema } from '../../config/index.ts';
 import { DoctorChecks, DoctorRunner } from '../../doctor/index.ts';
 import { EventStore, EventStoreConstants } from '../../events/index.ts';
-import { VulcanConfigSchema } from '../../config/index.ts';
-import { EventSettings } from '../../events/settings.ts';
 import { EventRetention } from '../../events/retention.ts';
+import { EventSettings } from '../../events/settings.ts';
 import { ProjectManifest } from '../../manifest/index.ts';
 import { EventRows } from '../helpers/event-rows.helper.ts';
 import { createProject } from '../helpers/project.helper.ts';

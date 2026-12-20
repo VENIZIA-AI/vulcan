@@ -1,9 +1,9 @@
 import type { TConstValue } from '../../common/index.ts';
 import type {
-  EventSources,
   AliasOutcomes,
-  EventTypes,
+  EventSources,
   EventStatuses,
+  EventTypes,
   FlowStates,
   GitActivities,
   TranscriptSides,

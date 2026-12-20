@@ -1,11 +1,11 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { sampleLines, writeEvents } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
 import {
   createProject,
   removeProjects,
 } from '../../../cli/src/__tests__/helpers/project.helper.ts';
-import { sampleLines, writeEvents } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
 
 afterAll(removeProjects);
 

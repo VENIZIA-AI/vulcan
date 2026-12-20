@@ -1,3 +1,7 @@
+import { MigratePlan } from '#src/migrations/index';
+import type { TMigrationItem } from '#src/migrations/index';
+import { ReleaseStore } from '#src/releases/index';
+import type { IChangelogRecord, IReleaseTable } from '#src/releases/index';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import {
@@ -11,10 +15,6 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { MigratePlan } from '#src/migrations/index';
-import type { TMigrationItem } from '#src/migrations/index';
-import { ReleaseStore } from '#src/releases/index';
-import type { IChangelogRecord, IReleaseTable } from '#src/releases/index';
 
 const roots: string[] = [];
 

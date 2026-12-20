@@ -1,9 +1,9 @@
-import { isIP } from 'node:net';
-import { z } from 'zod';
 import { DurationUnits } from '@venizia/vulcan-okf';
 import type { IDuration } from '@venizia/vulcan-okf';
-import { QuantitySchemas, RemovedKeySchema } from '../../common/schema.ts';
+import { isIP } from 'node:net';
+import { z } from 'zod';
 import { TransportLimits, TransportTypes, UdpFamilies } from '../../../transports/constants.ts';
+import { QuantitySchemas, RemovedKeySchema } from '../../common/schema.ts';
 
 /** The lengths of time of a transport entry, as the config states them: the defaults and the bounds. */
 class TransportDurations {

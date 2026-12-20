@@ -1,12 +1,12 @@
-import type { IFoldedFlow } from './fold/types.ts';
-import { StatedLines } from './fold/stated-lines.ts';
 import { EventConstants, EventFlags, EventTypes } from './common/index.ts';
 import type { IEvent, TEventSource } from './common/index.ts';
 import { FlowId } from './flow-id.ts';
+import { FlowFoldConstants } from './fold/constants.ts';
+import { StatedLines } from './fold/stated-lines.ts';
+import type { IFoldedFlow } from './fold/types.ts';
 import { EventLog } from './log.ts';
 import { EventStore } from './store.ts';
 import { VulzLogger } from './vulz-logger.ts';
-import { FlowFoldConstants } from './fold/constants.ts';
 
 /** Where a flow moves to in the work order. */
 export interface IFlowMove {

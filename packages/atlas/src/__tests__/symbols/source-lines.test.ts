@@ -1,9 +1,9 @@
+import { PackageEntries } from '#src/common/package-entries';
+import { AtlasSymbols } from '#src/symbols/generator';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { PackageEntries } from '#src/common/package-entries';
-import { AtlasSymbols } from '#src/symbols/generator';
 
 const roots: string[] = [];
 

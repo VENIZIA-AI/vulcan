@@ -1,12 +1,12 @@
-import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { basename, dirname, join, relative } from 'node:path';
-import { CorpusFrontmatter } from '#src/corpus/frontmatter';
 import { DATED_ENTRY, VersionFolders } from '#src/changelogs/version-folder';
 import { AtlasGit, AtlasTimeouts } from '#src/common/constants';
 import type { IAtlasProject } from '#src/common/project-config';
+import { CorpusFrontmatter } from '#src/corpus/frontmatter';
 import { ReleaseCompute } from '#src/releases/compute';
 import { OkfFrontmatter, StderrLogger } from '@venizia/vulcan-okf';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, dirname, join, relative } from 'node:path';
 import type { IChangelogProblem } from './check.ts';
 
 /** A git answer from the project root; `undefined` when the command fails (a ref that is not there, no repository). */

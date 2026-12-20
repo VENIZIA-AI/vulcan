@@ -1,6 +1,6 @@
+import { FlowFoldConstants } from '@venizia/vulcan/board/shared';
 import { BoardUiConstants } from '../common/constants.ts';
 import type { TTranslate } from '../common/types.ts';
-import { FlowFoldConstants } from '@venizia/vulcan/board/shared';
 
 const MINUTE_MS = 60_000;
 

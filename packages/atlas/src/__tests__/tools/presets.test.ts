@@ -1,9 +1,9 @@
-import { describe, expect, test, afterEach, beforeEach } from 'bun:test';
 import { ProjectConfig } from '#src/common/project-config';
 import type { IAtlasProject } from '#src/common/project-config';
 import { Transport } from '#src/protocol/index';
-import { PresetsTool } from '#src/tools/index';
 import type { IOfficialPreset } from '#src/tools/common/index';
+import { PresetsTool } from '#src/tools/index';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;

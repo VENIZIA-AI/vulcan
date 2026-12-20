@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { OkfProject } from '../project/index.ts';
-import { CodeMask } from './code-mask.ts';
 import { SourceScanner } from '../source/index.ts';
+import { CodeMask } from './code-mask.ts';
 
 const CODE_LANGUAGES = new Set([
   'ts',

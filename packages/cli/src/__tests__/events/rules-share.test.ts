@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { RulesShare } from '../../events/fold/rules-share.ts';
 import { StatedLines } from '../../events/fold/stated-lines.ts';
-import { EventLog } from '../../events/log.ts';
 import type { IEvent } from '../../events/index.ts';
+import { EventLog } from '../../events/log.ts';
 
 const line = (opts: { type: 'rules-shown' | 'rules-read' | 'commit'; actor: string }): IEvent => {
   return EventLog.build({

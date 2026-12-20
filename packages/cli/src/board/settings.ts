@@ -2,16 +2,16 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AgentConstants } from '../agents/common/constants.ts';
+import { Fallback } from '../common/fallback.ts';
 import { LocalSettings } from '../common/local-settings.ts';
 import { RecordValue } from '../common/record.ts';
+import { ProjectTmp } from '../hooks/project-tmp.ts';
+import { BoardAgentSetting } from './agent-setting.ts';
 import { BoardConstants, BoardServe, ProviderTypes } from './common/index.ts';
 import type { IBoardProvider } from './common/index.ts';
-import { BoardAgentSetting } from './agent-setting.ts';
 import { BoardLogo } from './logo.ts';
 import { BoardAgentSettingSchema, BoardAgentsSchema } from './schema.ts';
 import type { TBoardAgentSetting } from './schema.ts';
-import { Fallback } from '../common/fallback.ts';
-import { ProjectTmp } from '../hooks/project-tmp.ts';
 
 /** The board settings of a project, resolved from its config, manifest and profile. */
 export interface IBoardSettings {

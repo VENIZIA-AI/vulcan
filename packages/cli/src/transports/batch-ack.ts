@@ -2,7 +2,7 @@ import { DurationMultipliers, DurationUnits } from '@venizia/vulcan-okf';
 import type { IDuration } from '@venizia/vulcan-okf';
 import { RecordValue } from '../common/record.ts';
 import { QuantitySchemas } from '../config/common/schema.ts';
-import { ShipDeadReasons, ShipStatuses, ShipperConstants, TransportLimits } from './constants.ts';
+import { ShipDeadReasons, ShipperConstants, ShipStatuses, TransportLimits } from './constants.ts';
 import type { IShipDead, IShipRow, TShipDeadReason, TShipOutcome } from './types.ts';
 
 /** The rows of one batch as they go on the wire, with those that cannot go. */

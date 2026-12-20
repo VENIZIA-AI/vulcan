@@ -1,10 +1,10 @@
 import { isAbsolute, resolve } from 'node:path';
-import { ShellPrograms } from './shell-programs.ts';
-import { LinkMakers } from './link-makers.ts';
-import { ShellNames } from './shell-names.ts';
 import type { ISimpleCommand, TEnvironment } from './common/index.ts';
 import { ShellConstants } from './common/index.ts';
+import { LinkMakers } from './link-makers.ts';
+import { ShellNames } from './shell-names.ts';
 import { ShellPaths } from './shell-paths.ts';
+import { ShellPrograms } from './shell-programs.ts';
 
 /** The folder a simple command runs in, as far as the line shows it. */
 export interface IShellFolder {

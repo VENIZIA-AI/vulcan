@@ -1,8 +1,8 @@
-import { ignisProjectAt } from '../fixtures/ignis-packages.ts';
 import { Corpora } from '#src/common/index';
 import { CorpusLoader, RepositoryRoots } from '#src/corpus/index';
 import type { ICorpusRoot } from '#src/corpus/index';
 import { FreshnessGuard } from '#src/server/index';
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import {
   cpSync,
   mkdirSync,
@@ -15,9 +15,9 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, spyOn, test, beforeEach } from 'bun:test';
-import { IGNIS_IS_PRESENT, IGNIS_ROOT } from '../helpers/ignis-root.helper.ts';
+import { ignisProjectAt } from '../fixtures/ignis-packages.ts';
 import { BrokenPage } from '../helpers/broken-page.helper.ts';
+import { IGNIS_IS_PRESENT, IGNIS_ROOT } from '../helpers/ignis-root.helper.ts';
 import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;

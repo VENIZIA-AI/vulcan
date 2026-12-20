@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { AgentScopes, AgentSelection, AgentTable } from '../agents/index.ts';
 import { ProjectFileReader, ProjectLayout, RecordValue } from '../common/index.ts';
 import { MCP_SERVER_HINT } from '../init/index.ts';
-import { AgentScopes, AgentSelection, AgentTable } from '../agents/index.ts';
 import { DoctorChecks } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
 import { Violations } from './violations.ts';

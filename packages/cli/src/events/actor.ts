@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { Fallback } from '../common/fallback.ts';
 import { RecordValue } from '../common/record.ts';
 import { EventConstants } from './common/index.ts';
 import { EventText } from './text.ts';
-import { Fallback } from '../common/fallback.ts';
 
 const SESSION_FILE = /^[\w.-]+\.json$/;
 

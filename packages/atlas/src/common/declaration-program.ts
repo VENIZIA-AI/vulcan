@@ -1,5 +1,5 @@
-import { existsSync } from 'node:fs';
 import { VulcanError } from '@venizia/vulcan-okf';
+import { existsSync } from 'node:fs';
 import type TypeScript from 'typescript';
 import { TypeScriptCompiler } from './compiler.ts';
 

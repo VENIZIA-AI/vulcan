@@ -1,6 +1,6 @@
-import { WriteGuard } from '../guard-writes.ts';
 import { GuardDecisions } from '../common/index.ts';
 import type { IHookCommand } from '../common/index.ts';
+import { WriteGuard } from '../guard-writes.ts';
 import type { IGuardPolicy } from '../project-guards.ts';
 import type { IGuardOutcome } from './common/index.ts';
 

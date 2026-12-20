@@ -13,15 +13,15 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { ProjectLayout } from '../../common/index.ts';
-import { GitQueries } from '../../hooks/git-queries.ts';
-import { GitReader } from '../../local/git-reader.ts';
-import { LocalAutoClean } from '../../local/auto-clean.ts';
 import { DoctorRunner } from '../../doctor/index.ts';
-import { SocketWarning } from '../doctor/socket-warning.helper.ts';
+import { GitQueries } from '../../hooks/git-queries.ts';
+import { LocalAutoClean } from '../../local/auto-clean.ts';
+import { GitReader } from '../../local/git-reader.ts';
 import { CleanScopes, LocalClean, LocalConstants, LocalScan } from '../../local/index.ts';
 import { WorktreeReader } from '../../local/worktree-reader.ts';
-import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { SocketWarning } from '../doctor/socket-warning.helper.ts';
 import { EventRows } from '../helpers/event-rows.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);

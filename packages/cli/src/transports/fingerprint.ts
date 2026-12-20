@@ -1,7 +1,7 @@
+import type { Database } from 'bun:sqlite';
 import { createHash, createHmac } from 'node:crypto';
 import { lstatSync, readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
-import type { Database } from 'bun:sqlite';
 import { Fallback } from '../common/fallback.ts';
 import { RecordValue } from '../common/record.ts';
 import { ActiveTransports } from './active.ts';

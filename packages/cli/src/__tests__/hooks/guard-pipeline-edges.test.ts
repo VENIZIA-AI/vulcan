@@ -11,7 +11,7 @@ import {
   GuardTools,
 } from '../../hooks/guard-pipeline/index.ts';
 import { ProjectGuards } from '../../hooks/project-guards.ts';
-import { GUARD_CORPUS, answerOf, corpusProject } from '../helpers/guard-corpus.helper.ts';
+import { answerOf, corpusProject, GUARD_CORPUS } from '../helpers/guard-corpus.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { NOT_REPAIRS, REPAIRS } from '../helpers/repair-lines.helper.ts';
 

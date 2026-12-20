@@ -2,10 +2,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { VulcanError } from '../common/error.ts';
 import { RecordValue } from '../common/record.ts';
+import { TextValue } from '../common/text.ts';
 import { OkfProject } from '../project/index.ts';
 import type { TBindingClass, TMakeTarget, TSourceMapEntry } from './common/types.ts';
 import { SourceScanner } from './scanner.ts';
-import { TextValue } from '../common/text.ts';
 
 /** A path under the project root. */
 const projectPath = (opts: { path: string }): string => {

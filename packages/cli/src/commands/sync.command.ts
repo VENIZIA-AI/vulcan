@@ -1,24 +1,25 @@
-import { Fallback } from '../common/fallback.ts';
-import { ConfigImports } from '../config/imports.ts';
-import { ProjectTmp } from '../hooks/project-tmp.ts';
 import { existsSync } from 'node:fs';
-import { join, relative } from 'node:path';
-import { EventConstants } from '../events/common/index.ts';
-import { FlowId } from '../events/flow-id.ts';
-import { EventSettings } from '../events/settings.ts';
-import { ExitCodes } from '../common/index.ts';
-import type { ICommandContext } from '../common/index.ts';
 import { homedir } from 'node:os';
+import { join, relative } from 'node:path';
 import {
   AgentConstants,
   AgentDetection,
+  AgentsPrompt,
+  AgentTable,
   HooksFolder,
   HooksGuardStates,
   LocalChoice,
-  AgentTable,
-  AgentsPrompt,
 } from '../agents/index.ts';
+import { CommitHookPlan, GitHooks } from '../commit/index.ts';
+import { Fallback } from '../common/fallback.ts';
+import { ExitCodes } from '../common/index.ts';
+import type { ICommandContext } from '../common/index.ts';
+import { ConfigImports } from '../config/imports.ts';
 import { ConfigLoader } from '../config/index.ts';
+import { EventConstants } from '../events/common/index.ts';
+import { FlowId } from '../events/flow-id.ts';
+import { EventSettings } from '../events/settings.ts';
+import { ProjectTmp } from '../hooks/project-tmp.ts';
 import {
   AgentFiles,
   AgentRemoval,
@@ -30,7 +31,6 @@ import {
   SyncPlanner,
   SyncStatuses,
 } from '../sync/index.ts';
-import { CommitHookPlan, GitHooks } from '../commit/index.ts';
 
 const DRY_RUN_FLAG = '--dry-run';
 

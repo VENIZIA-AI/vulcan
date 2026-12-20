@@ -1,17 +1,17 @@
-import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
+import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { join } from 'node:path';
-import { BoardCommand } from '../commands/board.command.ts';
-import { StatedLines } from '../../../cli/src/events/fold/stated-lines.ts';
-import type { IFlowEvent, IFoldedFlow } from '../../../cli/src/events/fold/types.ts';
-import { EventLog, EventStore, FlowOrder } from '../../../cli/src/events/index.ts';
-import type { IEvent, TFlowState } from '../../../cli/src/events/index.ts';
 import { hermeticEnv } from '../../../cli/src/__tests__/helpers/hermetic.helper.ts';
 import {
   createProject,
   removeProjects,
 } from '../../../cli/src/__tests__/helpers/project.helper.ts';
 import { runCli } from '../../../cli/src/__tests__/helpers/run.helper.ts';
+import { StatedLines } from '../../../cli/src/events/fold/stated-lines.ts';
+import type { IFlowEvent, IFoldedFlow } from '../../../cli/src/events/fold/types.ts';
+import { EventLog, EventStore, FlowOrder } from '../../../cli/src/events/index.ts';
+import type { IEvent, TFlowState } from '../../../cli/src/events/index.ts';
+import { BoardCommand } from '../commands/board.command.ts';
 
 afterAll(removeProjects);
 

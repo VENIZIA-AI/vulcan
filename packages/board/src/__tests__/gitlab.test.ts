@@ -1,19 +1,19 @@
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { chmodSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BoardGitlab } from '../hosts/gitlab.ts';
-import { BoardSettings } from '../../../cli/src/board/settings.ts';
-import { BoardAgentInfo } from '../ui/state/agent-info.ts';
-import { BoardURL } from '../ui/app/url.ts';
-import type { IFlowEvent } from '../../../cli/src/events/fold/types.ts';
-import { VulcanConfigSchema } from '../../../cli/src/config/index.ts';
-import { ProjectManifest } from '../../../cli/src/manifest/index.ts';
 import { git, initRepo } from '../../../cli/src/__tests__/helpers/git-repo.helper.ts';
 import { hermeticEnv } from '../../../cli/src/__tests__/helpers/hermetic.helper.ts';
 import {
   createProject,
   removeProjects,
 } from '../../../cli/src/__tests__/helpers/project.helper.ts';
+import { BoardSettings } from '../../../cli/src/board/settings.ts';
+import { VulcanConfigSchema } from '../../../cli/src/config/index.ts';
+import type { IFlowEvent } from '../../../cli/src/events/fold/types.ts';
+import { ProjectManifest } from '../../../cli/src/manifest/index.ts';
+import { BoardGitlab } from '../hosts/gitlab.ts';
+import { BoardURL } from '../ui/app/url.ts';
+import { BoardAgentInfo } from '../ui/state/agent-info.ts';
 import { runBoard } from './board.helper.ts';
 
 afterAll(removeProjects);

@@ -1,7 +1,7 @@
+import { IndexPair, IndexPublish, PrebuiltKeys } from '#src/prebuilt/index';
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { IndexPair, IndexPublish, PrebuiltKeys } from '#src/prebuilt/index';
 import {
   commitAll,
   git,

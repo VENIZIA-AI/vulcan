@@ -1,8 +1,7 @@
 import { AtlasConstants } from '#src/common/index';
 import type { TCorpus } from '#src/common/index';
 import type { IToolHandler } from '#src/protocol/common/index';
-import type { IHit } from '#src/search/common/index';
-import type { IChunkIndex } from '#src/search/common/index';
+import type { IChunkIndex, IHit } from '#src/search/common/index';
 import type { ISymbolBrief, ISymbolIndex } from '#src/symbols/index';
 import { z } from 'zod';
 import { SearchInputSchema, ToolInput, ToolTriggers } from './common/index.ts';

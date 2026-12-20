@@ -1,9 +1,9 @@
+import { runIndexCommand } from '#src/prebuilt/command';
+import { Rejection } from '@venizia/dev-configs/testing';
+import { afterAll, describe, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, test } from 'bun:test';
-import { Rejection } from '@venizia/dev-configs/testing';
-import { runIndexCommand } from '#src/prebuilt/command';
 
 const root = mkdtempSync(join(tmpdir(), 'atlas-index-command-'));
 

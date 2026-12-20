@@ -1,14 +1,14 @@
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { GuardDecisions } from './common/index.ts';
+import type { ISimpleCommand } from './common/index.ts';
 import { PackageRunners } from './package-runners.ts';
 import type { IRunnerCall } from './package-runners.ts';
 import { RunnerScan } from './runner-scan.ts';
 import type { IRunnerUse } from './runner-scan.ts';
 import { ShellFolders } from './shell-folders.ts';
-import { ShellParser } from './shell.ts';
 import { ShellPrograms } from './shell-programs.ts';
-import type { ISimpleCommand } from './common/index.ts';
+import { ShellParser } from './shell.ts';
 
 /** One reason a command is refused: a package run by name. */
 export interface IRunnerHit {

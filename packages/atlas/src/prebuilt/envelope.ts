@@ -1,6 +1,6 @@
+import type { IReleaseTable } from '#src/releases/common/index';
 import { createHash, sign, verify } from 'node:crypto';
 import { z } from 'zod';
-import type { IReleaseTable } from '#src/releases/common/index';
 import { MissReasons, PrebuiltConstants } from './constants.ts';
 import { PrebuiltKeys } from './keys.ts';
 

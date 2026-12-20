@@ -1,15 +1,15 @@
 import { Database, SQLiteError } from 'bun:sqlite';
 import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import type { ITransportSet } from '../transports/active.ts';
+import { TransportCursors } from '../transports/cursors.ts';
+import { AliasStore } from './alias-store.ts';
 import { EventStoreConstants } from './common/index.ts';
 import type { IEvent, IEventRead, IKeepRow, TAliasOutcome } from './common/index.ts';
-import { AliasStore } from './alias-store.ts';
 import { EventLog } from './log.ts';
+import { EventSettings } from './settings.ts';
 import { EventStoreError } from './store-error.ts';
 import { StoreSchema } from './store-schema.ts';
-import { EventSettings } from './settings.ts';
-import { TransportCursors } from '../transports/cursors.ts';
-import type { ITransportSet } from '../transports/active.ts';
 
 export interface IEventStoreOptions {
   /** The project root; the database is `<root>/.agents/local/vulz.db`. */

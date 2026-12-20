@@ -1,9 +1,9 @@
 import { ProjectLayout } from '../common/constants.ts';
 import { RecordValue } from '../common/record.ts';
-import { EventConstants, EventFlags, ClaudeHookEvents, FlowStates } from './common/index.ts';
+import { ClaudeHookEvents, EventConstants, EventFlags, FlowStates } from './common/index.ts';
 import type { IEvent, TIsOver } from './common/index.ts';
-import { SessionFlow } from './session-flow.ts';
 import { FlowItems } from './flow-items.ts';
+import { SessionFlow } from './session-flow.ts';
 import { EventText } from './text.ts';
 
 /** The longest a text of the log is shown, in characters. */

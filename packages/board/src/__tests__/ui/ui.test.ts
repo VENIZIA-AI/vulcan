@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { BoardPage } from '../../page/page.ts';
-import { BoardPageBuild } from '../../page/build.ts';
 import { BrowserPage } from '../../../../cli/src/__tests__/visualize/browser.helper.ts';
+import { BoardPageBuild } from '../../page/build.ts';
+import { BoardPage } from '../../page/page.ts';
 import { BoardTestPage } from '../board-page.helper.ts';
 import { sampleData } from '../sample-data.helper.ts';
 

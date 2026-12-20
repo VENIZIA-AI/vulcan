@@ -1,12 +1,12 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { Fallback } from '../common/fallback.ts';
 import { GuardDecisions } from './common/index.ts';
 import type { IGitHit } from './common/index.ts';
 import { PackageRunners } from './package-runners.ts';
 import { ShellFolders } from './shell-folders.ts';
-import { ShellParser } from './shell.ts';
 import { ShellPrograms } from './shell-programs.ts';
-import { Fallback } from '../common/fallback.ts';
+import { ShellParser } from './shell.ts';
 
 const NAME = '@venizia/vulcan';
 

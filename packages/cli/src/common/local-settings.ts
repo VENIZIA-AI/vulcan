@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AgentConstants } from '../agents/common/constants.ts';
+import { Fallback } from './fallback.ts';
 import { LayoutFolder } from './layout-folder.ts';
 import { RecordValue } from './record.ts';
-import { Fallback } from './fallback.ts';
 
 /**
  * The config keys a person may set for this checkout in the profile, `.agents/local/profile.json`: `common.local.tmp`, `board.page.agents` and

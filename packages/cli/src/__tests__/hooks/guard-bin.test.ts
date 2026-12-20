@@ -1,13 +1,13 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import golden from '../fixtures/guard-golden.json';
 import { GuardAgents } from '../../hooks/guard-pipeline/index.ts';
+import golden from '../fixtures/guard-golden.json';
 import {
-  GUARD_CORPUS,
   answerOf,
   corpusProject,
   corpusProjects,
+  GUARD_CORPUS,
 } from '../helpers/guard-corpus.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 

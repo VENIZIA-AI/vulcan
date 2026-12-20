@@ -1,13 +1,13 @@
-import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { gunzipSync } from 'node:zlib';
 import { AtlasConstants } from '#src/common/index';
 import { Envelope, IndexPair, PrebuiltKeys } from '#src/prebuilt/index';
 import { GitRepository } from '#src/sources/git';
 import { SourceResolver } from '#src/sources/index';
 import { Spawn } from '@venizia/dev-configs/testing';
-import { payloadOf, rowsOf } from './pair.helper.ts';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import {
   commitAll,
   git,
@@ -17,8 +17,8 @@ import {
   TEMP_DIRECTORIES,
   writeSourceFile,
 } from '../sources/source-repo.helper.ts';
-import { CapturedStderr } from '../helpers/stderr.helper.ts';
 import { SymbolFetches } from '../sources/symbol-fetches.helper.ts';
+import { payloadOf, rowsOf } from './pair.helper.ts';
 
 let stderr: CapturedStderr;
 

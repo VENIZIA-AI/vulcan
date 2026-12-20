@@ -1,9 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { relative, resolve } from 'node:path';
+import { AgentConstants } from '../agents/common/index.ts';
 import { ProjectLayout } from '../common/index.ts';
 import { LayoutFolder } from '../common/layout-folder.ts';
-import { AgentConstants } from '../agents/common/index.ts';
-import { LocalPlan, SyncStatuses } from '../sync/index.ts';
+import { LocalSettings } from '../common/local-settings.ts';
+import { HookConstants, ProjectTmp } from '../hooks/index.ts';
 import {
   BrowserSocket,
   CleanScopes,
@@ -12,8 +13,7 @@ import {
   LocalScan,
   LocalStates,
 } from '../local/index.ts';
-import { LocalSettings } from '../common/local-settings.ts';
-import { HookConstants, ProjectTmp } from '../hooks/index.ts';
+import { LocalPlan, SyncStatuses } from '../sync/index.ts';
 import { DoctorChecks } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
 import { Violations } from './violations.ts';

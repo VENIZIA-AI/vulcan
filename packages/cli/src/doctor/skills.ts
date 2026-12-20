@@ -1,3 +1,4 @@
+import { OkfFrontmatter } from '@venizia/vulcan-okf';
 import {
   accessSync,
   constants,
@@ -8,11 +9,10 @@ import {
   statSync,
 } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { OkfFrontmatter } from '@venizia/vulcan-okf';
-import { DoctorChecks } from './common/index.ts';
-import type { ICheckContext, IViolation } from './common/index.ts';
 import { SkillFrontmatter } from '../skills/index.ts';
 import { SyncLinks } from '../sync/index.ts';
+import { DoctorChecks } from './common/index.ts';
+import type { ICheckContext, IViolation } from './common/index.ts';
 
 /**
  * Anthropic's skill-authoring rules (platform.claude.com, Agent Skills best practices), as checks:

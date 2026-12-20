@@ -10,7 +10,7 @@
  */
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { SharedManifest, SHARED_DIR, MANIFEST_FILE, type TManifest } from './manifest.ts';
+import { MANIFEST_FILE, SHARED_DIR, SharedManifest, type TManifest } from './manifest.ts';
 
 const CANONICAL = resolve(import.meta.dir, '..', '..');
 const REMOTES: Record<string, string> = {

@@ -1,11 +1,11 @@
+import type { TNullable } from '@venizia/vulcan-okf';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { TNullable } from '@venizia/vulcan-okf';
+import { Fallback } from '../common/fallback.ts';
 import { ExitCodes, JSONValue, PACKAGE_NAME, UpgradeFlags } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { CreateConstants } from '../create/common/index.ts';
 import { SubProcess } from '../create/process.ts';
-import { Fallback } from '../common/fallback.ts';
 
 /** `latest` is the stable channel: never a prerelease. */
 const DEFAULT_TARGET = 'latest';

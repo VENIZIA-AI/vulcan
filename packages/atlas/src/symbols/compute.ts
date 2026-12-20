@@ -1,3 +1,9 @@
+import { AtlasTimeouts } from '#src/common/constants';
+import { AtlasLimits, BoundedBody } from '#src/common/limits';
+import { PackageEntries } from '#src/common/package-entries';
+import { ProjectConfig } from '#src/common/project-config';
+import type { IAtlasProject } from '#src/common/project-config';
+import { VulcanError } from '@venizia/vulcan-okf';
 import { spawnSync } from 'node:child_process';
 import {
   existsSync,
@@ -10,12 +16,6 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { AtlasTimeouts } from '#src/common/constants';
-import { AtlasLimits, BoundedBody } from '#src/common/limits';
-import { PackageEntries } from '#src/common/package-entries';
-import { ProjectConfig } from '#src/common/project-config';
-import { VulcanError } from '@venizia/vulcan-okf';
-import type { IAtlasProject } from '#src/common/project-config';
 import type { ISymbolRecord } from './common/index.ts';
 import { AtlasSymbols } from './generator.ts';
 

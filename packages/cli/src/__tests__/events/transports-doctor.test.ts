@@ -1,11 +1,11 @@
 import { Database } from 'bun:sqlite';
+import { afterAll, describe, expect, test } from 'bun:test';
 import { chmodSync, linkSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, describe, expect, test } from 'bun:test';
 import { VulcanConfigSchema } from '../../config/index.ts';
 import { DoctorRunner } from '../../doctor/index.ts';
-import { ProjectManifest } from '../../manifest/index.ts';
 import type { IViolation } from '../../doctor/index.ts';
+import { ProjectManifest } from '../../manifest/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);

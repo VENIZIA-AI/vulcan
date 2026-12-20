@@ -1,6 +1,6 @@
+import { Fallback } from '../common/fallback.ts';
 import { EventConstants } from './common/index.ts';
 import { EventStore } from './store.ts';
-import { Fallback } from '../common/fallback.ts';
 
 /**
  * A time per session, kept in the `session_mark` table of `vulz.db`, for what the hooks remember without writing a line to
