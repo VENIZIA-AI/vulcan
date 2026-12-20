@@ -3,6 +3,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Bunfig } from '../../create/bunfig.ts';
 
+const SORT_IMPORTS =
+  '[fmt.sortImports]\nnewlinesBetween = false\ngroups = [\n  [\n    "subpath",\n    "internal",\n  ],\n  [\n    "builtin",\n    "external",\n  ],\n  [\n    "parent",\n    "sibling",\n    "index",\n  ],\n  "unknown",\n]\n';
+
 describe('Bunfig.render', () => {
   test('is two comment lines and telemetry = false: the format and lint settings are in .configs, not here', () => {
     expect(Bunfig.render()).toBe(
@@ -37,5 +40,6 @@ describe("the VULCAN repository's own settings", () => {
     expect(text).toContain(
       '[fmt]\nprintWidth = 100\nsingleQuote = true\narrowParens = "always"\nflavor = "oxfmt"\n',
     );
+    expect(text).toContain(SORT_IMPORTS);
   });
 });

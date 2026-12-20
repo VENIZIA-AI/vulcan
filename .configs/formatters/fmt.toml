@@ -8,3 +8,22 @@ arrowParens = "always"
 flavor = "oxfmt"
 # Markdown keeps its own table layout, board.html is a built bundle, and a package formats itself from its own folder (make/project.mk).
 ignorePatterns = ["**/*.md", "**/board.html", "packages/**"]
+
+[fmt.sortImports]
+newlinesBetween = false
+groups = [
+  [
+    "subpath",
+    "internal",
+  ],
+  [
+    "builtin",
+    "external",
+  ],
+  [
+    "parent",
+    "sibling",
+    "index",
+  ],
+  "unknown",
+]
