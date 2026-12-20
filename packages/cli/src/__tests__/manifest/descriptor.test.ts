@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { VulcanConfigSchema } from '../../config/index.ts';
 import { RuleChecks } from '../../doctor/rule-checks.ts';
@@ -161,8 +161,14 @@ describe('a repository that publishes no package has no descriptor', () => {
     initRepo({ cwd: untracked });
 
     expect(ProjectManifest.publishes(appConfig(untracked))).toBe(false);
-    // Not a repository: git cannot say, so the descriptor is kept written, never dropped on a guess.
-    expect(ProjectManifest.publishes(appConfig(app()))).toBe(true);
+    // Not a repository (no .git above the folder): there is nothing to track, so it publishes only by signing.
+    expect(ProjectManifest.publishes(appConfig(app()))).toBe(false);
+    // A .git that git cannot read: git cannot say, so the descriptor is kept written, never dropped on a guess.
+    const broken = app();
+
+    mkdirSync(join(broken, '.git'));
+
+    expect(ProjectManifest.publishes(appConfig(broken))).toBe(true);
     expect(ProjectManifest.publishes(appConfig(tracked))).toBe(true);
   });
 
@@ -209,6 +215,33 @@ describe('a repository that publishes no package has no descriptor', () => {
     expect(run.code, run.stderr).toBe(0);
     expect(existsSync(join(root, ManifestConstants.DESCRIPTOR_FILE))).toBe(false);
     expect(existsSync(join(root, ManifestConstants.LEGACY_FILE))).toBe(false);
+  });
+
+  test('a folder that is not a git repository gets the local manifest only', () => {
+    const root = app();
+    const run = runCli({ args: ['project', 'sync', '--agents', 'claude'], cwd: root });
+
+    expect(run.code, run.stderr).toBe(0);
+    expect(existsSync(join(root, ManifestConstants.FILE))).toBe(true);
+    expect(existsSync(join(root, ManifestConstants.DESCRIPTOR_FILE))).toBe(false);
+    expect(existsSync(join(root, ManifestConstants.LEGACY_FILE))).toBe(false);
+    expect(RuleChecks.checkManifest(appConfig(root))).toEqual([]);
+  });
+
+  test('a descriptor in a folder that is not a git repository is left, with one note, and doctor stays silent', () => {
+    const root = app({
+      [ManifestConstants.DESCRIPTOR_FILE]: '{}\n',
+      [ManifestConstants.LEGACY_FILE]: '{}\n',
+    });
+    const run = runCli({ args: ['project', 'sync', '--agents', 'claude'], cwd: root });
+    const notes = (run.stdout + run.stderr).split('not a repository: ').length - 1;
+
+    expect(run.code, run.stderr).toBe(0);
+    expect(existsSync(join(root, ManifestConstants.DESCRIPTOR_FILE))).toBe(true);
+    expect(existsSync(join(root, ManifestConstants.LEGACY_FILE))).toBe(true);
+    expect(notes).toBe(1);
+    expect(run.stdout + run.stderr).toContain('delete them by hand');
+    expect(RuleChecks.checkManifest(appConfig(root))).toEqual([]);
   });
 
   test('a descriptor is never deleted when git cannot say whether it is tracked', () => {

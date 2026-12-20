@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LocalChoice } from '../../agents/index.ts';
 import { ProjectLayout, VULCAN_VERSION } from '../../common/index.ts';
@@ -414,9 +414,18 @@ describe('doctor', () => {
 
     const result = await findChecks({ root });
     expect(result).toEqual([DoctorChecks.ADAPTERS, DoctorChecks.MANIFEST]);
-    // Outside a repository git cannot say whether the descriptor is tracked: it is kept, so it is missing too.
-    const result2 = await findChecks({ root: createProject({ files: CONFORMANT }) });
-    expect(result2).toEqual([
+    // Outside a repository there is nothing to track: the project publishes nothing, so only the local manifest is missing.
+    const outside = await findChecks({ root: createProject({ files: CONFORMANT }) });
+    expect(outside).toEqual([DoctorChecks.ADAPTERS, DoctorChecks.MANIFEST]);
+  });
+
+  test('a .git that git cannot read: the descriptor is kept, so it is missing too', async () => {
+    const root = createProject({ files: CONFORMANT });
+
+    mkdirSync(join(root, '.git'));
+
+    const result = await findChecks({ root });
+    expect(result).toEqual([
       DoctorChecks.ADAPTERS,
       DoctorChecks.MANIFEST,
       DoctorChecks.MANIFEST,

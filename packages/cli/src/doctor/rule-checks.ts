@@ -310,7 +310,8 @@ export class RuleChecks {
   static checkManifest(opts: ICheckContext): IViolation[] {
     return SyncPlanner.planManifest({ root: opts.root, config: opts.config })
       .filter((action) => {
-        return action.status !== SyncStatuses.UNCHANGED;
+        // SKIPPED is the note of a folder that is not a repository: its pair is left on purpose, so doctor has nothing to ask.
+        return action.status !== SyncStatuses.UNCHANGED && action.status !== SyncStatuses.SKIPPED;
       })
       .map((action) => {
         const file = relative(opts.root, action.path);

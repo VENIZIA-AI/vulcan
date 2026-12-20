@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import {
   AgentConstants,
   AgentGuardKinds,
@@ -351,6 +351,29 @@ export class AgentFiles {
       },
       orElse: 'unknown',
     });
+  }
+
+  /**
+   * Whether git would find a repository for `root`: `GIT_DIR` is set, or a `.git` entry (a folder, or the file of a
+   * worktree) is in `root` or above it, below any `GIT_CEILING_DIRECTORIES`. Decided without running git, so a broken repository still counts as one.
+   */
+  static isRepository(opts: { root: string }): boolean {
+    if (process.env.GIT_DIR !== undefined) {
+      return true;
+    }
+
+    const ceilings = (process.env.GIT_CEILING_DIRECTORIES ?? '').split(delimiter);
+
+    for (let dir = opts.root; ; dir = dirname(dir)) {
+      if (existsSync(join(dir, '.git'))) {
+        return true;
+      }
+
+      // Git never climbs into a ceiling folder, nor above the root of the file system.
+      if (dirname(dir) === dir || ceilings.includes(dirname(dir))) {
+        return false;
+      }
+    }
   }
 
   /** A file git tracks cannot be hidden by an exclude entry, and a per-developer edit would show as a diff. */

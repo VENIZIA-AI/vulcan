@@ -369,9 +369,11 @@ export class SyncPlanner {
     if (!ProjectManifest.publishes(opts)) {
       return [
         local,
-        ...[ManifestConstants.DESCRIPTOR_FILE, ManifestConstants.LEGACY_FILE].flatMap((file) => {
-          return SyncPlanner.planLeftover({ root: opts.root, file });
-        }),
+        ...(AgentFiles.isRepository(opts)
+          ? [ManifestConstants.DESCRIPTOR_FILE, ManifestConstants.LEGACY_FILE].flatMap((file) => {
+              return SyncPlanner.planLeftover({ root: opts.root, file });
+            })
+          : SyncPlanner.planKept(opts)),
       ];
     }
 
@@ -390,6 +392,26 @@ export class SyncPlanner {
         text: descriptor,
       }),
     ];
+  }
+
+  /** The descriptor and its copy in a folder that is not a repository: nothing is deleted without git, so one note says they are left. */
+  private static planKept(opts: { root: string }): ISyncAction[] {
+    const kept = [ManifestConstants.DESCRIPTOR_FILE, ManifestConstants.LEGACY_FILE].filter(
+      (file) => {
+        return existsSync(join(opts.root, file));
+      },
+    );
+
+    return kept.length === 0
+      ? []
+      : [
+          {
+            path: join(opts.root, kept[0] ?? ManifestConstants.DESCRIPTOR_FILE),
+            status: SyncStatuses.SKIPPED,
+            note: `not a repository: ${kept.join(' and ')} ${kept.length === 1 ? 'is' : 'are'} left; delete ${kept.length === 1 ? 'it' : 'them'} by hand`,
+            apply: SyncActions.noChange,
+          },
+        ];
   }
 
   /** A descriptor or its copy that a repository which does not publish carries from an earlier sync, untracked: removed. A tracked one is never touched. */
