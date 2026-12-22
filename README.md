@@ -1,10 +1,8 @@
-<p align="center">
+<h1 align="center">
   <a href="https://vulcan.venizia.ai">
     <img src="docs/wiki/content/public/readme/vulcan.webp" alt="VULCAN - Guide your coding agents. VULCAN forges the contract." width="100%">
   </a>
-</p>
-
-<h1 align="center"><sub><sup>VULCAN</sup></sub></h1>
+</h1>
 
 <div align="center">
 
@@ -62,7 +60,8 @@ The agent gets `"permissionDecision": "deny"` with this reason:
 This command is refused by the base rules:
   - V-W00-001: force-pushing to 'main'
 
-Hand the exact command to the owner instead (V-W00-001); VULCAN_GUARDS=off switches the guards off for a session.
+Hand the exact command to the owner instead (V-W00-001);
+VULCAN_GUARDS=off switches the guards off for a session.
 ```
 
 The guards stop accidental commands; they are not a sandbox.

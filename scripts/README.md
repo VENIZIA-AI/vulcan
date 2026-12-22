@@ -1,10 +1,8 @@
-<p align="center">
+<h1 align="center">
   <a href="https://vulcan.venizia.ai">
     <img src="../docs/wiki/content/public/readme/vulcan-scripts.webp" alt="VULCAN scripts - Release, checks, wiki and build tooling of this repository." width="100%">
   </a>
-</p>
-
-<h1><sub><sup>scripts/</sup></sub></h1>
+</h1>
 
 Root tooling of the VULCAN monorepo, grouped by purpose. Each group keeps its tests in its own
 `__tests__/`. `scripts/tsconfig.json` type-checks all of it (`make lint-scripts`).
