@@ -1,4 +1,10 @@
-# scripts/
+<p align="center">
+  <a href="https://vulcan.venizia.ai">
+    <img src="../docs/wiki/content/public/readme/vulcan-scripts.webp" alt="VULCAN scripts - Release, checks, wiki and build tooling of this repository." width="100%">
+  </a>
+</p>
+
+<h1><sub><sup>scripts/</sup></sub></h1>
 
 Root tooling of the VULCAN monorepo, grouped by purpose. Each group keeps its tests in its own
 `__tests__/`. `scripts/tsconfig.json` type-checks all of it (`make lint-scripts`).
@@ -22,6 +28,7 @@ Root tooling of the VULCAN monorepo, grouped by purpose. Each group keeps its te
 | `build/` | `pack-smoke-atlas.ts` | Packs atlas, installs it alone in an empty project, runs it | `make smoke-atlas` (CI, release workflow) |
 | `build/` | `pack-smoke-cli.ts` | The same for the cli | `make smoke-cli` (CI, release workflow) |
 | `build/` | `force-update.sh` | Raises a package's dependencies to the registry's latest | the `force-update` script of each package, `make update-<pkg>` |
+| `readme/` | `draw.ts` | Draws the picture that opens each README from `docs/wiki/readme.json` into `docs/wiki/content/public/readme/` (`--only <name>`, `--spec <file>`). It needs Chrome | by hand after editing the spec; IGNIS and ARDOR run it in their checkout: `bun ../vulcan/scripts/readme/draw.ts` |
 | `wiki-shared/` | `build.ts` | Builds the wiki and checks the build (`--check [--log <file>]` checks the last one) | `make docs` |
 | `wiki-shared/` | `manifest.ts` | Writes (or with `--check` verifies) `SHARED.json`, the hashes of the shared wiki theme folder | by hand after editing `docs/wiki/site/.vitepress/theme/shared/` |
 | `wiki-shared/` | `copy.ts` | Copies that folder byte for byte into another wiki checkout (`--dry-run` lists first) | run in the IGNIS or ARDOR checkout: `bun ../vulcan/scripts/wiki-shared/copy.ts .` |
@@ -32,3 +39,16 @@ The tests in `checks/__tests__/` are gates run by `make test-scripts`; the folde
 of the repository, `ci-workflow` and `docs-workflow` pin the workflows, and the scripts above have tests of their own. The dependency catalog check and the test helpers (`SpawnUtility.spawnSyncBounded`, the temp-folder preload) are `@venizia/dev-configs`'s (`devz check catalog`, `@venizia/dev-configs/testing`), not kept here.
 `checks/__tests__/wiki-shared.test.ts` is the one file kept identical in the three wiki repositories: it fails when the shared theme
 folder differs from its `SHARED.json`, and when a VitePress piece its CSS overrides is gone.
+
+---
+
+<p align="center">
+  <a href="https://venizia.ai">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://venizia.ai/assets/logo-white.svg">
+      <img src="https://venizia.ai/assets/logo.svg" alt="VENIZIA" height="28">
+    </picture>
+  </a>
+  <br>
+  <sub>VULCAN is built and maintained by <a href="https://venizia.ai">VENIZIA</a>.</sub>
+</p>
