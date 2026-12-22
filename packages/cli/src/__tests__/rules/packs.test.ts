@@ -27,10 +27,12 @@ const PACK_RULES = [
   'V-C07-002',
   'V-C04-005',
   'V-C04-006',
+  'V-C04-007',
   'V-C02-003',
   'V-C00-001',
   'V-C00-002',
   'V-C00-003',
+  'V-C00-004',
   'V-P00-004',
   'V-P00-005',
   'V-P03-001',
@@ -82,6 +84,11 @@ describe('RulePacks', () => {
     expect(rows['V-C04-002']).toContain('ModelFactory.defineEntity');
     expect(rows['V-C04-003']).toContain('only models, datasources and repositories import the ORM');
     expect(rows['V-C04-004']).toContain('RouteConfigs');
+    expect(rows['V-C04-004']).toContain('the logic is in a service');
+    expect(rows['V-C04-003']).toContain('a controller only for one plain call (V-C04-004)');
+    expect(rows['V-C04-007']).toContain('One change per migration');
+    expect(rows['V-C00-004']).toContain('`Execution.run`');
+    expect(rows['V-C00-004']).toContain('`Execution.fireAndForget` is not covered');
     expect(rows['V-C07-001']).toContain('`index.ts`');
     expect(rows['V-C07-002']).toContain('`<name>.<role>.ts`');
     expect(rows['V-C04-005']).toContain('`@inject`');

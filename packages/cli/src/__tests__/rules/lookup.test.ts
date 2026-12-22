@@ -32,6 +32,13 @@ const WRITTEN_WITH_THE_DESCRIPTIONS: [string, string][] = [
   ['call apis in parallel', 'V-C00-001'],
   ['concurrent fetches in a service', 'V-C00-001'],
   ['wait before retrying a request', 'V-C00-003'],
+  ['business logic inside a controller handler', 'V-C04-004'],
+  ['may a controller call a repository', 'V-C04-004'],
+  ['who is the user inside a queue job', 'V-C00-004'],
+  ['cron job for one tenant', 'V-C00-004'],
+  ['rename a column without breaking the running version', 'V-C04-007'],
+  ['add a required column to a table that has rows', 'V-C04-007'],
+  ['drop a column that is no longer used', 'V-C04-007'],
 ];
 
 /** Queries written by a second agent that had read the rules' statements but not their descriptions. */
