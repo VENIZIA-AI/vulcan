@@ -72,7 +72,7 @@ Scripts pass **flags** (`--agents`, `--project`, `--app`, `--lib`, `--preset` an
 To drive a command through a pty with piped lines, set `TERM=dumb`. The plain line questions run. The empty line takes the project key made from the name.
 
 ```bash
-printf 'my-product\n\nservices\ncore-api\nlibs\n' | TERM=dumb script -qec 'bun node_modules/.bin/vulcan project init --preset ignis@next' /dev/null
+printf 'my-product\n\nservices\ncore-api\nlibs\n' | TERM=dumb script -qec 'bun node_modules/.bin/vulcan project init --preset ignis' /dev/null
 ```
 
 To press keys in a test, send CR for Enter (`\r`), the arrow sequences and a space. Send each key once the menu is on screen.

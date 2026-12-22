@@ -79,7 +79,6 @@ A prerelease goes through `develop`, `next` and the downstream project first. Th
 5. **After the publish.** The release commit goes to `main` with no rebase: a refused push means `main` moved, and the run stops and reports. The tag goes on that commit. `next` moves to the stable only where the stable is the higher version.
 6. **The merge back.** `merge-back.ts apply` merges the release commit into a worktree of `develop`, and the step pushes it. The checkout stays on the release commit, so nothing `develop` gained after the gate configures what runs.
 7. **A merge back that stops after the publish** is reported by name in the run: the version is out and tagged on `main`. Finish the merge by hand. Or fix `develop` and run `make release ARGS="--bump none --branch main"`: it publishes nothing, tags nothing and merges back.
-8. **The install commands, once, after the stable 0.5.2.** Until then they say `@next`. After it, move them to the stable tag together, in one pull request: `README.md`, `packages/cli/README.md` and the wiki pages that `rg -l "@next" docs/wiki/content -g "!**/changelogs/**"` lists. Then delete this step.
 
 ## The pinned guard of this repository
 

@@ -31,7 +31,7 @@ $ bun node_modules/.bin/vulcan project init --key MYPROD
   created  .dockerignore
   created  Makefile
   updated  .gitignore: + CLAUDE.md CLAUDE.*.md .claude/ .agents/plans .agents/local/ .agents/tmp/ **/.env **/.env.* !**/.env.example
-installing @venizia/dev-configs@next
+installing @venizia/dev-configs
 left to do:
   1. describe the project in .agents/knowledge/index.md, then delete the vulcan:scaffold line
   2. add the scripts that hand the configs to Bun, so bun lint and bun fmt use them: "lint": "bun --config=.configs/linters/lint.toml lint --no-script", "lint:fix": "bun --config=.configs/linters/lint.toml lint --no-script --fix", "fmt": "bun --config=.configs/formatters/fmt.toml fmt --no-script"
@@ -101,10 +101,10 @@ Up to 16 files are created. Existing files are kept unchanged.
 ## Create a monorepo with --preset
 
 ```bash
-bun x @venizia/vulcan@next project init --preset ignis@next
+bun x @venizia/vulcan project init --preset ignis
 ```
 
-A bare preset name resolves to `@venizia/<name>` and defaults to `latest`. Pass `@next` while `0.5.1` is in prerelease.
+A bare preset name resolves to `@venizia/<name>` and defaults to `latest`, the last stable release. For a prerelease, pass `@next` on both `@venizia/vulcan` and the preset name.
 
 In a menu terminal, `init` asks for names, key, optional scope, and coding agents. See [Interactive prompts](/references/prompts) and [Choosing your agents](/references/commands/sync#choosing-your-agents).
 

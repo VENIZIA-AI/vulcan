@@ -21,13 +21,13 @@ Coding agents start every session with no memory of your rules and project facts
 Install it with four commands:
 
 ```bash
-bun add -d --exact @venizia/vulcan@next
+bun add -d --exact @venizia/vulcan
 bun node_modules/.bin/vulcan project init
 bun node_modules/.bin/vulcan project sync
 bun node_modules/.bin/vulcan project doctor
 ```
 
-- `bun add -d --exact @venizia/vulcan@next` installs VULCAN as a dev dependency pinned to an exact version.
+- `bun add -d --exact @venizia/vulcan` installs VULCAN as a dev dependency pinned to an exact version.
 - `vulcan project init` writes the project layer: the files VULCAN manages for the project, including the config and the knowledge root. Run it where a `package.json` exists. It also installs `@venizia/dev-configs`, the shared style package, as a pinned dev dependency when it is missing ([init reference](/references/commands/init)).
 - `vulcan project sync` writes the files your agents read.
 - `vulcan project doctor` checks the result.
@@ -75,7 +75,7 @@ A framework preset is a ready-made setup for a framework. `vulcan package diff` 
 
 ## How mature it is
 
-VULCAN is on the 0.5.1 prerelease line: the config schema and the commands can still change between releases, breaking changes included, so run `vulcan project sync` after every upgrade. Read the [changelog](/changelogs/) and [Upgrade VULCAN](/guides/scenarios/upgrade) before you upgrade. A breaking item of 0.5.0 or later has a migration block with its steps; not every other item says what to do.
+The stable line is 0.5, and VULCAN is before 1.0: the config schema and the commands can still change between releases, breaking changes included, so run `vulcan project sync` after every upgrade. Read the [changelog](/changelogs/) and [Upgrade VULCAN](/guides/scenarios/upgrade) before you upgrade. A breaking item of 0.5.0 or later has a migration block with its steps; not every other item says what to do.
 
 What has been run, and what has not:
 

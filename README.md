@@ -27,8 +27,8 @@ and search.
 
 ```bash
 bun add -d --exact \
-  @venizia/vulcan@next \
-  @venizia/dev-configs@next
+  @venizia/vulcan \
+  @venizia/dev-configs
 bun node_modules/.bin/vulcan project init
 bun node_modules/.bin/vulcan project sync
 bun node_modules/.bin/vulcan project doctor
@@ -43,7 +43,7 @@ VULCAN needs Bun 1.5.0 or newer. Always run `bun node_modules/.bin/vulcan`: the 
 | You have | Start with |
 |---|---|
 | An existing project | [Adopt VULCAN](https://vulcan.venizia.ai/guides/get-started/adopt-vulcan) |
-| Nothing yet | `bun x @venizia/vulcan@next project init --preset ignis@next`: [start a new project](https://vulcan.venizia.ai/guides/scenarios/new-project) |
+| Nothing yet | `bun x @venizia/vulcan project init --preset ignis`: [start a new project](https://vulcan.venizia.ai/guides/scenarios/new-project) |
 
 ## A guard at work
 

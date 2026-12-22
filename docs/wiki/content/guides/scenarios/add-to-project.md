@@ -9,7 +9,7 @@ Goal: one more backend, frontend, library or shared package in a monorepo that `
 
 You need that monorepo, and you run every command at its root. Pick the step you need.
 
-A preset name without a scope means `@venizia/<name>`, and without a version or tag it uses `latest` (the last stable release, `0.5.0` today). While `0.5.1` is in prerelease, use `@next` on the preset names below to get the `0.5.1` prerelease instead of `latest`.
+A preset name without a scope means `@venizia/<name>`, and without a version or tag it uses `latest` (the last stable release). For a prerelease, add `@next` to the preset names below.
 
 > [!NOTE]
 > The output shown comes from the source code and the reference pages, not from a fresh run.
@@ -19,7 +19,7 @@ A preset name without a scope means `@venizia/<name>`, and without a version or 
 ### 1. Add a second backend
 
 ```bash
-bun node_modules/.bin/vulcan package add --preset ignis@next --app api2
+bun node_modules/.bin/vulcan package add --preset ignis --app api2
 ```
 
 You should see `Done. services/api2 is added. Next:`, then `make dev` and the addresses to open. The second backend takes port 3001.
@@ -27,7 +27,7 @@ You should see `Done. services/api2 is added. Next:`, then `make dev` and the ad
 ### 2. Add a second frontend
 
 ```bash
-bun node_modules/.bin/vulcan package add --preset ardor@next --app admin --api core-api
+bun node_modules/.bin/vulcan package add --preset ardor --app admin --api core-api
 ```
 
 You should see `Done. apps/admin is added.` A second frontend takes port 5174.
@@ -37,7 +37,7 @@ Use `--no-api` to proxy to nothing. Add `--frontend-dir apps` when the project h
 ### 3. Add a library other apps import
 
 ```bash
-bun node_modules/.bin/vulcan package add --preset ignis@next --lib billing
+bun node_modules/.bin/vulcan package add --preset ignis --lib billing
 ```
 
 You should see `Done. libs/billing is added.`
@@ -45,7 +45,7 @@ You should see `Done. libs/billing is added.`
 ### 4. Add a shared package
 
 ```bash
-bun node_modules/.bin/vulcan package add --preset ignis@next --shared common
+bun node_modules/.bin/vulcan package add --preset ignis --shared common
 ```
 
 A shared package depends on no framework, so apps of either side can import it. You should see `Done. libs/common is added.`

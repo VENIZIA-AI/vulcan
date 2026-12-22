@@ -8,16 +8,16 @@ description: Add another app, a library or a shared package to a monorepo create
 `vulcan package add` adds an app, a library, or a side-neutral shared package to a monorepo created by `vulcan project init --preset`. Run it at the monorepo root.
 
 ```bash
-bun node_modules/.bin/vulcan package add --preset ignis@next --app api2
-bun node_modules/.bin/vulcan package add --preset ignis@next --lib billing
-bun node_modules/.bin/vulcan package add --preset ignis@next --shared common
+bun node_modules/.bin/vulcan package add --preset ignis --app api2
+bun node_modules/.bin/vulcan package add --preset ignis --lib billing
+bun node_modules/.bin/vulcan package add --preset ignis --shared common
 ```
 
 A successful backend run prints the files it created, runs install, sync, and checks, then prints the next steps:
 
 ```text
-$ bun node_modules/.bin/vulcan package add --preset ignis@next --app api2
-Fetching preset @venizia/ignis@next ...
+$ bun node_modules/.bin/vulcan package add --preset ignis --app api2
+Fetching preset @venizia/ignis@latest ...
   created  services/api2/package.json
   created  package.json
   created  .configs/vulcan/project.mts
@@ -64,7 +64,7 @@ In a terminal, `add` asks interactively ([Interactive prompts](/references/promp
 ## Add a frontend
 
 ```bash
-bun node_modules/.bin/vulcan package add --preset ardor@next --app web --frontend-dir apps --api core-api
+bun node_modules/.bin/vulcan package add --preset ardor --app web --frontend-dir apps --api core-api
 ```
 
 - Without a terminal, a frontend requires `--api <backend>` or `--no-api`.
