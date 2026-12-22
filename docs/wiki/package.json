@@ -11,7 +11,7 @@
   },
   "devDependencies": {
     "@types/bun": "1.5.0",
-    "@venizia/dev-configs": "0.5.2-0",
+    "@venizia/dev-configs": "0.5.2-1",
     "pagefind": "1.6.0",
     "vitepress": "^1.6.4",
     "vue": "^3.5.46",
