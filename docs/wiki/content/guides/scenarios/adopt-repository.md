@@ -20,10 +20,8 @@ Goal: rules, guards, skills and atlas in a repository you already have.
 ### 1. Install the packages
 
 ```bash
-bun add -d --exact @venizia/vulcan@next @venizia/dev-configs@next
+bun add -d --exact @venizia/vulcan @venizia/dev-configs
 ```
-
-While `0.5.1` is in prerelease, `@next` installs the prerelease line instead of `latest`.
 
 You should see both packages listed under `devDependencies`.
 

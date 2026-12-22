@@ -154,7 +154,7 @@ A mismatched `presetVersion` stops `init` naming both versions (`has preset vers
 ## Test a preset
 
 ```bash
-bun x @venizia/vulcan@next project init --preset file:../acme-api --project demo --backend-dir services --app core-api
+bun x @venizia/vulcan project init --preset file:../acme-api --project demo --backend-dir services --app core-api
 ```
 
 `--preset` accepts `<name>` (unscoped resolves to `@venizia/<name>`), `<name>@<range>`, `@scope/<name>`, or `file:<path>` (written to catalog as `file:<absolute path>`). Run without `VULCAN_NO_INSTALL` for full install, checks, `doctor`, and `okf check --strict`. Set `VULCAN_NO_INSTALL=1` (with `file:` presets only) to skip install/git/sync/checks and inspect generated files.

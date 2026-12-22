@@ -16,10 +16,10 @@ Start a new monorepo with [Start a new project](#start-a-new-project). For an ex
 ## Start a new project
 
 ```bash
-bun x @venizia/vulcan@next project init --preset ignis@next
+bun x @venizia/vulcan project init --preset ignis
 ```
 
-A bare preset name like `ignis` resolves to `@venizia/ignis`. Without a tag, presets use `latest`. While `0.5.1` is in prerelease, pass `@next` on both `@venizia/vulcan` and preset names.
+A bare preset name like `ignis` resolves to `@venizia/ignis`. Without a tag, both use `latest`, the last stable release. For a prerelease, pass `@next` on both `@venizia/vulcan` and preset names.
 
 In a menu terminal, `init` asks for the project names, flow key, optional scope, and coding agents. See [Interactive prompts](/references/prompts) for how prompts behave. It then writes the files and runs:
 
@@ -41,7 +41,7 @@ cd my-product && make dev
 Without a terminal, pass the names as flags:
 
 ```bash
-bun x @venizia/vulcan@next project init --preset ignis@next --project my-product --backend-dir services --app core-api --shared-dir libs
+bun x @venizia/vulcan project init --preset ignis --project my-product --backend-dir services --app core-api --shared-dir libs
 ```
 
 | Question | Flag |
@@ -67,9 +67,9 @@ Missing required flags fail loudly with a message naming the flag. Without a ter
 Run `vulcan package add` from the monorepo root:
 
 ```bash
-bun node_modules/.bin/vulcan package add --preset ignis@next --app api2
-bun node_modules/.bin/vulcan package add --preset ignis@next --lib billing
-bun node_modules/.bin/vulcan package add --preset ardor@next --app web --frontend-dir apps --api core-api
+bun node_modules/.bin/vulcan package add --preset ignis --app api2
+bun node_modules/.bin/vulcan package add --preset ignis --lib billing
+bun node_modules/.bin/vulcan package add --preset ardor --app web --frontend-dir apps --api core-api
 ```
 
 See all flags and defaults in the [add reference](/references/commands/add#options).
@@ -81,7 +81,7 @@ See all flags and defaults in the [add reference](/references/commands/add#optio
 Pin both packages with `--exact` so upgrades stay deliberate. `doctor`'s `style` check requires `@venizia/dev-configs`.
 
 ```bash
-bun add -d --exact @venizia/vulcan@next @venizia/dev-configs@next
+bun add -d --exact @venizia/vulcan @venizia/dev-configs
 ```
 
 ### 2. Scaffold with init

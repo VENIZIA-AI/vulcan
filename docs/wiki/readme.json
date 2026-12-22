@@ -1,0 +1,54 @@
+{
+  "name": "VULCAN",
+  "logo": "docs/wiki/content/public/logo.svg",
+  "output": "docs/wiki/content/public/readme",
+  "accent": "#FFC24A",
+  "glow": [232, 147, 10],
+  "pictures": {
+    "vulcan": {
+      "layout": "large",
+      "tagline": "Rules for coding agents",
+      "headline": ["Guide your coding agents.", "VULCAN forges the contract."],
+      "words": ["Rules", "Guards", "Skills", "Knowledge", "MCP search"],
+      "sample": {
+        "title": "terminal",
+        "lines": [
+          "{{c:# an agent tries}}",
+          "$ git push {{s:--force}} origin main",
+          "",
+          "{{k:This command is refused by the}}",
+          "{{k:base rules:}}",
+          "  - V-W00-001: force-pushing to 'main'",
+          "",
+          "{{c:Hand the exact command to the owner}}",
+          "{{c:instead (V-W00-001)}}"
+        ]
+      }
+    },
+    "vulcan-cli": {
+      "layout": "slim",
+      "title": "@venizia/vulcan",
+      "line": "One setup, one workflow and one set of rules for every coding agent."
+    },
+    "vulcan-atlas": {
+      "layout": "slim",
+      "title": "@venizia/vulcan-atlas",
+      "line": "Search your wiki, changelogs and knowledge from any agent."
+    },
+    "vulcan-okf": {
+      "layout": "slim",
+      "title": "@venizia/vulcan-okf",
+      "line": "Generate, check and measure the knowledge bundle of a project."
+    },
+    "vulcan-board": {
+      "layout": "slim",
+      "title": "@venizia/vulcan-board",
+      "line": "See every piece of work of your agents on one page."
+    },
+    "vulcan-scripts": {
+      "layout": "slim",
+      "title": "VULCAN scripts",
+      "line": "Release, checks, wiki and build tooling of this repository."
+    }
+  }
+}

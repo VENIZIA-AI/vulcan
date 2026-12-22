@@ -37,7 +37,7 @@ export const HOME: THomeContent = {
     'Guards are checked in Claude Code, omp, pi and Antigravity; Codex, Cursor and Copilot are not verified yet.',
   install: {
     label: 'Install',
-    lines: ['bun add -d --exact @venizia/vulcan@next', 'bun node_modules/.bin/vulcan project init'],
+    lines: ['bun add -d --exact @venizia/vulcan', 'bun node_modules/.bin/vulcan project init'],
   },
   cta: [
     ['Get started', '/guides/get-started/what-is-vulcan'],
