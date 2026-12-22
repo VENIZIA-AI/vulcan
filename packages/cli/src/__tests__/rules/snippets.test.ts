@@ -10,6 +10,7 @@ const FILES = [
   'rules/code/async/V-C00-001.md',
   'rules/code/async/V-C00-002.md',
   'rules/code/async/V-C00-003.md',
+  'rules/code/async/V-C00-004.md',
   'references/promise-code.md',
 ];
 

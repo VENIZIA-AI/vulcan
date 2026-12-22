@@ -45,6 +45,7 @@ The pack holds the rules that bind the Venizia stack (Bun, `devz`, the vite buil
 | `V-C00-001` | Use async and await; run independent work together | LINT, SOFT |
 | `V-C00-002` | A React hook callback has no async and no await | LINT |
 | `V-C00-003` | Waiting, time limits, concurrency caps and background work use Execution | LINT, SOFT |
+| `V-C00-004` | Work that leaves the request carries its user and tenant as values | SOFT |
 | `V-C01-001` | A class is named by what it is | SOFT |
 | `V-C01-002` | A public interface goes through an abstract class | SOFT |
 | `V-C02-003` | An export a package publishes carries TSDoc | SOFT |
@@ -55,6 +56,7 @@ The pack holds the rules that bind the Venizia stack (Bun, `devz`, the vite buil
 | `V-C04-004` | Routes are declared in one typed RouteConfigs const | SOFT |
 | `V-C04-005` | Every constructor parameter of an injected class carries @inject | SOFT |
 | `V-C04-006` | Export only what a user writes | SOFT |
+| `V-C04-007` | A migration is safe for existing data and for the version still running | SOFT |
 | `V-C05-002` | Declare the instance, then await on its own line | LINT |
 | `V-C05-003` | Every public method takes one options object | SOFT |
 | `V-C07-001` | One role per file, one barrel per folder | SOFT |
