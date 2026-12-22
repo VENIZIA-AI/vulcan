@@ -68,13 +68,13 @@ project.
 
 | You want to | Command |
 |---|---|
-| Set up a project, or create one from a preset | [`project init`](https://vulcan.venizia.ai/references/commands/init) |
+| Set up or create a project | [`project init`](https://vulcan.venizia.ai/references/commands/init) |
 | Write the files your agents read | [`project sync`](https://vulcan.venizia.ai/references/commands/sync) |
 | Check the setup | [`project doctor`](https://vulcan.venizia.ai/references/commands/doctor) |
 | Move to another release | [`project upgrade`](https://vulcan.venizia.ai/references/commands/upgrade) |
 | Add an app or a library to a monorepo | [`package add`](https://vulcan.venizia.ai/references/commands/add) |
 | Find the rule for the work in hand | [`rules search`](https://vulcan.venizia.ai/references/commands/rules) |
-| See the work of your agents on one page | [`board show`](https://vulcan.venizia.ai/references/commands/board) |
+| See the work of your agents | [`board show`](https://vulcan.venizia.ai/references/commands/board) |
 
 [All commands](https://vulcan.venizia.ai/references/commands/), with their flags and exit codes.
 

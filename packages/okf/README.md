@@ -37,12 +37,10 @@ yourself. In a project set up with VULCAN:
 bun node_modules/.bin/vulcan okf check --strict
 ```
 
-| Command | What it does |
-|---|---|
-| `okf check` | Checks the pages against the format. Errors fail, warnings do not |
-| `okf check --strict` | Also checks links, writing style, missing pages and pages out of date |
-| `okf gen` | Writes again every page and part that comes from the code |
-| `okf coverage` | Reports how much of the code has a page; `--min 80` fails below 80 percent |
+- `okf check` checks the pages against the format. Errors fail, warnings do not.
+- `okf check --strict` also checks links, writing style, missing pages and pages out of date.
+- `okf gen` writes again every page and part that comes from the code.
+- `okf coverage` reports how much of the code has a page. With `--min 80` it fails below 80 percent.
 
 [Every rule and message](https://vulcan.venizia.ai/references/okf/).
 

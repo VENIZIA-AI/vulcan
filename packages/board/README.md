@@ -30,8 +30,8 @@ bun node_modules/.bin/vulcan board show --open
 
 | Command | What it does |
 |---|---|
-| `board show` | Writes the board as one HTML file in `.agents/local/reports/` |
-| `board serve` | Keeps a live page on your own machine that updates as the agents work, until Ctrl+C |
+| `show` | Writes the board as one HTML file in `.agents/local/reports/` |
+| `serve` | Keeps a live page on your own machine that updates as the agents work, until Ctrl+C |
 
 The board only reads: it never changes the log of your project, `.agents/local/vulz.db`.
 
