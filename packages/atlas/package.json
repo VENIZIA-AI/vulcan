@@ -1,8 +1,8 @@
 {
   "name": "@venizia/vulcan-atlas",
   "version": "0.5.2-0",
-  "description": "MCP knowledge server: search and read the wiki, changelogs and knowledge bundle by section, with citations. Bun-only, zero-dependency transport.",
-  "homepage": "https://github.com/VENIZIA-AI/vulcan/tree/main/packages/atlas",
+  "description": "A search server that lets coding agents look up the docs, changelogs and exported code of a project.",
+  "homepage": "https://vulcan.venizia.ai/guides/core-concepts/atlas",
   "bugs": {
     "url": "https://github.com/VENIZIA-AI/vulcan/issues"
   },
