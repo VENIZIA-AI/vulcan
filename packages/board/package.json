@@ -1,6 +1,6 @@
 {
   "name": "@venizia/vulcan-board",
-  "version": "0.5.2-0",
+  "version": "0.5.2-1",
   "description": "One page that shows every piece of work of the coding agents in a project.",
   "homepage": "https://vulcan.venizia.ai/references/commands/board",
   "bugs": {
