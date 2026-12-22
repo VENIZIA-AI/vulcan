@@ -20,6 +20,7 @@ VULCAN 0.5.2 moves TypeScript reading to TypeScript 7, handles retired codemod r
 
 - **A rule says how work outside a request gets its user** `rule-work-outside-request` (`@venizia/vulcan`): pack `venizia` rule `V-C00-004` says a queue job, a cron tick, a consumed message or an `isRoot` run gets the user, the tenant and other values handed over and opens its own frame with `Execution.run`. `Execution.fireAndForget` is not covered: it keeps the frame of the request.
 - **A rule says how to change a table that is in use** `rule-safe-migration` (`@venizia/vulcan`): pack `venizia` rule `V-C04-007` says a migration is safe for existing data and for the version that still runs, with one change per migration.
+- **A rule says where an index or a check is declared** `rule-declared-in-model` (`@venizia/vulcan`): pack `venizia` rule `V-C04-008` says every database object the schema tool can declare is declared in the model file, and a seed or data step changes no structure. What the tool cannot declare goes in a custom migration file of its own; base rule `V-W01-001` now names that exception.
 
 ## Changed
 
