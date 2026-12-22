@@ -1,89 +1,69 @@
-# @venizia/vulcan-okf
+<p align="center">
+  <a href="https://vulcan.venizia.ai/guides/core-concepts/knowledge-bundle">
+    <img src="https://vulcan.venizia.ai/readme/vulcan-okf.webp" alt="@venizia/vulcan-okf - Generate, check and measure the knowledge bundle of a project." width="100%">
+  </a>
+</p>
 
-Generator, conformance gate and coverage report for a project's knowledge bundle at
-`.agents/knowledge/`, in the [Open Knowledge Format (OKF)](https://github.com/GoogleCloudPlatform/open-knowledge-format)
-v0.2. Part of VULCAN; the bundle is served over MCP by `@venizia/vulcan-atlas`, not from here.
+<h1><sub><sup>@venizia/vulcan-okf</sup></sub></h1>
 
-## Commands
+[![npm](https://img.shields.io/npm/v/@venizia/vulcan-okf.svg?style=flat-square&color=cb3837)](https://www.npmjs.com/package/@venizia/vulcan-okf) [![License: MIT](https://img.shields.io/badge/License-MIT-3DA639.svg?style=flat-square)](LICENSE.md) [![Bun](https://img.shields.io/badge/Bun-%E2%89%A51.5.0-f472b6.svg?style=flat-square&logo=bun&logoColor=white)](https://bun.sh)
 
-Run through the pinned `vulcan` CLI (`bun node_modules/.bin/vulcan okf <command>`) or the project's make targets.
-The tooling reads the project it runs in (the working directory).
+The generator, the conformance gate and the coverage report for a project's knowledge bundle in
+`.agents/knowledge/`, in the [Open Knowledge Format](https://github.com/GoogleCloudPlatform/open-knowledge-format)
+v0.2. `@venizia/vulcan-atlas` serves the bundle over MCP.
+
+## Run it
+
+It comes with `@venizia/vulcan` and reads the project it runs in:
+
+```bash
+bun node_modules/.bin/vulcan okf gen
+bun node_modules/.bin/vulcan okf check --strict
+```
 
 | Command | What it does |
 |---|---|
-| `check` | Gate: OKF v0.2 conformance (spec §11). Errors fail; soft-guidance warnings print and never fail |
+| `check` | OKF v0.2 conformance, exactly the spec. Errors fail; warnings print and never fail |
 | `check --strict` | `check` plus the house rules: every link resolves, docs style, structural coverage, freshness |
-| `gen` | Regenerate all source-derived content |
-| `coverage [--min <n>]` | Report the bundle against the source inventory; `--min` fails when the structural coverage is below `<n>` percent |
+| `gen` | Regenerates all source-derived content; with nothing to change it prints `gen: up to date` |
+| `coverage [--min <n>]` | Reports the bundle against the source; `--min` fails below `<n>` percent |
 
-## OKF v0.2 conformance (`check`)
+Every rule it checks, with its message: [okf](https://vulcan.venizia.ai/references/okf/).
 
-Exactly the spec, never stricter:
+## Generated and hand-written
 
-- Every non-reserved `.md` file has a parseable YAML frontmatter block with a non-empty top-level `type` (§11.1, §11.2).
-- `index.md` carries no frontmatter; the bundle-root one may carry `okf_version` alone (§8, §12).
-- `log.md` date headings open with a real `YYYY-MM-DD`, newest first (§9). Text after the date is tolerated - the spec is silent on it.
-- Never rejected (§11): unknown types, unknown keys, missing optional fields, broken links, missing `index.md`.
-- Warnings (soft guidance): `status` outside draft/stable/deprecated (§5.4), timestamps that are not ISO 8601 datetimes with an offset (§5), a `sources` entry without `resource` (§5.1), actors that are not `<producer>/<version>`, `human:<id>` or `process:<id>` (§7), an older `okf_version` (§12).
+Two parts of a bundle come from source. Never edit either by hand:
 
-Links are bundle-absolute (`/x.md`, recommended) or relative (`./x.md`, `../x.md`, `x.md`), anchors
-allowed; links inside code are examples, never edges. Files may use LF or CRLF line endings.
+1. **Whole pages**, one or more per renderer in `knowledge.okf.renderers`, by default under `reference/`.
+2. **Managed regions** inside a page you write, between `<!-- okf:generated:<id> start -->` and `<!-- okf:generated:<id> end -->`.
 
-## What is generated vs hand-authored
+A long file an agent reads also gets a generated contents list near its top. The id `contents` is reserved
+for it: a region with that name stops `gen`. `reference/public-surface.md` is written by `vulcan atlas
+surface gen`, and `gen` leaves it whole.
 
-Two mechanisms, both driven from source. Never hand-edit either.
+Your own fact becomes a renderer with `defineRenderer` from `@venizia/vulcan/okf`:
+[renderers](https://vulcan.venizia.ai/references/okf/renderers) shows a complete module and the built-in ones.
+`collect` reads the fact once, and `render`, `region` and `coverage` all use it, so the numbers agree. A
+`render` that returns an array writes one page per entry.
 
-1. **Whole generated files** - each renderer in `okf.renderers` writes one page - or, when its
-   `render` returns an array, one page per entry - by default under
-   `reference/`, with `generated.by: process:okf-gen` (§5.2). No `generated.at`: a timestamp would
-   make every regeneration look like a change.
-2. **Managed regions** - each `okf.regions` entry (`{ id, file, renderer }`) replaces the content
-   between `<!-- okf:generated:<id> start -->` and `<!-- okf:generated:<id> end -->` inside an
-   otherwise hand-authored file.
+## Good to know
 
-`gen` renders every page and region in memory first: a renderer that throws, a path outside the
-bundle or two renderers on one path stop it before anything is written. A `gen` that changes nothing
-prints `gen: up to date`.
+- Links are bundle-absolute (`/x.md`, recommended) or relative. Links inside code are examples, never edges.
+- Files may use LF or CRLF line endings.
+- `gen` renders everything in memory first: a renderer that throws, a path outside the bundle or two renderers on one path stop it before anything is written.
 
-`reference/public-surface.md` is generated by `@venizia/vulcan-atlas` (`vulcan atlas surface gen`),
-not by `gen`; its `generated:` frontmatter tells `gen` to leave it whole. Long agent-read files get a
-generated contents list near the top; a file with `generated:` frontmatter and the bundle's `log.md`
-get none. The id `contents` is reserved for that list: a region named `contents` stops `gen`.
-
-A project module (`okf.renderers[]` with `module`) may take the id of a built-in renderer such as
-`source-map`. The module then replaces the built-in, and `gen`, `check` and `coverage` say so once on
-stderr: `okf: module 'source-map' replaces the built-in renderer`.
-
-## Adding a renderer
-
-A built-in renderer (`source-map`, `makefile-targets`, `packages-table`, `binding-keys`) is listed by
-id, with `options`. A project's own renderer is a module:
-
-1. Default-export `defineRenderer({ id, collect, render?, region?, coverage? })` from a file in the
-   project, importing the API from `@venizia/vulcan/okf`.
-2. `collect` extracts the fact from source, once. **`render`, `region` and `coverage` all read
-   it** - a second heuristic for the same fact drifts, and the numbers disagree.
-3. List it in the config: `okf: { renderers: [{ id, module: '.agents/okf/<file>.ts' }] }`, and in
-   `okf.regions` when it renders a region.
-4. Run `vulcan okf gen`, then `vulcan okf check --strict`: it passes, and a second `gen` prints
-   `gen: up to date`.
-
-The [renderers reference](../../docs/wiki/content/references/okf/renderers.md) shows a complete module.
-
-## Layout
+## Where the code is
 
 | Path | Role |
 |---|---|
-| `src/entry/cli.ts` | `vulcan-okf` entry and command runner |
-| `src/index.ts` | the public API: the OKF v0.2 conformance layer |
-| `src/source/` | source scanning and the shared fact collectors (one per fact, used by gen and coverage) |
-| `src/generate/` | `gen`: the built-in renderers, project modules (`defineRenderer`), regions and contents lists |
-| `src/check/` | `check`: OKF conformance, plus the house rules under `--strict` |
-| `src/coverage-report/` | `coverage`: the bundle against the source inventory |
-| `src/bundle/lib.ts` | bundle loader: frontmatter, links, concept model |
-| `src/spec/` | OKF v0.2 conformance - pure, never throws |
-| `src/project/` | reads the project config `vulcan atlas` or `vulcan okf` hands okf - everything project-specific |
-| `src/common/config.ts` | constants that hold for every project: pruned directories, reserved files |
+| `src/entry/cli.ts` | The `vulcan-okf` entry and command runner |
+| `src/index.ts` | The public API: the OKF v0.2 conformance layer |
+| `src/source/` | Source scanning and the shared fact collectors, one per fact, used by `gen` and `coverage` |
+| `src/generate/`, `src/check/`, `src/coverage-report/` | The three commands |
+| `src/bundle/lib.ts`, `src/spec/` | The bundle loader, and the conformance rules: pure, never throw |
+| `src/project/`, `src/common/config.ts` | What is specific to a project, and the constants that hold for every one |
+
+MIT licensed - see [LICENSE.md](LICENSE.md).
 
 ---
 
