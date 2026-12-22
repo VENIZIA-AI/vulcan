@@ -39,6 +39,9 @@ const WRITTEN_WITH_THE_DESCRIPTIONS: [string, string][] = [
   ['rename a column without breaking the running version', 'V-C04-007'],
   ['add a required column to a table that has rows', 'V-C04-007'],
   ['drop a column that is no longer used', 'V-C04-007'],
+  ['partial unique index on a table', 'V-C04-008'],
+  ['add a foreign key or a check constraint', 'V-C04-008'],
+  ['CREATE INDEX in a seed or data step', 'V-C04-008'],
 ];
 
 /** Queries written by a second agent that had read the rules' statements but not their descriptions. */
