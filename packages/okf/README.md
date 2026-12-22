@@ -1,10 +1,8 @@
-<p align="center">
+<h1 align="center">
   <a href="https://vulcan.venizia.ai/guides/core-concepts/knowledge-bundle">
     <img src="https://vulcan.venizia.ai/readme/vulcan-okf.webp" alt="@venizia/vulcan-okf - Generate, check and measure the knowledge bundle of a project." width="100%">
   </a>
-</p>
-
-<h1><sub><sup>@venizia/vulcan-okf</sup></sub></h1>
+</h1>
 
 [![npm](https://img.shields.io/npm/v/@venizia/vulcan-okf.svg?style=flat-square&color=cb3837)](https://www.npmjs.com/package/@venizia/vulcan-okf) [![License: MIT](https://img.shields.io/badge/License-MIT-3DA639.svg?style=flat-square)](LICENSE.md) [![Bun](https://img.shields.io/badge/Bun-%E2%89%A51.5.0-f472b6.svg?style=flat-square&logo=bun&logoColor=white)](https://bun.sh)
 

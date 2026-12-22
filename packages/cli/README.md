@@ -1,10 +1,8 @@
-<p align="center">
+<h1 align="center">
   <a href="https://vulcan.venizia.ai">
     <img src="https://vulcan.venizia.ai/readme/vulcan-cli.webp" alt="@venizia/vulcan - One setup, one workflow and one set of rules for every coding agent." width="100%">
   </a>
-</p>
-
-<h1><sub><sup>@venizia/vulcan</sup></sub></h1>
+</h1>
 
 [![npm](https://img.shields.io/npm/v/@venizia/vulcan.svg?style=flat-square&color=cb3837)](https://www.npmjs.com/package/@venizia/vulcan) [![License: MIT](https://img.shields.io/badge/License-MIT-3DA639.svg?style=flat-square)](LICENSE.md) [![Bun](https://img.shields.io/badge/Bun-%E2%89%A51.5.0-f472b6.svg?style=flat-square&logo=bun&logoColor=white)](https://bun.sh)
 
