@@ -6,60 +6,66 @@
 
 [![npm](https://img.shields.io/npm/v/@venizia/vulcan-okf.svg?style=flat-square&color=cb3837)](https://www.npmjs.com/package/@venizia/vulcan-okf) [![License: MIT](https://img.shields.io/badge/License-MIT-3DA639.svg?style=flat-square)](LICENSE.md) [![Bun](https://img.shields.io/badge/Bun-%E2%89%A51.5.0-f472b6.svg?style=flat-square&logo=bun&logoColor=white)](https://bun.sh)
 
-The generator, the conformance gate and the coverage report for a project's knowledge bundle in
-`.agents/knowledge/`, in the [Open Knowledge Format](https://github.com/GoogleCloudPlatform/open-knowledge-format)
-v0.2. `@venizia/vulcan-atlas` serves the bundle over MCP.
+Some facts about a project are not in its code: why a rule exists, how money is rounded, what must never
+change. A coding agent cannot guess them.
+
+A knowledge bundle keeps them as short Markdown pages in `.agents/knowledge/`, in the
+[Open Knowledge Format](https://github.com/GoogleCloudPlatform/open-knowledge-format) (OKF) v0.2. This
+package checks those pages, generates the ones that can come from the code, and reports what is missing.
+
+## A page
+
+```md
+---
+type: Concept
+title: Invoicing service
+description: How the service bills and delivers invoices.
+---
+
+# Invoicing service
+
+The service bills in euros and numbers invoices
+per calendar year.
+```
 
 ## Run it
 
-It comes with `@venizia/vulcan` and reads the project it runs in:
+It comes with [`@venizia/vulcan`](https://www.npmjs.com/package/@venizia/vulcan); you do not install it
+yourself. In a project set up with VULCAN:
 
 ```bash
-bun node_modules/.bin/vulcan okf gen
 bun node_modules/.bin/vulcan okf check --strict
 ```
 
 | Command | What it does |
 |---|---|
-| `check` | OKF v0.2 conformance, exactly the spec. Errors fail; warnings print and never fail |
-| `check --strict` | `check` plus the house rules: every link resolves, docs style, structural coverage, freshness |
-| `gen` | Regenerates all source-derived content; with nothing to change it prints `gen: up to date` |
-| `coverage [--min <n>]` | Reports the bundle against the source; `--min` fails below `<n>` percent |
+| `okf check` | Checks the pages against the format. Errors fail, warnings do not |
+| `okf check --strict` | Also checks links, writing style, missing pages and pages out of date |
+| `okf gen` | Writes again every page and part that comes from the code |
+| `okf coverage` | Reports how much of the code has a page; `--min 80` fails below 80 percent |
 
-Every rule it checks, with its message: [okf](https://vulcan.venizia.ai/references/okf/).
+[Every rule and message](https://vulcan.venizia.ai/references/okf/).
 
-## Generated and hand-written
+## Pages that come from the code
 
-Two parts of a bundle come from source. Never edit either by hand:
+`gen` writes whole pages, by default under `reference/`, and marked parts inside pages you write:
 
-1. **Whole pages**, one or more per renderer in `knowledge.okf.renderers`, by default under `reference/`.
-2. **Managed regions** inside a page you write, between `<!-- okf:generated:<id> start -->` and `<!-- okf:generated:<id> end -->`.
+```md
+<!-- okf:generated:packages start -->
+<!-- okf:generated:packages end -->
+```
 
-A long file an agent reads also gets a generated contents list near its top. The id `contents` is reserved
-for it: a region with that name stops `gen`. `reference/public-surface.md` is written by `vulcan atlas
-surface gen`, and `gen` leaves it whole.
+Do not edit either by hand: the next `gen` replaces it. If one page cannot be made, `gen` stops before it
+writes anything.
 
-Your own fact becomes a renderer with `defineRenderer` from `@venizia/vulcan/okf`:
-[renderers](https://vulcan.venizia.ai/references/okf/renderers) shows a complete module and the built-in ones.
-`collect` reads the fact once, and `render`, `region` and `coverage` all use it, so the numbers agree. A
-`render` that returns an array writes one page per entry.
+Built-in renderers list the packages, the make targets and the source folders. For a fact of your own,
+write a small module: `collect` reads the fact once, and the page, the marked part and the coverage all use
+it, so they always agree. [Renderers](https://vulcan.venizia.ai/references/okf/renderers) has a complete example.
 
-## Good to know
+## Read next
 
-- Links are bundle-absolute (`/x.md`, recommended) or relative. Links inside code are examples, never edges.
-- Files may use LF or CRLF line endings.
-- `gen` renders everything in memory first: a renderer that throws, a path outside the bundle or two renderers on one path stop it before anything is written.
-
-## Where the code is
-
-| Path | Role |
-|---|---|
-| `src/entry/cli.ts` | The `vulcan-okf` entry and command runner |
-| `src/index.ts` | The public API: the OKF v0.2 conformance layer |
-| `src/source/` | Source scanning and the shared fact collectors, one per fact, used by `gen` and `coverage` |
-| `src/generate/`, `src/check/`, `src/coverage-report/` | The three commands |
-| `src/bundle/lib.ts`, `src/spec/` | The bundle loader, and the conformance rules: pure, never throw |
-| `src/project/`, `src/common/config.ts` | What is specific to a project, and the constants that hold for every one |
+- [Knowledge bundle](https://vulcan.venizia.ai/guides/core-concepts/knowledge-bundle): what belongs in it and how it stays fresh
+- [`@venizia/vulcan-atlas`](https://www.npmjs.com/package/@venizia/vulcan-atlas): lets an agent search the pages
 
 MIT licensed - see [LICENSE.md](LICENSE.md).
 

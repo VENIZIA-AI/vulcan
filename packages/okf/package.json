@@ -1,8 +1,8 @@
 {
   "name": "@venizia/vulcan-okf",
   "version": "0.5.2-0",
-  "description": "VULCAN knowledge tooling: OKF v0.2 conformance check (plus --strict house rules), gen, and coverage for a project's .agents/knowledge bundle. Bun-only.",
-  "homepage": "https://github.com/VENIZIA-AI/vulcan/tree/main/packages/okf",
+  "description": "Checks, generates and measures the pages that tell coding agents the facts of a project.",
+  "homepage": "https://vulcan.venizia.ai/guides/core-concepts/knowledge-bundle",
   "bugs": {
     "url": "https://github.com/VENIZIA-AI/vulcan/issues"
   },

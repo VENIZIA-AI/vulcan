@@ -6,68 +6,64 @@
 
 [![npm](https://img.shields.io/npm/v/@venizia/vulcan-atlas.svg?style=flat-square&color=cb3837)](https://www.npmjs.com/package/@venizia/vulcan-atlas) [![License: MIT](https://img.shields.io/badge/License-MIT-3DA639.svg?style=flat-square)](LICENSE.md) [![Bun](https://img.shields.io/badge/Bun-%E2%89%A51.5.0-f472b6.svg?style=flat-square&logo=bun&logoColor=white)](https://bun.sh)
 
-An MCP server that lets a coding agent search and read a project's wiki, changelogs and knowledge
-bundle, and look up exported symbols, versions and changes. Every hit carries an id the agent can read in
-full and cite.
+A coding agent often answers from memory, and its memory does not hold your project: it guesses a
+function's name, or uses an API that the last release removed.
 
-## Register it
+atlas lets the agent look it up instead. It is a search server, over the
+[Model Context Protocol](https://modelcontextprotocol.io) (MCP), for a project's docs, changelogs and
+exported code. Each result says where it came from.
 
-You do not import it: an MCP client starts it over stdio. In a project set up with VULCAN, `vulcan
-project sync` writes this entry to `.mcp.json`:
+## Set it up
 
-```json
-{
-  "mcpServers": {
-    "atlas": {
-      "command": "bun",
-      "args": ["node_modules/.bin/vulcan", "atlas", "mcp", "--root", "."]
-    }
-  }
-}
-```
+**With VULCAN** there is nothing to do: [`@venizia/vulcan`](https://www.npmjs.com/package/@venizia/vulcan)
+installs atlas, and `vulcan project sync` registers it with your agent.
 
-Without a VULCAN project, name the sources to serve:
+**On its own**, add it to your agent's MCP settings and name a GitHub repository to search:
 
 ```json
 {
   "mcpServers": {
     "atlas": {
       "command": "bun",
-      "args": ["x", "@venizia/vulcan-atlas", "mcp", "--source", "VENIZIA-AI/ignis@develop"]
+      "args": [
+        "x", "@venizia/vulcan-atlas", "mcp",
+        "--source", "VENIZIA-AI/ignis@develop"
+      ]
     }
   }
 }
 ```
 
-To see the tools without a client, run `bun node_modules/.bin/vulcan atlas tools`.
+You need [Bun](https://bun.sh) 1.5.0 or newer; atlas does not run on Node.
 
-## The tools
+## What the agent can ask
 
-| Tool | An agent uses it to |
+| Tool | It answers |
 |---|---|
-| `search`, `get` | Find the section that answers a question, then read it in full |
-| `symbol` | Get the real signature, import path and source line of an export |
-| `version`, `changes` | See which packages are behind, and what changed between two releases |
-| `migrate` | Plan what an app must change to move between two releases, newer or older |
-| `presets` | Get the exact command that creates a new app or package |
+| `search`, `get` | Which page explains this? Then the whole section |
+| `symbol` | What is the real signature of this export, and where do I import it from? |
+| `version`, `changes` | Which packages are behind, and what changed between two releases? |
+| `migrate` | What must this app change to move to another release? |
+| `presets` | Which command creates a new app or package? |
 
-Inputs and replies: [atlas tools](https://vulcan.venizia.ai/references/atlas/tools).
+You do not call these yourself: the agent does, when the question fits.
+[Every input and reply](https://vulcan.venizia.ai/references/atlas/tools).
 
-## What it reads
+## What it searches
 
-- **Your project**, through its committed manifest (`.agents/atlas.manifest.json`, written by `vulcan project sync`). It indexes again before a call when a file changed.
-- **Other repositories** you list, at the release you have installed, private ones included: [sources](https://vulcan.venizia.ai/references/atlas/sources).
-- **A signed prebuilt index**, when a repository publishes one; otherwise it builds the index here: [prebuilt index](https://vulcan.venizia.ai/references/atlas/prebuilt-index).
+- **Your project**: its wiki, changelogs, knowledge pages, release tags and exported types. It reads the built `.d.ts` files, so build first.
+- **The projects you build on**, at the version you have installed, private ones too: [sources](https://vulcan.venizia.ai/references/atlas/sources).
 
-atlas ships code only, no documents. With no project and no `--source` it exits 2.
+A repository can publish a signed index of itself, so others start faster:
+[prebuilt index](https://vulcan.venizia.ai/references/atlas/prebuilt-index).
 
-## Good to know
+It is a tool for development, not part of your application, and it depends on no framework and no MCP
+SDK.
 
-- It needs Bun: its search index is an in-memory `bun:sqlite` FTS5 table, and its dependency `@venizia/vulcan-okf` ships TypeScript sources, which Node cannot load.
-- It depends on no MCP SDK (it speaks JSON-RPC over stdio itself) and on no IGNIS package. It is a development tool, not part of an application's runtime.
-- The symbol reader reads the project's built `.d.ts`, so build first.
+## Read next
 
-Every command, flag and exit code: [atlas](https://vulcan.venizia.ai/references/atlas/), [the server](https://vulcan.venizia.ai/references/atlas/server) and [the API reference pages it writes](https://vulcan.venizia.ai/references/atlas/api-reference).
+- [How atlas works](https://vulcan.venizia.ai/guides/core-concepts/atlas)
+- [The server](https://vulcan.venizia.ai/references/atlas/server): commands, flags and environment variables
 
 MIT licensed - see [LICENSE.md](LICENSE.md).
 

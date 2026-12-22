@@ -58,6 +58,19 @@ When an agent starts in Claude Code, it reads `CLAUDE.md`. `sync` leaves a hand-
 
 ## Shipped versus yours
 
+The package holds the shipped part in `node_modules/@venizia/vulcan/base/`. Never edit it there:
+
+| Folder or file | What it holds |
+|---|---|
+| `rules/`, `slots.json` | The base rules, one file each, and the wordings a project picks from |
+| `packs/` | The config each [rule pack](/references/rules/packs) adds |
+| `skills/`, `references/` | The [skills](/references/skills), and the pages they link to |
+| `hooks/`, `extensions/` | The guards, as hooks and for agents that load an extension |
+| `templates/` | The files `init` starts from |
+| `checks/`, `make/` | The wiki link and anchor gates, and the [make targets](/references/commands/make-targets) |
+| `claude/` | The shared Claude Code settings |
+| `agents.json`, `commit-agents.json` | The agents `sync` writes for, and the names a [commit check](/references/commands/commit-check) looks for |
+
 Extensions must avoid naming collisions with shipped identifiers:
 
 - Base rules use `V-` prefixes, while project rules in `.agents/rules/` use bare identifiers.

@@ -1,8 +1,8 @@
 {
   "name": "@venizia/vulcan",
   "version": "0.5.2-0",
-  "description": "VULCAN - one setup, one workflow for every project: init, sync, doctor, upgrade, and `vulcan atlas` or `vulcan okf` for the shipped tools. Bun-only.",
-  "homepage": "https://github.com/VENIZIA-AI/vulcan/tree/main/packages/cli",
+  "description": "One setup that gives every coding agent in a repository the same rules, guards, skills and project knowledge.",
+  "homepage": "https://vulcan.venizia.ai",
   "bugs": {
     "url": "https://github.com/VENIZIA-AI/vulcan/issues"
   },
