@@ -1,72 +1,65 @@
 ---
 title: vulcan profile
-description: Tell VULCAN how you like to work - reply language, how to address you, tone, habits - in a file inside the project that only you have.
+description: Set per-developer language, tone, address, and habits in gitignored .agents/local/profile.json.
 ---
 
 # vulcan profile
 
-`vulcan profile` asks a short set of questions and saves the answers in `.agents/local/profile.json`: inside the project, gitignored, mode 0600. The session digest turns them into a short card, so an agent addresses you the way you asked. Every question has a default and can be skipped. Nothing is read from or written outside the project, and nothing is inferred from your answers.
+`vulcan profile` manages `.agents/local/profile.json` in the current project. It stores how agents address and answer you (combined with the project's [`owner` block](/references/configuration/agent#agent-owner); see [the personal profile](/references/configuration/agent#the-personal-profile) for fields).
 
-| Command | What it does |
-|---|---|
-| `vulcan profile` or `vulcan profile edit` | Asks the questions, with your earlier answers as the defaults, and saves the file |
-| `vulcan profile set <key=value>...` | Sets values with no questions; see [Set values without questions](#set-values-without-questions) |
-| `vulcan profile show` | Prints the file, or says there is none yet |
-| `vulcan profile reply` | Prints how to answer the owner and your profile card, as the session digest carries them; an agent that has no session-start hook (omp, Antigravity) reads them here. Empty with `VULCAN_OWNER_REPLY=off` |
-| `vulcan profile reset [--yes]` | Says what it would remove; with `--yes` removes your answers and keeps this machine's valid keys |
+| Command | Action |
+| --- | --- |
+| `vulcan profile` / `vulcan profile edit` | Run the interactive form (defaults to existing answers) and save |
+| `vulcan profile set <key=value>...` | Update keys without prompting |
+| `vulcan profile show` | Print the file, or note that none exists yet |
+| `vulcan profile reply` | Print the owner reply rules and profile card (for agents without a session-start hook); empty when `VULCAN_OWNER_REPLY=off` |
+| `vulcan profile reset [--yes]` | Preview what would be removed; with `--yes`, remove owner answers while keeping valid machine keys |
 
-`reset` with `--yes`:
-
-- It removes your answers from `.agents/local/profile.json` and keeps this machine's valid keys (`agent`, `board`, `common`). Valid legacy keys (`agents`, `events`, `local`, `board.agents`) are mapped to their new paths first and kept there.
-- A key of those that is not valid is dropped and named.
-- The file is deleted only when no key is left.
-- When the file cannot be read as JSON, no key can be kept, and `reset --yes` deletes the whole file.
-- When the file, or `.agents/local`, is a symlink, or the profile path is not a regular file, `reset` deletes nothing and exits 1.
-
-`vulcan project init` offers the form once, where menus can be drawn, after it has written its files, when the project has no profile; elsewhere it only prints the command to run.
+`vulcan project init` offers the form once after writing files when no profile exists and menus are available; elsewhere it prints the command.
 
 ## Set values without questions
 
-Where there is no terminal to ask in (a `!` command in Claude Code, a script), name the values:
+Use `set` where there is no terminal (for example scripts or `!` commands):
 
 ```bash
 bun node_modules/.bin/vulcan profile set language=vi tone=friendly address.you=anh
 ```
 
-The keys are `language`, `address.you`, `address.self`, `address.formality`, `tone`, `reportDetail`, `habits.askBeforeReversible`, `habits.proposeCommits`, `about`, `codeTaste` and `enforce`. Values you do not name stay as they were, and an empty value (`address.you=`) removes one. Quote a value that holds spaces (`about='Short answers.'`). A value that does not fit is refused with its key, and nothing is written.
+Valid keys: `language`, `address.you`, `address.self`, `address.formality`, `tone`, `reportDetail`, `habits.askBeforeReversible`, `habits.proposeCommits`, `about`, `codeTaste`, and `enforce`.
 
-## The questions
+- Unmentioned keys stay unchanged.
+- An empty value (`address.you=`) removes that key.
+- Quote values with spaces (`about='Short answers.'`).
+- Any invalid value refuses the whole command and writes nothing.
 
-| # | Question | Default |
-|---|---|---|
-| 1 | Reply language, as a code such as `en` or `pt-BR` | the language of the machine (`LANG`), else English |
-| 2 | How to address you: a name, a pronoun, an honorific, or nothing | nothing |
-| 3 | How the agent refers to itself | neutral |
-| 4 | How formal: `informal`, `neutral` or `formal` | `neutral` |
-| 5 | Tone: `terse`, `neutral` or `friendly` | `neutral` |
-| 6 | Reports: `headline` only, or `tables` too | `tables` |
-| 7 | Ask before a choice that can be undone, or state a default and continue | state a default and continue |
-| 8 | Propose commits when a piece of work is done | no |
-| 9 | Anything about how you like to work, in your own words | none |
-| 10 | Taste in code that no formatter or lint rule enforces | none |
+## Interactive form
 
-Only English labels ship, and no label is a fixed word. If question 1 is a language other than English, the form asks whether to type the words for the report now (the three column headers, the six statuses and five labels, each defaulting to the English one) or let the agent write them in that language. Typed words are stored in the profile under that language and are held exactly. When you let the agent write them, the session digest tells it to write every label in your language and form of address (see [labels follow the reader](/references/configuration/agent#labels-follow-the-reader)).
+The form uses menus when available and plain lines otherwise (empty line keeps existing answer or takes default; `-` clears an optional answer; EOF cancels without writing; surrounding spaces are trimmed).
 
-The form runs as menus in a terminal that can draw them and as plain lines otherwise: an empty line takes the default, a value that does not fit is asked again with the reason, and the end of the input cancels with nothing written. When a question already has an answer, an empty line keeps it, and `-` clears an optional one. Spaces around an answer are dropped.
+1. Reply language (`en`, `vi`, `pt-BR`, etc.; defaults to `LANG`, else English)
+2. How to address you (name, pronoun, honorific, or empty)
+3. How the agent refers to itself (default neutral)
+4. Formality: `informal`, `neutral` (default), or `formal`
+5. Tone: `terse`, `neutral` (default), or `friendly`
+6. Report detail: `headline` or `tables` (default)
+7. Ask before reversible choices (default: state default and continue)
+8. Propose commits when work finishes (default: no)
+9. Free-text notes on how you work (optional)
+10. Code taste not enforced by tools (optional)
 
-## Where the file lives, and what stops a mistake
+For non-English languages, the form asks whether to type report labels now (column headers, statuses, labels) or let the agent write them ([labels follow the reader](/references/configuration/agent#labels-follow-the-reader)).
 
-- It is saved only when `.gitignore` names `.agents/local/` (`git check-ignore` decides inside a repository); otherwise the command says to run `vulcan project sync` first.
-- A symlink at the file's place or at `.agents/local` is refused.
-- `vulcan project doctor` warns when the file cannot be read, when git would pick it up and when git tracks it.
+## Reset behavior and safety guards
 
-The fields, and how a profile combines with the project's [`owner` block](/references/configuration/agent#agent-owner), are in the [configuration reference](/references/configuration/agent#the-personal-profile).
+- Saving is refused unless `.gitignore` ignores `.agents/local/` (checked via `git check-ignore` in a git repo). Run `vulcan project sync` first.
+- Symlinks at `.agents/local/profile.json` or `.agents/local` are refused on read, write, and `reset` (nothing deleted, exit `1`).
+- Non-regular files at the profile path cause `reset` to refuse and exit `1`.
+- `reset --yes` keeps valid machine keys (`agent`, `board`, `common`), migrating valid legacy keys (`agents`, `events`, `local`, `board.agents`) first. Invalid machine keys are dropped and named. The file is deleted only when nothing remains, or when unreadable JSON prevents keeping any key.
+- `vulcan project doctor` warns if the profile is unreadable, committable, or tracked by git.
 
 ## Exit codes
 
 | Code | When |
-|---|---|
-| `0` | saved, shown, reset, or nothing to reset. `reset` exits 0 on a profile that cannot be read too. |
-| `1` | cancelled, `.agents/local/` not gitignored, a value `set` refuses, or an unknown argument. |
-| `1` | a profile that cannot be read, in the form and in `show`. |
-| `1` | a reset refused because of a symlink or a path that is not a file. |
+| --- | --- |
+| `0` | Saved, shown (including none yet), printed `reply`, reset (including unreadable file), or nothing to reset |
+| `1` | Cancelled, `.agents/local/` not gitignored, invalid `set` value, unknown argument, unreadable profile (form/`show`), or `reset` refused due to symlink or non-file |

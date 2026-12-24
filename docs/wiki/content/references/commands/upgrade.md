@@ -1,66 +1,34 @@
 ---
 title: vulcan project upgrade
-description: Update the pinned @venizia/vulcan package, choose the stable or nightly channel, and regenerate the agent adapters with the new version.
+description: Update the pinned @venizia/vulcan package and re-sync agent adapters with the new version.
 ---
 
 # vulcan project upgrade
 
-`vulcan project upgrade` updates `@venizia/vulcan` in your project and regenerates agent adapters.
+`vulcan project upgrade` runs `bun add --dev --exact @venizia/vulcan@<target>`, then runs the sync of the newly installed `node_modules/.bin/vulcan` as a child process so adapters match the new base rules. (It calls the old short name `sync`, so an older installed version still works.)
 
-To update the package, `vulcan project upgrade` runs `bun add --dev --exact @venizia/vulcan@<target>`.
-When the installation succeeds, the command runs the sync of the newly installed `node_modules/.bin/vulcan` as a child process.
-Spawning a child process ensures the newly installed version generates adapters matching the new base rules.
-
-Upgrade before you use a new config key. The config schema is strict, so a key from the version you are upgrading to is unreadable to the version you have now; the Upgrading paragraph of [the configuration page](/references/configuration/) says what the hooks do meanwhile.
+Upgrade before adding new config keys: the config schema is strict, so the old version rejects keys added in the target release. See the Upgrading section of [Configuration](/references/configuration/).
 
 ## Argument forms
 
-With no flag the command targets `latest`; the table shows when that is refused. Choose the channel with a flag, or name a version. The channel is never stored in the config.
+Run as `bun node_modules/.bin/vulcan project upgrade ...`. The channel is never stored in config.
 
-| Command | Default | Installs | Behavior |
-|---|---|---|---|
-| `project upgrade` | The channel when you give no flag | `latest` | The stable release. Refused, exit `1`, when a prerelease is installed and `latest` is older or cannot be read |
-| `project upgrade --stable` | Off | `latest` | The stable release, even over a newer installed prerelease |
-| `project upgrade --nightly` | Off | The higher of `latest` and `next` | The newest published version, by semver; never older than the stable release |
-| `project upgrade <version\|tag>` | None | The version or tag you name | Wins over `--stable` and `--nightly` |
+| Form | Target | Behavior |
+| --- | --- | --- |
+| *(none)* | `latest` | Default channel. If a prerelease is installed and `latest` is older or unreadable, installs nothing and exits `1`. |
+| `--stable` | `latest` | Forces `latest` even over a newer installed prerelease. |
+| `--nightly` | Higher of `latest` and `next` | Reads dist-tags via `bun pm view` (using project registry settings). Never installs a version older than `latest`. |
+| `<version\|tag>` | Given version or tag | Wins over `--stable` and `--nightly`. |
 
-Every command starts with `bun node_modules/.bin/vulcan`.
-
-`--nightly` reads the dist-tags of `@venizia/vulcan` with `bun pm view`, so it uses the registry your project is configured for.
-If `latest` is `0.4.8` and `next` is `0.4.8`, `--nightly` installs `0.4.8`. If `next` is `0.4.9-2`, it installs `0.4.9-2`.
-Passing `--stable` and `--nightly` together exits `1`, even with a version or tag.
-
-If the dist-tags cannot be used, `--nightly` prints `vulcan project upgrade: --nightly could not read the dist-tags of @venizia/vulcan - pass a version instead` and exits `1`.
-That covers a failed `bun pm view` (its own error text is printed first), output that is not an object, an object with neither `latest` nor `next`, and a `latest` or `next` value that is not a plain version.
-
-When the installed `@venizia/vulcan` is a prerelease, `upgrade` reads the `latest` tag first. If `latest` is older, or cannot be read, it installs nothing, says so and exits `1`. Otherwise, and with `--stable`, it prints one note: the stable channel installs the latest stable release, and `--nightly` keeps the prerelease line.
-
-## Example run
-
-The following run pins `@venizia/vulcan` to `<version>`, the version already installed, so `sync` changes nothing:
-
-```text
-$ bun node_modules/.bin/vulcan project upgrade <version>
-bun add ...
-
-installed @venizia/vulcan@<version> with binaries:
- - vulcan
-
-  unchanged CLAUDE.md
-  unchanged .claude/settings.json
-  unchanged .agents/local/vulcan.manifest.json
-  ...
-```
-
-Lines through the `binaries:` block come from `bun add`; the lines after it come from `vulcan project sync`. When the new version changes the adapters, the same lines read `replaced`.
-The command exits 0 on success.
+- Combining `--stable` and `--nightly` exits `1`, even with an explicit version or tag.
+- `--nightly` exits `1` if `bun pm view` fails, returns a non-object, omits both `latest` and `next`, or returns a non-plain version.
+- When a prerelease is installed and `latest` is installed (default when newer, or `--stable`), a note on stderr explains that `--nightly` keeps the prerelease line.
+- With `VULCAN_NO_INSTALL` set, the child `sync` is skipped and the command exits `0`.
 
 ## Exit codes
 
 | Exit | When |
-|---|---|
-| `0` | The install and the child `sync` worked |
-| `1` | `node_modules/.bin/vulcan` is missing, an unknown argument, or `--stable` with `--nightly` |
-| `1` | `--nightly` finds no readable dist-tags |
-| `1` | A prerelease is installed, `latest` is older or unreadable, and `--stable` is not given |
-| Other | The exit code of `bun add` or of the child `vulcan project sync` |
+| --- | --- |
+| `0` | Install and child `sync` succeeded (or `sync` skipped via `VULCAN_NO_INSTALL`) |
+| `1` | `node_modules/.bin/vulcan` missing after install, unknown argument, `--stable` with `--nightly`, unreadable dist-tags for `--nightly`, or prerelease guard refusal |
+| Other | Exit code of `bun add` or child `sync` |

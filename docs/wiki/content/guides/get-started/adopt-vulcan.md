@@ -5,13 +5,7 @@ description: Start a new monorepo with one command, or add VULCAN to an existing
 
 # Adopt VULCAN
 
-Start a new monorepo with [Start a new project](#start-a-new-project). For an existing repository, follow [Adopt an existing project](#adopt-an-existing-project).
-
-## Prerequisites
-
-- Bun 1.5.0 or newer.
-- A root `package.json` for an existing project. Run `bun init` if missing.
-- Git is optional for existing projects.
+Prerequisites: Bun 1.5.0 or newer. An existing project needs a root `package.json` (`bun init` creates one); git is optional.
 
 ## Start a new project
 
@@ -19,9 +13,9 @@ Start a new monorepo with [Start a new project](#start-a-new-project). For an ex
 bun x @venizia/vulcan project init --preset ignis
 ```
 
-A bare preset name like `ignis` resolves to `@venizia/ignis`. Without a tag, both use `latest`, the last stable release. For a prerelease, pass `@next` on both `@venizia/vulcan` and preset names.
+A bare preset name like `ignis` resolves to `@venizia/ignis`. Without a tag, both use `latest`. Pass `@next` on both for a prerelease.
 
-In a menu terminal, `init` asks for the project names, flow key, optional scope, and coding agents. See [Interactive prompts](/references/prompts) for how prompts behave. It then writes the files and runs:
+In a terminal, `init` prompts for names, flow key, optional scope, and coding agents ([prompts](/references/prompts)). It writes files, then runs these steps and stops on the first failure (if git is missing, it prints `git init` and continues):
 
 1. `bun install`
 2. `git init -b develop`
@@ -30,41 +24,19 @@ In a menu terminal, `init` asks for the project names, flow key, optional scope,
 5. `vulcan project doctor`
 6. `vulcan okf check --strict`
 
-It stops at the first failing step. If git is missing, it prints the `git init` command and continues.
+When it succeeds, run `cd my-product && make dev`.
 
-When `init` succeeds, start your new project:
-
-```bash
-cd my-product && make dev
-```
-
-Without a terminal, pass the names as flags:
+Without a terminal, pass the names as flags (missing required flags fail loudly; `sync` defaults to Claude files and prints how to pick other agents):
 
 ```bash
 bun x @venizia/vulcan project init --preset ignis --project my-product --backend-dir services --app core-api --shared-dir libs
 ```
 
-| Question | Flag |
-| --- | --- |
-| Project name | `--project my-product` |
-| Backend folder | `--backend-dir services` |
-| Frontend folder | `--frontend-dir apps` |
-| First app name | `--app core-api` |
-| Shared code folder | `--shared-dir libs` |
-| Project key | `--key MYPROD` |
-| Package scope | `--scope @acme` |
+Omit `--shared-dir` to skip the shared folder; `--key` derives from `--project` when omitted. Full flag list and layout: [init reference](/references/commands/init#create-a-monorepo-with-preset).
 
-Omit `--shared-dir` to skip the shared folder. `--key` is derived from the project name when omitted.
+`.agents/tmp` and `.agents/local/` are gitignored. Set personal style with [`vulcan profile`](/references/commands/profile) and `agent.owner` in `.configs/vulcan/agent.mts`.
 
-Missing required flags fail loudly with a message naming the flag. Without a terminal, `sync` writes Claude files and prints how to pick other agents.
-
-`init` creates the VULCAN layer and your first app folder. See the folder layout and next steps in the [init reference](/references/commands/init#create-a-monorepo-with-preset).
-
-`.agents/tmp` and `.agents/local/` are gitignored. Set your working style with [`vulcan profile`](/references/commands/profile) and `agent.owner` in `.configs/vulcan/agent.mts`.
-
-### Add more apps
-
-Run `vulcan package add` from the monorepo root:
+Add more apps or libraries from the monorepo root (all flags: [add reference](/references/commands/add#options)):
 
 ```bash
 bun node_modules/.bin/vulcan package add --preset ignis --app api2
@@ -72,33 +44,22 @@ bun node_modules/.bin/vulcan package add --preset ignis --lib billing
 bun node_modules/.bin/vulcan package add --preset ardor --app web --frontend-dir apps --api core-api
 ```
 
-See all flags and defaults in the [add reference](/references/commands/add#options).
-
 ## Adopt an existing project
 
-### 1. Install dependencies
+### 1. Install and scaffold
 
-Pin both packages with `--exact` so upgrades stay deliberate. `doctor`'s `style` check requires `@venizia/dev-configs`.
+Pin both packages with `--exact`. `doctor`'s `style` check requires `@venizia/dev-configs`.
 
 ```bash
 bun add -d --exact @venizia/vulcan @venizia/dev-configs
-```
-
-### 2. Scaffold with init
-
-```bash
 bun node_modules/.bin/vulcan project init
 ```
 
-`init` creates `AGENTS.md`, `.agents/rules/README.md`, `.agents/knowledge/index.md`, `.configs/vulcan.config.mts`, `.configs/vulcan/*.mts`, `.configs/formatters/fmt.toml`, `.dockerignore`, and a `Makefile`. It skips root `lint.toml` in a workspaces repo.
+`init` writes `AGENTS.md`, `.agents/rules/README.md`, `.agents/knowledge/index.md`, `.configs/vulcan.config.mts`, `.configs/vulcan/*.mts`, `.configs/formatters/fmt.toml`, `.dockerignore`, and `Makefile`. It skips root `lint.toml` in a workspaces repo, appends agent entries to `.gitignore`, and installs `@venizia/dev-configs` if missing. Without a terminal, `--key` derives from the project name. Details: [init reference](/references/commands/init).
 
-It appends agent entries to `.gitignore` and installs `@venizia/dev-configs` if missing. Without a terminal, `--key` is derived from the project name. Details: [init reference](/references/commands/init).
+### 2. Fill in scaffolded files
 
-### 3. Fill in scaffolded files
-
-Describe your project in `.agents/knowledge/index.md` and delete the `vulcan:scaffold` line. If you already have a `Makefile`, add the `-include` line from the table below.
-
-`packages` in `.configs/vulcan/project.mts` is optional. Set it only to control release order or unusual paths. `name` defaults to the root package name.
+Describe your project in `.agents/knowledge/index.md` and delete the `vulcan:scaffold` line. `packages` in `.configs/vulcan/project.mts` is optional (set it only for release order or unusual paths); `name` defaults to the root package name.
 
 ```ts
 import type { VulcanConfig } from '@venizia/vulcan';
@@ -110,44 +71,33 @@ export const project = {
 } satisfies VulcanConfig.ProjectType;
 ```
 
-All options: [configuration reference](/references/configuration/).
-
-### 4. Synchronize adapters
+### 3. Sync and check
 
 ```bash
 bun node_modules/.bin/vulcan project sync
-```
-
-This writes agent adapters, `.agents/local/vulcan.manifest.json`, `.agents/local/profile.json`, and `.agents/tmp`. It also updates the generated blocks in `AGENTS.md` and `.git/info/exclude`.
-
-An existing `CLAUDE.md` is left alone and reported as `skipped`. Delete it if you want `sync` to write `@AGENTS.md`.
-
-Commit the generated blocks in `AGENTS.md`. Leave `CLAUDE.md`, `.claude/`, and `.agents/local/` gitignored. See the [sync reference](/references/commands/sync) for publishing repositories and edge cases.
-
-### 5. Verify with doctor
-
-```bash
 bun node_modules/.bin/vulcan project doctor
 ```
 
-If you left the scaffold marker in `.agents/knowledge/index.md`, `doctor` fails:
+For other agents than Claude Code, see [Use several agents](/guides/scenarios/several-agents). `sync` writes agent adapters, `.agents/local/vulcan.manifest.json`, `.agents/local/profile.json` (when agents are chosen or set in config), `.agents/tmp`, the generated blocks in `AGENTS.md`, and `.git/info/exclude`. An existing `CLAUDE.md` is left alone and reported as `skipped` - delete it if you want `sync` to write `@AGENTS.md`. Commit what `git status` shows, the generated blocks in `AGENTS.md` included; keep `CLAUDE.md`, `.claude/`, and `.agents/local/` gitignored.
 
-```text
-$ bun node_modules/.bin/vulcan project doctor
-  [scaffold] .agents/knowledge/index.md: still the scaffold - describe the project, then delete the vulcan:scaffold line
-vulcan project doctor: 1 violation(s)
-```
-
-`warning` and `info` lines do not fail the check. When clean, it prints `vulcan project doctor: OK` and exits `0`. Details: [doctor reference](/references/commands/doctor).
+`doctor` fails on the `vulcan:scaffold` line; `warning` and `info` lines do not fail it. Clean runs print `vulcan project doctor: OK` and exit `0`.
 
 ## If your project already has...
 
 | You already have | What to do |
 | --- | --- |
-| An existing `Makefile` | `-include node_modules/@venizia/vulcan/base/make/vulcan.mk` ([check](/references/commands/doctor/project-checks#make)). |
-| A skill with a shipped name | Rename the directory under `.agents/skills/` ([skills check](/references/commands/doctor/project-checks#skills)). |
-| Custom lint configs | Add `@venizia/dev-configs` and import from it ([style check](/references/commands/doctor/project-checks#style)). |
-| Git tags of another layout | Add aliases or `knowledge.atlas.ignoreTags` ([check](/references/commands/doctor/project-checks#tags)). |
+| An existing `Makefile` | Add `-include node_modules/@venizia/vulcan/base/make/vulcan.mk` ([check](/references/commands/doctor/project-checks#make)) |
+| A skill with a shipped name | Rename the directory under `.agents/skills/` ([check](/references/commands/doctor/project-checks#skills)) |
+| Custom lint configs | Add `@venizia/dev-configs` and import from it ([check](/references/commands/doctor/project-checks#style)) |
+| Git tags of another layout | Add aliases or `knowledge.atlas.ignoreTags` ([check](/references/commands/doctor/project-checks#tags)) |
+
+## Common errors and fixes
+
+| You see | Fix |
+| --- | --- |
+| `vulcan project init: no package.json in <dir> - run 'bun init' first, or use --preset to create a new project` | Run `bun init` |
+| `[scaffold] .agents/knowledge/index.md: still the scaffold - describe the project, then delete the vulcan:scaffold line` | Do step 2 |
+| `CLAUDE.md` reported `skipped` | Delete the existing `CLAUDE.md` and run `sync` again |
 
 ## Run it in CI
 
@@ -157,12 +107,7 @@ bun node_modules/.bin/vulcan project sync
 bun node_modules/.bin/vulcan project doctor
 ```
 
-Without a terminal, `sync` picks agents from the first source that is set:
-
-1. `--agents <list>`
-2. `.agents/local/profile.json`
-3. `agent.list` in config
-4. `claude` with a note
+Without a terminal, `sync` picks agents from the first set source: `--agents <list>`, `.agents/local/profile.json`, `agent.list` in config, or `claude` (with a note).
 
 ## Upgrade later
 
@@ -171,11 +116,7 @@ bun node_modules/.bin/vulcan project upgrade <version>
 bun node_modules/.bin/vulcan project upgrade --nightly
 ```
 
-Without `<version>`, `upgrade` installs `latest`. `--nightly` installs the newest of `latest` and `next`, which may be a prerelease.
-
-If a prerelease is installed and `latest` is older or unreadable, plain `upgrade` fails with `nothing was installed`. Pass `--stable` to install `latest` anyway; when `latest` is older, that is a downgrade.
-
-`upgrade` runs `vulcan project sync` with the new CLI. See the [sync reference](/references/commands/sync) if your repository publishes descriptors.
+Without `<version>`, `upgrade` installs `latest`. `--nightly` installs the newest of `latest` and `next` (may be a prerelease). From a prerelease, plain `upgrade` fails with `nothing was installed` if `latest` is older or unreadable; pass `--stable` to force `latest` (which may downgrade). `upgrade` runs `sync` with the new CLI.
 
 ## See also
 

@@ -5,107 +5,64 @@ description: Understand base rules, how slots work, and how project rules extend
 
 # Rules and slots
 
-Base rules are the same in every VULCAN project. There are 36, in five groups. An optional `venizia` pack, turned on in `agent.packs`, adds 6 more, for a total of 42.
+Base rules are the same in every VULCAN project. There are 48 in five groups. The optional `venizia` pack, enabled in `agent.packs`, adds 31 more, for a total of 79.
 
-| Group | Covers            | Rules |
-| ----- | ----------------- | ----- |
-| `W`   | Write boundaries  | 4     |
-| `S`   | Security          | 7     |
-| `P`   | Process           | 10    |
-| `B`   | Build and quality | 5     |
-| `C`   | Code and writing  | 10    |
+| Group | Covers | Base rules |
+| --- | --- | --- |
+| `W` | Write boundaries | 8 |
+| `S` | Security | 7 |
+| `P` | Process | 11 |
+| `B` | Build and quality | 7 |
+| `C` | Code and writing | 15 |
 
-The [rules reference](/references/rules) lists them. A slot is a base rule that leaves its choice to project configuration.
+The [rules reference](/references/rules) lists every rule. A slot is a base rule that leaves its choice to project configuration under `agent.rules`.
 
-A slot needs a choice before your project is valid. To choose an option, set `agent.rules`. `vulcan project init` writes it in `.configs/vulcan/agent.mts` with `on-user-word`. In a single-file `.configs/vulcan.config.mts` it looks like this:
+`V-W02-001` defines git write boundaries and requires a choice (`vulcan project init` sets `on-user-word` in `.configs/vulcan/agent.mts`):
 
-```ts
-import type { VulcanConfigType } from '@venizia/vulcan';
+| Option | Meaning |
+| --- | --- |
+| `on-user-word` | Git writes happen only on the user's word, in this conversation. |
+| `read-only` | Git is read-only for the agent: it edits the working tree, then stops; a human commits. |
 
-export default {
-  agent: {
-    rules: {
-      'V-W02-001': 'on-user-word',
-    },
-  },
-} satisfies VulcanConfigType;
-```
+With `read-only`, `sync` also adds git-write deny patterns to `permissions.deny` in `.claude/settings.json` for Claude Code. Permission rules add layers, but none is complete: for hard guarantees, use controls the agent cannot change, such as remote branch protection.
 
-Rule `V-W02-001` defines git write boundaries and provides two options:
-
-| Option         | Meaning                                                                                 |
-| -------------- | --------------------------------------------------------------------------------------- |
-| `on-user-word` | Git writes happen only on the user's word, in this conversation.                        |
-| `read-only`    | Git is read-only for the agent: it edits the working tree, then stops; a human commits. |
-
-With `read-only`, the agent is told not to write to git. When Claude Code is a chosen agent, `sync` also adds deny patterns to `permissions.deny` in `.claude/settings.json`.
-
-Permission rules and this option add layers, but none of them is complete. For anything that must never happen, use a control the agent cannot change, such as branch protection on the remote.
-
-If you omit the slot choice, `vulcan project doctor` reports a violation and exits with code 1:
-
-```text
-$ bun node_modules/.bin/vulcan project doctor
-  [rule-slots] .configs/vulcan.config.mts: V-W02-001 needs a choice: rules: { 'V-W02-001': on-user-word | read-only }
-vulcan project doctor: 1 violation(s)
-```
-
-The `[rule-slots]` check also fails for an unknown option or a key that is not a slot.
+Omitting the choice, passing an unknown option or naming a key that is not a slot fails `vulcan project doctor` (`[rule-slots]`) with exit code `1`.
 
 ## Adding your own rules
 
-You define project rules in `.agents/rules/`, one file per rule (`<group>/<topic>/<ID>.md`). Project rules use bare IDs such as `W-01` or `C-19`, never the `V-` prefix.
+Define project rules in `.agents/rules/<group>/<topic>/<ID>.md`, one file per rule with YAML frontmatter (`id`, `title`, `description`, `group`, `topic`, optional `enforcement`, `aliases`, `packs`) plus a `#` heading and body sentence. Use bare IDs such as `W-01` or `C-19`, never the `V-` prefix (for example, `.agents/rules/code/dates/C-19.md`):
 
-Add a project rule as a row in the markdown table:
+```markdown
+---
+id: C-19
+title: ISO dates in durable artifacts
+description: Use YYYY-MM-DD dates in durable artifacts.
+group: code
+topic: dates
+enforcement: SOFT
+---
 
-| ID   | Rule                                              | Enforced by |
-| ---- | ------------------------------------------------- | ----------- |
-| C-19 | ISO dates (2026-10-17) in every durable artifact. | SOFT        |
+# C-19
 
-A project rule may point at a base rule or a rule of a pack you turned on (`Extends V-W02-001`). If it points at a `V-` ID that is neither, `vulcan project doctor` reports a violation and exits with code 1:
-
-```text
-$ bun node_modules/.bin/vulcan project doctor
-  [rule-ids] .agents/rules: V-Z-99 is not a base rule - give the extension a bare ID
-vulcan project doctor: 1 violation(s)
+ISO dates (2026-10-17) in every durable artifact.
 ```
+
+A project rule may extend a base rule or a rule in an enabled pack (`Extends V-W02-001`). Referencing a `V-` ID that is neither fails `vulcan project doctor` (`[rule-ids]`) with exit code `1`.
 
 ## How an agent sees them
 
-`vulcan project sync` writes a block into the committed `AGENTS.md`, between `<!-- vulcan:rules:start ... -->` and `<!-- vulcan:rules:end -->`. The block holds:
+`vulcan project sync` writes a block into the committed `AGENTS.md` between `<!-- vulcan:rules:start ... -->` and `<!-- vulcan:rules:end -->`. It holds:
 
-- where the full rules are, and the instruction to run `sync` first
-- your slot choices and the packs you follow
+- where the full rules live, and the instruction to run `sync` first
+- your slot choices and enabled packs
 - the write boundaries (`V-W01-001`, `V-W01-002`, `V-W00-001`) and where scratch files go
 - the rules agents most often drop (`agent.digest.oftenDropped`)
 
-A rule line is the first sentence of the rule, plus the second when the first is under 40 characters. To stay within 6 KB, `sync` leaves out `oftenDropped` rules from the end of the list. It is built from the rule files and the config, holds no path of one machine, and is the same for every developer.
+Each rule line uses the first sentence (plus the second when the first is under 40 characters). To stay within 6 KB, `sync` drops `oftenDropped` entries from the end of the list; custom IDs you add to `agent.digest.oftenDropped` join the end and are dropped first. The block holds no machine-specific paths and is identical for every developer. Every agent that reads `AGENTS.md` sees it (Claude Code through the generated `CLAUDE.md`).
 
-Every agent that reads `AGENTS.md` gets it, and so does Claude Code through the `CLAUDE.md` that `sync` writes. `vulcan project doctor` notes a block that is missing or no longer matches the rules or the config, and `vulcan project sync` rewrites it.
+At session start, Claude Code's `session-start` hook prints only what that session knows (no rule text): a rules pointer, any config or missing-manifest problem, the `$TMPDIR` scratch-folder reminder, and up to two owner cards (reply shape and your profile). A session started with `VULCAN_OWNER_REPLY=off` gets neither card; see [When the reader is an agent](/guides/core-concepts/owner-and-replies#when-the-reader-is-an-agent).
 
-At session start, the SessionStart hook of Claude Code prints a short digest of what only that session knows. It holds no rule text.
-
-The digest holds a header and a pointer to the rules. When the config has a problem, it adds a "Config problem" section. When the config loads but the local manifest is missing, it adds a "Setup missing" section. It always prints one line that points scratch files to the project tmp folder (`$TMPDIR`).
-
-Up to two owner cards follow. "How to answer the owner" gives the shape of a reply; it is left out when enforcement resolves to `off`: the stricter of `agent.owner.report.enforce` and your profile's level. "Working with this person" is built from your profile, `.agents/local/profile.json`.
-
-A session started with `VULCAN_OWNER_REPLY=off` on its command gets neither card; see [When the reader is an agent](/guides/core-concepts/owner-and-replies#when-the-reader-is-an-agent).
-
-The sample below is shortened; the real digest also prints the config and setup sections when they apply.
-
-```text
-$ bun node_modules/@venizia/vulcan/base/hooks/session-start.ts
-# VULCAN session
-
-The rules are in AGENTS.md ("Rules that must not be skipped"); the full text is `node_modules/@venizia/vulcan/base/rules/` (one file per rule) and `.agents/rules/`.
-
-Use the project tmp folder (`$TMPDIR`) for scratch files, not the tool's offered scratchpad in /tmp; guard-outside refuses that.
-
-## How to answer the owner
-...
-```
-
-You can add rule IDs with the `agent.digest.oftenDropped` configuration key. They join the end of the shipped list, so they are the first left out when the block is full. Because `vulcan project sync` writes the block, run it again after you change the key.
+Run `vulcan project sync` after changing `agent.rules` or `agent.digest.oftenDropped`. `vulcan project doctor` flags a missing or stale block.
 
 ## See also
 

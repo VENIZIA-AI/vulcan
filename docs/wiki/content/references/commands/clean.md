@@ -1,89 +1,68 @@
 ---
 title: vulcan project clean
-description: List and remove the project tmp folder and what an agent left under .agents/local/ - and with --events an event log folder that can be elsewhere - as a dry run first.
+description: List and remove stale agent files in the project tmp folder, .agents/local/, and event log rows. Dry run by default.
 ---
 
 # vulcan project clean
 
-Temporary files live in the project tmp folder, in `.agents/tmp` or in the folder `common.local.tmp` names; the other things an agent creates while it works live under the project's gitignored `.agents/local/` (rule `V-B01-001`). `vulcan project clean` lists what is in those places and removes it when its time has come. It is a dry run unless you add `--yes`, and it works on those two places of the project it runs in, and with `--events` on the event log folder, which may be outside `.agents/local`.
+Run `vulcan project clean` at the project root. It does not search upward (unlike `board` and `event`). Without `--yes`, it is a dry run that lists size, age (newest change inside the item), and reason without deleting anything.
 
-Run it at the project root: it works on the `.agents/local/` of the current folder and does not search upward (`board` and `event` do).
-
-| Flag | Scope | What it takes |
-|---|---|---|
-| `--tmp` (the default) | `tmp/` | stale items (older than a day) that are not kept for a repository |
-| `--worktrees` | `worktrees/` | merged worktrees that pass the checks below, and empty folders or links git does not list |
-| `--clones` | `clones/` | stale folders older than two weeks that are not repositories |
-| `--cache` | `cache/` | what atlas fetched; it rebuilds |
-| `--include-fresh` | `tmp/`, `clones/` | also the items not stale yet |
-| `--all` | the four above | never `reports/`, `prototypes/`, `events/`, `release-candidates/` or the profile |
-| `--events` | the event log | only when named: the rows past the limits |
-| `--reports`, `--prototypes`, `--profile` | `reports/`, `prototypes/`, `profile.json` (your answers only, as `vulcan profile reset`: this machine's keys stay) | only when named; they are kept until you delete them |
-| `--release-candidates` | `release-candidates/` | only when named: a folder whose version is tagged |
-| `--yes` | | removes what the dry run listed |
-
-### What each flag takes
-
-- `--tmp`: here, `tmp/` means the project tmp folder and the old `.agents/local/tmp`. Items that are stale (older than a day): scratch, temporary files, logs, subagent output. An item that holds a repository (a `.git` folder or file outside `node_modules`, or a bare repository), or is too large or unreadable for that check, is kept; so is everything in a tmp folder that is itself a repository. An item that is not stale yet may belong to a session that is running now: it is kept and the output says so, until you add `--include-fresh`. `tmp/claude-<uid>` (Claude Code's background task output) is never removed. Also the `com.google.Chrome.*` and `org.chromium.Chromium.*` folders (a leading dot too) a browser left directly under `.agents/local/`, once they are an hour old (a younger one may belong to a running browser and is kept).
-- `--worktrees`: a worktree whose branch is merged into the branch checked out at the project root, into `origin/develop` or into the default branch of origin. Its branch must have a commit of its own (a new branch is kept as "no commits of its own yet"). Its files and its index must match the commit git recorded, with no untracked file and no ignored file at all: `git worktree remove` deletes ignored files too, so a worktree holding one under `node_modules/`, `dist/`, `.turbo/`, `coverage/`, `.cache/` or any other name is kept, and the output names up to five of git's ignored entries (a directory whose every file is ignored is named once, with a trailing slash), with the count, and says to remove the worktree by hand once checked. A folder git does not list is taken only when it is empty or a link. Kept, with the reason printed: an unmerged worktree, one on a detached HEAD, one whose branch is gone, a locked one, one with changes, and one whose index holds a submodule or a file marked assume-unchanged or skip-worktree.
-- `--clones`: folders under `clones/` older than two weeks, or younger ones with `--include-fresh`. Only folders that are not repositories are removed: a git clone, or a folder holding one, is kept whatever its age with the note "check it, then remove it by hand".
-- `--include-fresh`: also takes the items of `tmp/` and `clones/` that are not stale yet; use it when no session is working in the project. It never takes `tmp/claude-<uid>`.
-- `--events`: only the rows of `vulz.db` the limits of `events` (`maxAge`, `maxSize`) say to remove, listed as one entry `vulz.db` with the number of rows. Rows that are never removed (aliases, the newest queue row, an open flow's newest row) are kept. The day files of an earlier version in `events/` are listed as kept and never removed; delete them yourself. A log outside the project's `.agents/local` may be shared: its day files are listed by their whole path but never removed, and the output says to remove old ones by hand.
-- `--release-candidates`: only a folder named as a version (`1.2.3`, `v1.2.3`, `1.2.3-rc.1`) whose tag exists, with or without the `v` (the folder `1.0.0` goes when the tag `v1.0.0` exists, and the other way round). A candidate not released yet, or a name that is not a version, is kept, and the reason is printed. The command does not look for a repository inside the folder.
-
-A worktree is removed with `git worktree remove`, without `--force`. A symlink under `.agents/local/` is unlinked and never followed; a path must be inside `.agents/local/` or the project tmp folder, and one that is not is refused; a log outside the project is never pruned, by hand or automatically. If `.agents` or `.agents/local` is a symlink, or `.agents/local` resolves outside the project, nothing is scanned or removed. A scope folder that is a file or a link is skipped. An item's age is its newest change anywhere inside it, not its folder's own time.
-
-An item is checked again right before it is removed: clean moves it aside, compares its newest change time and size with the list, and moves it back and keeps it with "changed since it was listed" if either moved. A registered worktree is classified again before `git worktree remove`, so one that gained an ignored file or uncommitted work is kept; an ignored file written between that check and `git worktree remove` is still deleted, because git deletes ignored files. A process that already had a file open inside the item when it was moved aside can still write into what is then removed: closing that needs a lock shared with every writer, which VULCAN does not have. A writer that opens by path after the move finds nothing, but a process whose working directory is inside the item keeps writing to the moved path even after the re-check. Nothing should be working in those folders while `--yes` runs. Only `--worktrees` checks a worktree's files and index against git. When you run `vulcan project clean` by hand, the scopes other than `tmp` do not check whether git tracks a file.
-
-The dry run lists each item with its size and age, then what it would remove:
-
-```text
-$ bun node_modules/.bin/vulcan project clean
-vulcan project clean: dry run, nothing is removed (add --yes)
-  tmp/job-2  2.9 MB  3d  stale
-  kept tmp/job-1  fresh (0m): may be in use; --include-fresh removes it
-would remove 1 item(s), 2.9 MB
+```bash
+bun node_modules/.bin/vulcan project clean
+bun node_modules/.bin/vulcan project clean --yes
 ```
 
-With `--yes` it removes the stale ones and keeps the rest:
+| Flag | Default | Scope | What it removes |
+| --- | --- | --- | --- |
+| `--tmp` | on (default) | `tmp/` | Items older than 1 day not kept for a repo, plus `com.google.Chrome.*` / `org.chromium.Chromium.*` folders directly under `.agents/local/` older than 1 hour. |
+| `--worktrees` | `false` | `worktrees/` | Clean, merged worktrees with own commits and zero ignored/untracked files; empty folders or links git does not list. |
+| `--clones` | `false` | `clones/` | Non-repository folders older than 2 weeks. |
+| `--cache` | `false` | `cache/` | What atlas fetched (rebuilds). |
+| `--include-fresh` | `false` | `tmp/`, `clones/` | Also non-stale items. Never removes `tmp/claude-<uid>`. |
+| `--all` | `false` | First four above | Never `reports/`, `prototypes/`, `events/`, `release-candidates/`, or `profile.json`. |
+| `--events` | `false` | `vulz.db` | Rows past `events` limits (`maxAge`, `maxSize`). Old day files are listed as kept and never deleted. |
+| `--reports`, `--prototypes`, `--profile` | `false` | Same-named | Only when named (`--profile` resets answers like `vulcan profile reset`; machine keys stay). |
+| `--release-candidates` | `false` | `release-candidates/` | Only when named: version-named folders (`1.2.3`, `v1.2.3`, `1.2.3-rc.1`) whose git tag exists (with or without `v`). Does not check for nested repos. |
+| `--yes` | `false` | - | Delete what the dry run listed. |
 
-```text
-$ bun node_modules/.bin/vulcan project clean --yes
-vulcan project clean: removing
-  tmp/job-2  2.9 MB  3d  stale
-  kept tmp/job-1  fresh (0m): may be in use; --include-fresh removes it
-removed 1 item(s), 2.9 MB
-```
+## Scope details
 
-`vulcan project doctor` warns about an item that has outlived its use (a `tmp/` item older than a day, a folder under `clones/` older than two weeks that is not a repository, a merged worktree), when `clean` would remove it, with the command that clears it.
+- **`--tmp`:** scans the project tmp folder (`.agents/tmp` or `common.local.tmp`) and legacy `.agents/local/tmp`. Keeps items holding a repo (`.git` outside `node_modules`, or bare repo), items too large/unreadable to check, everything if tmp itself is a repo, and `tmp/claude-<uid>` (Claude Code background task output).
+- **`--worktrees`:** branch must be merged into checked-out branch, `origin/develop`, or origin's default branch, and have at least one commit of its own. Runs `git worktree remove` without `--force`. Because git deletes ignored files too, any worktree with ignored files (`node_modules/`, `dist/`, etc.) is kept and up to 5 entries are named. Also kept: unmerged, detached HEAD, gone branch, locked, dirty, submodule, assume-unchanged, or skip-worktree.
+- **`--clones`:** git clones or folders containing one are always kept regardless of age.
+- **`--events`:** keeps aliases, the newest queue row, each flow's state-bearing row (so late lines cannot reopen closed flows), and an open flow's newest row. Rows past active transport cursors are kept unless live size enters capped mode (over twice `maxSize`), which deletes them, records `ship_loss`, and warns that `--backfill` cannot recover them. Logs outside `.agents/local` are never pruned (day files listed by full path to delete by hand).
+
+## Safety limits
+
+- Symlinks under `.agents/local/` are unlinked, never followed. Paths outside `.agents/local/` or the project tmp folder are refused. If `.agents` or `.agents/local` is a symlink or resolves outside the project, nothing runs.
+- Each item is moved aside and re-checked for mtime and size right before removal; changes restore it with `changed since it was listed`. Worktrees are re-classified before `git worktree remove`, though an ignored file written between that check and git's delete is still removed.
+- A process with an open file descriptor or working directory inside a moved item can still write to it before deletion. Do not run `--yes` while processes use those folders.
+- Manual scopes other than `tmp` do not check whether git tracks a file.
 
 ## The automatic clean
 
-You rarely need this command for what the automatic clean takes: old `tmp/` items that are not kept for a repository or for git, old browser folders, event rows past the limits and tagged release candidates. The session-start hook starts it at most once a day ([the automatic clean](/guides/core-concepts/the-agents-folder#the-automatic-clean)). It never removes a worktree or a clone; those need `--worktrees` or `--clones` with `--yes`. `common.local.autoClean: false` in the config, or `VULCAN_AUTO_CLEAN=off` in the environment, turns it off. It removes without asking, and it re-checks each listed `tmp/` item and release candidate right before removing it, as the manual command does; event day files are not re-checked.
+The session-start hook runs automatic clean at most once a day for stale `tmp/` items, old browser folders, event rows past limits, and tagged release candidates. It never removes worktrees or clones. Disable with `common.local.autoClean: false` or `VULCAN_AUTO_CLEAN=off`.
 
-The run also checks whether git tracks a file. It keeps an item of the tmp folder, or a release candidate, that is or holds a file git tracks: committed, changed or staged. It also keeps those items when git cannot answer, answers for another folder, or lists nothing. It does the same when git names a folder where no `.git` entry was found. So a repository that tracks no file at all is not cleaned automatically: remove old scratch files yourself. Outside any repository the run works as before. Event log files are not checked against git.
+It re-checks each `tmp/` item and release candidate before removal (event day files are not re-checked) and keeps items that hold any git-tracked file (or when git cannot answer, answers for another folder, lists nothing, or names a folder with no `.git` entry). Event log files are not checked against git.
 
-The repository check also keeps an item that holds a repository outside `node_modules` or is too large or unreadable to check, and everything in a tmp folder that is itself a repository. `common.local.tmp` should name a folder that holds only scratch.
+Not covered by the git/repo check:
 
-Not covered:
+- Repos whose git dir is set elsewhere with no `.git` entry, or git env vars (`GIT_COMMON_DIR`, `GIT_OBJECT_DIRECTORY`).
+- Files an outer repo tracks below a nested repo.
+- Files removed from git's index but left on disk, or bind mounts inside an item.
+- Damaged `.git`, `core.worktree` pointing back at a project folder, or rare case variants.
 
-- a repository whose git folder is set elsewhere, with no `.git` entry;
-- files an outer repository tracks below a repository nested in it;
-- a file taken out of git's index and left on disk;
-- a bind mount inside an item;
-- unusual setups: a damaged `.git` folder, a `core.worktree` that points back at a folder of the project, or a second repository between the item and the nearest `.git` folder whose `core.worktree` points at that folder;
-- git environment variables that move a repository's data, such as `GIT_COMMON_DIR` and `GIT_OBJECT_DIRECTORY`;
-- a few rare letter-case forms of a name.
-
-## See also
-
-- [The .agents folder](/guides/core-concepts/the-agents-folder): the tree, what is tracked and what expires
-- [vulcan project doctor](/references/commands/doctor): the warnings that name what `clean` takes
-- [vulcan event](/references/commands/event/): the log in `vulz.db`
+`common.local.tmp` should point to a folder holding only scratch files.
 
 ## Exit codes
 
 | Code | When |
-|---|---|
-| `0` | the dry run, a successful removal, or nothing to remove |
-| `1` | an item could not be removed (named on stderr), or an unknown flag |
+| --- | --- |
+| `0` | Dry run, successful removal, or nothing to remove |
+| `1` | An item could not be removed (named on stderr), or unknown flag |
+
+## See also
+
+- [The .agents folder](/guides/core-concepts/the-agents-folder)
+- [vulcan project doctor](/references/commands/doctor)
+- [vulcan event](/references/commands/event/)

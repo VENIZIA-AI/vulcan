@@ -1,47 +1,39 @@
 ---
 title: vulcan package codemod
-description: Move the imports of one app or package from the @/ alias to #src subpath imports, so the build needs no alias rewrite; it lists what it would write and writes only with --write.
+description: Rewrite @/ alias imports in one app or package to #src subpath imports without alias rewriting at build time.
 ---
 
 # vulcan package codemod
 
-This page helps you move an app or a package off the `@/` import alias. You need it when your code imports `@/common/x` and you want the build to rewrite no alias.
-
-`#src/*` is a Node subpath import: the `imports` field of the package's `package.json` maps `#src/common/x` to `./src/common/x.js`, and TypeScript, Bun and Vite find the `.ts` or `.tsx` file behind it. The same field in the `package.json` that the build writes into `dist` maps it to the emitted files, so the emitted code resolves with no rewrite step.
-
-Run the command from the root of the app or package, or name its folder:
+Moves one app or package off the `@/` alias to Node `#src/*` subpath imports, which TypeScript, Bun, and Vite resolve natively (and the build writes into `dist/package.json`). Without `--write`, it previews changes and writes nothing.
 
 ```bash
 bun node_modules/.bin/vulcan package codemod src-imports packages/api
 bun node_modules/.bin/vulcan package codemod src-imports packages/api --write
 ```
 
-Without `--write` it lists the files it would change and writes nothing.
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `--write` | `false` | Write files instead of listing them. |
+| `--list` | `false` | Print available codemods (`src-imports`). |
 
-## What it changes
+## What `src-imports` changes
 
 | File | Change |
-|---|---|
-| `src/**/*.ts`, `src/**/*.tsx` | `@/common/x` becomes `#src/common/x`; a folder names its index, `@/common` becomes `#src/common/index`. This covers `from`, `import()`, `import '...'` and `mock.module()` |
-| the same files | A relative import gets the extension of the file it names: `./x` becomes `./x.ts`, `./y` (a folder) becomes `./y/index.ts`. One that already has an extension, or names no file, stays |
-| `package.json` | `"imports": { "#src/*": "./src/*.js" }` after `type`, unless `#src/*` is there already |
-| `tsconfig.json`, `.configs/**/tsconfig*.json` | The `paths` entry of `@/*` is removed, and `rewriteRelativeImportExtensions` is turned on so `tsc` writes `.js` for the `.ts` imports |
+| --- | --- |
+| `src/**/*.ts`, `src/**/*.tsx` | `@/common/x` becomes `#src/common/x`; folders get `/index` (`@/common` -> `#src/common/index`). Covers `from`, `import()`, `import '...'`, and `mock.module()`. |
+| Same files | Relative imports gain their file extension (`./x` -> `./x.ts`, folder `./y` -> `./y/index.ts`). Extensions already present or missing targets stay untouched. |
+| `package.json` | Adds `"imports": { "#src/*": "./src/*.js" }` after `type` unless `#src/*` already exists. |
+| `tsconfig.json`, `.configs/**/tsconfig*.json` | Removes the `@/*` `paths` entry and enables `rewriteRelativeImportExtensions` if a relative import changed. |
 
-An `@/` import that names no file under `src/` stays as it is, and so does an import written inside a string, a comment or a template. `rewriteRelativeImportExtensions` is turned on whenever a relative import was rewritten. When a tsconfig keeps other `paths` entries, the command names the file: move them to `imports` by hand. Running the command again changes nothing.
-
-## Options
-
-| Flag | Meaning |
-|---|---|
-| `--write` | Write the files; without it, list them |
-| `--list` | Name the codemods (one today: `src-imports`) |
+- `@/` imports with no matching file under `src/`, and imports inside strings, comments, or templates, stay unchanged.
+- Other `paths` entries are reported so you can move them to `imports` by hand.
+- Running the codemod again is a no-op. Build the package once afterward so `dist/package.json` gets the emitted `imports` map.
 
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
-| 0 | Done: the files it would write, or wrote |
-| 1 | An argument it does not know |
-| 2 | An unknown codemod, or a folder that does not exist |
-
-After it runs, build the package once: the build writes the `package.json` of `dist` with the `imports` the emitted files need.
+| --- | --- |
+| `0` | Success (previewed or written) |
+| `1` | Unknown argument |
+| `2` | Unknown codemod or missing folder |
