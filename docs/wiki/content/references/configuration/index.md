@@ -1,13 +1,12 @@
 ---
 title: Configuration
-description: Schema layout, loading errors, layers, and environment variables for .configs/vulcan.config.mts.
+description: Loading errors, file layout, layers, upgrading, and environment variables for .configs/vulcan.config.mts.
 difficulty: intermediate
 ---
 
 # Configuration
 
-VULCAN reads project settings from `.configs/vulcan.config.mts`, the file `vulcan project init` creates.
-The loader reads no other extension: `.ts`, `.mjs`, and `.js` configs are ignored.
+VULCAN reads project settings from `.configs/vulcan.config.mts`, created by `vulcan project init`. Other extensions (`.ts`, `.mjs`, `.js`) are ignored; if one exists, the missing-file error names it.
 
 | Failure | Error message |
 | --- | --- |
@@ -20,12 +19,9 @@ The loader reads no other extension: `.ts`, `.mjs`, and `.js` configs are ignore
 | Invalid shipped config | `<file>: invalid shipped config` followed by `<message>` |
 | Invalid workspaces | `<file>: invalid workspaces` followed by workspace errors |
 
-When a `.ts`, `.mjs`, or `.js` config exists instead of `.mts`, the missing-file error appends `(<other> is not read: rename it to vulcan.config.mts)`.
-For unrecognized top-level keys, the invalid-config lines list the key names instead of a path.
-An unknown key inside a group reports the valid keys, for example `project.nme: not a key of project (one of name, key, layout, packages, presets)`.
-A flat-shape config lists each moved key as `<key>: moved to <to>` and points to `vulcan config codemod config-groups . --write` (`--split` writes one module per group).
+The schema is strict. Unknown keys fail `vulcan project doctor` with exit code `1`. A flat-shape config lists each moved key and points to `vulcan config codemod config-groups . --write` (`--split` writes one module per group).
 
-The configuration file must provide a default export. Type it with `satisfies VulcanConfigType` or `defineConfig`:
+Export a default object typed with `satisfies VulcanConfigType` (or wrapped in `defineConfig`):
 
 ```ts
 // .configs/vulcan.config.mts
@@ -39,21 +35,9 @@ export default {
 } satisfies VulcanConfigType;
 ```
 
-```ts
-// .configs/vulcan.config.mts
-import { defineConfig } from '@venizia/vulcan';
-
-export default defineConfig({
-  agent: {
-    list: ['claude'],
-    rules: { 'V-W02-001': 'on-user-word' },
-  },
-});
-```
-
 ## Configuration groups
 
-The config has seven groups. Each group has its own reference page and type (`VulcanConfig.ProjectType`, `.AgentType`, `.GuardType`, `.BoardType`, `.KnowledgeType`, `.CheckType`, `.CommonType`).
+Each group has its own reference page and type (`VulcanConfig.ProjectType`, `.AgentType`, `.GuardType`, `.BoardType`, `.KnowledgeType`, `.CheckType`, `.CommonType`):
 
 | Group | Keys |
 | --- | --- |
@@ -65,164 +49,84 @@ The config has seven groups. Each group has its own reference page and type (`Vu
 | [`check`](/references/configuration/check) | `doctor`, `commit`, `layout` |
 | [`common`](/references/configuration/common) | `theme`, `local`, `remove` |
 
-The schema is strict. An unknown key fails `vulcan project doctor` with exit code 1:
-
-```text
-$ bun node_modules/.bin/vulcan project doctor
-  [config] .configs/vulcan.config.mts: .configs/vulcan.config.mts: invalid config
-  bogus: Unrecognized key: "bogus"
-vulcan project doctor: 1 violation(s)
-```
-
 ## One file, or split into modules {#one-file-or-split-into-modules}
 
-Both shapes load the same way: the config is a module, and VULCAN reads whatever it imports.
+Both shapes load identically. `vulcan project init` creates one module per group under `.configs/vulcan/` (`index.mts`, `project.mts`, `agent.mts`, `guard.mts`, `board.mts`, `knowledge.mts`, `check.mts`, `common.mts`), imported into `.configs/vulcan.config.mts`. Run `vulcan config codemod config-groups --split --write` to split an existing config, or [`vulcan config codemod config-types`](/references/commands/config#config-types) to rename legacy type names.
 
-**One file.** Put every group in `.configs/vulcan.config.mts`, as shown above.
-
-**Split.** `vulcan project init` creates one module per group inside `.configs/vulcan/`:
-
-```text
-.configs/
-  vulcan.config.mts       export default { project, agent, guard, board, knowledge, check, common } satisfies VulcanConfigType;
-  vulcan/
-    index.mts             export { project } from './project.mts'; ...
-    project.mts           export const project = { key: 'ACME' } satisfies VulcanConfig.ProjectType;
-    agent.mts             export const agent = { list: ['claude'], rules: { ... } } satisfies VulcanConfig.AgentType;
-    guard.mts             export const guard = {} satisfies NonNullable<VulcanConfig.GuardType>;
-    board.mts             export const board = {} satisfies VulcanConfig.BoardType;
-    knowledge.mts         export const knowledge = {} satisfies VulcanConfig.KnowledgeType;
-    check.mts             export const check = {} satisfies VulcanConfig.CheckType;
-    common.mts            export const common = {} satisfies VulcanConfig.CommonType;
-```
-
-```ts
-// .configs/vulcan.config.mts
-import type { VulcanConfigType } from '@venizia/vulcan';
-import { agent, board, check, common, guard, knowledge, project } from './vulcan/index.mts';
-
-export default {
-  project,
-  agent,
-  guard,
-  board,
-  knowledge,
-  check,
-  common,
-} satisfies VulcanConfigType;
-```
-
-Run `vulcan config codemod config-groups --split --write` to split an existing config (see [config codemod](/references/commands/config#codemod)). Review the diff before committing.
-
-In a monorepo created with `vulcan project init --preset`, `project.mts` holds the `vulcan:apps` block as `export const apps`. Both `project` and `knowledge.mts` read it.
-`vulcan package add` and `vulcan package diff` look for that block only inside `.configs/vulcan.config.mts` or `.configs/vulcan/project.mts`. They ignore links outside `.configs/` and refuse when the block is in neither file.
-
-Notes on split modules:
-
-- Type each module with its group type (`VulcanConfig.ProjectType`, `.AgentType`, `.GuardType`, `.BoardType`, `.KnowledgeType`, `.CheckType`, `.CommonType`). Sub-keys use forms like `VulcanConfig.AgentType['claude']` or `VulcanConfig.CheckType['doctor']`.
-- Run [`vulcan config codemod config-types`](/references/commands/config#config-types) to rename legacy type names (`VulcanConfig`, `VulcanConfig.Project`, `TFlatConfig`, `TResolvedConfig`).
-- Setting `packages` to `undefined` counts as omitting it; VULCAN derives packages from workspaces.
+- Sub-keys use types like `VulcanConfig.AgentType['claude']` or `VulcanConfig.CheckType['doctor']`.
+- `vulcan package add` and `vulcan package diff` look for the `vulcan:apps` block (`export const apps`) only in `.configs/vulcan.config.mts` or `.configs/vulcan/project.mts`, ignoring links outside `.configs/`.
 - `vulcan config format` orders keys in `vulcan.config.mts` and leaves imported modules untouched.
-- Guards protect every module under `.configs/vulcan/` and every other file under `.configs/` that the config imports. See [the files the guards protect](/references/hooks/guard-outside#the-files-the-guards-protect).
-- A module outside `.configs/` is unprotected; `vulcan project sync` and `vulcan project doctor` warn about it.
+- Guards protect every module under `.configs/vulcan/` and every imported file under `.configs/`. Modules outside `.configs/` are unprotected and trigger warnings from `vulcan project sync` and `vulcan project doctor`.
 
 ## How layers combine {#how-layers-combine}
 
-Every command reads one resolved config merged from three layers. A later layer overrides an earlier one:
+Every command reads one config merged from three layers; later layers override earlier ones:
 
-| # | Layer | Where |
+| # | Layer | Source |
 | --- | --- | --- |
-| 1 | Shipped defaults | `base/defaults.config.json` in the package |
-| 2 | Pack config for each entry in `agent.packs`, in order | `base/packs/<name>.config.json` |
-| 3 | Project config | `.configs/vulcan.config.mts` and imported modules |
+| 1 | Shipped defaults | `base/defaults.config.json` |
+| 2 | Each pack in `agent.packs`, in order | `base/packs/<name>.config.json` |
+| 3 | Project config | `.configs/vulcan.config.mts` and imports |
 
-VULCAN merges layers as plain data and validates the result against one schema. Unset keys take their schema default. When no layer writes `project.packages`, VULCAN derives it from `workspaces` in `package.json`.
+Objects merge key by key. Scalars and most arrays replace earlier values. Seven arrays append instead (`agent.claude.settings.permissions.allow`, `.ask`, `.deny`, `agent.digest.oftenDropped`, `project.presets`, `knowledge.atlas.sources`, `check.doctor.privateValues.acknowledged`); use [`common.remove`](/references/configuration/common#common-remove) to drop items from them.
 
-Objects merge key by key. Scalars and most arrays replace earlier values. Seven arrays append instead:
-
-- `agent.claude.settings.permissions.allow`, `.ask`, `.deny`
-- `agent.digest.oftenDropped`
-- `project.presets`
-- `knowledge.atlas.sources`
-- `check.doctor.privateValues.acknowledged`
-
-Use [`common.remove`](/references/configuration/common#common-remove) to remove an item from those arrays. See [the merge](/references/commands/config#the-merge) for full merge rules.
-
-Two inputs act outside this merge: [the personal profile](/references/configuration/agent#the-personal-profile) changes reply style for one developer, and [environment variables](#environment-variables) change hook or command behavior in one shell.
-
-Run `vulcan config effective` to print the merged config and the layer each value came from. Run `vulcan config diff` to list project lines that match a shipped layer (it does not flag lines matching schema defaults).
+Outside this merge, the [personal profile](/references/configuration/agent#the-personal-profile) adjusts one developer's reply style and machine overrides, and [environment variables](#environment-variables) adjust one shell. Run `vulcan config effective` to inspect merged values and layers, or `vulcan config diff` to list project lines matching a shipped layer (it skips schema defaults).
 
 ## Upgrading
 
-The schema is strict, so a key added in a newer release fails validation in an older `vulcan`. Upgrade in this order:
+Because the schema is strict, a key added in a newer release fails in an older `vulcan`. Upgrade in order:
 
-1. Run `bun node_modules/.bin/vulcan project upgrade`.
-2. Commit the lockfile.
-3. Confirm every machine and CI job installs that version.
-4. Add the new key to the config.
+1. Run `bun node_modules/.bin/vulcan project upgrade` and commit the lockfile.
+2. Confirm every machine and CI job installs that version.
+3. Add the new key to the config.
 
-The schema is strict. A VULCAN that does not know `presetType` and the `shared` summary cannot read a config that holds them. Upgrade the project's VULCAN before you record a shared package.
+While `vulcan` cannot read the config, `vulcan project sync` fails, the session digest and doctor report the unreadable key, and guards keep reading the last synced manifest. See [guard manifest fallback](/references/configuration/guard#guard) for missing or unreadable manifest behavior. Run `vulcan project doctor` after pulling a config change.
 
-While the installed `vulcan` cannot read the config:
+## Environment variables {#environment-variables}
 
-- `vulcan project sync` fails.
-- Guards keep reading the last synced manifest (`guard.outside`, `guard.asks`, `guard.toolOwnedPaths`, `guard.writes.commands`, `guard.git.askPush`, `guard.runners.allow`, `guard.antigravity.runWorkflow`, and `guard.configModules`).
-- A missing manifest in a project that has a config file sets both `asks` and `outside` to `'deny'`.
-- An unreadable manifest sets `asks` to `'deny'` and leaves `outside` as `'ask'`.
-- The session digest and `vulcan project doctor` report the unreadable key.
+The config loader reads no environment variables. The variables below control hooks, guards, and CLI runs:
 
-Run `vulcan project doctor` after pulling a config change.
-
-## Environment variables
-
-The config loader reads no environment variables. The table below lists the variables that affect hooks, guards, and CLI behavior.
-
-| Variable | Accepted value | Effect | Where allowed |
+| Variable | Value | Effect | Where allowed |
 | --- | --- | --- | --- |
 | `VULCAN_GUARD_ASKS` | `deny` | Denies asks; ignores `guard.toolOwnedPaths`, `guard.runners.allow`, `guard.antigravity.runWorkflow` | Launch env only; refused in `agent.claude.settings.env` |
-| `VULCAN_GUARD_OUTSIDE` | `deny` | Denies outside writes; ignores `guard.toolOwnedPaths`, `guard.runners.allow`, `guard.antigravity.runWorkflow` | Launch env only; refused in `agent.claude.settings.env` |
-| `VULCAN_GUARDS` | `off` | Disables `guard-git`, `guard-outside`, and flow rule; never `guard-writes` or opaque-tool checks | Launch env only; refused in `agent.claude.settings.env` |
+| `VULCAN_GUARD_OUTSIDE` | `deny` | Denies outside writes; ignores the same three manifest allow lists | Launch env only; refused in `agent.claude.settings.env` |
+| `VULCAN_GUARDS` | `off` | Disables `guard-git`, `guard-outside`, and flow rule (never `guard-writes` or opaque-tool checks) | Launch env only; refused in `agent.claude.settings.env` |
 | `VULCAN_GUARD_DEADLINE_MS` | positive int (ms) | Shortens guard deadline (default 25 s Antigravity/Codex, 30 s omp) | Refused in `agent.claude.settings.env` |
 | `VULCAN_OWNER_REPLY` | `off` | Omits owner shape card and personal profile card for that session | Command invocation only; never in `settings*.json` |
-| `CLAUDECODE` | host-set | Detected by `vulcan project doctor` for Claude Code shells | Set by host |
+| `VULCAN_AUTO_CLEAN` | `off` | Disables daily cleanup of `.agents/local/` ([`common.local`](/references/configuration/common#common-local)) | CLI launch env |
+| `VULCAN_ACTOR` | string | Overrides event writer name ([`vulcan event`](/references/commands/event/)) | CLI / hook env |
+| `VULCAN_EVENTS_WAIT_MS` | positive int (ms) | Shortens 5 s wait in the omp events extension | Extension env |
 | `VULCAN_MANIFEST` | path | Manifest path override passed for atlas only (not `okf`) | Set by CLI for atlas |
-| `VULCAN_AUTO_CLEAN` | `off` | Turns off daily automatic clean of `.agents/local/` | CLI launch env; see [`common.local`](/references/configuration/common#common-local) |
-| `BUN_OPTIONS`, `NODE_OPTIONS` | any | Stripped by hooks before running a guard | Refused in `agent.claude.settings.env` |
-| `BUN_CONFIG_*`, `BUN_INSPECT*` | any | Stripped by hooks before running a guard | Refused in `agent.claude.settings.env` |
+| `VULCAN_CONFIG`, `VULCAN_PROJECT_ROOT` | JSON, path | Resolved config and root for `vulcan atlas` and `vulcan okf` | Set by CLI |
+| `VULCAN_NO_INSTALL` (`1`), `VULCAN_BUN`, `VULCAN_GIT`, `VULCAN_DIST_TAGS` | string | Test overrides for `init`, `add`, and `upgrade` | Test env |
+| `BUN_OPTIONS`, `NODE_OPTIONS`, `BUN_CONFIG_*`, `BUN_INSPECT*` | any | Stripped by hooks before running a guard | Refused in `agent.claude.settings.env` |
+| `CLAUDECODE`, `CLAUDE_PROJECT_DIR`, `CLAUDE_ENV_FILE`, `CLAUDE_CODE_SESSION_ID`, `CLAUDE_CONFIG_DIR` | host-set | Host detection and session metadata | Set by host |
 
-Other CLI and host variables:
-
-- `VULCAN_ACTOR`: event writer name for `vulcan event add` and event hooks; overrides Claude Code's session name ([`vulcan event`](/references/commands/event/)).
-- `VULCAN_EVENTS_WAIT_MS`: positive integer (ms) shortening the 5 s wait in the omp events extension at turn end and shutdown.
-- `VULCAN_CONFIG`, `VULCAN_PROJECT_ROOT`: set by `vulcan atlas` and `vulcan okf` with the resolved config JSON and project root ([`okf` and `atlas`](/references/commands/#okf-and-atlas)).
-- `VULCAN_NO_INSTALL` (`1`), `VULCAN_BUN`, `VULCAN_GIT`, `VULCAN_DIST_TAGS`: test overrides for `init`, `add`, and `upgrade`.
-- `CLAUDE_PROJECT_DIR`, `CLAUDE_ENV_FILE`, `CLAUDE_CODE_SESSION_ID`, `CLAUDE_CONFIG_DIR`: Claude Code hook and event session metadata.
-
-Atlas server variables (`VULCAN_ATLAS_*`, `VULCAN_NPM_REGISTRY`, `VULCAN_GITHUB_API_URL`, `VULCAN_GITHUB_URL`, `VULCAN_CODELOAD_URL`) are documented separately.
+The `VULCAN_ATLAS_*` variables are on [atlas server](/references/atlas/server#staying-current-while-the-server-runs). `VULCAN_NPM_REGISTRY` points atlas at another npm registry; `VULCAN_GITHUB_API_URL`, `VULCAN_GITHUB_URL` and `VULCAN_CODELOAD_URL` replace the GitHub hosts and exist for tests.
 
 ## Section links
 
-These headings moved to their group pages; the anchors below stay resolvable here.
+These anchors moved to their group pages:
 
 ### Labels follow the reader {#labels-follow-the-reader}
 
-See [Labels follow the reader](/references/configuration/agent#labels-follow-the-reader) in `agent`.
+Moved to [agent configuration](/references/configuration/agent#labels-follow-the-reader).
 
 ### guard {#guard}
 
-See [guard](/references/configuration/guard#guard) in `guard`.
+Moved to [guard configuration](/references/configuration/guard#guard).
 
 ### common.theme {#common-theme}
 
-See [common.theme](/references/configuration/common#common-theme) in `common`.
+Moved to [common configuration](/references/configuration/common#common-theme).
 
 ### board.events {#board-events}
 
-See [board.events](/references/configuration/board#board-events) in `board`.
+Moved to [board configuration](/references/configuration/board#board-events).
 
 ### check.commit {#check-commit}
 
-See [check.commit](/references/configuration/check#check-commit) in `check`.
+Moved to [check configuration](/references/configuration/check#check-commit).
 
 ## See also
 

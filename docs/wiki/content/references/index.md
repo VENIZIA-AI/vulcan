@@ -1,62 +1,62 @@
 ---
 title: References
-description: Look up the exact contract for VULCAN configuration keys, commands, rules, hooks, okf, and atlas.
+description: Contracts for VULCAN configuration keys, commands, rules, hooks, okf, and atlas.
 ---
 
 # References
 
-Find the exact contract for keys, commands, and messages. The [guides](/guides/) explain why each part exists.
+Look up exact contracts for keys, commands, and messages. For concepts, see the [guides](/guides/).
 
 <div class="guide-cards">
 
 <a href="/references/configuration/" class="guide-card highlight">
 <h3>Configuration</h3>
-<p>Schema and options for the project configuration file.</p>
+<p>Project configuration schema and options.</p>
 </a>
 
 <a href="/references/commands/" class="guide-card">
 <h3>Commands</h3>
-<p>Every vulcan command and its options.</p>
+<p>Every vulcan command and flag.</p>
 </a>
 
 <a href="/references/agents" class="guide-card">
 <h3>Coding agents</h3>
-<p>Supported agents, what sync writes for each, and differences from Claude Code.</p>
+<p>Supported agents, sync outputs, and differences from Claude Code.</p>
 </a>
 
 <a href="/references/skills" class="guide-card">
 <h3>Shipped skills</h3>
-<p>The skills VULCAN ships, when an agent loads each, and what it never does.</p>
+<p>Shipped skills, triggers, and limits.</p>
 </a>
 
 <a href="/references/presets" class="guide-card">
 <h3>Presets</h3>
-<p>The format a framework uses to ship an app template.</p>
+<p>Template format for app, library, and shared packages.</p>
 </a>
 
 <a href="/references/prompts" class="guide-card">
 <h3>Interactive prompts</h3>
-<p>The menus of init, add, sync, agent setup and profile, and non-TTY behavior.</p>
+<p>Menu keys, non-TTY rules, and pty handling.</p>
 </a>
 
 <a href="/references/rules" class="guide-card">
 <h3>Rules</h3>
-<p>Base rules and extension rules that govern agent actions.</p>
+<p>Base rules, rule packs, slots, and enforcement.</p>
 </a>
 
 <a href="/references/hooks/" class="guide-card">
 <h3>Hooks</h3>
-<p>The hooks VULCAN registers, what they check, and when they run.</p>
+<p>Registered hooks, checks, and triggers.</p>
 </a>
 
 <a href="/references/okf/" class="guide-card">
 <h3>okf</h3>
-<p>Validate the knowledge bundle, regenerate generated content, and report coverage.</p>
+<p>Knowledge bundle validation, generation, and coverage.</p>
 </a>
 
 <a href="/references/atlas/" class="guide-card">
 <h3>atlas</h3>
-<p>Search server and MCP tools for code and documentation.</p>
+<p>Search server and MCP tools.</p>
 </a>
 
 </div>

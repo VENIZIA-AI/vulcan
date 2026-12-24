@@ -6,10 +6,9 @@ difficulty: intermediate
 
 # guard configuration
 
-The `guard` group configures the write, git, runner, and tool guards that run before agent actions.
-Return to the [Configuration overview](/references/configuration/) for loading rules and environment variables.
+The `guard` group configures the write, git, runner, and tool guards that run before agent actions. Return to the [Configuration overview](/references/configuration/) for loading rules and environment variables.
 
-## guard
+## guard {#guard}
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -21,98 +20,65 @@ Return to the [Configuration overview](/references/configuration/) for loading r
 | `runners.allow` | `string[]` | `[]` | Unscoped package names allowed for runner commands |
 | `antigravity.runWorkflow` | `{ use: boolean }` | `{ use: false }` | Allows Antigravity's `run_workflow` tool when `true` |
 
-`writes.trustedScripts` is refused; delete it if a config still sets it.
-
-`vulcan project sync` writes these settings into `.agents/local/vulcan.manifest.json`, which the hooks read at runtime.
-Run `vulcan project sync` after any change.
+`writes.trustedScripts` is refused; delete it. `vulcan project sync` writes these settings into `.agents/local/vulcan.manifest.json`; run `sync` after every change.
 
 > [!WARNING]
-> Setting `VULCAN_GUARD_ASKS=deny` or `VULCAN_GUARD_OUTSIDE=deny` in the launch environment overrides the manifest and ignores `guard.toolOwnedPaths`, `guard.runners.allow`, and `guard.antigravity.runWorkflow`.
-> Hooks run with `bun --no-env-file --config=/dev/null` so project `.env` or `bunfig.toml` files cannot disable guards.
+> Setting VULCAN_GUARD_ASKS=deny or VULCAN_GUARD_OUTSIDE=deny in the launch environment overrides the manifest and ignores `guard.toolOwnedPaths`, `guard.runners.allow`, and `guard.antigravity.runWorkflow`.
+> Hooks run with `bun --no-env-file --config=/dev/null`, so project `.env` or `bunfig.toml` files cannot disable guards.
 
-How manifest and config failures affect guards:
+Manifest failure modes:
 
-- **Invalid config:** `vulcan project sync` fails, and the previous manifest remains active.
-- **Missing manifest with a config file:** sets both `asks` and `outside` to `'deny'` until `vulcan project sync` runs.
-- **Unreadable manifest:** sets `asks` to `'deny'` and leaves `outside` as `'ask'` until repaired or re-synced.
+- **Invalid config:** `vulcan project sync` fails; previous manifest stays active.
+- **Missing manifest with a config file:** sets both `asks` and `outside` to `'deny'` until `sync` runs.
+- **Unreadable manifest:** sets `asks` to `'deny'` and leaves `outside` as `'ask'`.
 
-`guard` is a drift guard, not a hard boundary.
-`guard-outside` denies agent writes to policy files and package files (see [the files the guards protect](/references/hooks/guard-outside#the-files-the-guards-protect)).
+`guard` is a drift guard, not a hard boundary. `guard-outside` always denies agent writes to protected policy and package files ([protected files](/references/hooks/guard-outside#the-files-the-guards-protect)).
 
 ### guard.toolOwnedPaths
 
-Absolute globs for stores a tool manages itself; `~` and `$NAME` are allowed.
-Patterns containing an unset variable allow nothing.
+Absolute globs (`~` and `$NAME` allowed; unset variables allow nothing) extending the built-in allow list:
 
-Entries extend the built-in allow list:
+- Package caches: `$BUN_INSTALL/install/**`, `~/.bun/install/**`, `~/.npm/_cacache/**`, `~/.npm/_logs/**`, `~/.pnpm-store/**`, `~/.local/share/pnpm/store/**`, `~/.yarn/berry/cache/**`, `~/.yarn/cache/**`
+- Runtime dir: `$XDG_RUNTIME_DIR/**`
+- Claude memory/plans: `$CLAUDE_CONFIG_DIR/projects/*/memory/**`, `~/.claude/projects/*/memory/**`, `$CLAUDE_CONFIG_DIR/plans/**`, `~/.claude/plans/**`
+- Device files: `/dev/null`, `/dev/stdout`, `/dev/stderr`, `/dev/tty`
 
-- Package manager caches (`$BUN_INSTALL/install/**`, `~/.bun/install/**`, `~/.npm/_cacache/**`, `~/.npm/_logs/**`, `~/.pnpm-store/**`, `~/.local/share/pnpm/store/**`, `~/.yarn/berry/cache/**`, `~/.yarn/cache/**`)
-- Runtime directory (`$XDG_RUNTIME_DIR/**`)
-- Claude memory and plans folders (`$CLAUDE_CONFIG_DIR/projects/*/memory/**`, `~/.claude/projects/*/memory/**`, `$CLAUDE_CONFIG_DIR/plans/**`, `~/.claude/plans/**`)
-- Device files (`/dev/null`, `/dev/stdout`, `/dev/stderr`, `/dev/tty`)
-
-Git config files (such as `~/.gitconfig`) and directories on `PATH` (such as `~/.bun/bin`) are not in the built-in list.
-Protected policy files are always denied even if matched by `toolOwnedPaths`.
+Git config (`~/.gitconfig`) and `PATH` dirs (`~/.bun/bin`) are not built in. Protected policy files stay denied even if matched.
 
 ### guard.outside
 
-Controls how `guard-outside` handles writes outside the project root (`V-B01-001`).
+Controls writes outside the project root (`V-B01-001`). `'deny'` refuses them and suggests `<tmp>/<task>/`, `.agents/local/worktrees/`, or `.agents/local/clones/`. Unparseable shell lines (such as unresolvable variable targets) are denied in both modes; literal same-line assignments (`S=dir; ... > $S/a`, `export X=dir`, `for i in 1 2`) resolve first. Use `'deny'` in auto mode.
 
-- `ask` prompts the owner.
-- `deny` refuses the write and suggests the project tmp folder (`<tmp>/<task>/`, where `<tmp>` is `common.local.tmp` from `.agents/local/profile.json`, else the manifest's `tmp` entry rendered from config, else `.agents/tmp`), plus `.agents/local/worktrees/` for worktrees and `.agents/local/clones/` for clones.
-- Unparseable shell lines (such as a variable target that cannot be resolved) are denied in both modes, never asked.
-  Literal same-line assignments (`S=dir; ... > $S/a`, `export X=dir`, `for i in 1 2`) are resolved first.
-- Set `deny` when running an agent in auto mode, because asks can be approved without human review.
+### guard.asks {#guard-asks}
 
-### guard.asks
-
-Controls whether guards prompt or refuse any call that requires human confirmation.
-
-- `ask` leaves the call to the owner.
-- `deny` refuses every call that would ask and notes that asks are denied. This covers:
-  - `guard-writes` commands (`V-W01-001`, `V-W01-002`) and `guard.writes.commands`
-  - pushes matching `git.askPush` and `git push --mirror`
-  - `git reset --hard`, force-pushes to unprotected branches, and force-deletes of unmerged branches
-  - writes outside the project
-  - unreadable hook inputs, guard crashes, and timeouts
-
-Use `outside` when you only want to block out-of-project writes.
-Set `VULCAN_GUARD_ASKS=deny` or `VULCAN_GUARD_OUTSIDE=deny` in the launch shell (see [Environment variables](/references/configuration/#environment-variables)), never in `.claude/settings*.json`.
+`'deny'` refuses every call that would prompt a human: `guard-writes` commands (`V-W01-001`, `V-W01-002`, `guard.writes.commands`), `git.askPush` targets, `git push --mirror`, `git reset --hard`, force-pushes to unprotected branches, force-deletes of unmerged branches, outside writes, unreadable hook inputs, guard crashes, and timeouts.
 
 ### guard.writes.commands
-
-Extra project commands that `guard-writes` asks about alongside its built-in table.
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `rule` | `'V-W01-001' \| 'V-W01-002'` | required | Database write (`V-W01-001`) or deploy (`V-W01-002`) |
-| `what` | `string` | required | Short action label shown when asking, 1 to 120 chars |
-| `pattern` | `string` | required | JavaScript regex, 1 to 500 chars; invalid regex fails config |
-| `ignoreCase` | `boolean` | `false` | Match `pattern` case-insensitively when `true` |
+| `what` | `string` | required | Label shown when asking, 1 to 120 chars |
+| `pattern` | `string` | required | Valid JavaScript regex, 1 to 500 chars |
+| `ignoreCase` | `boolean` | `false` | Case-insensitive match |
 
-The legacy rule IDs `V-W-02` (maps to `V-W01-001`) and `V-W-03` (maps to `V-W01-002`) are accepted until `0.6.0`.
+Legacy IDs `V-W-02` (`V-W01-001`) and `V-W-03` (`V-W01-002`) remain accepted until `0.6.0`. Note that `sync` writes `V-W-02`/`V-W-03` into the manifest until `0.6.0` for compatibility with pinned hooks.
 
-### guard.runners.allow
+### guard.runners.allow {#guard-runners-allow}
 
-Unscoped package names that package runners (`bunx`, `bun x`, `bun create`, `bun add -g`, `npx`, `npm exec`, `npm x`, `npm init`, `npm create`, `pnpx`, `pnpm dlx`, `pnpm create`, `yarn dlx`, `yarn create`, also behind `corepack`) may run in this project, such as `shadcn`.
+Unscoped package names allowed for runner commands (`bunx`, `bun x`, `bun create`, `bun add -g`, `npx`, `npm exec`, `npm x`, `npm init`, `npm create`, `pnpx`, `pnpm dlx`, `pnpm create`, `yarn dlx`, `yarn create`, including behind `corepack`).
 
-- Names use lowercase letters, digits, `.`, `_`, and `-` (or `@scope/name`, though scoped packages need no entry).
-- A version or tag suffix (`shadcn@latest`) is allowed; package aliasing (`shadcn@npm:ardor`) is refused.
-- Unlisted unscoped packages (and scoped packages with disallowed version specs such as `npm:` or `github:` aliases) are refused by `vulcan check runners` and by the runner guard (`RunnerGuard`, run in the `git` guard stage under `V-S01-002`). Any scoped package `@scope/name` with a plain version or tag passes.
+- Lowercase letters, digits, `.`, `_`, `-` (or `@scope/name`; scoped packages pass automatically with a plain version or tag).
+- Version/tag suffixes (`shadcn@latest`) pass; aliasing (`shadcn@npm:ardor`, `github:` specs) is refused.
+- Unlisted unscoped packages and disallowed specs are refused by `vulcan check runners` and `RunnerGuard` (`V-S01-002`).
 
-### guard.antigravity.runWorkflow
+### guard.antigravity.runWorkflow {#guard-antigravity-runworkflow}
 
-`{ use: false }` (default) denies Antigravity's `run_workflow` tool because its Python script cannot be read by the guards (`V-W00-001`).
-`{ use: true }` lets it run.
-
-Because the Python script can edit any file including guard policy, `vulcan project doctor` warns (`run-workflow`) when this switch is on.
-`vulcan project sync` writes it to the manifest only when enabled.
-It is ignored whenever `VULCAN_GUARD_ASKS=deny` or `VULCAN_GUARD_OUTSIDE=deny` is set in the launch environment.
+`{ use: false }` (default) denies Antigravity's `run_workflow` tool because its Python script cannot be read (`V-W00-001`). `{ use: true }` enables it, triggers a `run-workflow` warning in `vulcan project doctor`, and is written to the manifest only when on. Ignored when `VULCAN_GUARD_ASKS=deny` or `VULCAN_GUARD_OUTSIDE=deny` is set.
 
 ### guard.git.askPush
 
-Branch patterns that a plain `git push` asks about in `guard-git`.
-Use `*` as a wildcard. Only letters, digits, `.`, `_`, `/`, `*`, and `-` are allowed.
+Branch patterns matched by a plain `git push` in `guard-git`. Wildcard `*` allowed; valid characters are letters, digits, `.`, `_`, `/`, `*`, and `-`.
 
 ```ts
 // .configs/vulcan.config.mts
@@ -120,11 +86,9 @@ import type { VulcanConfigType } from '@venizia/vulcan';
 
 export default {
   guard: {
-    toolOwnedPaths: ['/srv/build-cache/**', '~/.cache/my-tool/**'],
+    toolOwnedPaths: ['/srv/build-cache/**'],
     outside: 'deny',
-    writes: {
-      commands: [{ rule: 'V-W01-002', what: 'deploying', pattern: '\\bmake deploy-' }],
-    },
+    writes: { commands: [{ rule: 'V-W01-002', what: 'deploying', pattern: '\\bmake deploy-' }] },
     git: { askPush: ['develop', 'main'] },
     runners: { allow: ['shadcn'] },
   },
