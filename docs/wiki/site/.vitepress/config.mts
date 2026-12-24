@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { type DefaultTheme, defineConfig } from 'vitepress';
 import { changelogPageData } from './theme/shared/changelog-entries.ts';
 import { writeChangelogFeed } from './theme/shared/changelog-loader.ts';
@@ -26,7 +28,6 @@ const guidesSidebar: DefaultTheme.SidebarItem[] = [
     items: [
       { text: 'Start a new project', link: '/guides/scenarios/new-project' },
       { text: 'Add an app or a package', link: '/guides/scenarios/add-to-project' },
-      { text: 'Adopt an existing repository', link: '/guides/scenarios/adopt-repository' },
       { text: 'Upgrade and migrate', link: '/guides/scenarios/upgrade' },
       { text: 'Use several agents', link: '/guides/scenarios/several-agents' },
       { text: 'Track work with flows', link: '/guides/scenarios/board-and-flows' },
@@ -82,7 +83,6 @@ const referencesSidebar: DefaultTheme.SidebarItem[] = [
       { text: 'add', link: '/references/commands/add' },
       { text: 'sync', link: '/references/commands/sync' },
       { text: 'upgrade', link: '/references/commands/upgrade' },
-      { text: 'okf and atlas', link: '/references/commands/okf-and-atlas' },
       { text: 'make targets', link: '/references/commands/make-targets' },
       { text: 'agents', link: '/references/commands/agents' },
       { text: 'doctor', link: '/references/commands/doctor' },
@@ -154,6 +154,25 @@ const referencesSidebar: DefaultTheme.SidebarItem[] = [
   },
 ];
 
+/** Removed pages, by the file their old address served, to the page that holds the content now. */
+const REDIRECTS: Record<string, string> = {
+  '/guides/scenarios/adopt-repository.html':
+    '/guides/get-started/adopt-vulcan#adopt-an-existing-project',
+  '/references/commands/okf-and-atlas.html': '/references/commands/#okf-and-atlas',
+};
+
+/** Writes a page at each removed address that sends the reader on; GitHub Pages has no server redirects. */
+const writeRedirects = (opts: { outDir: string }) => {
+  for (const [from, to] of Object.entries(REDIRECTS)) {
+    const file = join(opts.outDir, from);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(
+      file,
+      `<!doctype html><meta charset="utf-8"><title>Page moved</title><meta http-equiv="refresh" content="0; url=${to}"><link rel="canonical" href="${to}"><a href="${to}">This page moved</a>\n`,
+    );
+  }
+};
+
 export default defineConfig({
   // Served at the root of vulcan.venizia.ai.
   base: '/',
@@ -180,6 +199,8 @@ export default defineConfig({
   ignoreDeadLinks: ['/references/commands/event'],
   // The changelog feed (RSS 2.0) is written next to the pages; the changelog has no sidebar, its index is the way in.
   buildEnd: async (config) => {
+    writeRedirects({ outDir: config.outDir });
+
     await writeChangelogFeed({
       outDir: config.outDir,
       site: {

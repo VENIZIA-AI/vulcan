@@ -1,133 +1,50 @@
 ---
 title: vulcan agent
-description: Show, add, remove or re-choose the coding agents you use on this machine, and write or take back their adapters.
+description: Show, add, remove, or re-choose the coding agents on this machine and manage their adapters.
 ---
 
 # vulcan agent
 
-Use this page to see which coding agents this machine uses, to add or drop one, or to re-choose the whole set, and to write or take back their adapters. Which agents you use is your choice on your machine, stored in `.agents/local/profile.json` (not committed). `vulcan agent` changes that choice without retyping the whole list. In scripts, [`vulcan project sync --agents <list>`](/references/commands/sync#choosing-your-agents) is the same thing.
+Manages which coding agents this machine uses (stored in gitignored `.agents/local/profile.json`) and writes or removes their adapters. For scripts, [`vulcan project sync --agents <list>`](/references/commands/sync#choosing-your-agents) does the same thing.
 
-Run `vulcan agent` to see what is chosen and what exists. The `detected` line lists what this machine has, so yours differs:
-
-```text
-$ bun node_modules/.bin/vulcan agent
-chosen on this machine: claude
-detected: claude, omp, codex, copilot-vscode
-claude          Claude Code          MCP .mcp.json                  skills .claude/skills
-omp             omp (oh-my-pi)       MCP .mcp.json                  skills .agents/skills
-codex           Codex                MCP .codex/config.toml         skills .agents/skills
-cursor          Cursor               MCP .cursor/mcp.json           skills .agents/skills
-copilot-cli     Copilot CLI          MCP .mcp.json                  skills .agents/skills
-copilot-vscode  Copilot in VS Code   MCP .vscode/mcp.json           skills .agents/skills
-antigravity     Antigravity CLI      MCP .agents/mcp_config.json    skills .agents/skills
-pi              Pi                   MCP .pi/mcp.json               skills .agents/skills
+```bash
+bun node_modules/.bin/vulcan agent
+bun node_modules/.bin/vulcan agent add pi,cursor
+bun node_modules/.bin/vulcan agent remove cursor
+bun node_modules/.bin/vulcan agent setup
 ```
 
-## Commands
+| Command | Action |
+| --- | --- |
+| `vulcan agent` / `list` | Prints chosen agents, detected agents, and every agent's MCP file and skills folder. Writes nothing. |
+| `vulcan agent add <ids>` | Comma-separated ids. Adds them to the stored list and writes their adapters. |
+| `vulcan agent remove <ids>` | Comma-separated ids. Removes them and takes back what `sync` created for them. |
+| `vulcan agent setup` | Interactive checkbox menu (previous choice ticked). Needs a terminal; plain terminal takes a typed list. |
 
-| Command | What it does |
-|---|---|
-| `vulcan agent` or `vulcan agent list` | Prints the chosen and detected agents and a table of every agent. Writes nothing |
-| `vulcan agent add pi,cursor` | Adds to the stored list and writes the adapters of the new agents |
-| `vulcan agent remove cursor` | Removes from the list and takes back what `sync` created for that agent |
-| `vulcan agent setup` | Asks again as a checkbox menu. Needs a terminal |
-
-- `vulcan agent list` prints the agents chosen on this machine, the ones it detected, and the table of every agent with the MCP file and skills folder it reads.
-- `vulcan agent setup` shows your earlier choice ticked (`chosen before`). Enter keeps it, space ticks or unticks, nothing ticked is `none`. A plain terminal takes a typed list instead.
-
-`--dry-run` prints what would change and writes nothing. The ids are `claude`, `omp`, `codex`, `cursor`, `copilot-cli`, `copilot-vscode`, `antigravity` and `pi`. An unknown id is refused. `none` is refused for `add` and `remove`; use `sync --agents none` for an empty list.
-
-## Adding an agent
-
-`add` writes the adapters of the new agents and prints one line per file. A file that did not change is `unchanged`:
-
-```text
-$ bun node_modules/.bin/vulcan agent add pi
-  unchanged CLAUDE.md
-  unchanged .claude/settings.json
-  unchanged .claude/skills/vulz-build
-  unchanged .claude/skills/vulz-docs
-  unchanged .claude/skills/vulz-fix
-  unchanged .claude/skills/vulz-plan
-  unchanged .claude/skills/vulz-report
-  unchanged .claude/skills/vulz-research
-  unchanged .claude/skills/vulz-retro
-  unchanged .claude/skills/vulz-review
-  unchanged .claude/skills/vulz-ship
-  unchanged .claude/skills/vulz-visualize
-  unchanged .mcp.json
-  created   .agents/skills/vulz-build
-  created   .agents/skills/vulz-docs
-  created   .pi/mcp.json
-  unchanged .agents/local/vulcan.manifest.json
-  unchanged .agents/atlas.manifest.json
-  unchanged AGENTS.md
-  replaced  .agents/local/profile.json
-  replaced  .git/info/exclude
-  note      pi: Pi loads .pi/mcp.json and .agents/skills only after you trust this project: start pi here and answer the trust prompt.
-```
-
-## Removing an agent
-
-`remove` takes back what `sync` made for that agent:
-
-```text
-$ bun node_modules/.bin/vulcan agent remove pi
-  removed   .pi/mcp.json
-  removed   .agents/skills/vulz-docs
-  removed   .agents/skills/vulz-build
-  unchanged CLAUDE.md
-  unchanged .claude/settings.json
-  unchanged .claude/skills/vulz-build
-  unchanged .claude/skills/vulz-docs
-  unchanged .claude/skills/vulz-fix
-  unchanged .claude/skills/vulz-plan
-  unchanged .claude/skills/vulz-report
-  unchanged .claude/skills/vulz-research
-  unchanged .claude/skills/vulz-retro
-  unchanged .claude/skills/vulz-review
-  unchanged .claude/skills/vulz-ship
-  unchanged .claude/skills/vulz-visualize
-  unchanged .mcp.json
-  unchanged .agents/local/vulcan.manifest.json
-  unchanged .agents/atlas.manifest.json
-  unchanged AGENTS.md
-  replaced  .agents/local/profile.json
-  replaced  .git/info/exclude
-```
+- `--dry-run` prints planned changes and writes nothing.
+- Valid ids: `claude`, `omp`, `codex`, `cursor`, `copilot-cli`, `copilot-vscode`, `antigravity`, `pi`.
+- `none` is refused for `add` and `remove`; use `sync --agents none` instead.
 
 ## What remove takes back
 
-Remove takes back only what `sync` created for that agent, and only while it is still what `sync` wrote:
+Remove only deletes files or keys that `sync` wrote and that still match what `sync` wrote. The `AGENTS.md` Atlas block belongs to the project and stays.
 
-| Created for the agent | On remove |
-|---|---|
-| A MCP file that holds only the atlas entry (see below) | Deleted; its agent folder too when left empty (see below) |
-| The root `.mcp.json` of Claude Code, omp and Copilot CLI, when no remaining agent reads it | The atlas entry is taken out; the file is deleted if nothing else is in it (see below) |
-| The atlas entry merged into a file that has your servers or keys | The atlas key is taken out, the rest stays |
-| The block between `# vulcan:atlas:start` and `# vulcan:atlas:end` in `.codex/config.toml` | The block is taken out; the file is deleted if nothing else is in it |
-| The shipped-skill links in `.agents/skills` | Removed unless another chosen agent reads the same folder; your own skills are never touched |
-| `CLAUDE.md`, the settings `sync` wrote in `.claude/settings.json`, the links in `.claude/skills` | The shim is deleted only if it is the single line `@AGENTS.md`; your own keys in the settings stay |
-| The agent's lines in `.git/info/exclude` | Dropped when the block is rewritten |
+| Artifact | On remove |
+| --- | --- |
+| Dedicated MCP file (`.cursor/mcp.json`, `.pi/mcp.json`, `.agents/mcp_config.json`, `.vscode/mcp.json`) | Deleted if it holds only the atlas entry; parent folder removed if empty (never `.agents`). |
+| Shared `.mcp.json` (`claude`, `omp`, `copilot-cli`) | Atlas entry removed when no remaining agent reads it; file deleted if empty. |
+| Merged MCP file or `.codex/config.toml` | Only the atlas key or `# vulcan:atlas:start`..`end` block is removed; file deleted if empty. |
+| `.agents/skills` links | Removed unless another chosen agent reads that folder. User skills are untouched. |
+| `CLAUDE.md` | Deleted only if it is the single line `@AGENTS.md`. |
+| `.claude/settings.json` | Only `sync`-written keys are removed; file deleted if empty. |
+| `.git/info/exclude` | Agent lines dropped when the block is rewritten. |
 
-MCP files that hold only the atlas entry are `.cursor/mcp.json`, `.pi/mcp.json`, `.agents/mcp_config.json` and `.vscode/mcp.json`. When such a file is deleted, its folder is removed too if it is left empty, for example `.cursor`, `.pi` or `.vscode`. `.agents` is not removed this way.
+- A tracked `.mcp.json` is skipped (`tracked by git - left alone`).
+- An atlas entry you edited is skipped (`the atlas entry is not the one sync wrote - left alone`).
+- The same cleanup runs when `sync --agents <list>` drops a previously stored agent.
 
-A tracked `.mcp.json` is left: `skipped   .mcp.json (tracked by git - left alone)`.
+## Exit codes
 
-`.claude/settings.json` is deleted when only what `sync` wrote was in it. Otherwise only those settings are taken out, and your own stay.
-
-An atlas entry that is not the one `sync` wrote (you changed it) is left, and the line says so: `skipped   .cursor/mcp.json (the atlas entry is not the one sync wrote - left alone)`. The same cleanup runs when `sync --agents <list>` leaves out an agent that was stored before. The `AGENTS.md` Atlas block belongs to the project, not to an agent, so it stays.
-
-## When it fails
-
-An agent that is already chosen (`add`) or not chosen (`remove`) is named on stderr, nothing else happens and the exit code is `0`: `vulcan agent: already chosen: pi`.
-
-- An id that does not exist exits `1`:
-
-```text
-$ bun node_modules/.bin/vulcan agent add nope
-vulcan agent: unknown agent 'nope' - one of: claude, omp, codex, cursor, copilot-cli, copilot-vscode, antigravity, pi, none
-```
-
-- `vulcan agent setup` without a terminal exits `1`.
-- `add` or `remove` without a list of agents exits `1`.
+- `0`: success, including `add` of an already-chosen agent or `remove` of an unchosen one (prints notice to stderr, changes nothing).
+- `1`: unknown agent id, `add`/`remove` without ids, `none` passed to `add`/`remove`, or `setup` without a terminal.
+- `2`: unknown action.

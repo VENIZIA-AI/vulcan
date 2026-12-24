@@ -218,10 +218,10 @@ export default {
     'Running, building or deploying your code: VULCAN does none of it',
     'A sandbox: a guard stops accidental commands, not a determined one',
     'A tracker: work items are a format, readiness stays in your tracker',
-    'A 1.0 contract: it is on the 0.4 line',
+    'A 1.0 contract: it is on the 0.5 line',
   ],
   maturityHtml:
-    '<b>On the 0.4 line.</b> The config schema and the commands still change between releases, and every release is a patch release, breaking ones included. Each changelog entry says who is affected and what to do. Run <code>vulcan project sync</code> after every upgrade.',
+    '<b>On the 0.5 line.</b> The config schema and the commands still change between releases, and every release is a patch release, breaking ones included. Each changelog entry says who is affected and what to do. Run <code>vulcan project sync</code> after every upgrade.',
   closing: {
     title: 'Put your agents on the same page.',
     text: 'Add one devDependency, run three commands, and every agent in the repository reads the same rules.',

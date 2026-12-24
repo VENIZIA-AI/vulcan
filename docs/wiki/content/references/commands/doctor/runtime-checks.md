@@ -6,246 +6,125 @@ difficulty: intermediate
 
 # Doctor runtime checks
 
-These checks verify machine-local files, agent hooks, MCP setup, the event database, transports, and clone settings.
-Back to the [vulcan project doctor overview](../doctor).
+Runtime checks inspect machine-local files, agent hooks, MCP setup, the event database, transports, and clone settings. See [vulcan project doctor](../doctor) for CLI usage, exit codes, and run order.
 
 ### agents
 
-Error and note.
-`.agents/local/profile.json` stores your chosen agents on this machine.
-It must be valid JSON and name only known agents; a broken file fails instead of falling back to a default.
-
-```text
-$ bun node_modules/.bin/vulcan project doctor
-  [agents] .agents/local/profile.json: .agents/local/profile.json is not valid JSON - fix it (or move it aside), then run: vulcan project sync --agents <list>
-vulcan project doctor: 1 violation(s)
-```
-
-Fix the named key in `.agents/local/profile.json`, then run `vulcan project sync --agents <list>`.
-The file also holds your profile, so do not delete it just to fix agents.
-
-Note: a missing or out-of-date Atlas, rules, or skills block in `AGENTS.md` prints `info [agents] AGENTS.md: ...`.
-It never changes the exit code.
+Error and note. `.agents/local/profile.json` must be valid JSON naming only known agents; broken files fail instead of falling back to defaults. Fix the named key and run `vulcan project sync --agents <list>` (do not delete the file, as it also holds your profile). Outdated Atlas, rules, or skills blocks in `AGENTS.md` emit `info [agents]`.
 
 ### agent-hooks
 
-Error.
-Runs only when an agent using `hooks-json` guards (Antigravity) is chosen and `.agents/hooks.json` is valid JSON containing `vulcan-guards` or `vulcan-events`.
-Non-JSON files or files without either key return no findings.
-
-Doctor checks **every** entry in `.agents/hooks.json`, including VULCAN's own entries.
-Antigravity ignores the whole file on a single malformed entry, which silently disables all guards.
+Error. Runs when an agent using `hooks-json` guards (Antigravity) is chosen and `.agents/hooks.json` is valid JSON containing `vulcan-guards` or `vulcan-events`. Checks **every** entry, because Antigravity silently ignores the entire file on a single malformed entry, disabling all guards.
 
 | Event group | Events | Required shape |
 | --- | --- | --- |
-| Flat events | `SessionStart`, `Stop`, `PreInvocation`, `PostInvocation` | Each item is an object with a non-empty string `command` (no matcher group) |
-| Grouped events | `PreToolUse`, `PostToolUse` | Each item has a string `matcher` and a `hooks` array of flat command hooks |
-
-Every error starts with `Antigravity ignores this whole file, so the VULCAN guards do not run: `, followed by one of:
-
-- `invalid hook "<name>": <event>[<i>]: command hook must specify 'command' (<event> is a flat list of command hooks, not a matcher group)`
-- `invalid hook "<name>": <event>[<i>]: a matcher group needs a 'matcher' and a 'hooks' list of command hooks (<event> is grouped)`
+| Flat | `SessionStart`, `Stop`, `PreInvocation`, `PostInvocation` | Object with non-empty string `command` (no matcher group) |
+| Grouped | `PreToolUse`, `PostToolUse` | Object with string `matcher` and `hooks` array of flat command hooks |
 
 ### guards-pin
 
-Warning.
-Checks whether the pinned package at `<agent.hooksFolder>/node_modules/@venizia/vulcan` contains `base/hooks/guard.ts`.
+Warning. Checks that `<agent.hooksFolder>/node_modules/@venizia/vulcan` contains `base/hooks/guard.ts`. Skipped if `hooksFolder` is unset, `guard.ts` exists, or the pin is uninstalled and `.claude/settings.json` has no `guard.ts` entry.
 
-The check is skipped when:
-
-- `agent.hooksFolder` is unset;
-- `guard.ts` is present in the pinned package;
-- the pin is not installed and `.claude/settings.json` does not hold the `guard.ts` entry.
-
-File reported: `<hooksFolder>/node_modules/@venizia/vulcan/package.json`.
-
-Two warning messages exist:
-
-- **`.claude/settings.json` holds the `guard.ts` entry:** ``<hooksFolder> has no base/hooks/guard.ts, but .claude/settings.json holds the entry that runs it: it cannot run, and every call bar a repair line is denied. Run `bun node_modules/.bin/vulcan project sync` to write the guard entries of the earlier release, or pin a release that has guard.ts``.
-- **Otherwise:** `` <hooksFolder> has no base/hooks/guard.ts: the guard entries of the earlier release are the ones in use. Pin a release that has it, then run `bun node_modules/.bin/vulcan project sync` ``.
+- If `.claude/settings.json` holds the `guard.ts` entry: warns that it cannot run and **every call except a repair line is denied**. Run `vulcan project sync` or pin a release with `guard.ts`.
+- Otherwise: warns that legacy guard entries are in use.
 
 ### run-workflow
 
-Warning.
-Runs only when Antigravity (`hooks-json` guards) is chosen and either `config.guard.antigravity.runWorkflow.use` or the synced manifest's `runWorkflow` is `true`.
-
-File reported: `.configs/vulcan.config.mts`.
-`run_workflow` is unguarded: its Python can change any file, including the guard policy.
-
-Doctor reports all three states:
-
-- Both config and manifest on: warns that `run_workflow` is unguarded.
-- Manifest on, config off: warns that the guards obey the manifest and tells you to run `vulcan project sync`.
-- Config on, manifest off: warns that it is not yet in the manifest and tells you to run `vulcan project sync`.
+Warning. Runs when Antigravity is chosen and `guard.antigravity.runWorkflow.use` is `true` in config or in the synced manifest. `run_workflow` is unguarded: its Python can modify any file, including the guard policy. Reports all three states (both on, manifest on / config off, config on / manifest off) and prompts `vulcan project sync` when out of sync.
 
 ### mcp
 
-Warning.
-Checks root `.mcp.json` when a chosen agent reads it (Claude Code, omp, or Copilot CLI).
-A missing `.mcp.json` is reported by [`adapters`](./project-checks#adapters) instead.
+Warning. Checks root `.mcp.json` when a chosen agent reads it (Claude Code, omp, or Copilot CLI). Missing `.mcp.json` is reported by [`adapters`](./project-checks#adapters).
 
-Doctor expects:
-
-- `.mcp.json` is valid JSON containing server `atlas` running `bun node_modules/.bin/vulcan atlas mcp --root .`.
-- Git does not list `.mcp.json` as untracked and unignored (otherwise a clean-tree check fails). Add `/.mcp.json` to `.gitignore`, or run `vulcan project sync` at the repo root so it is added to `.git/info/exclude`.
-- When `.claude/settings.json` exists, `enabledMcpjsonServers` includes `atlas` so Claude enables the server without prompting.
-
-```text
-  warning [mcp] .mcp.json: the atlas entry is { "command": "bun", "args": ["node_modules/.bin/vulcan", "atlas", "mcp", "--root", "../ignis"] }, expected "atlas": { "command": "bun", "args": ["node_modules/.bin/vulcan", "atlas", "mcp", "--root", "."] }
-  warning [mcp] .claude/settings.json: enabledMcpjsonServers does not include atlas (has: ignis-knowledge): Claude asks before using the server - run vulcan project sync
-```
-
-To serve another project's knowledge, add it under `knowledge.atlas.sources` in `.configs/vulcan.config.mts` and keep `--root .`.
-
-Other `.mcp.json` warnings emitted by `mcp`:
-
-- Invalid JSON: `not valid JSON - it must hold <expected entry> under mcpServers`.
-- Missing `atlas` server: `no server named atlas (found: <names|none>): a differently named server is not enabled automatically - use <expected entry>`.
-- Previous `x atlas` args: ``the atlas entry is out of date: it starts the server with the old `x atlas` form, which is `atlas` now (the old name still works in this release) - run 'bun node_modules/.bin/vulcan project sync' to rewrite it as <expected entry>``.
-- Legacy `bunx` args: `the atlas entry is out of date: it starts the server through bunx, which can run a copy it cached when the bin is not linked there - run 'bun node_modules/.bin/vulcan project sync' to rewrite it as <expected entry>`.
+- Expects valid JSON with server `atlas` running `bun node_modules/.bin/vulcan atlas mcp --root .` (warns on missing `atlas`, legacy `x atlas`, or `bunx` forms). To serve another project's knowledge, use `knowledge.atlas.sources` and keep `--root .`.
+- Warns if git lists `.mcp.json` as untracked and unignored (breaks clean-tree checks). Add `/.mcp.json` to `.gitignore` or run `vulcan project sync` at repo root.
+- If `.claude/settings.json` exists, warns when `enabledMcpjsonServers` omits `atlas`.
 
 ### local
 
-Error, warning, and note.
-Seven checks share the `local` name (1 error, 5 warnings, 1 note):
+Error, warning, and note. Seven checks share the `local` name:
 
-1. **tmp too deep (warning):** when `common.local.tmp` is unset, checks the default `.agents/tmp` path. Chrome and Chromium create `org.chromium.Chromium.XXXXXX/SingletonSocket` under the temp folder. Unix socket paths allow at most 107 characters on Linux (104 on macOS, not counted by this check). Set `common.local.tmp` to a short folder and run `vulcan project sync`, or use a shorter checkout path.
-2. **tmp invalid or still too deep (error):** validates `common.local.tmp`. The reported file is `.agents/local/profile.json` when set in the profile, or the config file when set there. Fails if the folder is or overlaps a layout folder, contains git-tracked files, or still produces a browser socket path over 107 characters.
-3. **layout (warning):** checks `LocalPlan.planWorkspace`: `.agents/local/`, `/.claude/settings.json`, and the configured `tmp` folder are gitignored (when `.gitignore` exists), required non-`onDemand` subfolders (excluding `tmp`) exist under `.agents/local/`, the effective `tmp` folder exists, no legacy `.agents/vulcan.local.json` remains unmigrated, and no old `claude.launch.settings.json` remains (which `sync` removes only when untracked).
-4. **leftovers (warning):** warns once for entries that `vulcan project clean` removes in `STALE`, `MERGED`, `ORPHAN`, or `SHIPPED` state across all clean scopes (`GONE` is excluded):
-   - `tmp/` files older than 1 day;
-   - non-repository folders under `clones/` older than 14 days (git clones are kept);
-   - worktrees;
-   - release candidates whose version is already tagged;
-   - browser `com.google.Chrome.*` and `org.chromium.Chromium.*` folders (with optional leading dot) older than 1 hour.
-5. **stray entries (warning):** entries directly under `.agents/local/` that are not part of [the layout](/guides/core-concepts/the-agents-folder), files written by VULCAN, or browser scratch folders. Reports count, total size, and the first ten names. Nothing removes them automatically; move scratch to `tmp/`, kept files to `reports/`, agent state to `agents/<name>/`, and shared scripts to tracked `scripts/`.
-6. **owner reply off in settings (warning):** `.claude/settings.json` or `.claude/settings.local.json` sets `VULCAN_OWNER_REPLY=off` in `env`. Every session loses its owner shape and profile cards. Remove it from `env`.
-7. **owner reply off in shell (note):** `VULCAN_OWNER_REPLY=off` is set in the shell running doctor. Sessions started from that shell lose their owner shape and profile cards. Unset it in an owner shell.
-
-Run `bun node_modules/.bin/vulcan project sync` for layout issues and the `vulcan project clean` command printed in the warning for leftovers (omit `--yes` to preview).
+1. **tmp too deep (warning):** default `.agents/tmp` yields a Chromium `SingletonSocket` path over 107 chars (Linux; macOS allows 104, not checked). Set short `common.local.tmp` and run `sync`, or use a shorter checkout path.
+2. **tmp invalid or still too deep (error):** fails if `common.local.tmp` overlaps a layout folder, contains git-tracked files, or still exceeds 107 chars.
+3. **layout (warning):** `.agents/local/`, `/.claude/settings.json`, and `tmp` must be gitignored; required subfolders and `tmp` must exist; no legacy `.agents/vulcan.local.json` or untracked `claude.launch.settings.json`.
+4. **leftovers (warning):** entries `vulcan project clean` removes (`STALE`, `MERGED`, `ORPHAN`, `SHIPPED`, excluding `GONE`): `tmp/` > 1 day, non-repo `clones/` > 14 days, worktrees, tagged release candidates, browser scratch folders > 1 hour.
+5. **stray entries (warning):** unknown entries directly under `.agents/local/` (count, total size, first 10 names). Nothing removes them automatically.
+6. **owner reply off in settings (warning):** `VULCAN_OWNER_REPLY=off` in `.claude/settings.json` or `.claude/settings.local.json` `env` strips owner shape/profile cards from every session.
+7. **owner reply off in shell (note):** `VULCAN_OWNER_REPLY=off` in the current shell environment.
 
 ### profile
 
-Warning.
-Checks `.agents/local/profile.json` with up to three independent warnings:
+Warning. Up to three checks on `.agents/local/profile.json`:
 
-- **Unreadable or invalid file:** if the error contains `removed: it is`, doctor prints it directly. Otherwise it appends advice to fix the named key and notes that `vulcan profile reset --yes` keeps valid `agent`, `board`, and `common` keys while dropping a broken one. Legacy keys (`agents`, `events`, `local`, `board.agents`) are refused until `vulcan project sync` moves them.
-- **Not gitignored:** warns to add `.agents/local/` to `.gitignore` (`vulcan project sync` does this).
-- **Tracked by git:** warns to run `git rm --cached .agents/local/profile.json` while keeping `.agents/local/` in `.gitignore`.
+- **Unreadable or invalid:** legacy keys (`agents`, `events`, `local`, `board.agents`) fail until `vulcan project sync` migrates them. `vulcan profile reset --yes` keeps valid `agent`, `board`, and `common` keys while dropping broken ones.
+- **Not gitignored:** add `.agents/local/` to `.gitignore`.
+- **Tracked by git:** run `git rm --cached .agents/local/profile.json`.
 
 ### commit-hook
 
-Warning.
-Hooks belong to one clone, so missing or stale hooks never fail doctor.
-Checks `commit-msg` when `check.commit.message` enables a check ([vulcan check commit](/references/commands/commit-check)), and checks `post-commit` when `board.events.postCommit.use` is `true`.
+Warning. Checks `commit-msg` (when `check.commit.message` enables checks) and `post-commit` (when `board.events.postCommit.use` is `true`). Never fails doctor because hooks are per-clone.
 
-```text
-  warning [commit-hook] .git/hooks/commit-msg: the commit-msg hook is not installed, so commit messages are not checked - run 'bun node_modules/.bin/vulcan project sync' (make vulcan-sync)
-```
-
-For `post-commit`, the missing-hook message says `your own commits are not logged` and calls the feature `commit log`.
-
-| Message | Cause | Fix |
-| --- | --- | --- |
-| `is not installed` | Hook file is missing in this clone | Run `vulcan project sync` |
-| `is out of date` | Old template or missing execute bit | Run `vulcan project sync` |
-| `does not run the commit check` / `commit log` | Custom hook or `core.hooksPath` hook lacks command | Add `bun node_modules/.bin/vulcan check commit "$1"` or event hook |
-| `this project's commit check is not installed: ...` / `this project's commit log is not installed: ...` | Shared hook belongs to another project | Keep the owner or remove it and run `vulcan project sync` |
+| State | Fix |
+| --- | --- |
+| Missing or out of date / non-executable | Run `vulcan project sync` |
+| Custom hook or `core.hooksPath` unwired | Add `bun node_modules/.bin/vulcan check commit "$1"` or the [event commit-hook](/references/commands/event/commands#vulcan-event-commit-hook) snippet |
+| Owned by another project | Keep the owner or remove it and run `vulcan project sync` |
 
 ### events-size
 
-Warning.
-Runs when the event log or a size limit is active and `.agents/local/vulz.db` exists.
-Triggers when any of these holds:
+Warning. Runs when the event log or a size limit is active and `.agents/local/vulz.db` exists. Triggers when:
 
-- Live data minus kept rows exceeds twice `board.events.maxSize`. Run `vulcan project clean --events --yes` or raise `maxSize`.
-- Kept rows alone (what retention never removes: where each flow is, the work order, moved ids) exceed `board.events.maxSize`. Raise `maxSize`.
-- `board.events.maxSize` is smaller than an empty database (`180.0 KB`, `184,320` bytes) and the event database has live data (`liveBytes > 0`). Raise `maxSize`.
-- The `-wal` log file exceeds 128 MB. Close processes holding the database open so the log checkpoints.
-
-```text
-  warning [events-size] .configs/vulcan.config.mts: .agents/local/vulz.db holds 121.4 MB, more than twice board.events.maxSize (50.0 MB): run vulcan project clean --events --yes, or raise maxSize
-```
+- Live data minus kept rows exceeds twice `board.events.maxSize` (run `vulcan project clean --events --yes` or raise `maxSize`).
+- Kept rows alone exceed `board.events.maxSize` (raise `maxSize`).
+- `board.events.maxSize` is under an empty database (`180.0 KB` / `184,320` bytes) with live data (raise `maxSize`).
+- `-wal` exceeds `128 MB` (close processes holding the DB open so it checkpoints).
 
 ### events-store
 
-Error.
-Triggers when `.agents/local/vulz.db` is not a valid SQLite file, fails `PRAGMA quick_check`, or was written by a newer VULCAN version.
+Error. Fails when `.agents/local/vulz.db` is invalid SQLite, fails `PRAGMA quick_check`, or was written by a newer VULCAN version.
 
-- **Damaged database:** close every session of the project, then move `vulz.db`, `vulz.db-wal`, and `vulz.db-shm` aside together (a leftover log replays into a new file). The next event creates a new database; events in the old one are not read again.
-- **Newer VULCAN format:** the file is healthy. Upgrade `@venizia/vulcan` and do not move the file.
+- **Damaged database:** close every project session, then move `vulz.db`, `vulz.db-wal`, and `vulz.db-shm` aside **together** (a leftover WAL replays into a new DB). The next event creates an empty database; old events are not read again.
+- **Newer VULCAN format:** the file is healthy. Upgrade `@venizia/vulcan`; do not move the file.
 
-Other checks that read the database (`events-size`, `project clean`, automatic clean) treat an unreadable database as empty and defer reporting here.
+Other DB readers (`events-size`, `project clean`, automatic clean) treat an unreadable DB as empty and defer reporting here.
 
 ### transports
 
-Error, warning, and note.
-Joins `board.events.transports` from the config with `board.events.transports` in `.agents/local/profile.json` using `Object.hasOwn` lookup.
-An entry ships only when both sides set `use: true` and share the same `name` and `type`.
+Error, warning, and note. Joins `board.events.transports` in config and `.agents/local/profile.json`. An entry ships only when both sides set `use: true` with matching `name` and `type`.
 
-Profile entries use strict object schemas (no unknown keys):
+Strict profile schemas (no unknown keys):
 
-- `parent`: requires absolute `path` (starting with `/` or `[A-Za-z]:[\\/]`).
-- `http` and `tcp`: `token` and `mtls` default to `{ use: false }`. When `use: true`, `token` requires `secret` and `sendTo`, and `mtls` requires `certificate`, `key`, and `sendTo`. `mtls.certificate` accepts `{ file }` only and is exempt from `.agents/local/secrets/` and `chmod 600` (it still must be a regular file, not a symlink).
-- `udp`: requires `token`, `sendTo`, and `serverKey` (32 raw bytes of the server Ed25519 public key in base64; small-order keys are refused).
+- `parent`: absolute `path` ending in `vulz.db`.
+- `http` / `tcp`: `token` and `mtls` default to `{ use: false }`. When enabled, `token` needs `secret` + `sendTo`; `mtls` needs `certificate` (`{ file }` only, exempt from `.agents/local/secrets/` and `chmod 600`, still must be a regular file), `key`, and `sendTo`.
+- `udp`: requires `token`, `sendTo`, and `serverKey` (32 raw bytes Ed25519 public key in base64; small-order keys refused).
 
-Secret permission checks (`chmod 600`) are skipped on `win32`.
-
-```text
-  [transports] transports.central: the profile entry's type is not http but tcp: it is off, so nothing is sent to a destination of another kind
-```
+`chmod 600` checks are skipped on `win32`.
 
 | Level | Condition | Effect / fix |
 | --- | --- | --- |
-| error | Profile `type` does not match config `type` | Entry stays off; align `type` values |
-| error | Profile entry fails schema validation | Entry stays off; fix the reported field |
-| error | More than 8 entries in profile (`MAX_ENTRIES = 8`) | Remove extra profile transport entries |
-| error | Secret `sendTo` host differs from entry host | Entry stays off until `sendTo` matches |
-| error | Parent path does not end in `vulz.db` | Point `path` at parent's `vulz.db` |
-| error | Parent path is not a regular file | Replace with regular `vulz.db` file |
-| error | Parent path points to this project's own DB | Remove self-reference |
-| error | Two active parent entries reach the same file | Keep one entry (checked by path and inode) |
-| warning | Profile entry name missing from config | Remove typo or deleted config entry |
-| warning | Parent path is inside this project | Point to another project's database |
-| warning | Parent project also ships events back here | Remove one of the two parent entries |
-| warning | Secret or cert file missing, symlink, outside allowed path, or readable by others | Use regular file; `chmod 600` secrets |
-| warning | Shipper lock process is alive but stalled | Stop the stalled process to restart shipping |
-| warning | The transports list of the manifest cannot be read | Run `vulcan project sync` to rewrite it |
-| note | Config entry has no profile entry | Expected on fresh clones and CI |
+| error | Profile `type` mismatches config, schema invalid, or `sendTo` host mismatch | Entry stays off; fix field |
+| error | More than 8 profile entries (`MAX_ENTRIES = 8`) | Remove extra entries |
+| error | Parent path invalid, non-regular, self-ref, or duplicate (path/inode) | Point to one parent `vulz.db` |
+| warning | Profile name missing from config | Remove stale entry |
+| warning | Parent path inside project or reciprocal parent loop | Break cycle / fix path |
+| warning | Secret/cert missing, symlink, outside allowed path, or group/world-readable | Use regular file; `chmod 600` |
+| warning | Shipper lock PID alive but stalled | Stop stalled process |
+| warning | Manifest transports list unreadable | Run `vulcan project sync` |
+| note | Config entry has no profile entry | Expected on fresh clones/CI |
 
 ### project-key
 
-Warning.
-Runs when `board.events.hooks.use` is `true` and `project` is unset in the config.
-New flows cannot be created without a key (`VULZ-<key>-<number>`), though existing flows still accept event lines.
-
-```text
-  warning [project-key] .configs/vulcan.config.mts: the event log is on and project.key is not set, so no flow can be created: add project: { key: 'KEY' } (uppercase letters and digits, 2 to 8 of them), then run vulcan project sync
-```
+Warning. Fires when `board.events.hooks.use` is `true` and `project` is unset. New flows cannot be created without `project.key` (2 to 8 uppercase letters/digits).
 
 ### atlas-source
 
-Warning.
-Reads `<cacheBase>/atlas/status.json` (default `.agents/local/cache/atlas/status.json`, or the custom cache base remembered in `.agents/local/atlas-cache-base`) from the last atlas server run.
-Warns when a declared source is `failed`, failed its last refresh (serving an older index), or has been `building` for over ten minutes in a live server.
-
-Not warnings:
-
-- A build left behind by a closed session.
-- A record for a source the config no longer declares.
-
-Run `vulcan atlas status` to inspect every source; it exits `1` for any source never served or hung.
+Warning. Reads `<cacheBase>/atlas/status.json` (default `.agents/local/cache/atlas/status.json`, or path recorded in `.agents/local/atlas-cache-base`). Warns if a declared source is `failed`, failed its last refresh, or stayed `building` over 10 minutes in a live server. Ignores closed-session builds and removed sources. Inspect with `vulcan atlas status`.
 
 ### prepare
 
-Note.
-Runs when root `package.json` exists and neither `prepare` nor `postinstall` runs `vulcan project sync`.
-`bun install` executes those scripts, and `.claude/settings.json` is never committed, so a fresh clone has no hooks until sync runs.
+Note. Fires when root `package.json` exists and neither `prepare` nor `postinstall` runs `vulcan project sync` (follows `bun`/`npm`/`pnpm`/`yarn` script chains and `make <target>` up to depth 4 across `GNUmakefile`, `makefile`, `Makefile`). Also notes legacy `sync` without `project`.
 
-Doctor follows `bun run`, `npm run`, `pnpm run`, and `yarn [run]` script chains without executing them.
-For `make <target>` calls, it scans `GNUmakefile`, `makefile`, and `Makefile` up to depth 4 for includes, prerequisites, and nested `make` or `$(MAKE)` recipes.
-
-The guarded script to add to `package.json` `scripts`:
+Recommended POSIX `sh` script (not tested on Windows):
 
 ```json
 {
@@ -255,30 +134,16 @@ The guarded script to add to `package.json` `scripts`:
 }
 ```
 
-Distinct note cases:
-
-- The old `sync` form without `project`: prints ``the install script still uses the old `sync` name (no `project` before it), which still works in this release and goes in the next: set "prepare": "..." in scripts``.
-- `make <target>` reaches no sync recipe: tells you to add `bun node_modules/.bin/vulcan project sync` to one of those recipes and keep the rest of the script.
-- No install script runs sync: tells you to add the guarded `prepare` script.
-
-The script uses POSIX `sh`; it is not tested on Windows.
-
 ### claude-settings
 
-Warning.
-Triggers when git tracks `.claude/settings.json`.
-`vulcan project sync` generates `.claude/settings.json` in every clone, so a committed copy drifts and produces diffs.
-
-Run `git rm --cached .claude/settings.json`.
-`vulcan project sync` adds `/.claude/settings.json` to a committed `.gitignore` that does not already ignore `.claude/`.
+Warning. Fires when git tracks `.claude/settings.json` (generated per clone by `vulcan project sync`). Run `git rm --cached .claude/settings.json`; `sync` adds `/.claude/settings.json` to `.gitignore` if `.claude/` is not already ignored.
 
 ### board-autostart
 
-Note.
-Triggers when `board.serve.autoStart` is `true` in `.agents/local/profile.json`, but session start cannot launch the board.
-One note is printed per cause:
+Note. Fires when `board.serve.autoStart` is `true` in `.agents/local/profile.json` but session start cannot launch the board: either `board.events.hooks.use` is off, or `@venizia/vulcan-board` is missing/mismatched (run the printed `bun add` command, or disable `autoStart`).
 
-- Event log is off: set `board.events.hooks` to `{ use: true }`.
-- Missing or mismatched `@venizia/vulcan-board`: run the `bun add` command shown in the note.
+## See also
 
-Alternatively, turn `board.serve.autoStart` off in your profile.
+- [vulcan project doctor](../doctor)
+- [Project checks](./project-checks)
+- [Repo hygiene checks](./repo-hygiene-checks)

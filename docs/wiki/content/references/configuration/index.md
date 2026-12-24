@@ -194,7 +194,7 @@ Other CLI and host variables:
 
 - `VULCAN_ACTOR`: event writer name for `vulcan event add` and event hooks; overrides Claude Code's session name ([`vulcan event`](/references/commands/event/)).
 - `VULCAN_EVENTS_WAIT_MS`: positive integer (ms) shortening the 5 s wait in the omp events extension at turn end and shutdown.
-- `VULCAN_CONFIG`, `VULCAN_PROJECT_ROOT`: set by `vulcan atlas` and `vulcan okf` with the resolved config JSON and project root ([`okf` and `atlas`](/references/commands/okf-and-atlas)).
+- `VULCAN_CONFIG`, `VULCAN_PROJECT_ROOT`: set by `vulcan atlas` and `vulcan okf` with the resolved config JSON and project root ([`okf` and `atlas`](/references/commands/#okf-and-atlas)).
 - `VULCAN_NO_INSTALL` (`1`), `VULCAN_BUN`, `VULCAN_GIT`, `VULCAN_DIST_TAGS`: test overrides for `init`, `add`, and `upgrade`.
 - `CLAUDE_PROJECT_DIR`, `CLAUDE_ENV_FILE`, `CLAUDE_CODE_SESSION_ID`, `CLAUDE_CONFIG_DIR`: Claude Code hook and event session metadata.
 
