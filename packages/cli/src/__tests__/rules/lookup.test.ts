@@ -42,6 +42,9 @@ const WRITTEN_WITH_THE_DESCRIPTIONS: [string, string][] = [
   ['partial unique index on a table', 'V-C04-008'],
   ['add a foreign key or a check constraint', 'V-C04-008'],
   ['CREATE INDEX in a seed or data step', 'V-C04-008'],
+  ['polymorphic reference to several entity types', 'V-C04-009'],
+  ['several nullable id columns with an xor check', 'V-C04-009'],
+  ['principalType and principalId columns', 'V-C04-009'],
 ];
 
 /** Queries written by a second agent that had read the rules' statements but not their descriptions. */
