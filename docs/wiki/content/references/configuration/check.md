@@ -6,78 +6,60 @@ difficulty: intermediate
 
 # check configuration
 
-The `check` group configures `vulcan project doctor`, `vulcan check layout`, and `vulcan check commit`.
-Return to the [Configuration overview](/references/configuration/) for loading rules and layers.
+The `check` group configures `vulcan project doctor`, `vulcan check layout`, and `vulcan check commit`. Return to the [Configuration overview](/references/configuration/) for loading rules and layers.
 
-## check.doctor
+## check.doctor {#check-doctor}
 
-`check.doctor` records project decisions for [`vulcan project doctor`](/references/commands/doctor/repo-hygiene-checks#private-values). Nothing is required.
+Records project decisions for [`vulcan project doctor`](/references/commands/doctor/repo-hygiene-checks#private-values).
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `privateValues.acknowledged` | `Array<object>` | Shipped `**/Dockerfile*` row for `machine-path` | Files allowed to keep private values |
+| `privateValues.acknowledged` | `Array<object>` | Shipped `**/Dockerfile*` (`machine-path`, `standing: true`) | Files allowed to keep private values |
 
-Each item in `privateValues.acknowledged`:
+Item fields:
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `path` | `string` | required | Relative glob without `..` |
-| `types` | `string[]` | all kinds | Subset of private value kinds; at least 1 entry |
-| `reason` | `string` | required | Trimmed explanation, at least 1 character |
-| `standing` | `boolean` | `undefined` | When `true`, skips unmatched-entry warnings and does not start the summary scan on its own |
+| `types` | `string[]` | all kinds | Non-empty subset of `private-key`, `token`, `url-credentials`, `ipv4`, `machine-path` |
+| `reason` | `string` | required | Trimmed explanation, at least 1 char |
+| `standing` | `boolean` | unset | When `true`, skips unmatched warnings and does not start the summary scan alone |
 
-- Allowed `types`: `private-key`, `token`, `url-credentials`, `ipv4`, `machine-path`.
-- Acknowledged files appear in one summary line, never dropped silently.
-- A `standing: true` row, such as the shipped Dockerfile entry, does not trigger an unmatched warning or start the summary on its own.
-- `check.doctor.layout` is refused on config load; put layout settings under `check.layout`.
+Acknowledged files appear in one summary line, never dropped silently. `check.doctor.layout` is refused; use `check.layout`.
 
-## check.layout
+## check.layout {#check-layout}
 
-`check.layout` configures what [`vulcan check layout`](/references/commands/layout) reports. Nothing is required. It is separate from [`project.layout`](/references/configuration/project#project-layout), which declares monorepo folders.
+Configures [`vulcan check layout`](/references/commands/layout). Separate from [`project.layout`](/references/configuration/project#project-layout), which declares monorepo folders.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `maxLines` | `number` | `600` | Positive integer; triggers `long-file` (tests excluded) |
-| `minSubfolders` | `number` | `3` | Positive integer; triggers `mixed-folder` |
-| `pluralAllow` | `string[]` | `[]` | Role words skipped by `plural-suffix` (each entry non-empty; array may be empty) |
-| `generated` | `string[]` | `[]` | Globs skipped by `long-file` (each entry non-empty; array may be empty; relativeness is not validated) |
+| `maxLines` | `number` | `600` | Positive int; triggers `long-file` (tests excluded) |
+| `minSubfolders` | `number` | `3` | Positive int; triggers `mixed-folder` |
+| `pluralAllow` | `string[]` | `[]` | Non-empty role words skipped by `plural-suffix` |
+| `generated` | `string[]` | `[]` | Non-empty globs skipped by `long-file` (relativeness not validated) |
 
-Files whose header says generated or do not edit are also skipped by `long-file`.
+Files whose header (first 10 lines) says `generated` or `do not edit` are also skipped by `long-file`.
 
-## check.commit
+## check.commit {#check-commit}
 
-`check.commit` configures `vulcan check commit` and the `commit-msg` hook installed by `vulcan project sync`. Every check is off until you turn it on.
+Configures [`vulcan check commit`](/references/commands/commit-check) and the `commit-msg` hook installed by `vulcan project sync`. All checks are off by default unless enabled (or overridden by a pack).
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `message.agent.signature` | `'allow' \| 'deny'` | `'allow'` (`'deny'` with `venizia` pack) | Reject agent signatures in commit messages |
-| `message.agent.names` | `string[]` | `[]` | Extra agent names added to shipped list |
-| `message.agent.allow` | `string[]` | `[]` | Whole co-author names never flagged |
-| `message.subject` | `{ pattern, hint? }` | none | Required regex shape for the first line |
+| `message.agent.signature` | `'allow' \| 'deny'` | `'allow'` (`'deny'` with `venizia` pack) | Reject agent trailers or `Generated with` lines |
+| `message.agent.names` | `string[]` | `[]` | Extra agent names added to shipped list (cannot remove shipped names) |
+| `message.agent.allow` | `string[]` | `[]` | Whole co-author names never flagged under `'deny'` |
+| `message.subject` | `{ pattern, hint? }` | unset | Required regex shape for the first line |
 
-`vulcan project sync` writes `check.commit` to the manifest only when a check is on. See [vulcan check commit](/references/commands/commit-check) for full check behavior.
+- `'deny'` installs the `commit-msg` hook and writes empty `attribution` in `.claude/settings.json`. `'allow'` disables it and removes what `sync` wrote.
+- `names` matches case-, space-, and hyphen-insensitively on co-author prefixes or `Generated with` lines.
+- `allow` exempts people sharing an agent's name (such as `Claude Dupont`), but agent email addresses are still flagged. Each entry in `names` and `allow` needs at least one letter or digit.
+- `subject.pattern` must be a valid regex (min 1 char); `hint` (min 1 char when set) prints on failure. Setting `subject` installs the `commit-msg` hook.
 
-### check.commit.message.agent.signature
-
-`'deny'` rejects a `Co-Authored-By` trailer, `Signed-off-by` trailer, or `Generated with` line naming an agent. It installs the `commit-msg` hook and sets empty `attribution` in `.claude/settings.json`. `'allow'` disables the check and removes what `sync` wrote.
-
-### check.commit.message.agent.names
-
-Extra agent names added to the shipped list. A co-author starting with one or a `Generated with` line naming one is flagged under `'deny'`. Spaces, case, and hyphens are ignored. It cannot remove shipped names.
-
-### check.commit.message.agent.allow
-
-Whole co-author names never flagged, for people sharing a name with an agent (such as `Claude Dupont`). Agent email addresses are still flagged. Used only with `'deny'`.
-
-Every entry in `names` and `allow` must contain at least one letter or digit.
-
-### check.commit.message.subject
-
-Requires the first line of each commit message to match `pattern` (a valid regular expression, at least 1 character). `hint` (at least 1 character when set) prints next to a failure. Setting `subject` installs the `commit-msg` hook.
-
-Example `.configs/vulcan.config.mts`:
+`vulcan project sync` writes `check.commit` to the manifest only when a check is on.
 
 ```ts
+// .configs/vulcan.config.mts
 import type { VulcanConfigType } from '@venizia/vulcan';
 
 export default {

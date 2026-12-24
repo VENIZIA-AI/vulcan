@@ -1,15 +1,13 @@
 ---
 title: Base rules
-description: The base rules of every VULCAN project, one table per group, with what each rule says in a few words and what enforces it.
+description: Base rules included in every VULCAN project, grouped by category with enforcement mechanisms.
 ---
 
 # Base rules
 
-The rules every project gets, one table per group. The rule file holds the text: read one with `bun node_modules/.bin/vulcan rules get <id>` and find one with `bun node_modules/.bin/vulcan rules search "<2-5 words>"`. The meaning of the last column is on [Rules](/references/rules#enforcement-vocabulary). The rules of a pack are on [Rule packs](/references/rules/packs).
+Every project receives these rules. Read full text with `bun node_modules/.bin/vulcan rules get <id>` or search with `bun node_modules/.bin/vulcan rules search "<2-5 words>"`. See [enforcement vocabulary](/references/rules#enforcement-vocabulary) and [Rule packs](/references/rules/packs).
 
 ## Write boundaries (W)
-
-What an agent may change in git history, databases and deployments, and who approves a shared write.
 
 | Rule | What it says | Enforced by |
 |---|---|---|
@@ -24,8 +22,6 @@ What an agent may change in git history, databases and deployments, and who appr
 
 ## Security (S)
 
-Secrets, authentication, outside payloads and what leaves the repository.
-
 | Rule | What it says | Enforced by |
 |---|---|---|
 | `V-S00-001` | Never weaken auth to make it work | SOFT |
@@ -37,8 +33,6 @@ Secrets, authentication, outside payloads and what leaves the repository.
 | `V-S03-002` | Never send repo content to outside services | SOFT |
 
 ## Process (P)
-
-Planning, approval, scope, reports and how the knowledge bundle stays true.
 
 | Rule | What it says | Enforced by |
 |---|---|---|
@@ -56,8 +50,6 @@ Planning, approval, scope, reports and how the knowledge bundle stays true.
 
 ## Build and quality (B)
 
-Tests, verification, scratch files and scripting.
-
 | Rule | What it says | Enforced by |
 |---|---|---|
 | `V-B00-001` | Run it, read real output, then claim | SOFT |
@@ -69,8 +61,6 @@ Tests, verification, scratch files and scripting.
 | `V-B03-003` | Tests live under src/__tests__ and mirror the source | SOFT |
 
 ## Code and writing (C)
-
-Style, naming, options objects, errors, comments and types.
 
 | Rule | What it says | Enforced by |
 |---|---|---|

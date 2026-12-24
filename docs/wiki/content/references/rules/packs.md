@@ -1,41 +1,37 @@
 ---
 title: Rule packs
-description: What a rule pack is, how a project follows one, what the venizia pack adds besides rules, and its rules in one table.
+description: How stack rule packs work, the defaults the venizia pack adds, and its rules.
 ---
 
 # Rule packs
 
-A rule pack is the set of rules for one stack: the rule files tagged with its name in `packs`, shipped in `@venizia/vulcan`. It is not part of the base rules every project gets. A project follows a pack by listing it in `agent.packs` in `.configs/vulcan.config.mts`:
+A rule pack groups optional stack rules shipped in `@venizia/vulcan`. Enable it in `.configs/vulcan.config.mts`:
 
 ```ts
-import { defineConfig } from '@venizia/vulcan';
+import type { VulcanConfigType } from '@venizia/vulcan';
 
-export default defineConfig({
+export default {
   agent: {
     packs: ['venizia'],
   },
-});
+} satisfies VulcanConfigType;
 ```
 
-Then `vulcan project sync` names the pack's rules in the rules block of `AGENTS.md` and records their hashes in the manifest. `vulcan project doctor` accepts a citation of a pack rule only in a project that follows the pack, and says which pack holds it otherwise.
+`vulcan project sync` adds pack rules to `AGENTS.md` and records their hashes in the manifest. `vulcan project doctor` accepts a pack rule citation only when that pack is enabled. Packs do not include other packs, project settings win over pack defaults, and rule IDs are never reused.
 
-A pack also ships a config that is merged under the project's own. The `venizia` pack sets:
+The `venizia` pack merges these defaults under your config:
 
 | Setting | Value |
 |---|---|
-| `agent.claude.settings.permissions.allow` | The gate commands `bun run typecheck`, `test` and `lint`, `bun test` and `bun check` |
-| `project.presets` | The `ignis` backend and the `ardor` frontend presets |
-| `knowledge.atlas.sources` | The `ignis`, `ardor` and `vulcan` repositories |
+| `agent.claude.settings.permissions.allow` | `bun run typecheck`, `test`, `lint`, `bun test`, and `bun check` |
+| `project.presets` | `ignis` (backend) and `ardor` (frontend) presets |
+| `knowledge.atlas.sources` | `ignis`, `ardor`, and `vulcan` repositories |
 | `guard.outside` | `'deny'` |
 | `check.commit.message.agent.signature` | `'deny'` |
 
-A pack does not include another pack: list each one you follow. The project's own settings win over a pack's.
-
-An identifier is never reused: a rule that moves to a pack keeps its ID, and the file stays in the folder of its group, tagged with the pack.
-
 ## The venizia pack
 
-The pack holds the rules that bind the Venizia stack (Bun, `devz`, the vite builders, the house lint rules, IGNIS, ARDOR). The rule file holds the text: `bun node_modules/.bin/vulcan rules get <id>`.
+Rules for the Venizia stack (Bun, `devz`, vite builders, lint rules, IGNIS, ARDOR). Read full text with `bun node_modules/.bin/vulcan rules get <id>`.
 
 | Rule | What it says | Enforced by |
 |---|---|---|

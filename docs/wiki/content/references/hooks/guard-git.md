@@ -1,68 +1,67 @@
 ---
 title: guard-git
-description: What the guard-git hook refuses and asks about in git and gh commands, and how to write a command line it can read.
+description: What the guard-git hook refuses and asks about in git, gh, and package manager commands, and how to write a line it can read.
 ---
 
 # guard-git
 
-`guard-git` is one of the three guards of the `guard` hook ([Hooks](/references/hooks/)). It reads each `git` and `gh` command before it runs and refuses or asks before the risky ones. It reads the command with a shell parser (quotes, `&&`, `;`, `$(...)`, `sh -c`, `git -C <dir>`), not by matching text, so `git commit -m "never push --force"` and `echo git branch -D develop` pass. `guard-outside` reads a command with the same parser. An ask becomes a denial in the cases of [Settings that hold for every guard](/references/hooks/#settings-that-hold-for-every-guard).
+`guard-git` runs inside the `guard` hook ([Hooks](/references/hooks/)). It parses shell commands (quotes, `&&`, `;`, `$(...)`, `sh -c`, `git -C <dir>`) rather than matching raw text, so `git commit -m "never push --force"` and `echo git branch -D develop` pass. `guard-outside` shares this parser. For when asks become denials and failure behavior, see [Settings that hold for every guard](/references/hooks/#settings-that-hold-for-every-guard) and [How the hooks fail](/references/hooks/#how-the-hooks-fail).
 
-## What it answers
+## What it does
 
-| Command | Answer | Rule |
+| Command | Decision | Rule |
 |---|---|---|
-| `git branch -D develop` (or `main`, `-d`, `--delete`; `-m` and `-M` too) | deny | `V-W00-001` |
+| `git branch -D develop` (or `main`, `-d`, `--delete`, `-m`, `-M`) | deny | `V-W00-001` |
 | `git push origin --delete develop`, `git push origin :main` | deny | `V-W00-001` |
 | `git push --force origin develop`, `git push -fu origin develop` | deny | `V-W00-001` |
 | `git update-ref -d refs/heads/develop` | deny | `V-W00-001` |
 | `gh api -X DELETE repos/<owner>/<repo>/git/refs/heads/develop` | deny | `V-W00-001` |
-| `gh pr merge <pr> --delete-branch` when `gh pr view` reports the head branch as `develop` or `main` | deny | `V-W00-001` |
-| `gh pr create` with no `--base` (`--base <branch>`, `--base=<branch>`, `-B <branch>` and `--help` pass) | deny, with the fix: pass `--base` | `V-W00-001` |
-| A package fetched by name: `bunx`, `npx`, `bun x`, `pnpm dlx`, `yarn dlx`, `npm exec`, `bun create`, `bun add -g` | deny | `V-S01-002` |
-| An install, link or patch that replaces `@venizia/vulcan` | deny | `V-S01-001` |
-| `git commit`, `gh pr create` or `glab mr create` with no active flow, when the project logs events and sets a key | deny, with the fix | `V-P02-002` |
+| `gh pr merge <pr> --delete-branch` when `gh pr view` reports head branch `develop` or `main` | deny | `V-W00-001` |
+| `gh pr create` or `new` without `--base` (`--base`, `-B`, `-h`, `--help` pass) | deny (with fix) | `V-W00-001` |
+| Package fetched by name: `bunx`, `pnpx`, `npx`, `bun x`, `pnpm dlx`, `yarn dlx`, `npm exec`, `npm init`, `npm create`, `pnpm create`, `yarn create`, `bun create`, `bun add -g` | deny (with fix) | `V-S01-002` |
+| Shell fed from unseen input: `curl <url> \| bash`, `bash <(curl <url>)` | deny (with fix) | `V-W00-001` |
+| Install, link, or patch replacing `@venizia/vulcan` | deny (with fix) | `V-S01-001` |
+| `git commit`, `gh pr create`, or `glab mr create` with no active flow (when events and project key are configured) | deny (with fix) | `V-P02-002` |
 | `git reset --hard` | ask | `V-W00-001` |
-| `git push --force` of another branch, and `git push --mirror` | ask | `V-W00-001` |
-| `git branch -D <branch>` when the branch is not merged into the current one | ask | `V-W00-001` |
+| `git push --force` (other branches) and `git push --mirror` | ask | `V-W00-001` |
+| `git branch -D <branch>` when not merged into current branch | ask | `V-W00-001` |
 
-A denial the agent can repair itself carries its fix and prints it as `Write it again: ...`; a denial only a person can lift says to hand it over. The package rows are [below](#the-package-manager-and-the-guard-package) and the flow rule in [Boards and flows](/guides/scenarios/board-and-flows).
+Self-repairable denials print `Write it again: ...`; owner-only denials tell you to hand the command over. See [Boards and flows](/guides/scenarios/board-and-flows) for `V-P02-002`.
 
 A package fetched by name passes when it is a scoped package (`@scope/name`), is in `guard.runners.allow`, or is the `--no-install` form of `bun x` for a bin that `node_modules/.bin` holds here or above. That form takes no flag other than `--bun` and `--silent`. The message says to run `bun node_modules/.bin/<bin>` from the project root.
 
-## Pushes
+## Pushes and options
 
-- A plain `git push` asks for a branch the project lists in `guard.git.askPush`.
-- A force-push or a delete of `develop` or `main` is denied once, not also asked about.
+A plain `git push` asks for branches matching `guard.git.askPush`. A force-push or delete of `develop` or `main` is denied once, not also asked about.
 
 | Option | Meaning | Default |
 |---|---|---|
-| `guard.git.askPush` | Branch names a plain `git push` asks about, `*` for any run of characters, such as `['develop', 'main', 'release/*']` | `[]` |
-| `guard.runners.allow` | Packages a command may fetch by name | `[]` |
+| `guard.git.askPush` | Branch patterns a plain `git push` asks about (`*` matches any characters, e.g. `['develop', 'main', 'release/*']`) | `[]` |
+| `guard.runners.allow` | Unscoped packages commands may fetch by name | `[]` |
 
 ## The package manager and the guard package
 
-The `vulcan` command the owner runs comes from `node_modules/@venizia/vulcan`, so whatever puts another package there runs when the owner next uses it. `guard-git` reads the command of `bun`, `npm`, `pnpm` and `yarn` (rule `V-S01-001`) and denies:
+Because the owner's `vulcan` binary runs from `node_modules/@venizia/vulcan`, `guard-git` inspects `bun`, `npm`, `pnpm`, and `yarn` (`V-S01-001`) and denies:
 
-- `add`, `install`, `update` or `link` of `@venizia/vulcan` from a source that is not a registry version, range or tag (`file:`, `link:`, `workspace:`, a path, a URL, a git ref, an `npm:` alias).
-- `link` or `patch` of it at all, including `bun patch` into the installed copy.
-- A folder given to an install (`bun add ./evil`) that holds a package of that name or has no `package.json` to read.
-- `--registry`, `--cache-dir` or `--config`, and `BUN_CONFIG_REGISTRY`, `npm_config_registry` or `NPM_CONFIG_REGISTRY`, on an install.
+- `add`, `install`, `update`, or `link` of `@venizia/vulcan` from anything other than a registry version, range, or tag (`file:`, `link:`, `workspace:`, paths, URLs, git refs, `npm:` aliases).
+- Any `link` or `patch` of `@venizia/vulcan`, including `bun patch` into the installed copy.
+- Installing a local folder (`bun add ./evil`) whose `package.json` names `@venizia/vulcan` or cannot be read.
+- `--registry`, `--cache-dir`, `--config`, `BUN_CONFIG_REGISTRY`, `npm_config_registry`, or `NPM_CONFIG_REGISTRY` on an install command.
 
-`bun add @venizia/vulcan@^0.5.0`, `bun add left-pad`, `bun install`, `bun remove` and `bun update` pass. This is a first line, not a boundary: an edit of `package.json`, `bunfig.toml`, `.npmrc` or a lockfile is not read, and install scripts an agent adds to a `package.json` run arbitrary code ([What the guards do not stop](/references/hooks/what-the-guards-do-not-stop)).
+`bun add @venizia/vulcan@^0.5.0`, `bun add left-pad`, `bun install`, `bun remove`, and `bun update` pass. Bare archive specs (`.tgz`, `.tar`, `.tar.gz` without `name@`), edits to `package.json`/`bunfig.toml`/`.npmrc`/lockfiles, and install scripts are not checked ([What the guards do not stop](/references/hooks/what-the-guards-do-not-stop)).
 
 ## How to write a line the guard reads
 
-- **Run the program by its name.** A command whose program comes from a variable, a substitution, a glob or a brace pattern is denied, and `git push` with such a word asks.
-- **Wrappers are read past:** `sudo`, `env`, `timeout 5`, `nice`, `nohup`, `xargs` and the others, so `sudo -E git push -f origin main` is denied like the plain command.
-- **A heredoc of a commit message is data.** A heredoc fed to a shell (`bash <<EOF`) is a script and is read.
-- **Run git and gh in separate calls past four queries.** A line that needs more branch queries than the guard runs is denied, and asks when a literal `for` loop makes the extra queries.
+- **Call programs by literal name.** Programs built from variables, substitutions, globs, or braces are denied; `git push` with such a word asks.
+- **Wrappers do not hide commands.** The parser reads past `sudo`, `env`, `timeout 5`, `nice`, `nohup`, `xargs`, and similar launchers.
+- **Commit-message heredocs are data.** Heredocs fed to a shell (`bash <<EOF`) are parsed as scripts.
+- **Stay within four branch queries per line.** More than 4 `git`/`gh` queries denies the line (or asks whenever a literal `for` loop expanded a `git` call on the line). Split them into separate calls.
 
-The checks on `.git` writes, aliases, hidden programs, written scripts and shell startup are in the section "What else it checks" of [guard-writes](/references/hooks/guard-writes). The full reading rules, quoting forms and limits are in the knowledge bundle of the repository.
+Checks for `.git` writes, aliases, hidden programs, written scripts, and shell startup live in [guard-writes](/references/hooks/guard-writes#what-else-it-checks).
 
 ## What it does not follow
 
-- A line it cannot read is denied, not allowed by silence: a quote, `$(...)`, `${...}` or arithmetic that never closes, a `<<` with no delimiter word, nesting past 64 levels. The agent writes it again, so no person is asked.
-- A line over the budget is denied the same way: 2,000 commands, 20,000 words or 100,000 characters, and four levels of `sh -c`, `eval`, `watch`, `$(...)` and `env -S`.
-- One branch check that fails or times out (five seconds) lets the command pass; a line that needs more than four checks is denied.
-- When the guard crashes or times out, a shell call is denied, except `bun install` and `vulcan project sync`; a write or an edit asks, or is denied where asks are held ([How the hooks fail](/references/hooks/#how-the-hooks-fail)).
-- `VULCAN_GUARDS=off` in the environment switches off `guard-git`, `guard-outside` and the flow rule for a session. It never switches off `guard-writes`, and a guard that failed to load does not read it.
+- **Unreadable syntax is denied:** unclosed quotes, `$(...)`, `${...}`, or arithmetic; missing heredoc delimiter; nesting past 64 levels.
+- **Over-budget lines are denied:** more than 2,000 commands, 20,000 words, or 100,000 characters, or more than 4 nested levels of `sh -c`, `eval`, `watch`, `$(...)`, and `env -S`.
+- **Single branch query failure or timeout (5 s):** lets the command pass.
+- **`VULCAN_GUARDS=off`:** disables `guard-git`, `guard-outside`, and the flow rule for a session, never `guard-writes`.

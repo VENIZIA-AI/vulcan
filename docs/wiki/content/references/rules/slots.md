@@ -1,50 +1,40 @@
 ---
 title: Rule slots
-description: The base rule that needs a choice in the project config, its two options, and why read-only takes no exceptions.
+description: Base rule slot V-W02-001, its two options, and why read-only takes no exceptions.
 ---
 
 # Rule slots
 
-A slot is a base rule that needs the project config to choose how it is enforced. VULCAN has one slot today, `V-W02-001`, the git write policy for coding agents.
+A slot is a base rule whose enforcement mode you pick in `.configs/vulcan.config.mts`. VULCAN has one slot: `V-W02-001` (git write policy for coding agents).
 
 ## Choose an option
 
-Add the rule key to `.configs/vulcan.config.mts`:
-
 ```ts
-import { defineConfig } from '@venizia/vulcan';
+import type { VulcanConfigType } from '@venizia/vulcan';
 
-export default defineConfig({
+export default {
   agent: {
     rules: {
       'V-W02-001': 'read-only',
     },
   },
-});
+} satisfies VulcanConfigType;
 ```
 
-The slot offers two options:
+| Option | Behavior | Added to settings |
+|---|---|---|
+| `on-user-word` | Git writes happen only on the user's word in this conversation | Nothing; rule text appears in `AGENTS.md` |
+| `read-only` | Git is read-only for agents; humans commit | 40 `permissions.deny` patterns covering 30 git verbs |
 
-| Option         | What it enforces                                                                           | What it adds                                                                                                  |
-| -------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `on-user-word` | Git writes happen only on the user's word, in this conversation                            | Nothing to settings; the chosen option's text reaches the agent in the AGENTS.md rules block on the slot line |
-| `read-only`    | Git is read-only for the agent; it edits the working tree, then stops, and a human commits | A permissions deny list containing 40 git command patterns                                                    |
-
-The 40 patterns go into `permissions.deny` in agent settings and deny git commands that write the index, history, refs, configuration or working tree. A verb can have two patterns, the bare command and the command with arguments, so 30 verbs make 40 patterns.
-
-When the slot has no choice, `vulcan project doctor` reports a violation in its `rule-slots` check:
-
-```text
-$ bun node_modules/.bin/vulcan project doctor
-  [rule-slots] .configs/vulcan.config.mts: V-W02-001 needs a choice: rules: { 'V-W02-001': on-user-word | read-only }
-vulcan project doctor: 1 violation(s)
-```
+If no option is set, `vulcan project doctor` fails its `rule-slots` check and lists `on-user-word | read-only`.
 
 ## `read-only` takes no exceptions
 
-`read-only` denies all 30 git write verbs in every form: `add`, `rm`, `mv`, `restore`, `commit`, `push`, `pull`, `merge`, `rebase`, `reset`, `revert`, `cherry-pick`, `checkout`, `switch`, `branch`, `tag`, `stash`, `clean`, `apply`, `am`, `worktree`, `remote`, `config`, `submodule`, `update-ref`, `filter-branch`, `gc`, `init`, `clone` and `notes`. It takes no exception. A deny rule wins over an allow rule, and a permission pattern cannot allow one exact form of a verb (`git pull --ff-only origin develop`) and deny the others, so an allow list in the project's settings cannot reopen a verb that `read-only` denies.
+`read-only` denies 30 git write verbs in every form (40 patterns, counting bare and argument forms): `add`, `rm`, `mv`, `restore`, `commit`, `push`, `pull`, `merge`, `rebase`, `reset`, `revert`, `cherry-pick`, `checkout`, `switch`, `branch`, `tag`, `stash`, `clean`, `apply`, `am`, `worktree`, `remote`, `config`, `submodule`, `update-ref`, `filter-branch`, `gc`, `init`, `clone`, and `notes`.
 
-A project that needs exceptions chooses `on-user-word` and writes its own deny list in `agent.claude.settings.permissions.deny`: it names the verbs it denies and leaves the others out. For example, to let agents run `git pull`, `git stash`, `git restore` and `git switch` and nothing that writes the history or the remote:
+Deny rules win over allow rules, and permission patterns cannot allow one exact form (such as `git pull --ff-only origin develop`) while denying others. Settings allow-lists cannot reopen a denied verb. A known limit: `read-only` also blocks read-only `git branch` listings.
+
+To allow specific verbs (for example `pull`, `stash`, `restore`, `switch`), choose `on-user-word` and list the denied verbs in `agent.claude.settings.permissions.deny`:
 
 ```ts
 import type { VulcanConfigType } from '@venizia/vulcan';
@@ -84,4 +74,4 @@ export default {
 } satisfies VulcanConfigType;
 ```
 
-The verbs left out of the list are allowed in full: `git pull --rebase` is as open as `git pull --ff-only origin develop`. To hold a verb to one form, the place is a hook, which parses the command, not a permission list. A known limit: `read-only` also denies listing branches with `git branch`; that is not changed.
+Any verb omitted from `deny` is allowed in full (for example, `git pull --rebase` is allowed alongside `git pull --ff-only`). To restrict a verb to specific flags, parse the command in a hook instead of a permission list.

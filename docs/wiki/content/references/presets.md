@@ -1,11 +1,11 @@
 ---
 title: Presets
-description: Format of a VULCAN preset (package.json field, preset.json keys, library/shared kinds, tokens, Dockerfiles, and dotfile names).
+description: Format of a VULCAN preset package, including app, library, and shared kinds, tokens, Dockerfiles, and dotfile names.
 ---
 
 # Presets
 
-A preset is data only. VULCAN never executes code from it. Declare `vulcan.presets.app` in `package.json` pointing to `preset.json`, plus optional `lib` and `shared` paths:
+A preset is data only; VULCAN never executes code from it. Declare `vulcan.presets.app` in `package.json`, plus optional `lib` and `shared` paths:
 
 ```json
 {
@@ -22,59 +22,47 @@ A preset is data only. VULCAN never executes code from it. Declare `vulcan.prese
 |---|---|---|
 | `presetVersion` | yes | Format version (`1`) |
 | `side` | yes | `backend` or `frontend` |
-| `summary` | yes | One sentence for knowledge index and concept description |
-| `devPort` | yes | Positive integer; `add` picks the next free port |
-| `files` | yes | Folder to copy, relative to `preset.json` (must stay inside package; no `..`) |
-| `dependencies` / `devDependencies` | no | Ranges added to root `catalog`; app gets `catalog:` |
-| `peers` | no | Checked against packages in root `catalog`; a pin equal to the preset's own dependency passes. |
-| `scripts` | no | Use the standard seven: `server:dev`, `compile`, `typecheck`, `lint`, `lint:fix`, `test`, `clean` (`V-B02-001`) |
-| `checks` | no | Script names run after install (each must exist in `scripts`) |
-| `urls` | no | Paths starting with `/` printed after `init`/`add` and saved in `vulcan.urls` |
-| `imports` | no | Node subpath imports written verbatim; every key must start with `#` (tokens not replaced) |
+| `summary` | yes | One-sentence description for knowledge index |
+| `devPort` | yes | Positive integer; `add` picks next free port |
+| `files` | yes | Folder relative to `preset.json` (inside package; symlinks resolved) |
+| `dependencies` / `devDependencies` | no | Added to root `catalog`; app gets `catalog:` |
+| `peers` | no | Checked against root `catalog` (pin matching own dependency passes) |
+| `scripts` | no | Standard seven (`V-B02-001`): `server:dev`, `compile`, `typecheck`, `lint`, `lint:fix`, `test`, `clean` |
+| `checks` | no | Script names run after install (must exist in `scripts`) |
+| `urls` | no | `/`-prefixed paths printed after `init`/`add` and saved in `vulcan.urls` |
+| `imports` | no | Node subpath imports (`#`-prefixed keys), copied verbatim (tokens not replaced) |
 | `atlas` | no | `{ name, repo, ref }[]` added to `knowledge.atlas.sources` |
 
-The generated app `package.json` sets `name`, `version: "0.0.0"`, adds the preset package as a dependency, overwrites any `package.json` in `files/`, and writes `imports` after `private`.
+Generated `package.json` sets `name`, `version: "0.0.0"`, adds the preset package as a dependency, overwrites any `package.json` in `files/`, and places `imports` after `private`.
 
 ```json
 {
   "presetVersion": 1,
   "side": "backend",
-  "summary": "A small HTTP API on Bun with one route.",
+  "summary": "Small HTTP API on Bun.",
   "devPort": 3000,
   "dependencies": { "hono": "^5.0.2" },
-  "devDependencies": { "@types/bun": "^1.5.0", "@venizia/dev-configs": "^0.5.2-0", "typescript": "^7.1.2" },
+  "devDependencies": { "@venizia/dev-configs": "^0.5.2-0" },
   "scripts": {
     "server:dev": "NODE_ENV=development bun run src/index.ts",
-    "compile": "bun .configs/builders/compile.ts",
     "typecheck": "bun check",
     "lint": "bun --config=.configs/linters/lint.toml lint --no-script --max-warnings=0",
-    "lint:fix": "bun --config=.configs/linters/lint.toml lint --no-script --fix",
-    "test": "bun test",
-    "clean": "devz clean"
+    "test": "bun test"
   },
   "checks": ["typecheck", "test"],
-  "urls": ["/api/hello"],
-  "imports": { "#src/*": "./src/*.js" },
-  "files": "./files",
-  "atlas": [{ "name": "acme", "repo": "acme/acme", "ref": "main" }]
+  "files": "./files"
 }
 ```
 
-Notes on `typecheck` and linting:
-
-- Use `bun check` as `typecheck` on Bun 1.5.0 or newer.
-- Above 50 identical errors, pass `--all` to print every one.
-- Pass `--no-script` if the package also has a script named `check`.
-- Keep `tsc` where a build emits JavaScript or declaration files.
-- Generated apps must pass `vulcan project doctor`, so ship `.configs/linters/lint.toml` pointing to `@venizia/dev-configs` and list `@venizia/dev-configs` in `devDependencies`.
+- Use `bun check` for `typecheck` on Bun 1.5.0+ (`--all` past 50 identical errors, `--no-script` if a `check` script exists); keep `tsc` when emitting JS or `.d.ts`.
+- Ship `.configs/linters/lint.toml` referencing `@venizia/dev-configs` (in `devDependencies`) so generated apps pass `vulcan project doctor`.
 
 ## A library kind
 
-Add `presets.lib` beside `presets.app` (`app` stays required; lib-only packages are refused). It uses the same `presetVersion`, `summary`, `dependencies`, `devDependencies`, `peerDependencies` (added to `catalog`), `scripts`, `checks`, `imports`, `files`, and `atlas`, plus:
+Add `presets.lib` beside `presets.app` (`app` remains required; lib-only packages are refused). It uses the same keys as `app` except:
 
-- `exports`: written verbatim.
-- `packageFields`: only `type`, `sideEffects`, `browser`, `engines` (other keys are refused).
-- App-only keys `side`, `devPort`, `urls`, `peers` are rejected.
+- Rejects app-only keys (`side`, `devPort`, `urls`, `peers`).
+- Adds `peerDependencies` (added to `catalog`), `exports` (written verbatim), and `packageFields` (`type`, `sideEffects`, `browser`, `engines` only; generated or unknown keys are rejected).
 
 ::: v-pre
 
@@ -82,18 +70,15 @@ Library files replace `{{project}}`, `{{lib}}` (folder name), and `{{package}}` 
 
 :::
 
-Placement uses `--dir`, else the sole `shared` folder of `layout`, else the folder existing libs share. Scope uses `--scope`, else neighbours' scope, else project scope, else none. See [`vulcan package add`](/references/commands/add#add-a-library).
+Placement uses `--dir`, else the sole `shared` folder in `layout`, else the folder existing libs share. Scope uses `--scope`, else neighbors' scope, else project scope, else none. See [`vulcan package add`](/references/commands/add#add-a-library).
 
 ## A shared kind
 
-Add `presets.shared` beside `presets.app` (and optional `lib`; `app` stays required). It uses the exact same schema and placement rules as `lib`, except:
-
-- The preset package itself is **not** added as a dependency.
-- Config records `presetType: "shared"`.
+Add `presets.shared` beside `presets.app` (and optional `lib`; `app` remains required). It shares the `lib` schema and placement rules, except the preset package is **not** added as a dependency and config records `presetType: "shared"`.
 
 ::: v-pre
 
-Shared files replace `{{project}}`, `{{shared}}`, and `{{package}}`. `{{lib}}` is not replaced in shared packages, and `{{shared}}` is not replaced in libraries.
+Shared files replace `{{project}}`, `{{shared}}`, and `{{package}}`. `{{lib}}` is untouched in shared packages, and `{{shared}}` is untouched in libraries.
 
 :::
 
@@ -101,16 +86,15 @@ See [`vulcan package add`](/references/commands/add#add-a-shared-package).
 
 ## Tokens in files
 
-Binary files (NUL byte or invalid UTF-8) are copied verbatim; executable bits are kept; symlinks are skipped.
+Binary files (NUL byte or invalid UTF-8) are copied verbatim; executable bits are kept; symlinks are skipped. Unknown tokens stay as written.
 
 ::: v-pre
 
 - `{{project}}`: project name
 - `{{app}}`: app name
-- `{{appPath}}`: app path from repo root without leading/trailing slashes (e.g. `apps/web`)
+- `{{appPath}}`: app path from repo root without leading or trailing slashes (for example `apps/web`)
 - `{{devPort}}`: chosen port
 - `{{apiUrl}}`: backend proxy URL (`http://localhost:<port>`), empty for backends, `--no-api`, or `init`
-- Unknown tokens stay as written.
 
 :::
 
@@ -126,7 +110,7 @@ COPY {{appPath}}/package.json ./{{appPath}}/package.json
 
 :::
 
-The root `.dockerignore` written by `vulcan project init` excludes `.git`, `**/.env`, and `**/.env.*` (keeping `!**/.env.example`). Pass commit/branch via `--build-arg APP_BUILD_COMMIT=...` and `--build-arg APP_BUILD_BRANCH=...`. **Never** copy `.npmrc`, `.netrc`, or keys into an image, and never put tokens in `--build-arg`: pass `BUN_CONFIG_REGISTRY` via `docker build --secret`.
+The root `.dockerignore` excludes `.git`, `**/.env`, and `**/.env.*` (keeping `!**/.env.example`). Pass commit and branch via `--build-arg APP_BUILD_COMMIT=...` and `--build-arg APP_BUILD_BRANCH=...`. **Never** copy `.npmrc`, `.netrc`, or keys into an image, and never pass tokens in `--build-arg`; pass `BUN_CONFIG_REGISTRY` via `docker build --secret`.
 
 App roots hold only `.configs/`, `src/`, `package.json`, `tsconfig.json`, and `.env.example` (no `scripts/` or `README.md`).
 
@@ -138,7 +122,7 @@ Frontend presets use `{{apiUrl}}` in their dev proxy (`proxy: { '/api': '{{apiUr
 
 ## The dotfile names
 
-Because npm strips `.gitignore` and omits `.npmrc`, ship these four names with a leading `_`; VULCAN renames them on copy (in any subfolder, nothing else is renamed):
+Because npm strips `.gitignore` and omits `.npmrc`, ship these four names with a leading `_`; VULCAN renames them on copy in any subfolder (nothing else is renamed):
 
 | In `files/` | Written as |
 |---|---|
@@ -149,7 +133,7 @@ Because npm strips `.gitignore` and omits `.npmrc`, ship these four names with a
 
 ## presetVersion
 
-A mismatched `presetVersion` stops `init` naming both versions (`has preset version 2; this VULCAN reads version 1 - upgrade @venizia/vulcan`).
+A mismatched `presetVersion` stops `init` and prints both versions (`has preset version 2; this VULCAN reads version 1 - upgrade @venizia/vulcan`).
 
 ## Test a preset
 
@@ -157,7 +141,7 @@ A mismatched `presetVersion` stops `init` naming both versions (`has preset vers
 bun x @venizia/vulcan project init --preset file:../acme-api --project demo --backend-dir services --app core-api
 ```
 
-`--preset` accepts `<name>` (unscoped resolves to `@venizia/<name>`), `<name>@<range>`, `@scope/<name>`, or `file:<path>` (written to catalog as `file:<absolute path>`). Run without `VULCAN_NO_INSTALL` for full install, checks, `doctor`, and `okf check --strict`. Set `VULCAN_NO_INSTALL=1` (with `file:` presets only) to skip install/git/sync/checks and inspect generated files.
+`--preset` accepts `<name>` (unscoped resolves to `@venizia/<name>`), `<name>@<range>`, `@scope/<name>`, or `file:<path>` (recorded as `file:<absolute path>` in `catalog`). Run without `VULCAN_NO_INSTALL` for full install, checks, `doctor`, and `okf check --strict`. Set `VULCAN_NO_INSTALL=1` (with `file:` presets only) to skip install, git, sync, and checks and inspect generated files.
 
 ## See also
 
