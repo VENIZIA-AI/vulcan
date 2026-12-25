@@ -5,7 +5,7 @@
     "": {
       "name": "vulcan-guard",
       "devDependencies": {
-        "@venizia/vulcan": "0.5.2-1",
+        "@venizia/vulcan": "0.5.2-2",
       },
     },
   },
@@ -64,11 +64,11 @@
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.1.2", "", { "os": "win32", "cpu": "x64" }, "sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ=="],
 
-    "@venizia/vulcan": ["@venizia/vulcan@0.5.2-1", "", { "dependencies": { "@clack/prompts": "1.9.0", "@venizia/vulcan-atlas": "0.5.2-1", "@venizia/vulcan-okf": "0.5.2-1", "typescript": "^7.1.2", "winston": "3.19.0", "zod": "^4.6.7" }, "bin": { "vulcan": "src/entry/cli.ts" } }, "sha512-WzP+ho9ldo+oTB9UTs1wx561nnp4auuP2hXmf+hn21ND3GOKz7B4DdhSvnXZGaY2hBT8moDRjpBOfdiF/g30bw=="],
+    "@venizia/vulcan": ["@venizia/vulcan@0.5.2-2", "", { "dependencies": { "@clack/prompts": "1.9.0", "@venizia/vulcan-atlas": "0.5.2-2", "@venizia/vulcan-okf": "0.5.2-2", "typescript": "^7.1.2", "winston": "3.19.0", "zod": "^4.6.7" }, "bin": { "vulcan": "src/entry/cli.ts" } }, "sha512-+03YTZJUNiPd/xHU47xCMDgTlxctUlerNFaRL9Vm4ZXcFWN7EKPjWYNZ6QNDUpuFpswgcato+2Ocj5uR3HLovg=="],
 
-    "@venizia/vulcan-atlas": ["@venizia/vulcan-atlas@0.5.2-1", "", { "dependencies": { "@venizia/vulcan-okf": "0.5.2-1", "typescript": "^7.1.2", "zod": "^4.6.7" }, "bin": { "vulcan-atlas": "dist/esm/cli/main.js" } }, "sha512-R3kp+SukufYWUiNPNboK7ahpFH89l05zSidf2czW6HbTo+jc7LVatIcJv1kzyTI8UrZlwNY/E85tt7gh73jL8g=="],
+    "@venizia/vulcan-atlas": ["@venizia/vulcan-atlas@0.5.2-2", "", { "dependencies": { "@venizia/vulcan-okf": "0.5.2-2", "typescript": "^7.1.2", "zod": "^4.6.7" }, "bin": { "vulcan-atlas": "dist/esm/cli/main.js" } }, "sha512-ECc+oHtnKDgbanoX00bOe08+G3jH2ym3jAQAFD1tcVNjO8QFtNgqLbBzWHYcfVCTXrda+oCSO9nywgBn6i81qQ=="],
 
-    "@venizia/vulcan-okf": ["@venizia/vulcan-okf@0.5.2-1", "", { "bin": { "vulcan-okf": "src/entry/cli.ts" } }, "sha512-FR4JMYzLm2ieS5l7Cwt9gd7dRP0Mte3fMoEHFlvr0JCLMZELDPdRIo1RzaGXprh59XwpJS3EwwzU0Euc8kdW4Q=="],
+    "@venizia/vulcan-okf": ["@venizia/vulcan-okf@0.5.2-2", "", { "bin": { "vulcan-okf": "src/entry/cli.ts" } }, "sha512-JsPr5RxGRK8F322OuUF8syWTq9P5TKdIjOZKv0x89iS67EHL0/kesuMXdHsOMovFjYaBKDKn6VL8GtT0LamVcQ=="],
 
     "async": ["async@3.2.6", "", {}, "sha512-htCUDlxyyCLMgaM3xXg0C0LW2xqfuQ6p05pCEIsXuyQ+a1koYKTuBMzRNwmybfLgvJDMd0r1LTn4+E0Ti6C2AA=="],
 
