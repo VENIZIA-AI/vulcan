@@ -55,6 +55,7 @@ Rules for the Venizia stack (Bun, `devz`, vite builders, lint rules, IGNIS, ARDO
 | `V-C04-007` | A migration is safe for existing data and for the version still running | SOFT |
 | `V-C04-008` | An index, a check, a constraint and a column are declared in the model schema | SOFT |
 | `V-C04-009` | One reference to several entity types is principalType and principalId | SOFT |
+| `V-C04-010` | A status comes from the IGNIS Statuses | SOFT |
 | `V-C05-002` | Declare the instance, then await on its own line | LINT |
 | `V-C05-003` | Every public method takes one options object | SOFT |
 | `V-C07-001` | One role per file, one barrel per folder | SOFT |
