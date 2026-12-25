@@ -45,6 +45,10 @@ const WRITTEN_WITH_THE_DESCRIPTIONS: [string, string][] = [
   ['polymorphic reference to several entity types', 'V-C04-009'],
   ['several nullable id columns with an xor check', 'V-C04-009'],
   ['principalType and principalId columns', 'V-C04-009'],
+  ['principalType value is the model name', 'V-C04-009'],
+  ['status column of a model', 'V-C04-010'],
+  ['which status values to use for an order', 'V-C04-010'],
+  ['reuse the ignis statuses', 'V-C04-010'],
 ];
 
 /** Queries written by a second agent that had read the rules' statements but not their descriptions. */
