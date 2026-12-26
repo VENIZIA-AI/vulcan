@@ -42,6 +42,7 @@ export class DoctorRunner {
     return [
       ...RuleChecks.checkLayout(context),
       ...RuleChecks.checkRuleIds(context),
+      ...RuleChecks.checkProjectRuleFiles(context),
       ...RuleChecks.checkRuleSlots(context),
       ...RuleChecks.checkSkills(context),
       ...RuleChecks.checkMake(context),

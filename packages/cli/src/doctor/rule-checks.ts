@@ -143,8 +143,53 @@ export class RuleChecks {
       });
   }
 
+  /** A rule file no reader would see, an ID two files hold, and an alias that is the ID of another rule of the project. */
+  static checkProjectRuleFiles(opts: ICheckContext): IViolation[] {
+    const violationOf = (violation: { file: string; message: string }): IViolation => {
+      return Violations.createViolation({ check: DoctorChecks.RULE_IDS, ...violation });
+    };
+
+    const files = ProjectRules.treeFiles(opts);
+    const rules = ProjectRules.files(opts);
+
+    return [
+      ...ProjectRules.strayFiles(opts).map((file) => {
+        return violationOf({
+          file,
+          message: `its name is no rule ID, so nothing reads it - name it <ID>.md after its own id (W-01 or C10-001), or move it out of ${ProjectRules.FOLDER}/`,
+        });
+      }),
+      ...rules.flatMap((rule, index) => {
+        const first = rules.findIndex((other) => {
+          return other.id === rule.id;
+        });
+        const taken = rule.aliases.filter((alias) => {
+          return (
+            alias !== rule.id &&
+            rules.some((other) => {
+              return other.id === alias;
+            })
+          );
+        });
+
+        return [
+          ...(first === index
+            ? []
+            : [`${rule.id} is also in ${files[first]} - keep one file for each rule ID`]),
+          ...taken.map((alias) => {
+            return `its alias ${alias} is the ID of another rule - remove the alias`;
+          }),
+        ].map((message) => {
+          return violationOf({ file: files[index] ?? ProjectRules.FOLDER, message });
+        });
+      }),
+    ];
+  }
+
   /** A warning for each rule ID the config writes in an earlier form: `rules`, `digest.oftenDropped` and `guard.writes.commands`; it still works, and the line says the ID to write. */
   static checkConfigRuleAliases(opts: {
+    /** The project whose own rules list aliases too; left out, only `rules` is read. */
+    root?: string;
     configFile: string;
     config: {
       rules: Record<string, string>;
@@ -164,8 +209,13 @@ export class RuleChecks {
       ],
     ];
 
+    const rules = opts.rules ?? [
+      ...RuleStore.files(),
+      ...(opts.root === undefined ? [] : ProjectRules.files({ root: opts.root })),
+    ];
+
     return keys.flatMap(([key, ids]) => {
-      const aliases = RuleStore.aliasesIn({ ids, rules: opts.rules });
+      const aliases = RuleStore.aliasesIn({ ids, rules });
 
       return aliases.map((alias, index) => {
         const isRules = key === 'rules';

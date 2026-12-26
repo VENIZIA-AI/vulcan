@@ -5,7 +5,7 @@ export class DoctorChecks {
   static readonly CONFIG = 'config';
   /** The required files (AGENTS.md, the .agents/rules/ folder, knowledge bundle root); a missing one is an error. */
   static readonly LAYOUT = 'layout';
-  /** Rule references in the project's own rules; one to a base rule the base does not carry is an error. */
+  /** The project's own rules: a reference to a base rule the base does not carry, a file no reader sees, or an ID taken twice is an error. */
   static readonly RULE_IDS = 'rule-ids';
   /** The rule slot choices in the config; an unknown option or a key that is not a slot is an error. */
   static readonly RULE_SLOTS = 'rule-slots';

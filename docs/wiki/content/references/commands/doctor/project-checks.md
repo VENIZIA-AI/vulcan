@@ -27,6 +27,8 @@ Error and warning.
 
 - **Error (unknown ID):** a `V-` reference in `.agents/rules/` does not exist in base rules. Use a bare ID for project extensions.
 - **Error (missing pack):** the ID belongs to an unenabled pack. Add the reported pack to `agent.packs`.
+- **Error (file name):** a `.md` file under `.agents/rules/` other than `README.md` is not named after a rule ID, so nothing reads it.
+- **Error (ID taken):** two files hold one ID, or a rule lists the ID of another rule in `aliases`.
 - **Warning (config aliases):** `rules`, `agent.digest.oftenDropped`, or `guard.writes.commands` uses an aliased rule ID. Aliases still work; if both alias and canonical ID appear under `rules`, the earlier one is reported as ignored.
 
 ### rule-slots

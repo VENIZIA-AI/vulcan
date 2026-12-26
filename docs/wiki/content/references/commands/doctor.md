@@ -36,7 +36,7 @@ The 37 checks live on three pages:
 | --- | --- | --- | --- | --- |
 | [`config`](./doctor/project-checks#config) | project | error | Config exists, loads, exports default, matches schema | Fix `.configs/vulcan.config.mts` |
 | [`layout`](./doctor/project-checks#layout) | project | error | Required files, tracked rules, no `base/rules.md` | Run `vulcan project init` or `rules-tree` codemod |
-| [`rule-ids`](./doctor/project-checks#rule-ids) | project | error, warning | Valid rule refs; no aliased IDs in config | Drop unknown IDs or update aliases |
+| [`rule-ids`](./doctor/project-checks#rule-ids) | project | error, warning | Valid rule refs, file names and IDs; no aliased IDs in config | Drop unknown IDs or update aliases |
 | [`rule-slots`](./doctor/project-checks#rule-slots) | project | error | Valid base rule slot choices | Set allowed options under `rules` |
 | [`skills`](./doctor/project-checks#skills) | project | error, warning | Shipped-name clashes, skill lint, `"Use when"` triggers | Rename, fix `SKILL.md`, or add `"Use when"` |
 | [`make`](./doctor/project-checks#make) | project | error | `Makefile` includes `vulcan.mk`; no target clash | Add `-include` line or rename target |

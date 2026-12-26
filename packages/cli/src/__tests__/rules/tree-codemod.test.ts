@@ -80,6 +80,19 @@ const run = (opts: {
 };
 
 describe('the rules-tree codemod, forward', () => {
+  test('a row in the form C10-001 becomes a rule file, never prose', () => {
+    const result = run({
+      read: files({ rules: '| ID | Rule |\n|---|---|\n| C10-001 | One colour. |\n' }),
+    });
+    const paths = result.ok
+      ? result.changes.map((change) => {
+          return change.path;
+        })
+      : [];
+
+    expect(paths).toContain('.agents/rules/code/general/C10-001.md');
+  });
+
   test('every rule becomes one file in the group of its letter, with its text kept as written', () => {
     const result = run({ read: files() });
 

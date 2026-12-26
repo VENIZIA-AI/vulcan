@@ -18,7 +18,7 @@ $ bun node_modules/.bin/vulcan rules get V-W01-001
 | [Rule packs](/references/rules/packs) | Stack-specific rules and defaults, such as `venizia` |
 | [Rule slots](/references/rules/slots) | Rules that require a project config choice |
 
-Base rules use the `V-` namespace (`V-W02-001`). Project rules in `.agents/rules/` use bare IDs (`W-01`, `C-19`) to avoid collisions.
+Base rules use the `V-` namespace (`V-W02-001`). Project rules in `.agents/rules/` use bare IDs (`W-01`, `C-19` or `C10-001`) to avoid collisions.
 
 ## Identifiers and aliases
 
