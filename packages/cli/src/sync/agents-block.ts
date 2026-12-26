@@ -21,6 +21,8 @@ export class AgentsBlockPlan {
 
   /** The rules block of this project: the base rules and the project's own, the slot choices and the config's often-dropped list. */
   private static rulesBlockOf(opts: { root: string; config: TVulcanConfigOutput }): string {
+    const rules = [...RuleStore.files(), ...ProjectRules.files({ root: opts.root })];
+
     return RulesBlock.render({
       rows: [
         ...Object.values(RuleStore.read({ packs: opts.config.packs })),
@@ -43,7 +45,7 @@ export class AgentsBlockPlan {
       oftenDropped: [
         ...new Set(
           opts.config.digest.oftenDropped.map((id) => {
-            return RuleStore.canonicalOf({ id });
+            return RuleStore.canonicalOf({ id, rules });
           }),
         ),
       ],

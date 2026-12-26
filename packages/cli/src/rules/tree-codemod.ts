@@ -529,6 +529,13 @@ export class RulesTreeCodemod {
         };
       }
 
+      if (GROUP_TITLES[id.slice(0, 1)] === undefined) {
+        return {
+          ok: false,
+          reason: `${file}: ${id} has no group, so the table has no section for it: rename it or delete it`,
+        };
+      }
+
       const enforcement = parsed.data['enforcement'];
       const text = body.replace(/^\s*# .*\n/, '').trim();
 
@@ -551,7 +558,7 @@ export class RulesTreeCodemod {
     });
     const sections = Object.keys(GROUP_TITLES).flatMap((letter) => {
       const group = rules.filter((rule) => {
-        return rule.id.startsWith(`${letter}-`);
+        return rule.id.slice(0, 1) === letter;
       });
 
       return group.length === 0

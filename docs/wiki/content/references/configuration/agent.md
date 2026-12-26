@@ -50,7 +50,7 @@ The only shipped pack is `venizia`. Unknown pack names fail validation. `vulcan 
 | --- | --- | --- | --- |
 | `rules` | `Record<string, string>` | `{}` | Map of base rule slot IDs to selected choices |
 
-Every key must match `/^(?:V-[A-Z]\d{2}-\d{3}|(?:[A-Z]+-)?[A-Z]-\d{2})$/`. Base rules define slot `V-W02-001`:
+Every key must match `/^(?:V-[A-Z]\d{2}-\d{3}|(?:[A-Z]+-)?[A-Z]-\d{2}|[A-Z]\d{2}-\d{3})$/`. Base rules define slot `V-W02-001`:
 
 - `on-user-word`: git writes happen only when you ask in conversation.
 - `read-only`: `vulcan project sync` denies all 30 git write verbs in `.claude/settings.json` with no exceptions ([slot reference](/references/rules/slots#read-only-takes-no-exceptions)).
@@ -63,7 +63,7 @@ Every key must match `/^(?:V-[A-Z]\d{2}-\d{3}|(?:[A-Z]+-)?[A-Z]-\d{2})$/`. Base 
 | --- | --- | --- | --- |
 | `oftenDropped` | `string[]` | `[]` (appended to 12 shipped IDs) | Rule IDs listed in the `AGENTS.md` rules block, most important first |
 
-The block is capped at 6 KB; trailing IDs in a long list are omitted. Every ID must match `/^(?:V-[A-Z]\d{2}-\d{3}|(?:[A-Z]+-)?[A-Z]-\d{2})$/`. Project IDs append after the shipped list (run `vulcan config effective` to inspect it); remove shipped IDs with [`common.remove`](/references/configuration/common#common-remove).
+The block is capped at 6 KB; trailing IDs in a long list are omitted. Every ID must match `/^(?:V-[A-Z]\d{2}-\d{3}|(?:[A-Z]+-)?[A-Z]-\d{2}|[A-Z]\d{2}-\d{3})$/`. Project IDs append after the shipped list (run `vulcan config effective` to inspect it); remove shipped IDs with [`common.remove`](/references/configuration/common#common-remove).
 
 ## agent.claude
 

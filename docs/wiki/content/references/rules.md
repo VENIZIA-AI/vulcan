@@ -18,13 +18,13 @@ $ bun node_modules/.bin/vulcan rules get V-W01-001
 | [Rule packs](/references/rules/packs) | Stack-specific rules and defaults, such as `venizia` |
 | [Rule slots](/references/rules/slots) | Rules that require a project config choice |
 
-Base rules use the `V-` namespace (`V-W02-001`). Project rules in `.agents/rules/` use bare IDs (`W-01`, `C-19`) to avoid collisions.
+Base rules use the `V-` namespace (`V-W02-001`). Project rules in `.agents/rules/` use bare IDs (`W-01`, `C-19` or `C10-001`) to avoid collisions.
 
 ## Identifiers and aliases
 
 Base IDs follow `V-<group><2-digit topic>-<3-digit order>` (for example `V-W01-001`). Legacy aliases (`V-W-02`) remain listed in each rule's `aliases` field so `vulcan rules get`, exact `vulcan rules search`, and `doctor` citations still resolve them.
 
-Config keys (`rules`, `agent.digest.oftenDropped`, `guard.writes.commands[].rule`) accept aliases until `0.6.0`. `vulcan project doctor` warns with the replacement ID; run `vulcan config codemod rule-ids --write` to rewrite aliases in `.configs/` and project rules.
+Config keys (`rules`, `agent.digest.oftenDropped`, `guard.writes.commands[].rule`) accept aliases until `0.6.0`. `vulcan project doctor` warns with the replacement ID; run `vulcan config codemod rule-ids --write` to rewrite the base rules' aliases in `.configs/` and project rules. It does not rewrite the aliases of a project's own rules.
 
 ## Enforcement vocabulary
 

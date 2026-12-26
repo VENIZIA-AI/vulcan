@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RuleConstants } from './common/constants.ts';
+import type { IRuleFile } from './common/index.ts';
 import { RuleFiles } from './file.ts';
 import { RuleLayout } from './layout.ts';
 import { RuleParser } from './parser.ts';
@@ -17,6 +18,15 @@ export class ProjectRules {
 
   /** The rule files of the tree, from the project root, sorted; none when the project has no tree. */
   static treeFiles(opts: { root: string }): string[] {
+    return ProjectRules.filesWhere({
+      root: opts.root,
+      test: (name) => {
+        return RULE_FILE.test(name);
+      },
+    });
+  }
+
+  private static filesWhere(opts: { root: string; test: (name: string) => boolean }): string[] {
     const folder = join(opts.root, ProjectRules.FOLDER);
 
     if (!existsSync(folder)) {
@@ -25,12 +35,34 @@ export class ProjectRules {
 
     return readdirSync(folder, { recursive: true, withFileTypes: true })
       .filter((entry) => {
-        return entry.isFile() && RULE_FILE.test(entry.name);
+        return entry.isFile() && opts.test(entry.name);
       })
       .map((entry) => {
         return join(entry.parentPath, entry.name).slice(opts.root.length + 1);
       })
       .sort();
+  }
+
+  /** The `.md` files under the rules folder that sync and doctor do not read, because the name is no rule ID; a `README.md` is no rule. */
+  static strayFiles(opts: { root: string }): string[] {
+    return ProjectRules.filesWhere({
+      root: opts.root,
+      test: (name) => {
+        return name.endsWith('.md') && name !== 'README.md' && !RULE_FILE.test(name);
+      },
+    });
+  }
+
+  /** Every rule of the tree, parsed, in the order of `treeFiles`. */
+  static files(opts: { root: string }): IRuleFile[] {
+    return ProjectRules.treeFiles(opts).map((file) => {
+      return RuleFiles.parse({
+        file: join(opts.root, file),
+        directory: join(opts.root, ProjectRules.FOLDER),
+        idPattern: PROJECT_ID,
+        isEnforcementRequired: false,
+      });
+    });
   }
 
   /** The path a manifest records for the project's rules: the folder when the project has the tree, else the file. */
@@ -40,9 +72,9 @@ export class ProjectRules {
 
   /** The project's rules as table rows, `| ID | rule | enforcement |`, from the tree when there is one, else from the file. */
   static rowsOf(opts: { root: string }): string[] {
-    const files = ProjectRules.treeFiles(opts);
+    const rules = ProjectRules.files(opts);
 
-    if (files.length === 0) {
+    if (rules.length === 0) {
       const file = join(opts.root, ProjectRules.FILE);
 
       return existsSync(file)
@@ -50,14 +82,7 @@ export class ProjectRules {
         : [];
     }
 
-    return files.map((file) => {
-      const rule = RuleFiles.parse({
-        file: join(opts.root, file),
-        directory: join(opts.root, ProjectRules.FOLDER),
-        idPattern: PROJECT_ID,
-        isEnforcementRequired: false,
-      });
-
+    return rules.map((rule) => {
       return `| ${rule.id} | ${rule.sentence} |${rule.enforcement === '' ? '' : ` ${rule.enforcement} |`}`;
     });
   }

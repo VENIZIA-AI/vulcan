@@ -30,7 +30,7 @@ Omitting the choice, passing an unknown option or naming a key that is not a slo
 
 ## Adding your own rules
 
-Define project rules in `.agents/rules/<group>/<topic>/<ID>.md`, one file per rule with YAML frontmatter (`id`, `title`, `description`, `group`, `topic`, optional `enforcement`, `aliases`, `packs`) plus a `#` heading and body sentence. Use bare IDs such as `W-01` or `C-19`, never the `V-` prefix (for example, `.agents/rules/code/dates/C-19.md`):
+Define project rules in `.agents/rules/<group>/<topic>/<ID>.md`, one file per rule with YAML frontmatter (`id`, `title`, `description`, `group`, `topic`, optional `enforcement`, `aliases`, `packs`) plus a `#` heading and body sentence. Use bare IDs such as `W-01`, `C-19` or `C10-001` (the topic numbers are yours), never the `V-` prefix (for example, `.agents/rules/code/dates/C-19.md`). A rule that gets a new ID lists the old one in `aliases`, and the config follows it:
 
 ```markdown
 ---
