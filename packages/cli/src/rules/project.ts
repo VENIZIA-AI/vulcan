@@ -43,7 +43,7 @@ export class ProjectRules {
       .sort();
   }
 
-  /** The `.md` files under the rules folder that no reader sees, because the name is no rule ID; a `README.md` is no rule. */
+  /** The `.md` files under the rules folder that sync and doctor do not read, because the name is no rule ID; a `README.md` is no rule. */
   static strayFiles(opts: { root: string }): string[] {
     return ProjectRules.filesWhere({
       root: opts.root,

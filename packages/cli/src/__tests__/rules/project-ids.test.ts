@@ -118,6 +118,20 @@ describe('a file under .agents/rules/ that no reader would see', () => {
     expect(errors[0]).toContain('<ID>.md');
   });
 
+  test('one alias on two rules is an error', async () => {
+    const root = projectOf({
+      rules: {
+        ...ruleOf({ id: 'C10-001', aliases: ['C-19'] }),
+        ...ruleOf({ id: 'C10-002', aliases: ['C-19'] }),
+      },
+    });
+    const errors = await ruleErrors({ root });
+
+    expect(errors).toEqual([
+      '.agents/rules/code/design/C10-002.md: its alias C-19 is also on .agents/rules/code/design/C10-001.md - keep it on one rule',
+    ]);
+  });
+
   test('an ID in two files, and an alias that is the ID of another rule, are errors', async () => {
     const root = projectOf({
       rules: {

@@ -143,7 +143,7 @@ export class RuleChecks {
       });
   }
 
-  /** A rule file no reader would see, an ID two files hold, and an alias that is the ID of another rule of the project. */
+  /** A rule file that sync and doctor do not read, an ID two files hold, and an alias two rules hold or that is the ID of another rule. */
   static checkProjectRuleFiles(opts: ICheckContext): IViolation[] {
     const violationOf = (violation: { file: string; message: string }): IViolation => {
       return Violations.createViolation({ check: DoctorChecks.RULE_IDS, ...violation });
@@ -156,12 +156,21 @@ export class RuleChecks {
       ...ProjectRules.strayFiles(opts).map((file) => {
         return violationOf({
           file,
-          message: `its name is no rule ID, so nothing reads it - name it <ID>.md after its own id (W-01 or C10-001), or move it out of ${ProjectRules.FOLDER}/`,
+          message: `its name is no rule ID, so project sync and doctor do not read it - name it <ID>.md after its own id (W-01 or C10-001), or move it out of ${ProjectRules.FOLDER}/`,
         });
       }),
       ...rules.flatMap((rule, index) => {
         const first = rules.findIndex((other) => {
           return other.id === rule.id;
+        });
+        const shared = rule.aliases.flatMap((alias) => {
+          const holder = rules.findIndex((other) => {
+            return other.id !== rule.id && other.aliases.includes(alias);
+          });
+
+          return holder === -1 || holder > index
+            ? []
+            : [`its alias ${alias} is also on ${files[holder]} - keep it on one rule`];
         });
         const taken = rule.aliases.filter((alias) => {
           return (
@@ -176,6 +185,7 @@ export class RuleChecks {
           ...(first === index
             ? []
             : [`${rule.id} is also in ${files[first]} - keep one file for each rule ID`]),
+          ...shared,
           ...taken.map((alias) => {
             return `its alias ${alias} is the ID of another rule - remove the alias`;
           }),

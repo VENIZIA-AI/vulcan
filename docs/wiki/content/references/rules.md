@@ -24,7 +24,7 @@ Base rules use the `V-` namespace (`V-W02-001`). Project rules in `.agents/rules
 
 Base IDs follow `V-<group><2-digit topic>-<3-digit order>` (for example `V-W01-001`). Legacy aliases (`V-W-02`) remain listed in each rule's `aliases` field so `vulcan rules get`, exact `vulcan rules search`, and `doctor` citations still resolve them.
 
-Config keys (`rules`, `agent.digest.oftenDropped`, `guard.writes.commands[].rule`) accept aliases until `0.6.0`. `vulcan project doctor` warns with the replacement ID; run `vulcan config codemod rule-ids --write` to rewrite aliases in `.configs/` and project rules.
+Config keys (`rules`, `agent.digest.oftenDropped`, `guard.writes.commands[].rule`) accept aliases until `0.6.0`. `vulcan project doctor` warns with the replacement ID; run `vulcan config codemod rule-ids --write` to rewrite the base rules' aliases in `.configs/` and project rules. It does not rewrite the aliases of a project's own rules.
 
 ## Enforcement vocabulary
 

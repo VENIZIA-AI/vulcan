@@ -446,6 +446,38 @@ describe('the rules-tree codemod reads a fence, a heading and a comment as Markd
 });
 
 describe('the rules-tree codemod, reverse', () => {
+  const treeOf = (ids: string[]): Record<string, string> => {
+    return Object.fromEntries(
+      ids.map((id) => {
+        return [
+          `.agents/rules/code/general/${id}.md`,
+          `---\nid: ${id}\n---\n\n# T\n\nRule ${id}.\n`,
+        ];
+      }),
+    );
+  };
+
+  test('a rule in either ID form goes into the table before its file is deleted', () => {
+    const tree = treeOf(['C10-001', 'C-19']);
+    const result = run({ read: tree, tree: Object.keys(tree), isReverse: true });
+    const table = result.ok
+      ? (result.changes.find((change) => {
+          return change.path === '.agents/rules.md';
+        })?.text ?? '')
+      : '';
+
+    expect(table).toContain('| **C10-001** | Rule C10-001. |');
+    expect(table).toContain('| **C-19** | Rule C-19. |');
+  });
+
+  test('a rule whose letter has no group is refused, never deleted', () => {
+    const tree = treeOf(['X10-001', 'C-19']);
+    const result = run({ read: tree, tree: Object.keys(tree), isReverse: true });
+
+    expect(result.ok).toBe(false);
+    expect(result.ok ? '' : result.reason).toContain('X10-001');
+  });
+
   test('the tree becomes the file of tables again, with the rows and the AGENTS.md row as they were', () => {
     const forward = run({ read: files({ rules: `Prose.\n\n${RULES}` }), readme: '# Rules - x\n' });
     const changes = forward.ok ? forward.changes : [];
