@@ -1,6 +1,6 @@
 {
   "name": "@venizia/vulcan",
-  "version": "0.5.2-2",
+  "version": "0.5.2-3",
   "description": "One setup that gives every coding agent in a repository the same rules, guards, skills and project knowledge.",
   "homepage": "https://vulcan.venizia.ai",
   "bugs": {

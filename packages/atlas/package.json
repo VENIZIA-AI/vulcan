@@ -1,6 +1,6 @@
 {
   "name": "@venizia/vulcan-atlas",
-  "version": "0.5.2-2",
+  "version": "0.5.2-3",
   "description": "A search server that lets coding agents look up the docs, changelogs and exported code of a project.",
   "homepage": "https://vulcan.venizia.ai/guides/core-concepts/atlas",
   "bugs": {

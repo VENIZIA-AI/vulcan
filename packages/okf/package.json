@@ -1,6 +1,6 @@
 {
   "name": "@venizia/vulcan-okf",
-  "version": "0.5.2-2",
+  "version": "0.5.2-3",
   "description": "Checks, generates and measures the pages that tell coding agents the facts of a project.",
   "homepage": "https://vulcan.venizia.ai/guides/core-concepts/knowledge-bundle",
   "bugs": {
